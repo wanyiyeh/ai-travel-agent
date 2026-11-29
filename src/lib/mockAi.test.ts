@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FlightInfo } from "@/lib/schemas";
+import { parseMockId } from "@/lib/mockPlaces";
 
 // Loop trips look up each town's center; no Google in unit tests.
 vi.mock("@/lib/placesTextSearch", () => ({ getCityCenter: vi.fn(async () => null) }));
@@ -61,7 +62,9 @@ describe("mockMealCandidates", () => {
   it("puts a place matching the request right after the current one", () => {
     const candidates = mockMealCandidates("拉麵");
     expect(candidates[0]).toMatchObject({ isCurrent: true });
-    expect(candidates[1]).toMatchObject({ name: "Mock 拉麵", placeId: "mock-meal-wanted" });
+    expect(candidates[1]).toMatchObject({ name: "Mock 拉麵" });
+    // Picked and stored as an id only (ADR-0004), it shows the same name again.
+    expect(parseMockId(candidates[1].placeId).name).toBe("Mock 拉麵");
     expect(candidates).toHaveLength(4);
   });
 });

@@ -12,6 +12,8 @@
  * unmocked is refused by llm.ts instead of billing.
  */
 
+import { mockPlaceId } from "@/lib/mockPlaces";
+
 export type MockMode = "error" | "slow" | "fixture" | null;
 
 export function getMockMode(): MockMode {
@@ -178,11 +180,14 @@ export const MOCK_FIXTURES = {
 export function mockMealCandidates(wanted?: string) {
   const [current, ...rest] = MOCK_FIXTURES.mealCandidates;
   if (!wanted) return MOCK_FIXTURES.mealCandidates;
+  const at = { lat: 35.012, lng: 135.772 };
+  const name = `Mock ${wanted}`;
   const match = {
-    name: `Mock ${wanted}`,
-    placeId: "mock-meal-wanted",
-    lat: 35.012,
-    lng: 135.772,
+    name,
+    // In mockPlaces' format, so once picked (and stored as an id only) its
+    // name comes back from the mock Place Details.
+    placeId: mockPlaceId(`meal-wanted:${wanted}`, name, at),
+    ...at,
     address: "Mock City, Noodle Ln 4",
     rating: 4.5,
   };
