@@ -79,11 +79,11 @@ function locateByText(text: string): LatLng {
 // only, then Place Details for where it is (resolvePlace).
 // Format: mock-<hash>~<lat>~<lng>~<base64url name>. IDs from before carried
 // only the name (mock-<hash>-<name>); their place is placed by the name.
-function mockPlaceId(seed: string, name: string, at: LatLng): string {
+export function mockPlaceId(seed: string, name: string, at: LatLng): string {
   return `mock-${hash(seed).toString(16)}~${at.lat}~${at.lng}~${Buffer.from(name, "utf8").toString("base64url")}`;
 }
 
-function parseMockId(id: string): { name: string; at: LatLng | null } {
+export function parseMockId(id: string): { name: string; at: LatLng | null } {
   const parts = id.split("~");
   if (parts.length === 4) {
     const name = Buffer.from(parts[3], "base64url").toString("utf8");
