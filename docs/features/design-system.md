@@ -58,10 +58,11 @@ flowchart LR
 
 ## 已知限制
 
-- 既有畫面還沒遷移：`src/app/`、`src/components/` 仍直接寫 zinc 等色票與 `dark:`。遷移一個區塊後，把它加進 `GUARDED_DIRS`。
-- 還沒關掉 Tailwind 預設色票（`--color-*: initial`），要等所有畫面遷移完。
-- `body` 的 `font-family: Arial` 蓋過了 `layout.tsx` 載入的 Geist，實際畫面是 Arial。
+- 既有畫面還沒遷移：`src/app/`、`src/components/` 仍直接寫 zinc 等色票與 `dark:`。遷移一個區塊後，把它加進 `GUARDED_DIRS`（#382）。
+- 還沒關掉 Tailwind 預設色票（`--color-*: initial`），要等所有畫面遷移完（#382）。
+- `body` 的 `font-family: Arial` 蓋過了 `layout.tsx` 載入的 Geist，實際畫面是 Arial（#383）。
 
 ## 相關連結
 
 - 給 Claude 的規則：`.claude/rules/ui.md`
+- Issue：#382（既有畫面遷移）、#383（字型）
