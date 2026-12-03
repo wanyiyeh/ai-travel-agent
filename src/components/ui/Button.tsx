@@ -31,6 +31,8 @@ export const buttonVariants = cva(
           "border border-destructive-border bg-destructive-subtle text-destructive hover:border-destructive active:bg-[color-mix(in_oklch,var(--destructive-subtle),var(--destructive)_12%)]",
         /** Inline text action; sits in a sentence. */
         link: "rounded-sm text-info underline-offset-4 hover:underline",
+        /** Quiet inline removal next to other text actions (刪除 on a meal). */
+        "link-danger": "rounded-sm text-muted-foreground hover:text-destructive",
       },
       size: {
         sm: "h-8 px-3 text-xs",
@@ -41,7 +43,7 @@ export const buttonVariants = cva(
       },
     },
     // A link keeps the size's text size but not its height or padding.
-    compoundVariants: [{ variant: "link", class: "h-auto px-0" }],
+    compoundVariants: [{ variant: ["link", "link-danger"], class: "h-auto px-0" }],
     defaultVariants: {
       variant: "primary",
       size: "md",

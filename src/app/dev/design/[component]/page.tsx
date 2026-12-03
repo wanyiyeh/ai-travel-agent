@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ComponentSidebar } from "../_preview/chrome/ComponentSidebar";
 import { Code, Eyebrow } from "../_preview/chrome/DocKit";
 import { DOCS } from "../_preview/docs";
-import { COMPONENT_GROUPS, COMPONENTS, findComponent } from "../_preview/registry";
+import { COMPONENT_GROUPS, COMPONENTS, findComponent, importLine } from "../_preview/registry";
 
 interface Props {
   params: Promise<{ component: string }>;
@@ -38,7 +38,7 @@ export default async function ComponentDocPage({ params }: Props) {
           <h1 className="text-3xl font-bold">{entry.name}</h1>
           <p className="text-muted-foreground">{entry.summary}</p>
           <p className="text-sm">
-            <Code>{`import { ${entry.name} } from "@/components/ui/${entry.file.replace(/\.tsx?$/, "")}";`}</Code>
+            <Code>{importLine(entry)}</Code>
           </p>
         </header>
         {doc}

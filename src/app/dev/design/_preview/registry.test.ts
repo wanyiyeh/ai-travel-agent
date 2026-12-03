@@ -4,14 +4,16 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { DOCS } from "./docs";
-import { COMPONENTS, NON_COMPONENT_FILES } from "./registry";
+import { COMPONENTS, DOCUMENTED_DIRS } from "./registry";
 
-const UI_DIR = path.resolve(import.meta.dirname, "../../../../components/ui");
+const COMPONENTS_DIR = path.resolve(import.meta.dirname, "../../../../components");
 
 describe("design page registry", () => {
-  it("lists every primitive in src/components/ui", () => {
-    const files = readdirSync(UI_DIR).filter(
-      (file) => /\.tsx?$/.test(file) && !file.includes(".test.") && !NON_COMPONENT_FILES.includes(file),
+  it("lists every component file in the documented folders", () => {
+    const files = DOCUMENTED_DIRS.flatMap((dir) =>
+      readdirSync(path.join(COMPONENTS_DIR, dir))
+        .filter((file) => file.endsWith(".tsx"))
+        .map((file) => `${dir}/${file}`),
     );
     expect(COMPONENTS.map((entry) => entry.file).sort()).toEqual(files.sort());
   });
