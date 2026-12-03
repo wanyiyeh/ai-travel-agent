@@ -77,6 +77,17 @@ export const PALETTE_EXTRA: ColorGroup[] = [
     label: "Lines",
     tokens: [{ name: "input" }, { name: "ring" }],
   },
+  {
+    label: "Itinerary",
+    tokens: [
+      { name: "meal" },
+      { name: "meal-subtle" },
+      { name: "transit" },
+      { name: "transit-muted" },
+      { name: "transit-subtle" },
+      { name: "transit-border" },
+    ],
+  },
 ];
 
 /** Text tokens checked against every surface in the contrast matrix. */

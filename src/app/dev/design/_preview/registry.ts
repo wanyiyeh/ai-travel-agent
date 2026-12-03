@@ -1,50 +1,83 @@
-// Every primitive in src/components/ui and where /dev/design documents it.
-// The sidebar, the index on the foundations page and the route list all come
-// from here; registry.test.ts fails when a primitive has no entry.
+// Every documented component and where /dev/design shows it. The sidebar,
+// the index on the foundations page and the route list all come from here;
+// registry.test.ts fails when a component file has no entry.
 
 export const COMPONENT_GROUPS = [
   { id: "actions", label: "動作", hint: "Actions" },
   { id: "forms", label: "表單", hint: "Forms" },
   { id: "feedback", label: "回饋", hint: "Feedback" },
   { id: "layout", label: "版面", hint: "Layout" },
+  { id: "itinerary", label: "行程", hint: "Itinerary" },
 ] as const;
 
 export type ComponentGroupId = (typeof COMPONENT_GROUPS)[number]["id"];
+
+/** Folders under src/components whose every .tsx file must be documented here. */
+export const DOCUMENTED_DIRS = ["ui", "itinerary"] as const;
 
 export interface ComponentEntry {
   /** URL segment: /dev/design/<slug>. */
   slug: string;
   name: string;
   group: ComponentGroupId;
-  /** File under src/components/ui. */
+  /** Path under src/components. */
   file: string;
+  /** Named exports to import; defaults to [name]. */
+  exports?: string[];
   /** One line: what it is for. */
   summary: string;
 }
 
 export const COMPONENTS: ComponentEntry[] = [
-  { slug: "button", name: "Button", group: "actions", file: "Button.tsx", summary: "所有可點擊的動作" },
-  { slug: "toggle", name: "Toggle", group: "actions", file: "Toggle.tsx", summary: "可開關的選項與 chip" },
+  { slug: "button", name: "Button", group: "actions", file: "ui/Button.tsx", summary: "所有可點擊的動作" },
+  { slug: "toggle", name: "Toggle", group: "actions", file: "ui/Toggle.tsx", summary: "可開關的選項與 chip" },
   {
     slug: "segmented-control",
     name: "SegmentedControl",
     group: "actions",
-    file: "SegmentedControl.tsx",
+    file: "ui/SegmentedControl.tsx",
     summary: "二到四個互斥模式，永遠選一個",
   },
-  { slug: "field", name: "Field", group: "forms", file: "Field.tsx", summary: "標籤、控制項與說明文字" },
-  { slug: "input", name: "Input", group: "forms", file: "Input.tsx", summary: "單行文字、數字、日期" },
-  { slug: "textarea", name: "Textarea", group: "forms", file: "Textarea.tsx", summary: "多行自由輸入" },
-  { slug: "select", name: "Select", group: "forms", file: "Select.tsx", summary: "原生下拉選單" },
-  { slug: "alert", name: "Alert", group: "feedback", file: "Alert.tsx", summary: "錯誤、警告與通知訊息" },
-  { slug: "badge", name: "Badge", group: "feedback", file: "Badge.tsx", summary: "狀態或分類的短標籤" },
-  { slug: "spinner", name: "Spinner", group: "feedback", file: "Spinner.tsx", summary: "進行中的轉圈" },
-  { slug: "card", name: "Card", group: "layout", file: "Card.tsx", summary: "成組內容的容器" },
+  { slug: "field", name: "Field", group: "forms", file: "ui/Field.tsx", summary: "標籤、控制項與說明文字" },
+  { slug: "input", name: "Input", group: "forms", file: "ui/Input.tsx", summary: "單行文字、數字、日期" },
+  { slug: "textarea", name: "Textarea", group: "forms", file: "ui/Textarea.tsx", summary: "多行自由輸入" },
+  { slug: "select", name: "Select", group: "forms", file: "ui/Select.tsx", summary: "原生下拉選單" },
+  { slug: "alert", name: "Alert", group: "feedback", file: "ui/Alert.tsx", summary: "錯誤、警告與通知訊息" },
+  { slug: "badge", name: "Badge", group: "feedback", file: "ui/Badge.tsx", summary: "狀態或分類的短標籤" },
+  { slug: "spinner", name: "Spinner", group: "feedback", file: "ui/Spinner.tsx", summary: "進行中的轉圈" },
+  { slug: "card", name: "Card", group: "layout", file: "ui/Card.tsx", summary: "成組內容的容器" },
+  {
+    slug: "day-card",
+    name: "DayCard",
+    group: "itinerary",
+    file: "itinerary/DayCard.tsx",
+    exports: ["DayCard", "DayHeaderAction"],
+    summary: "行程的一天：色帶標題與當天時間軸",
+  },
+  { slug: "stop-item", name: "StopItem", group: "itinerary", file: "itinerary/StopItem.tsx", summary: "時間軸上的一個景點" },
+  { slug: "meal-item", name: "MealItem", group: "itinerary", file: "itinerary/MealItem.tsx", summary: "時間軸上的一餐或空的餐點位置" },
+  {
+    slug: "transit-leg",
+    name: "TransitLeg",
+    group: "itinerary",
+    file: "itinerary/TransitLeg.tsx",
+    summary: "移動日的跨城市交通",
+  },
+  {
+    slug: "timeline-parts",
+    name: "TimelineParts",
+    group: "itinerary",
+    file: "itinerary/TimelineParts.tsx",
+    exports: ["TimeOfDayDivider", "TravelConnector", "TimelineMarker"],
+    summary: "時段分隔、景點間交通、圓形標記",
+  },
 ];
-
-/** Files in src/components/ui that are helpers, not components. */
-export const NON_COMPONENT_FILES = ["styles.ts"];
 
 export function findComponent(slug: string) {
   return COMPONENTS.find((entry) => entry.slug === slug);
+}
+
+/** The import line shown at the top of a component page. */
+export function importLine(entry: ComponentEntry) {
+  return `import { ${(entry.exports ?? [entry.name]).join(", ")} } from "@/components/${entry.file.replace(/\.tsx?$/, "")}";`;
 }
