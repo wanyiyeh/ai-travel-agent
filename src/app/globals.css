@@ -1,21 +1,178 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens (docs/design-system.md). Two layers:
+ *
+ * 1. Palette: raw colors, named by hue and step. Only the semantic layer
+ *    below reads them; components never do.
+ * 2. Semantic: what a color is for (surface, text, border, status). Each one
+ *    holds its light and dark value in light-dark(), so components need no
+ *    dark: variants, and changing a color means editing one line here.
+ *
+ * Values match the Tailwind zinc/blue/red/emerald/amber steps the existing
+ * screens use, so moving a screen onto tokens doesn't change how it looks.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Light by default, dark when the OS asks for it; data-theme forces one. */
+  color-scheme: light dark;
+
+  /* ── 1. Palette ─────────────────────────────────────────────────────── */
+  --palette-white: #ffffff;
+  --palette-neutral-50: oklch(98.5% 0 none);
+  --palette-neutral-100: oklch(96.7% 0.001 286.375);
+  --palette-neutral-200: oklch(92% 0.004 286.32);
+  --palette-neutral-300: oklch(87.1% 0.006 286.286);
+  --palette-neutral-400: oklch(70.5% 0.015 286.067);
+  --palette-neutral-500: oklch(55.2% 0.016 285.938);
+  --palette-neutral-600: oklch(44.2% 0.017 285.786);
+  --palette-neutral-700: oklch(37% 0.013 285.805);
+  --palette-neutral-800: oklch(27.4% 0.006 286.033);
+  --palette-neutral-900: oklch(21% 0.006 285.885);
+  --palette-neutral-950: oklch(14.1% 0.005 285.823);
+  --palette-blue-50: oklch(97% 0.014 254.604);
+  --palette-blue-200: oklch(88.2% 0.059 254.128);
+  --palette-blue-400: oklch(70.7% 0.165 254.624);
+  --palette-blue-600: oklch(54.6% 0.245 262.881);
+  --palette-blue-800: oklch(42.4% 0.199 265.638);
+  --palette-blue-950: oklch(28.2% 0.091 267.935);
+  --palette-red-50: oklch(97.1% 0.013 17.38);
+  --palette-red-200: oklch(88.5% 0.062 18.334);
+  --palette-red-400: oklch(70.4% 0.191 22.216);
+  --palette-red-600: oklch(57.7% 0.245 27.325);
+  --palette-red-800: oklch(44.4% 0.177 26.899);
+  --palette-red-950: oklch(25.8% 0.092 26.042);
+  --palette-emerald-50: oklch(97.9% 0.021 166.113);
+  --palette-emerald-200: oklch(90.5% 0.093 164.15);
+  --palette-emerald-400: oklch(76.5% 0.177 163.223);
+  --palette-emerald-700: oklch(50.8% 0.118 165.612);
+  --palette-emerald-800: oklch(43.2% 0.095 166.913);
+  --palette-emerald-950: oklch(26.2% 0.051 172.552);
+  --palette-amber-50: oklch(98.7% 0.022 95.277);
+  --palette-amber-200: oklch(92.4% 0.12 95.746);
+  --palette-amber-400: oklch(82.8% 0.189 84.429);
+  --palette-amber-700: oklch(55.5% 0.163 48.998);
+  --palette-amber-800: oklch(47.3% 0.137 46.201);
+  --palette-amber-950: oklch(27.9% 0.077 45.635);
+
+  /* ── 2. Semantic ────────────────────────────────────────────────────── */
+  /* Page */
+  --background: light-dark(#ffffff, #0a0a0a);
+  --foreground: light-dark(#171717, #ededed);
+  /* Raised surfaces: cards, panels, menus, dialogs */
+  --card: light-dark(var(--palette-white), var(--palette-neutral-900));
+  --card-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
+  --popover: light-dark(var(--palette-white), var(--palette-neutral-900));
+  --popover-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
+  /* Quiet fills and secondary text */
+  --muted: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
+  --muted-foreground: light-dark(var(--palette-neutral-500), var(--palette-neutral-400));
+  /* Hover and selected fill for ghost-style controls */
+  --accent: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
+  --accent-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
+  /* Main action: inverted ink */
+  --primary: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
+  --primary-foreground: light-dark(var(--palette-white), var(--palette-neutral-900));
+  --secondary: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
+  --secondary-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
+  /* Lines and form fields */
+  --border: light-dark(var(--palette-neutral-200), var(--palette-neutral-700));
+  --input: light-dark(var(--palette-neutral-200), var(--palette-neutral-700));
+  --field: light-dark(var(--palette-neutral-50), var(--palette-neutral-800));
+  --ring: light-dark(var(--palette-neutral-900), var(--palette-neutral-100));
+  /* Links and informational notes */
+  --info: light-dark(var(--palette-blue-600), var(--palette-blue-400));
+  --info-subtle: light-dark(var(--palette-blue-50), var(--palette-blue-950));
+  --info-border: light-dark(var(--palette-blue-200), var(--palette-blue-800));
+  /* Status */
+  --destructive: light-dark(var(--palette-red-600), var(--palette-red-400));
+  --destructive-subtle: light-dark(var(--palette-red-50), var(--palette-red-950));
+  --destructive-border: light-dark(var(--palette-red-200), var(--palette-red-800));
+  --success: light-dark(var(--palette-emerald-700), var(--palette-emerald-400));
+  --success-subtle: light-dark(var(--palette-emerald-50), var(--palette-emerald-950));
+  --success-border: light-dark(var(--palette-emerald-200), var(--palette-emerald-800));
+  --warning: light-dark(var(--palette-amber-700), var(--palette-amber-400));
+  --warning-subtle: light-dark(var(--palette-amber-50), var(--palette-amber-950));
+  --warning-border: light-dark(var(--palette-amber-200), var(--palette-amber-800));
 }
 
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Expose the semantic layer as Tailwind utilities (bg-card, text-muted-foreground, ...). */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-field: var(--field);
+  --color-ring: var(--ring);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-border: var(--info-border);
+  --color-destructive: var(--destructive);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-border: var(--destructive-border);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-border: var(--warning-border);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* Badge and dense metadata; replaces the text-[11px] one-offs. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: calc(1 / 0.6875);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+ * Interaction states the design page (/dev/design) can pin on a component
+ * with data-force-state, so every state shows side by side. Real pointer and
+ * keyboard behaviour is unchanged.
+ */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  &[data-force-state~="hover"] {
+    @slot;
+  }
+}
+
+@custom-variant focus-visible {
+  &:focus-visible {
+    @slot;
+  }
+  &[data-force-state~="focus-visible"] {
+    @slot;
+  }
+}
+
+@custom-variant active {
+  &:active {
+    @slot;
+  }
+  &[data-force-state~="active"] {
+    @slot;
   }
 }
 

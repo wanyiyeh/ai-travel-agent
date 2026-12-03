@@ -1,0 +1,160 @@
+// What the foundations page shows. Names only: every value is read from the
+// live CSS at runtime, so this file never goes stale when globals.css changes.
+
+export interface ColorToken {
+  /** CSS variable name without the leading `--`. */
+  name: string;
+  /** What the token is for, in one short phrase. */
+  role?: string;
+}
+
+export interface PaletteColumn extends ColorToken {
+  /** Relative width in the palette row. */
+  flex: number;
+  /** Smaller swatches under the main one. */
+  sub?: ColorToken[];
+}
+
+/** First-screen palette: the colors a page is mostly made of. */
+export const PALETTE_MAIN: PaletteColumn[] = [
+  {
+    name: "foreground",
+    role: "內文",
+    flex: 1.2,
+    sub: [{ name: "muted-foreground", role: "次要文字" }],
+  },
+  {
+    name: "background",
+    role: "頁面底色",
+    flex: 2.2,
+    sub: [
+      { name: "muted", role: "安靜的填色" },
+      { name: "accent", role: "hover 填色" },
+      { name: "border", role: "框線" },
+    ],
+  },
+  {
+    name: "card",
+    role: "卡片、面板",
+    flex: 1.3,
+    sub: [
+      { name: "popover", role: "選單、對話框" },
+      { name: "field", role: "輸入框底色" },
+    ],
+  },
+  {
+    name: "primary",
+    role: "主要動作",
+    flex: 1,
+    sub: [{ name: "primary-foreground", role: "主要動作上的字" }],
+  },
+];
+
+export interface ColorGroup {
+  label: string;
+  tokens: ColorToken[];
+}
+
+/** Supporting colors, shown in a shorter row under the main palette. */
+export const PALETTE_EXTRA: ColorGroup[] = [
+  {
+    label: "Info",
+    tokens: [{ name: "info" }, { name: "info-subtle" }, { name: "info-border" }],
+  },
+  {
+    label: "Success",
+    tokens: [{ name: "success" }, { name: "success-subtle" }, { name: "success-border" }],
+  },
+  {
+    label: "Warning",
+    tokens: [{ name: "warning" }, { name: "warning-subtle" }, { name: "warning-border" }],
+  },
+  {
+    label: "Destructive",
+    tokens: [{ name: "destructive" }, { name: "destructive-subtle" }, { name: "destructive-border" }],
+  },
+  {
+    label: "Lines",
+    tokens: [{ name: "input" }, { name: "ring" }],
+  },
+];
+
+/** Text tokens checked against every surface in the contrast matrix. */
+export const MATRIX_TEXT_TOKENS = [
+  "foreground",
+  "muted-foreground",
+  "primary",
+  "info",
+  "success",
+  "warning",
+  "destructive",
+] as const;
+
+/** Surfaces text can sit on. */
+export const MATRIX_SURFACE_TOKENS = [
+  "background",
+  "card",
+  "field",
+  "muted",
+  "info-subtle",
+  "success-subtle",
+  "warning-subtle",
+  "destructive-subtle",
+] as const;
+
+/** Status surfaces: only their own status color sits on them. */
+const STATUS_SURFACE_TEXT: Record<string, string> = {
+  "info-subtle": "info",
+  "success-subtle": "success",
+  "warning-subtle": "warning",
+  "destructive-subtle": "destructive",
+};
+
+/** Pairs the design system never uses; the matrix shows them as N/A. */
+export function isUnusedPair(text: string, surface: string) {
+  const owner = STATUS_SURFACE_TEXT[surface];
+  if (owner) return text !== owner && text !== "foreground";
+  return false;
+}
+
+export interface TypeStep {
+  /** Tailwind utility, e.g. `text-sm`. */
+  className: string;
+  label: string;
+  /** What the size is for; see docs/design-system.md. */
+  role: string;
+}
+
+export const TYPE_SCALE: TypeStep[] = [
+  { className: "text-3xl font-bold", label: "3xl", role: "頁面標題" },
+  { className: "text-2xl font-semibold", label: "2xl", role: "區塊標題" },
+  { className: "text-lg font-semibold", label: "lg", role: "卡片標題、對話框標題" },
+  { className: "text-base", label: "base", role: "長段內文" },
+  { className: "text-sm", label: "sm", role: "介面預設：按鈕、輸入框、列表" },
+  { className: "text-xs", label: "xs", role: "標籤、說明、選項按鈕" },
+  { className: "text-2xs", label: "2xs", role: "徽章、密集的附註" },
+];
+
+export const RADII = [
+  { className: "rounded-md", label: "md", role: "分段控制內的選項" },
+  { className: "rounded-lg", label: "lg", role: "按鈕、輸入框、提示" },
+  { className: "rounded-xl", label: "xl", role: "卡片、面板" },
+  { className: "rounded-full", label: "full", role: "徽章、chip、頭像" },
+];
+
+export const SAMPLE_TEXT = "京都三日 Kyoto in 3 days";
+
+export const FONT_FAMILIES = [
+  {
+    className: "font-sans",
+    name: "Geist Sans",
+    note: "font-sans · 介面與內文（中文落到系統字型）",
+    sample: "清水寺 → 祇園 · Kiyomizu-dera to Gion",
+  },
+  {
+    className: "font-mono",
+    name: "Geist Mono",
+    note: "font-mono · 機場代碼、時間、金額",
+    sample: "TPE → KIX  09:40  NT$12,800",
+  },
+];

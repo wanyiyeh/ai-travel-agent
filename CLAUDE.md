@@ -30,6 +30,7 @@
 | `.claude/rules/coding.md` | 技術棧細節、資料庫、測試、已知陷阱（動 `src/`、`prisma/`、`scripts/`、`tests/` 時載入） |
 | `.claude/rules/google-places.md` | Google API 成本防護（動 `src/lib/`、`src/app/api/`、`scripts/` 時載入） |
 | `.claude/rules/docs.md` | 文件撰寫規範（動 `docs/` 時載入） |
+| `.claude/rules/ui.md` | UI 規範：設計 token、基礎元件、`/dev/design`（動 `src/app/**/*.tsx`、`src/components/**/*.tsx`、`globals.css` 時載入） |
 
 遷移中（ADR-0001）：`plan/*.md` 尚未搬進 `docs/plans/`；`docs/api-overview.md`、`lib.md`、`database.md`、`feature-tech-map.md`、`components.md`、`hooks.md`、`google-apis.md` 是舊的參考文件，內容可能過期，以程式碼為準；`docs/process.md` 已停止新增。
 
@@ -48,7 +49,7 @@
 - `src/app/`：頁面與路由；`src/app/api/v1/**` 是薄薄一層，邏輯幾乎都在 `src/lib/`；`src/app/api/auth/` 是 Auth.js；`src/app/api/cron/` 是 Vercel Cron 的每日清理（`vercel.json`）
 - `src/lib/`：商業邏輯（生成、Places、快取、驗證、額度）；`src/lib/scheduler/` 是規則引擎（純函式）；`src/lib/auth/` 是使用者、訪客、擁有權；`src/lib/chat/` 是行程聊天助理（訊息分類、各類別的輸出 schema、名稱比對，ADR-0013）
 - `src/auth.ts`：Auth.js 設定；`src/proxy.ts`：API 限流與 body 大小上限
-- `src/components/`、`src/hooks/`：前端；`src/types/`：共用型別
+- `src/components/`、`src/hooks/`：前端；`src/components/ui/` 是基礎元件（設計系統，見 `docs/features/design-system.md`），`src/app/dev/design/` 是它的展示頁；`src/types/`：共用型別
 - `src/data/`：`npm run build-airports` 產生的機場與國家資料（ADR-0011），不手動編輯；人工覆寫放 `src/lib/airports.ts`
 - `prisma/`：schema 與 `migrations/`；舊的 SQLite 檔（`dev.db`、`mock.db`，不進 git）只剩搬資料用
 - `docker-compose.yml`、`docker/`：本機 Postgres（ADR-0007）
