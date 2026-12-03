@@ -12,6 +12,7 @@ const VARIANTS = allValues<NonNullable<ButtonProps["variant"]>>()([
   "ghost",
   "destructive",
   "link",
+  "link-danger",
 ]);
 const SIZES = allValues<NonNullable<ButtonProps["size"]>>()(["sm", "md", "lg", "icon-sm", "icon"]);
 const TEXT_SIZES = SIZES.filter((size) => !size.startsWith("icon"));
@@ -41,7 +42,7 @@ export default function ButtonDoc() {
         />
         <p className="mt-6 mb-2 text-xs text-muted-foreground">只有圖示的按鈕：一定要加 aria-label</p>
         <Matrix
-          rows={VARIANTS.filter((variant) => variant !== "link")}
+          rows={VARIANTS.filter((variant) => !variant.startsWith("link"))}
           columns={ICON_SIZES}
           render={(variant, size) => (
             <Button variant={variant} size={size} aria-label="新增景點">
@@ -104,7 +105,7 @@ export default function ButtonDoc() {
           use={[
             <>一個畫面最多一個 <Code>primary</Code>，其他動作用 secondary、outline 或 ghost。</>,
             <>非同步動作用 <Code>loading</Code>，不要自己放 Spinner 或改文字。</>,
-            <>不能復原的動作（刪除、清空）用 <Code>destructive</Code>。</>,
+            <>不能復原的動作（刪除、清空）用 <Code>destructive</Code>；夾在其他文字動作旁、低調的刪除用 <Code>link-danger</Code>。</>,
             <>寬度用 <Code>className=&quot;w-full&quot;</Code> 調整；顏色、高度只透過 variant 與 size。</>,
           ]}
           avoid={[
