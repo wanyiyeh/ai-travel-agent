@@ -73,7 +73,7 @@
 - 分支：計畫工作用 `plan-NNN-<slug>`；其他用 `feat/`、`fix/`、`refactor/`、`chore/`、`docs/` 加 `<slug>`。一個功能一個分支，從最新的 `origin/main` 開。
 - **走 PR**：Claude commit、push 分支、開 PR、盯 CI；使用者說「合併」且 CI 通過才合併（ADR-0002，細節見 `.claude/rules/git.md`）。
 - 關聯 issue：PR description 結尾寫 `Closes #<編號>`；進行中的 commit 可寫 `Refs #<編號>`。
-- 開 issue：用 `.github/ISSUE_TEMPLATE/` 的格式（目標、驗收條件、不做的事、相關文件），`gh issue create`。
+- 開 issue：用 `.github/ISSUE_TEMPLATE/` 的格式，`gh issue create`。寫成「接手的人或 LLM 讀完就能動手」：現況寫出檔案路徑與行號、目前誰管狀態／誰呼叫 API／誰畫畫面；建議做法分步驟，並列出要保留的行為與相關規則檔；驗收條件可勾選、可驗證。
 - 決定不做：`gh issue close <編號> --reason "not planned"` 並標 `wontfix`，附理由。
 - 已知限制：功能頁寫「已知限制」，同時開 issue 標 `known-limitation`。
 
