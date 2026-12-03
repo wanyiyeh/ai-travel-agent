@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // Directories already on design tokens (docs/design-system.md). Add a
 // directory here once a screen has moved over, so it can't slip back to raw
 // Tailwind colors.
-const GUARDED_DIRS = ["src/components/ui", "src/app/dev/design"];
+const GUARDED_DIRS = ["src/components/ui", "src/components/itinerary", "src/app/dev/design"];
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 
