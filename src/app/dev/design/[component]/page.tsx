@@ -26,11 +26,13 @@ export default async function ComponentDocPage({ params }: Props) {
   const group = COMPONENT_GROUPS.find((item) => item.id === entry.group);
 
   return (
-    <div className="mx-auto grid w-full max-w-screen-2xl gap-10 px-6 py-10 md:px-10 lg:grid-cols-[13rem_1fr]">
-      <aside className="lg:sticky lg:top-20 lg:self-start">
+    // Phones: one scrolling column. lg and up: the sidebar and the doc each
+    // scroll on their own, and reaching the end of one doesn't scroll the other.
+    <div className="mx-auto grid min-h-0 w-full max-w-screen-2xl flex-1 overflow-y-auto overscroll-contain lg:grid-cols-[15rem_1fr] lg:overflow-hidden">
+      <aside className="px-6 pt-10 md:px-10 lg:overflow-y-auto lg:overscroll-contain lg:py-10 lg:pr-4">
         <ComponentSidebar />
       </aside>
-      <main className="min-w-0">
+      <main className="min-w-0 px-6 py-10 md:px-10 lg:overflow-y-auto lg:overscroll-contain">
         <header className="mb-10 flex flex-col gap-3">
           <Eyebrow>
             {group?.label} · {group?.hint}

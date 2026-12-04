@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
+import { Info, SquarePen, Trash2 } from "@/components/ui/icons";
 
 // Made-up sample data and stand-ins for the itinerary docs. Nothing here
 // calls Google: the real page passes PlacePhotoThumb and PlaceDetailsButton
@@ -55,50 +56,34 @@ export function PhotoPlaceholder() {
 export function DetailsLink() {
   return (
     <Button variant="ghost" size="icon-sm" shape="round" aria-label="照片與詳情" className="-my-1.5">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.4} aria-hidden>
-        <circle cx="10" cy="10" r="7.25" />
-        <path strokeLinecap="round" d="M10 9v4.5M10 6.5v.01" />
-      </svg>
+      <Info />
     </Button>
   );
 }
 
-export function Icon({ d }: { d: string }) {
-  return (
-    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={d} />
-    </svg>
-  );
-}
-
-export const EDIT_ICON = "M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 8 18l1-4z";
-export const DELETE_ICON = "M6 7h12M10 11v6m4-6v6M7 7l1 12a1.5 1.5 0 001.5 1.4h5a1.5 1.5 0 001.5-1.4L17 7M9.5 7V4.5h5V7";
-
-/** The round edit and delete buttons in a stop's action tab. */
-export function StopActions() {
+/**
+ * The round edit and delete buttons in an item's action tab, shared by
+ * stops, meals and transit legs.
+ */
+export function ItemActions({ onEdit, onDelete }: { onEdit?: () => void; onDelete?: () => void }) {
   return (
     <>
-      <Button variant="soft" size="icon-sm" shape="round" aria-label="編輯">
-        <Icon d={EDIT_ICON} />
+      <Button variant="soft" size="icon-sm" shape="round" aria-label="編輯" onClick={onEdit} data-edit-trigger>
+        <SquarePen />
       </Button>
-      <Button variant="soft" size="icon-sm" shape="round" aria-label="刪除">
-        <Icon d={DELETE_ICON} />
+      <Button variant="soft" size="icon-sm" shape="round" aria-label="刪除" onClick={onDelete}>
+        <Trash2 />
       </Button>
     </>
   );
 }
 
-/** 換一家 / 刪除 on a meal. */
-export function MealActions({ empty = false, label = "午餐" }: { empty?: boolean; label?: string }) {
+/** 選擇午餐 on an empty meal slot. */
+export function PickMealAction({ label = "午餐" }: { label?: string }) {
   return (
-    <>
-      <Button variant="link" size="sm" className="text-xs">
-        {empty ? `選擇${label}` : "換一家"}
-      </Button>
-      <Button variant="link-danger" size="sm" className="text-xs">
-        刪除
-      </Button>
-    </>
+    <Button variant="link" size="sm" className="text-xs">
+      選擇{label}
+    </Button>
   );
 }
 

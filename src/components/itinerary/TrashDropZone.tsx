@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { Trash } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
 export type TrashDropZoneProps = ComponentProps<"div"> & {
@@ -22,6 +23,8 @@ export function TrashDropZone({ active = false, label = "拖到這裡刪除", cl
       aria-label={label}
       title={label}
       data-active={active || undefined}
+      // Hovering the folder plays the trash icon's animation too.
+      data-icon-trigger
       className={cn("group relative h-52 w-full", className)}
       {...props}
     >
@@ -52,20 +55,7 @@ export function TrashDropZone({ active = false, label = "拖到這裡刪除", cl
       >
         <path d="M14 0h130c8 0 12 4 15 10l4 8c2 4 5 6 10 6h69c8 0 14 6 14 14v108c0 8-6 14-14 14H14c-8 0-14-6-14-14V14C0 6 6 0 14 0Z" />
       </svg>
-      <svg
-        className="absolute bottom-14 left-1/2 size-8 -translate-x-1/2 text-trash-foreground"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        aria-hidden
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.5}
-          d="M4 7h16M10 11v6m4-6v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
-        />
-      </svg>
+      <Trash className="absolute bottom-14 left-1/2 size-8 -translate-x-1/2 text-trash-foreground" strokeWidth={1.5} play={active} />
     </div>
   );
 }

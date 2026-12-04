@@ -16,7 +16,7 @@ export const badgeVariants = cva(
         destructive: "border-destructive-border bg-destructive-subtle text-destructive",
       },
       size: {
-        sm: "h-5 px-2 text-2xs",
+        sm: "h-5.5 px-2 text-2xs",
         md: "h-6 px-2.5 text-xs",
       },
     },

@@ -16,6 +16,8 @@ import SegmentedControlDoc from "./SegmentedControlDoc";
 import SelectDoc from "./SelectDoc";
 import SpendingCardDoc from "./SpendingCardDoc";
 import SpinnerDoc from "./SpinnerDoc";
+import IconsDoc from "./IconsDoc";
+import DropdownMenuDoc from "./DropdownMenuDoc";
 import StopItemDoc from "./StopItemDoc";
 import TextareaDoc from "./TextareaDoc";
 import TimelinePartsDoc from "./TimelinePartsDoc";
@@ -36,6 +38,8 @@ export const DOCS: Record<string, ReactNode> = {
   alert: <AlertDoc />,
   badge: <BadgeDoc />,
   spinner: <SpinnerDoc />,
+  icons: <IconsDoc />,
+  "dropdown-menu": <DropdownMenuDoc />,
   card: <CardDoc />,
   "day-card": <DayCardDoc />,
   "stop-item": <StopItemDoc />,

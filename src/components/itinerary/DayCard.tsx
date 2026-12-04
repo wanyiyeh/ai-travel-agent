@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { Badge } from "@/components/ui/Badge";
+import { ChevronDown } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/Spinner";
 import { DISABLED, FOCUS_RING } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
@@ -74,15 +75,7 @@ export function DayCard({
   const tag = kind === "default" ? undefined : KIND_TAGS[kind];
   const title = (
     <>
-      <svg
-        className={cn("size-4 shrink-0 transition-transform duration-200", collapsed && "-rotate-90")}
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        aria-hidden
-      >
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-      </svg>
+      <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-200", collapsed && "-rotate-90")} />
       <span className="shrink-0 text-lg font-bold">第 {day} 天</span>
       {theme && <span className="truncate text-base text-foreground">{theme}</span>}
     </>

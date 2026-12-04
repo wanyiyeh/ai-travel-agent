@@ -84,6 +84,7 @@
   --palette-sand-400: #b7af9f;
   --palette-sand-500: #a99c89;
   --palette-sand-700: #544a3e;
+  --palette-tan-200: #d9caae;
   --palette-tan-300: #c5a98e;
   --palette-tan-400: #c1ab8a;
   --palette-tan-500: #bca581;
@@ -105,6 +106,7 @@
   --palette-night-500: #3a3129;
   --palette-night-600: #3b3229;
   --palette-night-550: #4a3f34;
+  --palette-night-650: #332b23;
   --palette-night-700: #2e2720;
   --palette-night-750: #2b241d;
   --palette-night-800: #262019;
@@ -197,6 +199,8 @@
   --brand: light-dark(var(--palette-neutral-900), var(--palette-neutral-100));
   --brand-foreground: light-dark(var(--palette-amber-400), var(--palette-amber-700));
   /* Round icon buttons inside a stop's action tab */
+  /* Itinerary item cards (StopItem, MealItem): the card surface. */
+  --item: var(--card);
   --item-action: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
   /* Meals: label color and the round icon behind the emoji */
   --meal: light-dark(var(--palette-amber-600), var(--palette-amber-400));
@@ -239,11 +243,13 @@
   --foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
   --card: light-dark(var(--palette-sand-300), var(--palette-night-800));
   --card-foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
-  --popover: light-dark(var(--palette-sand-50), var(--palette-night-750));
+  /* Light: same as --card for now (menus, tooltips, toasts). */
+  --popover: light-dark(var(--palette-sand-300), var(--palette-night-750));
   --popover-foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
   --muted: light-dark(var(--palette-sand-250), var(--palette-night-700));
   --muted-foreground: light-dark(var(--palette-sand-700), var(--palette-sand-500));
-  --accent: light-dark(var(--palette-sand-200), var(--palette-night-500));
+  /* Hover fill for quiet buttons and menu items; warm tan rather than grey in light mode. */
+  --accent: light-dark(var(--palette-tan-200), var(--palette-night-500));
   --accent-foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
   --primary: light-dark(var(--palette-espresso-900), var(--palette-latte-200));
   --primary-foreground: light-dark(var(--palette-ink-50), var(--palette-espresso-950));
@@ -268,7 +274,10 @@
 
   --brand: var(--palette-olive-800);
   --brand-foreground: light-dark(var(--palette-olive-400), var(--palette-olive-300));
-  --item-action: light-dark(var(--palette-sand-200), var(--palette-night-500));
+  /* A step lighter than --card in dark mode, so the items stand off the page. */
+  --item: light-dark(var(--palette-sand-300), var(--palette-night-650));
+  /* Dark: one step above --item so the round buttons still read on it. */
+  --item-action: light-dark(var(--palette-sand-200), var(--palette-night-550));
   --meal: light-dark(var(--palette-clay-800), var(--palette-clay-400));
   --meal-subtle: light-dark(var(--palette-clay-200), var(--palette-clay-950));
   --transit: light-dark(var(--palette-espresso-900), var(--palette-espresso-850));
@@ -333,6 +342,7 @@
   --color-warning-border: var(--warning-border);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-item: var(--item);
   --color-item-action: var(--item-action);
   --color-meal: var(--meal);
   --color-meal-subtle: var(--meal-subtle);

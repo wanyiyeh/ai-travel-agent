@@ -4,14 +4,14 @@ import { cn } from "@/lib/cn";
 import type { MealType } from "@/types/itinerary";
 
 import { formatCost } from "./format";
-import { ItemCard, TimelineMarker } from "./TimelineParts";
+import { GripIcon, ItemCard, TimelineMarker } from "./TimelineParts";
 
-export const MEAL_LABELS: Record<MealType, { label: string; icon: string }> = {
-  breakfast: { label: "早餐", icon: "🌅" },
-  lunch: { label: "午餐", icon: "☀️" },
-  snack: { label: "點心", icon: "🍰" },
-  dinner: { label: "晚餐", icon: "🌙" },
-  nightcap: { label: "小酌", icon: "🍷" },
+export const MEAL_LABELS: Record<MealType, { label: string }> = {
+  breakfast: { label: "早餐" },
+  lunch: { label: "午餐" },
+  snack: { label: "點心" },
+  dinner: { label: "晚餐" },
+  nightcap: { label: "小酌" },
 };
 
 export interface MealItemProps {
@@ -32,9 +32,9 @@ export interface MealItemProps {
   details?: ReactNode;
   /** Replaces the plain cost line, e.g. an inline price editor. */
   costSlot?: ReactNode;
-  /** Text actions: 換一家, 刪除. In the tab on the right; under the content on phones. */
+  /** Round icon buttons, the same as StopItem's (編輯、刪除). In the tab on the right; under the content on phones. */
   actions?: ReactNode;
-  /** dnd-kit attributes and listeners: lunch, snack and dinner can move. */
+  /** dnd-kit attributes and listeners: lunch, snack and dinner can move. Without it the grip is left out. */
   handleProps?: Record<string, unknown>;
   className?: string;
 }
@@ -57,10 +57,12 @@ export function MealItem({
   handleProps,
   className,
 }: MealItemProps) {
-  const { label, icon } = MEAL_LABELS[mealType];
+  const { label } = MEAL_LABELS[mealType];
+  // Same leading grip as a stop; meals that keep their place (breakfast,
+  // nightcap) get an empty marker so the content still lines up.
   const marker = (
-    <TimelineMarker tone="meal" handleProps={handleProps} label={handleProps ? `拖拉調整${label}的位置` : undefined}>
-      <span aria-hidden>{icon}</span>
+    <TimelineMarker tone="stop" handleProps={handleProps} label={handleProps ? `拖拉調整${label}的位置` : undefined}>
+      {handleProps && <GripIcon />}
     </TimelineMarker>
   );
 
@@ -68,11 +70,11 @@ export function MealItem({
     return (
       <div
         data-slot="meal-item"
-        className={cn("flex items-center gap-3 rounded-2xl border border-dashed border-border px-4 py-3", className)}
+        className={cn("flex items-center gap-3 rounded-3xl border border-dashed border-border px-4 py-3", className)}
       >
         {marker}
         <p className="flex-1 text-xs font-medium text-muted-foreground">{label}</p>
-        {actions && <div className="flex items-center gap-3">{actions}</div>}
+        {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
     );
   }

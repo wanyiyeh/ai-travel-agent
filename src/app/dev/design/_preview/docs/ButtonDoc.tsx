@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, type ButtonProps } from "@/components/ui/Button";
+import { Plus } from "@/components/ui/icons";
 
 import { Code, DocSection, Example, forceState, Matrix, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
@@ -21,14 +22,6 @@ const TEXT_SIZES = SIZES.filter((size) => !size.startsWith("icon"));
 const ICON_SIZES = SIZES.filter((size) => size.startsWith("icon"));
 const STATES = ["default", "hover", "focus-visible", "active", "disabled", "loading"] as const;
 
-function PlusIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
-    </svg>
-  );
-}
-
 export default function ButtonDoc() {
   return (
     <>
@@ -48,7 +41,7 @@ export default function ButtonDoc() {
           columns={ICON_SIZES}
           render={(variant, size) => (
             <Button variant={variant} size={size} aria-label="新增景點">
-              <PlusIcon />
+              <Plus />
             </Button>
           )}
         />
@@ -58,7 +51,7 @@ export default function ButtonDoc() {
           columns={SHAPES}
           render={(variant, shape) => (
             <Button variant={variant} size="icon-sm" shape={shape} aria-label="新增景點">
-              <PlusIcon />
+              <Plus />
             </Button>
           )}
         />

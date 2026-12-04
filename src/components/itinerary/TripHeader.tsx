@@ -32,7 +32,7 @@ export function TripHeader({ title, meta, icon, actions, className }: TripHeader
           {icon ?? <FlowerMark />}
         </div>
         <div className="min-w-0">
-          <h1 className="truncate text-2xl leading-tight font-bold text-foreground">{title}</h1>
+          <h1 className="truncate text-xl leading-tight font-bold text-foreground">{title}</h1>
           {meta && <p className="text-sm text-foreground">{meta}</p>}
         </div>
       </div>

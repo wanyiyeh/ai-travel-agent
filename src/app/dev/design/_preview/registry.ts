@@ -31,6 +31,14 @@ export interface ComponentEntry {
 
 export const COMPONENTS: ComponentEntry[] = [
   { slug: "button", name: "Button", group: "actions", file: "ui/Button.tsx", summary: "所有可點擊的動作" },
+  {
+    slug: "dropdown-menu",
+    name: "DropdownMenu",
+    group: "actions",
+    file: "ui/DropdownMenu.tsx",
+    exports: ["DropdownMenu", "DropdownMenuTrigger", "DropdownMenuContent", "DropdownMenuItem", "DropdownMenuSeparator"],
+    summary: "「⋯」後面的次要動作選單",
+  },
   { slug: "toggle", name: "Toggle", group: "actions", file: "ui/Toggle.tsx", summary: "可開關的選項與 chip" },
   {
     slug: "segmented-control",
@@ -46,6 +54,14 @@ export const COMPONENTS: ComponentEntry[] = [
   { slug: "alert", name: "Alert", group: "feedback", file: "ui/Alert.tsx", summary: "錯誤、警告與通知訊息" },
   { slug: "badge", name: "Badge", group: "feedback", file: "ui/Badge.tsx", summary: "狀態或分類的短標籤" },
   { slug: "spinner", name: "Spinner", group: "feedback", file: "ui/Spinner.tsx", summary: "進行中的轉圈" },
+  {
+    slug: "icons",
+    name: "Icons",
+    group: "layout",
+    file: "ui/icons.tsx",
+    exports: ["SquarePen", "Trash2"],
+    summary: "有動畫的圖示（PulsoIcon）",
+  },
   { slug: "card", name: "Card", group: "layout", file: "ui/Card.tsx", summary: "成組內容的容器" },
   {
     slug: "day-card",

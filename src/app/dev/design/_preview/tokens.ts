@@ -82,6 +82,7 @@ export const PALETTE_EXTRA: ColorGroup[] = [
     tokens: [
       { name: "brand" },
       { name: "brand-foreground" },
+      { name: "item" },
       { name: "item-action" },
       { name: "meal" },
       { name: "meal-subtle" },
@@ -166,6 +167,7 @@ export interface TypeStep {
 export const TYPE_SCALE: TypeStep[] = [
   { className: "text-3xl font-bold", label: "3xl", role: "頁面標題" },
   { className: "text-2xl font-semibold", label: "2xl", role: "區塊標題" },
+  { className: "text-xl font-bold", label: "xl", role: "行程名稱" },
   { className: "text-lg font-semibold", label: "lg", role: "卡片標題、對話框標題" },
   { className: "text-base", label: "base", role: "長段內文" },
   { className: "text-sm", label: "sm", role: "介面預設：按鈕、輸入框、列表" },
@@ -177,7 +179,8 @@ export const RADII = [
   { className: "rounded-md", label: "md", role: "分段控制內的選項" },
   { className: "rounded-lg", label: "lg", role: "按鈕、輸入框、提示" },
   { className: "rounded-xl", label: "xl", role: "卡片、面板" },
-  { className: "rounded-2xl", label: "2xl", role: "行程項目卡片、聊天泡泡、側欄卡片" },
+  { className: "rounded-2xl", label: "2xl", role: "聊天泡泡、側欄卡片" },
+  { className: "rounded-3xl", label: "3xl", role: "行程項目卡片（內容、操作區兩塊）" },
   { className: "rounded-full", label: "full", role: "徽章、chip、頭像" },
 ];
 

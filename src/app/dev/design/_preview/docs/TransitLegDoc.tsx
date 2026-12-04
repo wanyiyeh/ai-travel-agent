@@ -3,14 +3,14 @@
 import { TransitLeg } from "@/components/itinerary/TransitLeg";
 
 import { Code, DocSection, Usage } from "../chrome/DocKit";
-import { CURRENCY, DetailsLink, StopActions, TRIP_CURRENCY, TRIP_TRANSIT } from "../itineraryFixtures";
+import { CURRENCY, DetailsLink, ItemActions, TRIP_CURRENCY, TRIP_TRANSIT } from "../itineraryFixtures";
 
 export default function TransitLegDoc() {
   return (
     <>
       <DocSection id="variants" title="有無票價" hint="Fare">
         <div className="grid max-w-2xl gap-4">
-          <TransitLeg {...TRIP_TRANSIT} currency={TRIP_CURRENCY} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
+          <TransitLeg {...TRIP_TRANSIT} currency={TRIP_CURRENCY} details={<DetailsLink />} actions={<ItemActions />} handleProps={{}} />
           <TransitLeg
             name="新幹線 東京 → 京都"
             description="希望號約每 10 分鐘一班，坐右側可看富士山。"

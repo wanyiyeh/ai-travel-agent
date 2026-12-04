@@ -1,3 +1,4 @@
+import { ChevronDown } from "@/components/ui/icons";
 import { FOCUS_RING } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
 
@@ -61,15 +62,7 @@ export function SpendingCard({ total, currency, days = [], expanded = false, onT
               aria-label={expanded ? "收合每日花費" : "展開每日花費"}
               className={cn("flex size-8 items-center justify-center rounded-full hover:bg-spend-pattern", FOCUS_RING)}
             >
-              <svg
-                className={cn("size-4 transition-transform", expanded && "rotate-180")}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
+              <ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} />
             </button>
           )}
         </div>

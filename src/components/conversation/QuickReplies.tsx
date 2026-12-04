@@ -1,3 +1,4 @@
+import { Pencil } from "@/components/ui/icons";
 import { FOCUS_RING } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
 
@@ -43,9 +44,7 @@ export function QuickReplies({ options, onSelect, otherLabel = "其他...", onOt
         <li>
           <button type="button" className={cn(ROW, "text-muted-foreground")} onClick={onOther}>
             <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-muted" aria-hidden>
-              <svg className="size-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.2 5.2l3.6 3.6M9 13l6.2-6.2a2.5 2.5 0 113.6 3.6L12.5 16.5 8 18l1-5z" />
-              </svg>
+              <Pencil className="size-3" />
             </span>
             {otherLabel}
           </button>

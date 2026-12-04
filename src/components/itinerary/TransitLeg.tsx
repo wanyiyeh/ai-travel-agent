@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Clock } from "@/components/ui/icons";
+
 import { formatCost, formatDuration } from "./format";
 import { GripIcon, ItemCard, TimelineMarker } from "./TimelineParts";
 
@@ -21,18 +23,6 @@ export interface TransitLegProps {
   /** dnd-kit attributes and listeners for the grip. */
   handleProps?: Record<string, unknown>;
   className?: string;
-}
-
-function ClockIcon() {
-  return (
-    <svg className="size-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <path
-        fillRule="evenodd"
-        d="M10 18a8 8 0 100-16 8 8 0 000 16zm.75-13a.75.75 0 00-1.5 0v5c0 .2.08.39.22.53l3 3a.75.75 0 101.06-1.06l-2.78-2.78V5z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
 }
 
 /** Rust blob, slate circle and olive cloud on the right of the card. */
@@ -113,7 +103,7 @@ export function TransitLeg({
         <p className="flex items-center gap-3 text-xs font-medium tracking-wide text-transit-muted">
           {durationMinutes !== undefined && durationMinutes > 0 && (
             <span className="flex items-center gap-1">
-              <ClockIcon />
+              <Clock className="size-3.5" />
               {formatDuration(durationMinutes)}
             </span>
           )}

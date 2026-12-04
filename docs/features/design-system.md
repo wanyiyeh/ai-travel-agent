@@ -42,10 +42,10 @@ flowchart LR
 | 語意 token | `src/app/globals.css` 第 2 層，`@theme inline` 對應成 utility | 所有元件 |
 | 基礎元件 | `src/components/ui/`，用 `cva` 定義 variant 與 size | 所有頁面 |
 | 領域元件 | `src/components/itinerary/`：`TripHeader`、`DayNav`、`DayCard`、`StopItem`、`MealItem`、`TransitLeg`、`TimelineParts`（含共用外框 `ItemCard`）、`SpendingCard`、`TrashDropZone`；`src/components/conversation/`：`ChatMessage`、`QuickReplies`、`ChatComposer`。只負責畫面，互動由 props 與 slot 傳入 | 行程相關頁面 |
-| 領域 token | `globals.css` 第 3、4 層：`brand`、`item-action`、`meal`、`transit`、`decor-*`、`spend`、`trash`（行程）；`bubble`（對話） | 只有對應的領域元件 |
+| 領域 token | `globals.css` 第 3、4 層：`brand`、`item`、`item-action`、`meal`、`transit`、`decor-*`、`spend`、`trash`（行程）；`bubble`（對話） | 只有對應的領域元件 |
 | 展示頁 | `src/app/dev/design/`，正式環境回 404；`/dev/design/mockup` 是用真元件拼的行程頁 mockup | 開發時查看、調色 |
 
-- **配色開關**：`globals.css` 有兩組語意 token 數值。`:root` 是現行配色；`:root[data-palette="earth"]` 是大地色（來自設計稿 `travel-agent-ui.af` 的行程頁），同樣的 token 名稱、不同的數值，元件不用改。正式站沒有設定 `data-palette`，所以仍是現行配色；`/dev/design` 進入時設成大地色，頁首可切換。大地色的深色值由淺色推導：深咖啡底、沙色字，狀態色調亮到在每個表面上對比都至少 4.5。
+- **配色開關**：`globals.css` 有兩組語意 token 數值。`:root` 是現行配色；`:root[data-palette="earth"]` 是大地色（來自設計稿 `travel-agent-ui.af` 的行程頁），同樣的 token 名稱、不同的數值，元件不用改。正式站沒有設定 `data-palette`，所以仍是現行配色；`/dev/design` 進入時一律設成大地色，不提供切換。大地色的深色值由淺色推導：深咖啡底、沙色字，狀態色調亮到在每個表面上對比都至少 4.5。
 - **深色模式**：每個語意 token 用 `light-dark(淺, 深)`，跟著 `color-scheme` 切換，元件不寫 `dark:`。`/dev/design` 用 `<html data-theme>` 強制淺色或深色。
 - **互動狀態**：`globals.css` 覆寫了 `hover`、`focus-visible`、`active` 三個 variant，額外接受 `data-force-state`，展示頁才能把各狀態並排固定顯示；真實操作行為不變。
 - **展示頁結構**：`/dev/design` 是基礎總覽（色彩、對比、卡片邊界、字型、字級、圓角、元件索引）；`/dev/design/<slug>` 每個元件一頁，固定四段：變體、狀態、組合範例、使用規則。

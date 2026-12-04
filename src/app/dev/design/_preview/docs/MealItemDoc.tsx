@@ -4,7 +4,7 @@ import { MEAL_LABELS, MealItem } from "@/components/itinerary/MealItem";
 import { MEAL_TYPES } from "@/types/itinerary";
 
 import { Code, DocSection, Usage } from "../chrome/DocKit";
-import { CURRENCY, DetailsLink, MealActions, PhotoPlaceholder } from "../itineraryFixtures";
+import { CURRENCY, DetailsLink, ItemActions, PhotoPlaceholder, PickMealAction } from "../itineraryFixtures";
 
 const SAMPLE_MEALS = {
   breakfast: { name: "進進堂 三条河原町店", cost: 900 },
@@ -26,7 +26,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export default function MealItemDoc() {
   return (
     <>
-      <DocSection id="variants" title="五種餐點" hint="Meal types" description="圖示與標籤由 mealType 決定；午餐、點心、晚餐可以拖拉，早餐與小酌位置固定。">
+      <DocSection id="variants" title="五種餐點" hint="Meal types" description="標籤由 mealType 決定；午餐、點心、晚餐可以拖拉，早餐與小酌位置固定（沒有握把）。">
         <div className="flex flex-col gap-4">
           {MEAL_TYPES.map((mealType) => (
             <Row key={mealType} label={mealType}>
@@ -35,7 +35,7 @@ export default function MealItemDoc() {
                 {...SAMPLE_MEALS[mealType]}
                 currency={CURRENCY}
                 media={<PhotoPlaceholder />}
-                actions={<MealActions />}
+                actions={<ItemActions />}
                 handleProps={["lunch", "snack", "dinner"].includes(mealType) ? {} : undefined}
               />
             </Row>
@@ -46,7 +46,7 @@ export default function MealItemDoc() {
       <DocSection id="states" title="狀態" hint="States">
         <div className="flex flex-col gap-4">
           <Row label="空的位置">
-            <MealItem mealType="lunch" actions={<MealActions empty label={MEAL_LABELS.lunch.label} />} />
+            <MealItem mealType="lunch" actions={<PickMealAction label={MEAL_LABELS.lunch.label} />} />
           </Row>
           <Row label="重複出現">
             <MealItem
@@ -55,7 +55,7 @@ export default function MealItemDoc() {
               repeatNote="第 2 次・上次在第 1 天"
               cost={1200}
               currency={CURRENCY}
-              actions={<MealActions />}
+              actions={<ItemActions />}
             />
           </Row>
           <Row label="訂位（固定行程）">
@@ -72,9 +72,10 @@ export default function MealItemDoc() {
           use={[
             <>沒有餐廳時不傳 <Code>name</Code>，顯示虛線的空位置與「選擇午餐」。</>,
             <>可編輯價格時把行內編輯器放進 <Code>costSlot</Code>。</>,
-            <>訂位類的固定行程加 <Code>fixed</Code>，並且不傳「換一家」。</>,
+            <>操作按鈕與景點相同：圓形的編輯、刪除（<Code>Button variant=&quot;soft&quot; shape=&quot;round&quot;</Code>）。</>,
+            <>訂位類的固定行程加 <Code>fixed</Code>。</>,
           ]}
-          avoid={[<>自己畫餐點圖示或標籤顏色：都由 <Code>mealType</Code> 決定。</>]}
+          avoid={[<>自己畫標籤顏色：由 <Code>mealType</Code> 決定。</>]}
         />
       </DocSection>
     </>

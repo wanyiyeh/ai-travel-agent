@@ -37,7 +37,7 @@ function Section({ id, children }: { id: SectionId; children: ReactNode }) {
   const index = SECTIONS.findIndex((section) => section.id === id);
   const meta = SECTIONS[index];
   return (
-    <section id={id} className="scroll-mt-16 border-t border-border pt-10 pb-24">
+    <section id={id} className="scroll-mt-6 border-t border-border pt-10 pb-24">
       <header className="mb-12 flex flex-col gap-2">
         <Eyebrow>
           {String(index + 1).padStart(2, "0")} · {meta.hint}
@@ -60,7 +60,7 @@ function Hero() {
           色票、字級與圓角都直接讀 globals.css 的即時數值。點色塊可以暫時改色，整頁（含下方元件）一起變，改好按「複製數值」貼回來。
         </p>
       </div>
-      <div id="colors" className="flex min-h-72 flex-1 scroll-mt-16 gap-2.5">
+      <div id="colors" className="flex min-h-72 flex-1 scroll-mt-6 gap-2.5">
         {PALETTE_MAIN.map((column) => (
           <div key={column.name} className="flex min-w-0 basis-0 flex-col gap-2.5" style={{ flexGrow: column.flex }}>
             <Swatch name={column.name} role={column.role} className="flex-1" />
@@ -225,7 +225,7 @@ function ComponentsSection() {
 
 export default function DesignFoundationsPage() {
   return (
-    <>
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <SectionNav sections={SECTIONS} />
       <Hero />
       <main className={CONTAINER}>
@@ -237,6 +237,6 @@ export default function DesignFoundationsPage() {
         <RadiusSection />
         <ComponentsSection />
       </main>
-    </>
+    </div>
   );
 }

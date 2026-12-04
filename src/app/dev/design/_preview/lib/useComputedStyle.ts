@@ -29,7 +29,7 @@ export function useComputedStyle<T extends HTMLElement>(properties: readonly str
 
     const frame = requestAnimationFrame(read);
     void document.fonts?.ready.then(read);
-    // The theme and palette toggles set data-theme / data-palette on <html>,
+    // The theme toggle and the design pages set data-theme / data-palette on <html>,
     // color edits set inline custom properties on it, and the OS can switch
     // light/dark.
     const observer = new MutationObserver(() => requestAnimationFrame(read));

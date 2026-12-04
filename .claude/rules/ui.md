@@ -11,18 +11,18 @@ paths:
 
 ## 顏色
 
-- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；行程專用的 `brand`、`meal`、`transit`、`decor-*`、`spend`、`trash` 系列只在 `src/components/itinerary/` 用，對話的 `bubble` 系列只在 `src/components/conversation/` 用（`item-action` 經由 `Button variant="soft"`）。
+- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；行程專用的 `brand`、`item`、`meal`、`transit`、`decor-*`、`spend`、`trash` 系列只在 `src/components/itinerary/` 用，對話的 `bubble` 系列只在 `src/components/conversation/` 用（`item-action` 經由 `Button variant="soft"`）。
 - **不寫** Tailwind 色票（`bg-zinc-800`、`text-blue-600`）、`dark:`、hex 色碼。token 自帶淺色與深色。
 - 需要新顏色：在 `globals.css` 的語意層加一個 token（必要時加色票），並在 `@theme inline` 對應，同時加進 `src/app/dev/design/_preview/tokens.ts`。不要在元件裡臨時寫。
 
 ## 字級與圓角
 
-- 字級只用 `text-2xs`、`text-xs`、`text-sm`、`text-base`、`text-lg`、`text-2xl`、`text-3xl`，不寫 `text-[11px]`。用途見 `/dev/design` 的字級段。
-- 圓角：`rounded-md`（分段內選項）、`rounded-lg`（按鈕、輸入框、提示）、`rounded-xl`（卡片）、`rounded-2xl`（行程項目卡片、聊天泡泡、側欄卡片）、`rounded-full`（徽章、chip、圓形圖示按鈕）。
+- 字級只用 `text-2xs`、`text-xs`、`text-sm`、`text-base`、`text-lg`、`text-xl`、`text-2xl`、`text-3xl`，不寫 `text-[11px]`。用途見 `/dev/design` 的字級段。
+- 圓角：`rounded-md`（分段內選項）、`rounded-lg`（按鈕、輸入框、提示）、`rounded-xl`（卡片）、`rounded-2xl`（聊天泡泡、側欄卡片）、`rounded-3xl`（行程項目卡片：內容與操作區兩塊圓角、無間隙並排）、`rounded-full`（徽章、chip、圓形圖示按鈕）。
 
 ## 元件
 
-- 先用 `src/components/ui/` 的元件：`Button`、`Toggle`、`SegmentedControl`、`Field`、`Input`、`Textarea`、`Select`、`Alert`、`Badge`、`Spinner`、`Card`。用法與該用哪個看 `/dev/design/<slug>` 的「使用規則」。
+- 先用 `src/components/ui/` 的元件：`Button`、`Toggle`、`SegmentedControl`、`Field`、`Input`、`Textarea`、`Select`、`Alert`、`Badge`、`Spinner`、`Card`、`DropdownMenu`（「⋯」後的次要動作，Radix）、圖示從 `@/components/ui/icons` 匯入。用法與該用哪個看 `/dev/design/<slug>` 的「使用規則」。
 - **不寫**裸 `<button className="…">`、`<input className="…">`；外觀只透過 `variant`、`size` 等 props。`className` 只用來調版面（寬度、間距、grid 位置），不覆寫顏色、圓角、高度。
 - 現有元件不夠用：先在元件加 variant，不要在頁面裡拼樣式。
 - 合併 class 用 `cn()`（`src/lib/cn.ts`），不要用字串樣板接 class。

@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/Textarea";
 
 import { Code, DocSection, Example, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
-import { CURRENCY, DetailsLink, PhotoPlaceholder, SAMPLE_STOPS, StopActions } from "../itineraryFixtures";
+import { CURRENCY, DetailsLink, PhotoPlaceholder, SAMPLE_STOPS, ItemActions } from "../itineraryFixtures";
 
 const STATES = allValues<NonNullable<StopItemProps["state"]>>()(["idle", "loading", "dragging"]);
 
@@ -34,7 +34,7 @@ export default function StopItemDoc() {
               currency={CURRENCY}
               rating={4.7}
               details={<DetailsLink />}
-              actions={<StopActions />}
+              actions={<ItemActions />}
             />
           </Row>
           <Row label="有照片">
@@ -45,7 +45,7 @@ export default function StopItemDoc() {
               rating={4.7}
               media={<PhotoPlaceholder />}
               details={<DetailsLink />}
-              actions={<StopActions />}
+              actions={<ItemActions />}
             />
           </Row>
           <Row label="最少（只有名稱）">
@@ -60,7 +60,7 @@ export default function StopItemDoc() {
               fixedTime={{ start: "18:30", end: "21:15" }}
               cost={12800}
               currency={CURRENCY}
-              actions={<StopActions />}
+              actions={<ItemActions />}
             />
           </Row>
           <Row label="警告">
@@ -73,7 +73,7 @@ export default function StopItemDoc() {
                 { label: "重複", reason: "第 1 天也安排了這裡" },
               ]}
               durationMinutes={90}
-              actions={<StopActions />}
+              actions={<ItemActions />}
             />
           </Row>
         </div>
@@ -83,7 +83,7 @@ export default function StopItemDoc() {
         <div className="flex flex-col gap-4">
           {STATES.map((state) => (
             <Row key={state} label={state}>
-              <StopItem index={1} {...KIYOMIZU} currency={CURRENCY} media={<PhotoPlaceholder />} actions={<StopActions />} state={state} />
+              <StopItem index={1} {...KIYOMIZU} currency={CURRENCY} media={<PhotoPlaceholder />} actions={<ItemActions />} state={state} />
             </Row>
           ))}
           <Row label="editor">
@@ -117,7 +117,7 @@ export default function StopItemDoc() {
 
       <DocSection id="examples" title="組合範例" hint="Examples">
         <Example title="手機寬度：動作移到內容下方" className="max-w-sm">
-          <StopItem index={1} {...FUSHIMI} currency={CURRENCY} media={<PhotoPlaceholder />} details={<DetailsLink />} actions={<StopActions />} />
+          <StopItem index={1} {...FUSHIMI} currency={CURRENCY} media={<PhotoPlaceholder />} details={<DetailsLink />} actions={<ItemActions />} />
         </Example>
       </DocSection>
 

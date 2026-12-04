@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/Badge";
+import { Star } from "@/components/ui/icons";
 
 import { formatCost, formatDuration } from "./format";
 import { GripIcon, ItemCard, TimelineMarker } from "./TimelineParts";
@@ -44,14 +45,6 @@ export interface StopItemProps {
   handleProps?: Record<string, unknown>;
   state?: "idle" | "loading" | "dragging";
   className?: string;
-}
-
-function StarIcon() {
-  return (
-    <svg className="size-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <path d="M10 1.5l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L10 14.9l-5.3 2.9 1.1-5.9L1.4 7.8l6-.8L10 1.5z" />
-    </svg>
-  );
 }
 
 /**
@@ -125,7 +118,7 @@ export function StopItem({
               </div>
               {rating !== undefined && (
                 <span className="flex shrink-0 items-center gap-0.5 pt-1 text-xs font-medium text-foreground">
-                  <StarIcon />
+                  <Star solid className="size-3" />
                   <span className="sr-only">評分</span>
                   {rating.toFixed(1)}
                 </span>

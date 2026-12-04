@@ -7,18 +7,16 @@ import { MealItem } from "@/components/itinerary/MealItem";
 import { StopItem } from "@/components/itinerary/StopItem";
 import { TimeOfDayDivider, TravelConnector } from "@/components/itinerary/TimelineParts";
 import { TransitLeg } from "@/components/itinerary/TransitLeg";
+import { SquarePen, Trash2 } from "@/components/ui/icons";
 
 import { Code, DocSection, Example, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
 import {
   CURRENCY,
-  DELETE_ICON,
   DetailsLink,
-  EDIT_ICON,
-  Icon,
-  MealActions,
+  ItemActions,
+  PickMealAction,
   SAMPLE_STOPS,
-  StopActions,
 } from "../itineraryFixtures";
 
 const KINDS = allValues<DayKind>()(["default", "locked", "transit"]);
@@ -33,10 +31,10 @@ function HeaderActions() {
   return (
     <>
       <DayHeaderAction aria-label="編輯本日" title="編輯本日">
-        <Icon d={EDIT_ICON} />
+        <SquarePen />
       </DayHeaderAction>
       <DayHeaderAction aria-label="刪除這一天" title="刪除這一天">
-        <Icon d={DELETE_ICON} />
+        <Trash2 />
       </DayHeaderAction>
     </>
   );
@@ -62,26 +60,26 @@ function FullDay() {
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-3">
           <TimeOfDayDivider timeOfDay="morning" />
-          <MealItem mealType="breakfast" name="進進堂 三条河原町店" cost={900} currency={CURRENCY} actions={<MealActions />} />
+          <MealItem mealType="breakfast" name="進進堂 三条河原町店" cost={900} currency={CURRENCY} actions={<ItemActions />} />
         </div>
         <div className="flex flex-col gap-2">
           <TravelConnector>{fushimi.transport}</TravelConnector>
-          <StopItem index={1} {...fushimi} rating={4.8} currency={CURRENCY} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
+          <StopItem index={1} {...fushimi} rating={4.8} currency={CURRENCY} details={<DetailsLink />} actions={<ItemActions />} handleProps={{}} />
         </div>
         <div className="flex flex-col gap-3">
           <TimeOfDayDivider timeOfDay="afternoon" />
-          <MealItem mealType="lunch" name="奧丹 清水" cost={3300} currency={CURRENCY} actions={<MealActions />} handleProps={{}} />
+          <MealItem mealType="lunch" name="奧丹 清水" cost={3300} currency={CURRENCY} actions={<ItemActions />} handleProps={{}} />
         </div>
         <div className="flex flex-col gap-2">
           <TravelConnector afterMeal>{kiyomizu.transport}</TravelConnector>
-          <StopItem index={2} {...kiyomizu} rating={4.6} currency={CURRENCY} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
+          <StopItem index={2} {...kiyomizu} rating={4.6} currency={CURRENCY} details={<DetailsLink />} actions={<ItemActions />} handleProps={{}} />
         </div>
         <div className="flex flex-col gap-2">
           <TimeOfDayDivider timeOfDay="evening" />
           <TravelConnector>{gion.transport}</TravelConnector>
-          <StopItem index={3} {...gion} rating={4.5} currency={CURRENCY} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
+          <StopItem index={3} {...gion} rating={4.5} currency={CURRENCY} details={<DetailsLink />} actions={<ItemActions />} handleProps={{}} />
         </div>
-        <MealItem mealType="dinner" actions={<MealActions empty label="晚餐" />} handleProps={{}} />
+        <MealItem mealType="dinner" actions={<PickMealAction label="晚餐" />} handleProps={{}} />
       </div>
     </DayCard>
   );
@@ -125,9 +123,9 @@ export default function DayCardDoc() {
           <Example title="移動日展開：TransitLeg 夾在景點之間">
             <DayCard day={3} kind="transit" theme={THEMES.transit} transitTo="京都" notice="載入地點名稱中…">
               <div className="flex flex-col gap-4">
-                <StopItem index={1} name="築地場外市場" durationMinutes={90} cost={2000} currency={CURRENCY} actions={<StopActions />} />
+                <StopItem index={1} name="築地場外市場" durationMinutes={90} cost={2000} currency={CURRENCY} actions={<ItemActions />} />
                 <TransitLeg name="新幹線 東京 → 京都" durationMinutes={135} cost={14170} currency={CURRENCY} />
-                <StopItem index={2} name="京都塔" durationMinutes={45} cost={900} currency={CURRENCY} actions={<StopActions />} />
+                <StopItem index={2} name="京都塔" durationMinutes={45} cost={900} currency={CURRENCY} actions={<ItemActions />} />
               </div>
             </DayCard>
           </Example>
