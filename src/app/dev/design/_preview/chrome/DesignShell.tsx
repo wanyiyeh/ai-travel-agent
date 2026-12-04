@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 import {
   formatOverrides,
@@ -11,7 +12,37 @@ import {
   useApplyOverridesOnThemeChange,
   useOverrides,
 } from "../lib/colorOverrides";
+import { DEFAULT_DESIGN_PALETTE, setPalette, usePalette, type Palette } from "../lib/palette";
 import { setTheme, useTheme } from "../lib/theme";
+
+const PALETTE_OPTIONS: { value: Palette; label: string }[] = [
+  { value: "earth", label: "大地色（審閱中）" },
+  { value: "current", label: "現行配色" },
+];
+
+/**
+ * Switches between the current token values and the earth palette under
+ * review. Only the design pages set data-palette, so production is unaffected.
+ */
+function PaletteSwitch() {
+  const palette = usePalette();
+
+  useEffect(() => {
+    setPalette(DEFAULT_DESIGN_PALETTE);
+    // Leaving the design pages hands the palette back to production's default.
+    return () => setPalette(null);
+  }, []);
+
+  return (
+    <SegmentedControl
+      aria-label="配色"
+      size="sm"
+      value={palette}
+      onValueChange={(value) => setPalette(value)}
+      options={PALETTE_OPTIONS}
+    />
+  );
+}
 
 /** Light/dark switch for the design pages only; the rest of the app follows the OS. */
 function ThemeToggle() {
@@ -91,7 +122,16 @@ export function DesignShell({ children }: { children: ReactNode }) {
             Design System
             <span className="text-xs font-normal text-muted-foreground">AI Travel Agent</span>
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-3">
+            <Link
+              href="/dev/design/mockup"
+              className="hidden rounded-sm text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline"
+            >
+              行程頁 mockup
+            </Link>
+            <PaletteSwitch />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       {children}

@@ -80,13 +80,40 @@ export const PALETTE_EXTRA: ColorGroup[] = [
   {
     label: "Itinerary",
     tokens: [
+      { name: "brand" },
+      { name: "brand-foreground" },
+      { name: "item-action" },
       { name: "meal" },
       { name: "meal-subtle" },
-      { name: "transit" },
-      { name: "transit-muted" },
-      { name: "transit-subtle" },
-      { name: "transit-border" },
     ],
+  },
+  {
+    label: "Transit",
+    tokens: [
+      { name: "transit" },
+      { name: "transit-foreground" },
+      { name: "transit-muted" },
+      { name: "transit-action" },
+      { name: "decor-rust" },
+      { name: "decor-slate" },
+      { name: "decor-olive" },
+    ],
+  },
+  {
+    label: "Sidebar",
+    tokens: [
+      { name: "spend" },
+      { name: "spend-pattern" },
+      { name: "spend-foreground" },
+      { name: "spend-muted" },
+      { name: "trash" },
+      { name: "trash-active" },
+      { name: "trash-foreground" },
+    ],
+  },
+  {
+    label: "Chat",
+    tokens: [{ name: "bubble" }, { name: "bubble-foreground" }, { name: "bubble-muted" }],
   },
 ];
 
@@ -150,6 +177,7 @@ export const RADII = [
   { className: "rounded-md", label: "md", role: "分段控制內的選項" },
   { className: "rounded-lg", label: "lg", role: "按鈕、輸入框、提示" },
   { className: "rounded-xl", label: "xl", role: "卡片、面板" },
+  { className: "rounded-2xl", label: "2xl", role: "行程項目卡片、聊天泡泡、側欄卡片" },
   { className: "rounded-full", label: "full", role: "徽章、chip、頭像" },
 ];
 
