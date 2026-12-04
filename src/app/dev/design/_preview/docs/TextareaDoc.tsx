@@ -1,8 +1,11 @@
 "use client";
 
-import { Textarea } from "@/components/ui/Textarea";
+import { Textarea, type TextareaProps } from "@/components/ui/Textarea";
 
 import { Code, DocSection, forceState, Matrix, Usage } from "../chrome/DocKit";
+import { allValues } from "../lib/allValues";
+
+const VARIANTS = allValues<NonNullable<TextareaProps["variant"]>>()(["default", "bare"]);
 
 const STATES = ["placeholder", "filled", "focus-visible", "invalid", "disabled"] as const;
 
@@ -23,6 +26,23 @@ export default function TextareaDoc() {
                 aria-invalid={state === "invalid" || undefined}
                 {...forceState(state)}
               />
+            </div>
+          )}
+        />
+      </DocSection>
+
+      <DocSection
+        id="variants"
+        title="變體"
+        hint="Variants"
+        description="bare 沒有框線、底色與焦點框，給自己畫外框的容器用（聊天輸入框 ChatComposer）。"
+      >
+        <Matrix
+          rows={VARIANTS}
+          columns={["placeholder"] as const}
+          render={(variant) => (
+            <div className="w-56 rounded-lg border border-dashed border-border p-2">
+              <Textarea variant={variant} aria-label={variant} rows={2} placeholder="問問 AI 助手..." />
             </div>
           )}
         />

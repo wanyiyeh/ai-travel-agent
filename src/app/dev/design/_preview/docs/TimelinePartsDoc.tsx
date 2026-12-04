@@ -1,12 +1,32 @@
 "use client";
 
-import { GripIcon, TimelineMarker, TimeOfDayDivider, TravelConnector } from "@/components/itinerary/TimelineParts";
+import { GripIcon, ItemCard, TimelineMarker, TimeOfDayDivider, TravelConnector } from "@/components/itinerary/TimelineParts";
 
 import { Code, DocSection, Matrix, Usage } from "../chrome/DocKit";
+import { StopActions } from "../itineraryFixtures";
 
 export default function TimelinePartsDoc() {
   return (
     <>
+      <DocSection
+        id="item-card"
+        title="項目卡片"
+        hint="ItemCard"
+        description="StopItem、MealItem、TransitLeg 共用的外框：圓角卡片加右側的動作分頁。自己組新的時間軸列時才直接用。"
+      >
+        <div className="flex max-w-2xl flex-col gap-3">
+          <ItemCard leading={<TimelineMarker tone="stop"><GripIcon /></TimelineMarker>} actions={<StopActions />}>
+            <p className="font-semibold">tone=&quot;default&quot;</p>
+          </ItemCard>
+          <ItemCard tone="transit" leading={<TimelineMarker tone="transit"><GripIcon /></TimelineMarker>} actions={<StopActions />}>
+            <p className="font-semibold">tone=&quot;transit&quot;</p>
+          </ItemCard>
+          <ItemCard leading={<TimelineMarker tone="stop"><GripIcon /></TimelineMarker>} actions={<StopActions />} state="dragging">
+            <p className="font-semibold">state=&quot;dragging&quot;</p>
+          </ItemCard>
+        </div>
+      </DocSection>
+
       <DocSection id="variants" title="時段分隔" hint="TimeOfDayDivider">
         <div className="max-w-2xl">
           <TimeOfDayDivider timeOfDay="morning" />
@@ -22,13 +42,13 @@ export default function TimelinePartsDoc() {
         </div>
       </DocSection>
 
-      <DocSection id="states" title="圓形標記" hint="TimelineMarker">
+      <DocSection id="states" title="把手與標記" hint="TimelineMarker">
         <Matrix
-          rows={["stop", "meal"] as const}
+          rows={["stop", "meal", "transit"] as const}
           columns={["static", "drag handle"] as const}
           render={(tone, column) => (
             <TimelineMarker tone={tone} handleProps={column === "drag handle" ? {} : undefined}>
-              {tone === "stop" ? <GripIcon /> : <span aria-hidden>☀️</span>}
+              {tone === "meal" ? <span aria-hidden>☀️</span> : <GripIcon />}
             </TimelineMarker>
           )}
         />

@@ -51,16 +51,19 @@ export function PhotoPlaceholder() {
   );
 }
 
-/** Stand-in for PlaceDetailsButton. */
+/** Stand-in for PlaceDetailsButton: the ⓘ next to a place's name. */
 export function DetailsLink() {
   return (
-    <Button variant="link" size="sm" className="text-xs">
-      📷 照片與詳情
+    <Button variant="ghost" size="icon-sm" shape="round" aria-label="照片與詳情" className="-my-1.5">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.4} aria-hidden>
+        <circle cx="10" cy="10" r="7.25" />
+        <path strokeLinecap="round" d="M10 9v4.5M10 6.5v.01" />
+      </svg>
     </Button>
   );
 }
 
-function Icon({ d }: { d: string }) {
+export function Icon({ d }: { d: string }) {
   return (
     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={d} />
@@ -68,21 +71,18 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-/** The four icon actions a stop has on the itinerary page. */
+export const EDIT_ICON = "M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 8 18l1-4z";
+export const DELETE_ICON = "M6 7h12M10 11v6m4-6v6M7 7l1 12a1.5 1.5 0 001.5 1.4h5a1.5 1.5 0 001.5-1.4L17 7M9.5 7V4.5h5V7";
+
+/** The round edit and delete buttons in a stop's action tab. */
 export function StopActions() {
   return (
     <>
-      <Button variant="ghost" size="icon-sm" aria-label="編輯">
-        <Icon d="M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 8 18l1-4z" />
+      <Button variant="soft" size="icon-sm" shape="round" aria-label="編輯">
+        <Icon d={EDIT_ICON} />
       </Button>
-      <Button variant="ghost" size="icon-sm" aria-label="換一個">
-        <Icon d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-      </Button>
-      <Button variant="ghost" size="icon-sm" aria-label="移到其他天">
-        <Icon d="M11 16l4-4m0 0l-4-4m4 4H3m5 4v1a3 3 0 003 3h7a3 3 0 003-3V7a3 3 0 00-3-3h-7a3 3 0 00-3 3v1" />
-      </Button>
-      <Button variant="ghost" size="icon-sm" aria-label="刪除">
-        <Icon d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+      <Button variant="soft" size="icon-sm" shape="round" aria-label="刪除">
+        <Icon d={DELETE_ICON} />
       </Button>
     </>
   );
@@ -101,3 +101,51 @@ export function MealActions({ empty = false, label = "午餐" }: { empty?: boole
     </>
   );
 }
+
+// France → Italy sample trip, the one in the itinerary mock-up.
+
+export const TRIP_CURRENCY = "TWD";
+
+export const TRIP = {
+  title: "法國義大利之旅",
+  meta: "2 人・5 天 4 夜",
+  days: [
+    { day: 1, theme: "抵達法國", cost: 500 },
+    { day: 2, theme: "巴黎鐵塔", cost: 500 },
+    { day: 3, theme: "法國羅浮宮", cost: 3000 },
+    { day: 4, theme: "由法國前往義大利", cost: 500, kind: "transit" as const, transitTo: "比薩" },
+    { day: 5, theme: "比薩斜塔", cost: 500 },
+  ],
+};
+
+export const TRIP_STOPS = [
+  {
+    name: "盧森堡公園",
+    description: "寬闊的步道與大片樹蔭，坐在綠色鐵椅上看巴黎人散步，很適合排在博物館之間喘口氣。",
+    durationMinutes: 75,
+    cost: 0,
+    rating: 4.7,
+  },
+  {
+    name: "聖日耳曼德佩",
+    description: "左岸的咖啡館街區，花神咖啡館與雙叟咖啡館都在這，順路逛書店與小古董店。",
+    durationMinutes: 90,
+    cost: 450,
+    rating: 4.5,
+  },
+  {
+    name: "比薩斜塔",
+    description: "奇蹟廣場上的鐘樓，登塔要預約時段；傍晚光線柔和，草地上拍照人也比較少。",
+    durationMinutes: 120,
+    cost: 1050,
+    rating: 4.6,
+  },
+] as const;
+
+export const TRIP_TRANSIT = {
+  name: "國際線 巴黎 → 比薩",
+  from: "France",
+  to: "Italy",
+  durationMinutes: 100,
+  cost: 3200,
+};

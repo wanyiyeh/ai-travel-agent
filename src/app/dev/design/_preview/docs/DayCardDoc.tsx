@@ -10,7 +10,16 @@ import { TransitLeg } from "@/components/itinerary/TransitLeg";
 
 import { Code, DocSection, Example, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
-import { CURRENCY, DetailsLink, MealActions, PhotoPlaceholder, SAMPLE_STOPS, StopActions } from "../itineraryFixtures";
+import {
+  CURRENCY,
+  DELETE_ICON,
+  DetailsLink,
+  EDIT_ICON,
+  Icon,
+  MealActions,
+  SAMPLE_STOPS,
+  StopActions,
+} from "../itineraryFixtures";
 
 const KINDS = allValues<DayKind>()(["default", "locked", "transit"]);
 
@@ -23,9 +32,12 @@ const THEMES: Record<DayKind, string> = {
 function HeaderActions() {
   return (
     <>
-      <DayHeaderAction>↻ 重算交通</DayHeaderAction>
-      <DayHeaderAction href="https://maps.google.com">📍 導航</DayHeaderAction>
-      <DayHeaderAction>編輯本日</DayHeaderAction>
+      <DayHeaderAction aria-label="編輯本日" title="編輯本日">
+        <Icon d={EDIT_ICON} />
+      </DayHeaderAction>
+      <DayHeaderAction aria-label="刪除這一天" title="刪除這一天">
+        <Icon d={DELETE_ICON} />
+      </DayHeaderAction>
     </>
   );
 }
@@ -47,27 +59,27 @@ function FullDay() {
       collapsed={collapsed}
       onToggleCollapsed={() => setCollapsed((value) => !value)}
     >
-      <div className="flex flex-col gap-4">
-        <div>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           <TimeOfDayDivider timeOfDay="morning" />
-          <MealItem mealType="breakfast" name="進進堂 三条河原町店" cost={900} currency={CURRENCY} media={<PhotoPlaceholder />} actions={<MealActions />} />
+          <MealItem mealType="breakfast" name="進進堂 三条河原町店" cost={900} currency={CURRENCY} actions={<MealActions />} />
         </div>
-        <div>
+        <div className="flex flex-col gap-2">
           <TravelConnector>{fushimi.transport}</TravelConnector>
-          <StopItem index={1} {...fushimi} currency={CURRENCY} media={<PhotoPlaceholder />} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
+          <StopItem index={1} {...fushimi} rating={4.8} currency={CURRENCY} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
         </div>
-        <div>
+        <div className="flex flex-col gap-3">
           <TimeOfDayDivider timeOfDay="afternoon" />
-          <MealItem mealType="lunch" name="奧丹 清水" cost={3300} currency={CURRENCY} media={<PhotoPlaceholder />} actions={<MealActions />} handleProps={{}} />
+          <MealItem mealType="lunch" name="奧丹 清水" cost={3300} currency={CURRENCY} actions={<MealActions />} handleProps={{}} />
         </div>
-        <div>
+        <div className="flex flex-col gap-2">
           <TravelConnector afterMeal>{kiyomizu.transport}</TravelConnector>
-          <StopItem index={2} {...kiyomizu} currency={CURRENCY} media={<PhotoPlaceholder />} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
+          <StopItem index={2} {...kiyomizu} rating={4.6} currency={CURRENCY} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
         </div>
-        <div>
+        <div className="flex flex-col gap-2">
           <TimeOfDayDivider timeOfDay="evening" />
           <TravelConnector>{gion.transport}</TravelConnector>
-          <StopItem index={3} {...gion} currency={CURRENCY} media={<PhotoPlaceholder />} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
+          <StopItem index={3} {...gion} rating={4.5} currency={CURRENCY} details={<DetailsLink />} actions={<StopActions />} handleProps={{}} />
         </div>
         <MealItem mealType="dinner" actions={<MealActions empty label="晚餐" />} handleProps={{}} />
       </div>
@@ -93,7 +105,7 @@ export default function DayCardDoc() {
               kind={kind}
               theme={THEMES[kind]}
               transitTo={kind === "transit" ? "京都" : undefined}
-              transitActions={kind === "transit" ? <DayHeaderAction>移除</DayHeaderAction> : undefined}
+              transitActions={kind === "transit" ? <DayHeaderAction>移除城市</DayHeaderAction> : undefined}
               totalDurationMinutes={kind === "locked" ? 600 : 240}
               cost={kind === "locked" ? 9800 : 14170}
               currency={CURRENCY}
@@ -125,11 +137,11 @@ export default function DayCardDoc() {
       <DocSection id="usage" title="使用規則" hint="Usage">
         <Usage
           use={[
-            <>標題列的按鈕用 <Code>DayHeaderAction</Code>；外部連結（導航）傳 <Code>href</Code>。</>,
-            <>收合狀態由頁面管理，傳 <Code>collapsed</Code> 與 <Code>onToggleCollapsed</Code>。</>,
-            <>色帶顏色只透過 <Code>kind</Code>；要改顏色改 <Code>globals.css</Code> 的 <Code>--day-header*</Code>。</>,
+            <>標題列的按鈕用 <Code>DayHeaderAction</Code>（只有圖示時加 <Code>aria-label</Code>）；外部連結（導航）傳 <Code>href</Code>。</>,
+            <>收合狀態由頁面管理，傳 <Code>collapsed</Code> 與 <Code>onToggleCollapsed</Code>；收合時只剩標題列與分隔線。</>,
+            <>移動日、整天鎖定用 <Code>kind</Code>，標題旁會出現對應的標籤。</>,
           ]}
-          avoid={[<>在 DayCard 裡算總時長或花費：頁面算好再傳數字。</>, <>自己寫漸層色帶。</>]}
+          avoid={[<>在 DayCard 裡算總時長或花費：頁面算好再傳數字。</>, <>在 DayCard 外面再包一層 Card：一天是用分隔線分開，不是卡片。</>]}
         />
       </DocSection>
     </>

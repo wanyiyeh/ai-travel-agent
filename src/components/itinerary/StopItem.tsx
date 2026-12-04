@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/Badge";
-import { cn } from "@/lib/cn";
 
 import { formatCost, formatDuration } from "./format";
-import { GripIcon, TimelineMarker } from "./TimelineParts";
+import { GripIcon, ItemCard, TimelineMarker } from "./TimelineParts";
 
 export interface StopWarning {
   /** Short badge text, e.g. 「可疑」「重複」. */
@@ -14,35 +13,45 @@ export interface StopWarning {
 }
 
 export interface StopItemProps {
-  /** 1-based number shown on the right; transit legs take no number. */
+  /** 1-based position in the day; read out to screen readers, not drawn. */
   index: number;
   name: string;
   description?: string;
   address?: string;
   durationMinutes?: number;
-  /** A 固定行程's booked time; replaces the duration line. */
+  /** A 固定行程's booked time; replaces the duration. */
   fixedTime?: { start: string; end: string };
   cost?: number;
   currency?: string;
+  /** Google rating, e.g. 4.7. */
+  rating?: number;
   /** 固定行程: pinned with 📌. */
   fixed?: boolean;
   warnings?: StopWarning[];
   /** Photo thumbnail (PlacePhotoThumb); hidden while editing. */
   media?: ReactNode;
-  /** Under the address: 「照片與詳情」, map link. */
+  /** Next to the name: the ⓘ button that opens 照片與詳情. */
   details?: ReactNode;
-  /** Extra lines under duration and cost, e.g. tour links. */
+  /** Extra lines under the meta line, e.g. tour links. */
   extra?: ReactNode;
-  /** Icon buttons (edit, swap, move, delete). Shown on the right on desktop and under the content on phones. */
+  /** Round icon buttons (Button variant="soft" shape="round"). Shown in the tab on the right; under the content on phones. */
   actions?: ReactNode;
-  /** Replaces the right-hand actions, e.g. a bulk-edit checkbox. */
+  /** Replaces the action tab, e.g. a bulk-edit checkbox. */
   aside?: ReactNode;
   /** Replaces the content with an edit form. */
   editor?: ReactNode;
-  /** dnd-kit attributes and listeners for the marker. */
+  /** dnd-kit attributes and listeners for the grip. */
   handleProps?: Record<string, unknown>;
   state?: "idle" | "loading" | "dragging";
   className?: string;
+}
+
+function StarIcon() {
+  return (
+    <svg className="size-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+      <path d="M10 1.5l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L10 14.9l-5.3 2.9 1.1-5.9L1.4 7.8l6-.8L10 1.5z" />
+    </svg>
+  );
 }
 
 /**
@@ -59,6 +68,7 @@ export function StopItem({
   fixedTime,
   cost,
   currency,
+  rating,
   fixed = false,
   warnings = [],
   media,
@@ -72,76 +82,68 @@ export function StopItem({
   className,
 }: StopItemProps) {
   const editing = editor !== undefined;
-  return (
-    <div
-      data-slot="stop-item"
-      className={cn(
-        "flex gap-3 border-b border-muted pb-6 transition-opacity last:border-b-0 last:pb-0 sm:gap-4",
-        state === "loading" && "opacity-50",
-        state === "dragging" && "opacity-30",
-        className,
-      )}
-    >
-      <TimelineMarker tone="stop" handleProps={editing || state === "loading" ? undefined : handleProps}>
-        <GripIcon />
-      </TimelineMarker>
-      {!editing && media}
+  const time = fixedTime
+    ? `🕒 ${fixedTime.start}～${fixedTime.end}`
+    : durationMinutes !== undefined && durationMinutes > 0
+      ? formatDuration(durationMinutes)
+      : undefined;
+  const price = cost === undefined ? undefined : formatCost(cost, currency);
+  const meta = [time, price].filter(Boolean);
 
-      <div className="min-w-0 flex-1">
-        {editing ? (
-          editor
-        ) : (
-          <>
-            <div className="mb-1 flex items-start gap-1.5">
-              <p className="leading-snug font-semibold text-foreground">
-                {fixed && <span aria-label="固定行程">📌 </span>}
-                {name}
-              </p>
-              {warnings.map((warning) => (
-                <Badge key={warning.label} variant="warning" title={warning.reason} className="mt-0.5">
-                  {warning.label}
-                </Badge>
-              ))}
+  return (
+    <ItemCard
+      data-slot="stop-item"
+      state={state}
+      className={className}
+      leading={
+        <TimelineMarker tone="stop" handleProps={editing || state === "loading" ? undefined : handleProps}>
+          <GripIcon />
+        </TimelineMarker>
+      }
+      actions={editing ? undefined : actions}
+      aside={aside}
+    >
+      {editing ? (
+        editor
+      ) : (
+        <div className="flex min-w-0 gap-4">
+          {media}
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="sr-only">第 {index} 個景點：</span>
+                <p className="text-base leading-snug font-semibold text-foreground">
+                  {fixed && <span aria-label="固定行程">📌 </span>}
+                  {name}
+                </p>
+                {details}
+                {warnings.map((warning) => (
+                  <Badge key={warning.label} variant="warning" title={warning.reason}>
+                    {warning.label}
+                  </Badge>
+                ))}
+              </div>
+              {rating !== undefined && (
+                <span className="flex shrink-0 items-center gap-0.5 pt-1 text-xs font-medium text-foreground">
+                  <StarIcon />
+                  <span className="sr-only">評分</span>
+                  {rating.toFixed(1)}
+                </span>
+              )}
             </div>
-            {description && <p className="mb-2 text-sm leading-relaxed text-muted-foreground">{description}</p>}
-            {address && (
-              <p className="mb-1.5 line-clamp-1 flex items-center gap-1 text-2xs leading-tight text-muted-foreground">
-                <svg className="size-3 shrink-0 opacity-60" fill="currentColor" viewBox="0 0 20 20" aria-hidden>
-                  <path
-                    fillRule="evenodd"
-                    d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 103 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 002.273 1.765 11.842 11.842 0 00.976.544l.062.029.018.008.006.003zM10 11.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                {address}
-              </p>
-            )}
-            {details && <div className="mb-1.5">{details}</div>}
-            {fixedTime ? (
-              <p className="text-xs font-medium text-info">
-                🕒 {fixedTime.start}～{fixedTime.end}
-              </p>
-            ) : (
-              durationMinutes !== undefined &&
-              durationMinutes > 0 && <p className="text-xs font-medium text-info">⏱ {formatDuration(durationMinutes)}</p>
-            )}
-            {cost !== undefined && (
-              <p className="mt-0.5 text-xs font-medium text-success">
-                {cost === 0 ? "免費" : `💴 ${formatCost(cost, currency)}`}
+            {description && <p className="text-sm leading-relaxed text-foreground/85">{description}</p>}
+            {(meta.length > 0 || address) && (
+              <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                {meta.map((item) => (
+                  <span key={item}>{item}</span>
+                ))}
+                {address && <span className="line-clamp-1 min-w-0">{address}</span>}
               </p>
             )}
             {extra}
-            {actions && <div className="mt-1 -ml-2.5 flex gap-1 sm:hidden">{actions}</div>}
-          </>
-        )}
-      </div>
-
-      <div className="flex shrink-0 flex-col items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">
-          {index}
-        </span>
-        {aside ?? (!editing && actions && <div className="hidden gap-1 sm:flex">{actions}</div>)}
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ItemCard>
   );
 }

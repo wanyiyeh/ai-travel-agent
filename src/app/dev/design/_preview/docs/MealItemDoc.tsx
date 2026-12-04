@@ -18,7 +18,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="grid gap-3 md:grid-cols-[10rem_1fr]">
       <span className="pt-2 font-mono text-xs text-muted-foreground">{label}</span>
-      <div className="max-w-2xl rounded-xl border border-border bg-card p-5">{children}</div>
+      <div className="max-w-2xl">{children}</div>
     </div>
   );
 }

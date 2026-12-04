@@ -1,7 +1,6 @@
-import { cva } from "class-variance-authority";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Spinner";
 import { DISABLED, FOCUS_RING } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
@@ -9,17 +8,6 @@ import { cn } from "@/lib/cn";
 import { formatCost, formatDuration } from "./format";
 
 export type DayKind = "default" | "locked" | "transit";
-
-const headerVariants = cva("px-5 py-4 text-day-header-foreground", {
-  variants: {
-    kind: {
-      default: "bg-(image:--day-header)",
-      locked: "bg-(image:--day-header-locked)",
-      transit: "bg-(image:--day-header-transit)",
-    },
-  },
-  defaultVariants: { kind: "default" },
-});
 
 export interface DayCardProps {
   /** 1-based day number. */
@@ -30,14 +18,14 @@ export interface DayCardProps {
   /** Transit days: the next city. */
   transitTo?: string;
   totalDurationMinutes?: number;
-  /** Omit to hide the cost line. */
+  /** Omit to hide the cost. */
   cost?: number;
   currency?: string;
   /** e.g. 「日落約 16:30・這個月常下雨，記得帶傘」. */
   weatherNote?: string;
   /** Lodging line, e.g. 「Hotel Kanra Kyoto · 烏丸」. */
   lodging?: string;
-  /** Header buttons, usually `DayHeaderAction`s (重算交通, 導航, 編輯本日). */
+  /** Icon buttons on the right of the heading, usually `DayHeaderAction`s (編輯、刪除). */
   actions?: ReactNode;
   /** Next to 「前往 X」 on transit days, e.g. a remove-city action. */
   transitActions?: ReactNode;
@@ -53,7 +41,16 @@ export interface DayCardProps {
   className?: string;
 }
 
-/** One day of an itinerary: a colored header band and the day's timeline. Presentation only. */
+const KIND_TAGS: Record<Exclude<DayKind, "default">, { label: string; variant: "info" | "warning" }> = {
+  transit: { label: "跨國移動", variant: "info" },
+  locked: { label: "整天鎖定", variant: "warning" },
+};
+
+/**
+ * One day of an itinerary: a heading row over the day's timeline, separated
+ * from the next day by a hairline. Collapsed, only the heading shows.
+ * Presentation only.
+ */
 export function DayCard({
   day,
   theme,
@@ -74,10 +71,11 @@ export function DayCard({
   id,
   className,
 }: DayCardProps) {
+  const tag = kind === "default" ? undefined : KIND_TAGS[kind];
   const title = (
     <>
       <svg
-        className={cn("size-4 shrink-0 opacity-80 transition-transform duration-200", collapsed && "-rotate-90")}
+        className={cn("size-4 shrink-0 transition-transform duration-200", collapsed && "-rotate-90")}
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -85,102 +83,97 @@ export function DayCard({
       >
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
       </svg>
-      <span className="flex min-w-0 flex-wrap items-center gap-2 text-lg font-bold">
-        <span className="shrink-0">第 {day} 天</span>
-        {kind === "locked" && <HeaderTag>🔒 整天鎖定</HeaderTag>}
-        {kind === "transit" && <HeaderTag>⇉ 跨國移動日</HeaderTag>}
-        {theme && <span className="truncate text-sm font-normal opacity-90">· {theme}</span>}
-      </span>
+      <span className="shrink-0 text-lg font-bold">第 {day} 天</span>
+      {theme && <span className="truncate text-base text-foreground">{theme}</span>}
     </>
   );
 
+  const meta = [
+    totalDurationMinutes !== undefined && totalDurationMinutes > 0 ? `總時長 ${formatDuration(totalDurationMinutes)}` : undefined,
+    cost !== undefined ? `預估 ${formatCost(cost, currency)}` : undefined,
+    weatherNote,
+    lodging ? `住宿：${lodging}` : undefined,
+  ].filter(Boolean);
+
   return (
-    <Card id={id} padding="none" className={cn("overflow-hidden", className)} data-slot="day-card">
-      <div className={headerVariants({ kind })}>
-        <div className="flex items-center justify-between gap-3">
+    <section id={id} data-slot="day-card" className={cn("border-b border-border", className)}>
+      <div className="flex items-center justify-between gap-3 py-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {onToggleCollapsed ? (
             // The title is the collapse toggle, so it stays visible when printing (globals.css).
             <button
               type="button"
               onClick={onToggleCollapsed}
               aria-expanded={!collapsed}
-              className={cn("flex min-w-0 items-center gap-2 rounded-md text-left", FOCUS_RING, "focus-visible:ring-day-header-foreground focus-visible:ring-offset-0")}
+              className={cn("flex min-w-0 items-center gap-3 rounded-md text-left", FOCUS_RING)}
               data-print-show
             >
               {title}
             </button>
           ) : (
-            <div className="flex min-w-0 items-center gap-2">{title}</div>
+            <div className="flex min-w-0 items-center gap-3">{title}</div>
+          )}
+          {tag && (
+            <Badge variant={tag.variant} size="sm">
+              {tag.label}
+            </Badge>
           )}
           {kind === "transit" && transitTo && (
-            <div className="flex shrink-0 items-center gap-2 text-sm opacity-90">
-              <span>📍 前往 {transitTo}</span>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              前往 {transitTo}
               {transitActions}
-            </div>
+            </span>
           )}
         </div>
+        {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+      </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      {(busyLabel || (!collapsed && meta.length > 0)) && (
+        <p className="-mt-2 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 pl-7 text-xs text-muted-foreground">
           {busyLabel ? (
-            <span className="flex items-center gap-1.5 opacity-80">
+            <span className="flex items-center gap-1.5">
               <Spinner className="size-3.5" />
               {busyLabel}
             </span>
           ) : (
-            <>
-              {totalDurationMinutes !== undefined && totalDurationMinutes > 0 && (
-                <span className="opacity-90">總時長：{formatDuration(totalDurationMinutes)}</span>
-              )}
-              {cost !== undefined && <span className="opacity-90">預估花費：{formatCost(cost, currency)}</span>}
-            </>
+            meta.map((item) => <span key={item}>{item}</span>)
           )}
-          {weatherNote && <span className="opacity-90">{weatherNote}</span>}
-          {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
-        </div>
-
-        {lodging && (
-          <p className="mt-2 flex items-center gap-1.5 text-xs opacity-80">
-            <span aria-hidden>🛏</span>
-            住宿建議：{lodging}
-          </p>
-        )}
-      </div>
+        </p>
+      )}
 
       {!collapsed && (
-        <div className="p-4 sm:p-5">
-          {notice && <p className="mb-3 text-xs text-muted-foreground">{notice}</p>}
+        <div className="flex flex-col gap-3 pb-6">
+          {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
           {children}
         </div>
       )}
-    </Card>
+    </section>
   );
 }
 
-function HeaderTag({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-day-header-foreground/25 px-2 py-0.5 text-xs font-semibold">
-      {children}
-    </span>
-  );
-}
-
-/** A translucent button that sits on the colored day header. Pass `href` for a link (導航). */
+/** A quiet icon or text button in a day's heading (編輯、刪除、導航). Pass `href` for a link. */
 export function DayHeaderAction({
   className,
   href,
   ...props
 }: ComponentProps<"button"> & { href?: string }) {
   const classes = cn(
-    "inline-flex items-center gap-1 rounded-md bg-day-header-foreground/20 px-2.5 py-1 text-xs font-medium text-day-header-foreground transition-colors hover:bg-day-header-foreground/30 [&_svg]:size-3.5",
+    "inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent active:bg-muted [&_svg]:size-4",
     FOCUS_RING,
-    "focus-visible:ring-day-header-foreground focus-visible:ring-offset-0",
     DISABLED,
-    "disabled:opacity-30",
     className,
   );
   if (href) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={classes} data-print-hidden>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={classes}
+        aria-label={props["aria-label"]}
+        title={props.title}
+        data-print-hidden
+      >
         {props.children}
       </a>
     );

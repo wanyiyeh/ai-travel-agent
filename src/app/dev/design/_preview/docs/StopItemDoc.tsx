@@ -17,7 +17,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="grid gap-3 md:grid-cols-[10rem_1fr]">
       <span className="pt-2 font-mono text-xs text-muted-foreground">{label}</span>
-      <div className="max-w-2xl rounded-xl border border-border bg-card p-5">{children}</div>
+      <div className="max-w-2xl">{children}</div>
     </div>
   );
 }
@@ -32,6 +32,17 @@ export default function StopItemDoc() {
               index={1}
               {...FUSHIMI}
               currency={CURRENCY}
+              rating={4.7}
+              details={<DetailsLink />}
+              actions={<StopActions />}
+            />
+          </Row>
+          <Row label="有照片">
+            <StopItem
+              index={1}
+              {...FUSHIMI}
+              currency={CURRENCY}
+              rating={4.7}
               media={<PhotoPlaceholder />}
               details={<DetailsLink />}
               actions={<StopActions />}
@@ -113,9 +124,11 @@ export default function StopItemDoc() {
       <DocSection id="usage" title="使用規則" hint="Usage">
         <Usage
           use={[
+            <>動作放圓形的 <Code>Button variant=&quot;soft&quot; shape=&quot;round&quot;</Code>，桌機顯示在右側分頁、手機移到內容下方。</>,
+            <><Code>details</Code> 放名稱旁的 ⓘ 按鈕；評分傳 <Code>rating</Code>。</>,
             <>只負責畫面：資料、API、拖拉邏輯留在頁面，透過 <Code>media</Code>、<Code>details</Code>、<Code>actions</Code>、<Code>handleProps</Code> 傳進來。</>,
             <>照片用 <Code>PlacePhotoThumb</Code>、詳情用 <Code>PlaceDetailsButton</Code> 放進 slot；有顯示 Google 地點名稱的列表要有 <Code>GoogleMapsAttribution</Code>。</>,
-            <>dnd-kit 的 <Code>attributes</Code> 與 <Code>listeners</Code> 合併後傳給 <Code>handleProps</Code>，圓形標記就是把手。</>,
+            <>dnd-kit 的 <Code>attributes</Code> 與 <Code>listeners</Code> 合併後傳給 <Code>handleProps</Code>，左側兩條線就是把手。</>,
           ]}
           avoid={[<>在元件裡呼叫 API 或讀 store。</>, <>為了某一頁另外複製一份景點列。</>]}
         />
