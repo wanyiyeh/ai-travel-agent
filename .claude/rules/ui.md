@@ -11,14 +11,14 @@ paths:
 
 ## 顏色
 
-- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；行程專用的 `meal`、`transit` 系列與 `--day-header*` 漸層只在 `src/components/itinerary/` 用。
+- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；行程專用的 `brand`、`meal`、`transit`、`decor-*`、`spend`、`trash` 系列只在 `src/components/itinerary/` 用，對話的 `bubble` 系列只在 `src/components/conversation/` 用（`item-action` 經由 `Button variant="soft"`）。
 - **不寫** Tailwind 色票（`bg-zinc-800`、`text-blue-600`）、`dark:`、hex 色碼。token 自帶淺色與深色。
 - 需要新顏色：在 `globals.css` 的語意層加一個 token（必要時加色票），並在 `@theme inline` 對應，同時加進 `src/app/dev/design/_preview/tokens.ts`。不要在元件裡臨時寫。
 
 ## 字級與圓角
 
 - 字級只用 `text-2xs`、`text-xs`、`text-sm`、`text-base`、`text-lg`、`text-2xl`、`text-3xl`，不寫 `text-[11px]`。用途見 `/dev/design` 的字級段。
-- 圓角：`rounded-md`（分段內選項）、`rounded-lg`（按鈕、輸入框、提示）、`rounded-xl`（卡片）、`rounded-full`（徽章、chip）。
+- 圓角：`rounded-md`（分段內選項）、`rounded-lg`（按鈕、輸入框、提示）、`rounded-xl`（卡片）、`rounded-2xl`（行程項目卡片、聊天泡泡、側欄卡片）、`rounded-full`（徽章、chip、圓形圖示按鈕）。
 
 ## 元件
 
@@ -58,7 +58,7 @@ paths:
 | 畫面不變的遷移 | 把某區塊換成 token 與元件，外觀相同 | 每遷完一個區塊就合併 |
 | 看得見的改版 | 換配色、改版行程卡片 | 必須藏在開關後面，預設關閉，照樣小步合併；全部確認後才打開開關 |
 
-- 開關的機制在第一次需要看得見的改版時建立，並把用法寫進本節。新配色優先做成「另一組 token 數值」，由開關決定套用哪一組，不在元件裡寫兩套樣式。
+- 新配色做成「另一組 token 數值」，由開關決定套用哪一組，不在元件裡寫兩套樣式。目前的開關是 `<html data-palette="earth">`：大地色寫在 `globals.css` 的 `:root[data-palette="earth"]`，只有 `/dev/design` 會設這個屬性（`_preview/lib/palette.ts`），正式站維持現行配色。新增或修改語意 token 時，兩組數值都要給。使用者確認後，才把大地色的數值搬到 `:root`（或讓正式站設定屬性），另開 PR。
 - 每個 PR 都有 Vercel Preview 網址；畫面類的改動在 PR description 附上要看的頁面，用 Preview 審畫面，不用等合併。
 - 分支越久沒合併，越容易和其他人改同一批檔案（例如 `EditableItineraryCard.tsx`）衝突；一個 PR 只做一個區塊或一個元件。
 
