@@ -1,32 +1,14 @@
 "use client";
 
-import { Funnel_Sans, Martian_Mono, Noto_Sans_TC } from "next/font/google";
-import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { Noto_Sans_TC } from "next/font/google";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import { cn } from "@/lib/cn";
 
 import { daySpan, formatCost, formatMinutes, itemLabel, MEAL_LABEL, QUICK_REPLIES, stayGroups, TRIP, type Day, type Item } from "../_kit/data";
 import { DayList, TripDnd, useDayDrop, useDeleteDock, useDragState, useTripItem } from "../_kit/dnd";
-import {
-  ArrowUp,
-  BedDouble,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Ellipsis,
-  Focus,
-  GripVertical,
-  Plane,
-  Rows3,
-  Settings2,
-  Sparkles,
-  Star,
-  Trash2,
-  Undo2,
-  Upload,
-  Utensils,
-} from "../_kit/icons";
-import { ComposerField, ItemMenu, MoreMenu, useArrowKeys, useAutoDismiss, useDismiss, type MenuStyle } from "../_kit/ui";
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, GripVertical, NorthStar, Trash2 } from "../_kit/icons";
+import { ComposerField, MoreMenu, useArrowKeys, useAutoDismiss, useDismiss, type MenuStyle } from "../_kit/ui";
 import { useTrip, type Trip } from "../_kit/useTrip";
 
 // Itinerary mock-up · Tickets. Every day is a ticket on an oak table. From
@@ -39,15 +21,22 @@ import { useTrip, type Trip } from "../_kit/useTrip";
 //   and the undo offer shows up in the same spot.
 // - Lodging is a light bracket on the table grouping tickets, not the main
 //   structure.
-// Type: sans only (Funnel Sans + Noto Sans TC), with Martian Mono for what a
-// ticket prints: dates, times, prices, the stub's barcode caption.
+// Type (design/direction.md): Noto Sans TC for everything, Chinese and
+// Latin, in five sizes (12 / 14 / 16 / 20 / 24) and three weights. No mono:
+// in this layout it read as decoration, not as a label.
+// Icons: only the day's ⋯ and fold arrow, send, and the day stepper are
+// always visible; row actions appear on hover or focus.
 // Dark: birch tickets read as objects on the oak; the day colors stay rich.
 
-const latin = Funnel_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-c-latin" });
-const cjk = Noto_Sans_TC({ weight: ["400", "500", "700", "900"], preload: false, variable: "--font-c-cjk" });
-const mono = Martian_Mono({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-c-mono" });
+const sans = Noto_Sans_TC({ weight: ["400", "500", "600"], preload: false, variable: "--font-c-sans" });
 
-const PALETTE = {
+/** Colors the mock-up reads; swap the whole set to try another palette. */
+export type TicketsPalette = Record<
+  "--table" | "--table-2" | "--table-3" | "--paper" | "--paper-2" | "--paper-3" | "--ink" | "--ink-2" | "--on-table" | "--on-table-2" | "--rust",
+  string
+>;
+
+export const OAK_PALETTE: TicketsPalette = {
   "--table": "#2A1912",
   "--table-2": "#352219",
   "--table-3": "#433027",
@@ -58,11 +47,17 @@ const PALETTE = {
   "--ink-2": "#6F5E4C",
   "--on-table": "#EFE4D2",
   "--on-table-2": "#B7A38B",
-  "--rust": "#B3532E",
-  fontFamily: "var(--font-c-latin), var(--font-c-cjk), sans-serif",
-} as CSSProperties;
+  "--rust": "#9C4322",
+};
 
-const MONO = "font-(family-name:--font-c-mono) tracking-tight";
+/** The type scale: five sizes, three weights. Nothing else sets a font size. */
+const TYPE = {
+  page: "text-2xl font-semibold tracking-tight",
+  day: "text-xl font-semibold",
+  item: "text-base font-medium",
+  body: "text-sm",
+  meta: "text-xs",
+};
 
 /** One color and shape per day, after the still-life exhibition tickets. */
 const DAY_ART: { color: string; shape: (fill: string) => ReactNode }[] = [
@@ -125,7 +120,7 @@ const REVEAL = "opacity-0 transition-opacity group-hover/row:opacity-100 group-f
 
 const MENU: MenuStyle = {
   content: "min-w-48 rounded-xl bg-(--paper) p-1 text-(--ink) shadow-2xl ring-1 ring-(--paper-3)",
-  item: "flex cursor-default items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-(--paper-2) data-disabled:opacity-40 data-[state=open]:bg-(--paper-2) [&_svg]:size-4",
+  item: "flex cursor-default items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-(--paper-2) data-disabled:opacity-40 data-[state=open]:bg-(--paper-2)",
   danger: "text-(--rust)",
   separator: "my-1 h-px bg-(--paper-3)",
   label: `px-3 pt-1.5 pb-1 text-xs text-(--ink-2)`,
@@ -133,62 +128,124 @@ const MENU: MenuStyle = {
 
 type View = "all" | "day";
 
-/** The stub's barcode: one bar per item, as wide as its duration. Meals and travel print darker. */
-function Barcode({ items, color }: { items: Item[]; color: string }) {
-  const total = items.reduce((sum, item) => sum + item.minutes, 0) || 1;
+/** 景點 / 早餐 / 午餐 / 晚餐 / 交通: the first word of the line under the name. */
+function kindLabel(item: Item) {
+  if (item.kind === "transit") return "交通";
+  if (item.kind === "meal" && item.mealType) return MEAL_LABEL[item.mealType];
+  return "景點";
+}
+
+/** Three tones on paper (sights, meals, rides), dark enough for 12px text (AA on --paper). */
+const KIND_TONE: Record<Item["kind"], string> = { stop: "#4F5B36", meal: "#8A5418", transit: "#3D5D67" };
+
+/**
+ * One column grid shared by every row (and the drag overlay), so time, name,
+ * duration and price line up across rows (the layout picked as 集大成 on
+ * /dev/design/mockups/items). Phones fold duration and price under the name.
+ */
+const ROW_GRID =
+  "grid grid-cols-[3rem_minmax(0,1fr)_2rem] items-center gap-x-3 sm:grid-cols-[3rem_minmax(0,1fr)_5.5rem_4.75rem_2rem] sm:gap-x-4";
+
+function Cells({ item, detailed = false, actions }: { item: Item; detailed?: boolean; actions?: ReactNode }) {
   return (
-    <div aria-hidden className="flex h-7 w-full gap-[2px]">
-      {items.map((item) => (
-        <span
-          key={item.id}
-          className="h-full rounded-[1px]"
-          style={{ flexGrow: item.minutes / total, background: item.kind === "stop" ? color : "var(--ink)", opacity: item.kind === "stop" ? 0.85 : 0.9 }}
-        />
-      ))}
-      {items.length === 0 && <span className="h-full flex-1 rounded-[1px] border border-dashed border-(--paper-3)" />}
+    <>
+      <span className={cn(TYPE.body, "text-(--ink-2)")}>{item.time}</span>
+      <div className="min-w-0">
+        <p className={cn(TYPE.item, "truncate")}>{item.name}</p>
+        <p className={cn(TYPE.meta, "mt-0.5 text-(--ink-2)")}>
+          <span style={{ color: KIND_TONE[item.kind] }} className="font-medium">
+            {kindLabel(item)}
+          </span>
+          {item.rating !== undefined && `・評分 ${item.rating.toFixed(1)}`}
+          <span className="sm:hidden">
+            ・{formatMinutes(item.minutes)}・{formatCost(item.cost)}
+          </span>
+        </p>
+      </div>
+      <span className={cn(TYPE.meta, "hidden text-right text-(--ink-2) sm:block")}>{formatMinutes(item.minutes)}</span>
+      <span className={cn(TYPE.meta, "hidden text-right text-(--ink-2) sm:block")}>{formatCost(item.cost)}</span>
+      <div className="flex justify-end">{actions}</div>
+      {/* Single-day detail: a second row under the name that spans the name, duration and price columns. */}
+      {detailed && (item.note || item.area) && (
+        <div className="col-start-2 sm:col-end-5">
+          {item.note && <p className={cn(TYPE.body, "mt-1.5 max-w-prose leading-relaxed text-(--ink-2)")}>{item.note}</p>}
+          {item.area && <p className={cn(TYPE.meta, "mt-1 text-(--ink-2)")}>{item.area}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * How to get from one item to the next. The sample data has no routes yet, so
+ * this is a stand-in: the same area is a short walk, another area the metro,
+ * and anything touching a flight or train a taxi.
+ */
+function legBetween(from: Item, to: Item) {
+  if (from.kind === "transit" || to.kind === "transit") return "計程車 25 分";
+  if (from.area && from.area === to.area) return `步行 ${6 + (from.id.charCodeAt(1) % 6)} 分`;
+  return `地鐵 ${15 + (to.id.charCodeAt(1) % 8)} 分`;
+}
+
+/**
+ * The rule between two rows. The way between them shows in its middle only
+ * while the rule (a 16px target) or the row above it is hovered; touch screens
+ * always show it. Hidden while anything is being dragged: the order is in flux.
+ */
+function Leg({ text, hidden }: { text: string; hidden: boolean }) {
+  return (
+    <li role="separator" aria-label={text} className={cn("group/leg relative flex h-4 items-center", hidden && "invisible")}>
+      <span className="h-px flex-1 bg-(--paper-3)" />
+      <span
+        aria-hidden
+        className={cn(
+          TYPE.meta,
+          "absolute left-1/2 -translate-x-1/2 bg-(--paper) px-2 text-(--ink-2) opacity-0 transition-opacity group-hover/leg:opacity-100 pointer-coarse:opacity-100 [[data-row]:hover+li_&]:opacity-100",
+        )}
+      >
+        {text}
+      </span>
+    </li>
+  );
+}
+
+/** Stand-in for the item's details until their form is decided. Esc, the backdrop or 關閉 close it. */
+function DetailPlaceholder({ item, onClose }: { item: Item; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    close.current?.focus();
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-(--table)/70 p-6" onClick={onClose}>
+      <div role="dialog" aria-modal aria-label={`${item.name}的詳情`} className="w-full max-w-sm rounded-2xl bg-(--paper) p-6 text-(--ink) shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <p className={cn(TYPE.meta, "text-(--ink-2)")}>
+          {item.time}　{kindLabel(item)}
+        </p>
+        <h3 className={cn(TYPE.item, "mt-1")}>{item.name}</h3>
+        <p className={cn(TYPE.body, "mt-3 leading-relaxed text-(--ink-2)")}>詳情視窗的形式還沒決定，這裡先佔位：點整個項目（或聚焦後按 Enter）就會打開。</p>
+        <div className="mt-5 flex justify-end">
+          <button
+            ref={close}
+            type="button"
+            onClick={onClose}
+            className={cn(TYPE.body, "rounded-full px-4 py-1.5 font-medium transition-colors hover:bg-(--paper-2) focus-visible:outline-2 focus-visible:outline-(--rust)")}
+          >
+            關閉
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
-function KindMark({ item }: { item: Item }) {
-  if (item.kind === "transit") return <Plane className="size-3.5 shrink-0 text-(--rust)" aria-label="交通" />;
-  if (item.kind === "meal") return <Utensils className="size-3.5 shrink-0 text-(--rust)" aria-label="用餐" />;
-  return null;
-}
-
-/** The row's content; `detailed` adds the note, area and rating (single-day view). */
-function Line({ item, detailed = false, lifted = false }: { item: Item; detailed?: boolean; lifted?: boolean }) {
+/** The drag overlay: the same cells on a lifted strip of paper. */
+function Line({ item }: { item: Item }) {
   return (
-    <div className={cn("grid min-w-0 flex-1 grid-cols-[3.25rem_1fr] items-baseline gap-x-3 py-3 sm:grid-cols-[3.75rem_1fr_auto] sm:gap-x-4", lifted && "w-[34rem] max-w-[80vw] rounded-xl bg-(--paper) px-4 text-(--ink) shadow-2xl ring-1 ring-(--paper-3)")}>
-      <span className={cn(MONO, "text-sm text-(--ink)")}>{item.time}</span>
-      <div className="min-w-0">
-        <p className="flex items-center gap-1.5">
-          <KindMark item={item} />
-          {item.kind === "meal" && item.mealType && <span className="shrink-0 text-sm text-(--rust)">{MEAL_LABEL[item.mealType]}</span>}
-          <span className="truncate font-semibold">{item.name}</span>
-        </p>
-        {/* On phones the duration and price sit under the name instead of in their own column. */}
-        <p className={cn(MONO, "mt-1 text-xs text-(--ink-2) sm:hidden")}>
-          {formatMinutes(item.minutes)}　{formatCost(item.cost)}
-        </p>
-        {detailed && item.note && <p className="mt-1 text-sm leading-relaxed text-(--ink-2)">{item.note}</p>}
-        {detailed && (item.area || item.rating) && (
-          <p className="mt-1.5 flex items-center gap-3 text-xs text-(--ink-2)">
-            {item.area && <span>{item.area}</span>}
-            {item.rating && (
-              <span className="flex items-center gap-0.5 [&_svg]:size-3">
-                <Star solid />
-                {item.rating.toFixed(1)}
-              </span>
-            )}
-          </p>
-        )}
-      </div>
-      <span className={cn(MONO, "hidden text-right text-xs leading-relaxed text-(--ink-2) sm:block")}>
-        {formatMinutes(item.minutes)}
-        <br />
-        {formatCost(item.cost)}
-      </span>
+    <div className={cn(ROW_GRID, "w-[40rem] max-w-[85vw] rounded-xl bg-(--paper) px-4 py-3 text-(--ink) shadow-2xl ring-1 ring-(--paper-3)")}>
+      <Cells item={item} />
     </div>
   );
 }
@@ -213,38 +270,77 @@ function FloatingComposer({ trip, className }: { trip: Trip; className?: string 
   );
 }
 
+const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
+
 function Row({ item, day, trip, detailed }: { item: Item; day: Day; trip: Trip; detailed: boolean }) {
   const { rowRef, rowStyle, foldRef, handleProps, isDragging } = useTripItem(item, { gap: 0 });
+  const [showDetail, setShowDetail] = useState(false);
   const key = `item-${item.id}`;
   const label = `第 ${day.day} 天・${itemLabel(item)}`;
+  const editing = trip.editing?.key === key;
+  // The whole row is the drag handle. Enter opens the details instead of picking the row up; Space still picks it up.
+  const { onKeyDown: dragKey, ref: activatorRef, ...drag } = (handleProps ?? {}) as Record<string, unknown> & {
+    onKeyDown?: (event: ReactKeyboardEvent) => void;
+    ref?: (node: HTMLElement | null) => void;
+  };
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" && !isDragging) {
+      event.preventDefault();
+      setShowDetail(true);
+      return;
+    }
+    dragKey?.(event);
+  };
   return (
-    <li ref={rowRef} style={rowStyle} className={cn("relative", trip.editing?.key === key && "z-20")} aria-hidden={trip.leaving.has(item.id) || undefined}>
-      <div ref={foldRef} className="overflow-hidden">
-        <div className={cn("group/row flex items-center gap-1 border-b border-dashed border-(--paper-3) pl-1", isDragging && "opacity-30", trip.editing?.key === key && "bg-(--paper-2)")}>
-          <span {...handleProps} className={cn(ON_PAPER_BTN, "-ml-2 size-7", handleProps ? cn(REVEAL, "cursor-grab active:cursor-grabbing") : "invisible")}>
-            <GripVertical />
-          </span>
-          <Line item={item} detailed={detailed} />
-          <div className={cn("flex", trip.editing?.key === key ? "opacity-100" : REVEAL)}>
-            <button type="button" aria-label={`請 AI 調整「${itemLabel(item)}」`} title="請 AI 調整" data-edit-trigger className={ON_PAPER_BTN} onClick={() => trip.openEdit({ key, label })}>
-              <Sparkles />
-            </button>
-            <ItemMenu
-              trigger={
-                <button type="button" aria-label={`「${itemLabel(item)}」的更多動作`} className={ON_PAPER_BTN}>
-                  <Ellipsis />
+    <li ref={rowRef} style={rowStyle} data-row className={cn("relative", editing && "z-20")} aria-hidden={trip.leaving.has(item.id) || undefined}>
+      {/* -ml-8 pl-8: room inside the fold for the grip that hangs in the margin. */}
+      <div ref={foldRef} className="-ml-8 overflow-hidden pl-8">
+        <div
+          {...drag}
+          ref={activatorRef}
+          tabIndex={0}
+          role="button"
+          aria-roledescription="可點擊查看詳情、可拖拉的行程項目"
+          aria-label={label}
+          onKeyDown={onKeyDown}
+          onClick={() => setShowDetail(true)}
+          className={cn(
+            ROW_GRID,
+            "group/row relative cursor-pointer outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--rust)",
+            detailed ? "py-4" : "py-3",
+            isDragging && "opacity-30",
+            editing && "bg-(--paper-2)",
+          )}
+        >
+          {/* A hint only: the whole row drags. It sits in the margin, so the time column lines up with the day title above it. */}
+          {handleProps && (
+            <span aria-hidden className={cn("absolute top-1/2 -left-7 flex size-5 -translate-y-1/2 items-center justify-center text-(--ink-2) max-sm:-left-6 [&_svg]:size-4", REVEAL)}>
+              <GripVertical />
+            </span>
+          )}
+          <Cells
+            item={item}
+            detailed={detailed}
+            actions={
+              <span className={cn("flex", editing ? "opacity-100" : REVEAL)} onPointerDown={stop} onKeyDown={stop} onClick={stop}>
+                <button
+                  type="button"
+                  aria-label={`請 AI 調整「${itemLabel(item)}」`}
+                  title="請 AI 調整"
+                  data-edit-trigger
+                  className={cn(ON_PAPER_BTN, "size-7")}
+                  onClick={() => trip.openEdit({ key, label })}
+                >
+                  <NorthStar />
                 </button>
-              }
-              style={MENU}
-              days={trip.days.map((entry) => ({ day: entry.day, label: `第 ${entry.day} 天　${entry.date} ${entry.theme}` }))}
-              currentDay={day.day}
-              onMove={(target) => trip.moveTo(item.id, target)}
-              onDelete={() => trip.removeItem(item.id)}
-            />
-          </div>
+              </span>
+            }
+          />
         </div>
       </div>
-      {trip.editing?.key === key && <FloatingComposer trip={trip} className="top-full right-0 mt-1" />}
+      {editing && <FloatingComposer trip={trip} className="top-full right-0 mt-1" />}
+      {showDetail && <DetailPlaceholder item={item} onClose={() => setShowDetail(false)} />}
     </li>
   );
 }
@@ -270,56 +366,52 @@ function Ticket({
   const [month, date] = day.date.split("/");
   const stops = list.filter((item) => item.kind === "stop").length;
   const meals = list.filter((item) => item.kind === "meal").length;
+  const { dragging } = useDragState();
 
   return (
-    <article id={`v9-day-${day.day}`} aria-label={`第 ${day.day} 天：${day.theme}`} className="relative flex scroll-mt-6 flex-col rounded-2xl bg-(--paper) text-(--ink) shadow-[0_24px_40px_-28px_rgba(0,0,0,0.8)] sm:flex-row">
-      {/* Stub */}
-      {/* On phones the stub runs across the top of the ticket. */}
-      <div className="flex shrink-0 items-center gap-3 px-5 pt-4 pb-3 sm:w-32 sm:flex-col sm:px-3 sm:py-5">
-        <span className={cn(MONO, "hidden text-xs text-(--ink-2) sm:block")}>第 {day.day} 天</span>
-        <svg viewBox="0 0 64 64" className="size-8 sm:order-3 sm:size-14" aria-hidden>
-          {shape(color)}
-        </svg>
-        <span className={cn(MONO, "text-xl font-light sm:order-2 sm:text-3xl sm:[writing-mode:vertical-rl]")}>
-          {month.padStart(2, "0")}.{date.padStart(2, "0")}
-        </span>
-        <div className="ml-auto flex w-24 flex-col items-center gap-1.5 sm:order-4 sm:mt-auto sm:ml-0 sm:w-full">
-          <Barcode items={list} color={color} />
-          <span className={cn(MONO, "text-2xs text-(--ink-2)")}>{daySpan(list) || "未安排"}</span>
-        </div>
+    <article id={`v9-day-${day.day}`} aria-label={`第 ${day.day} 天：${day.theme}`} className="relative flex scroll-mt-6 rounded-2xl bg-(--paper) text-(--ink) shadow-[0_24px_40px_-28px_rgba(0,0,0,0.8)]">
+      {/* Stub: the date the way it reads on a ticket, and the day's shape (open tickets only, so a closed one stays short). */}
+      <div className="flex w-20 shrink-0 flex-col items-center gap-3 px-2 py-5 sm:w-24">
+        <p className="flex flex-col items-center leading-tight">
+          <span className={cn(TYPE.meta, "text-(--ink-2)")}>{Number(month)} 月</span>
+          <span className={cn(TYPE.page, "leading-none")}>{Number(date)}</span>
+          <span className={cn(TYPE.meta, "mt-1 text-(--ink-2)")}>{day.weekday}</span>
+        </p>
+        {open && (
+          <svg viewBox="0 0 64 64" className="size-10" aria-hidden>
+            {shape(color)}
+          </svg>
+        )}
       </div>
       {/* Perforation */}
-      <span aria-hidden className="relative h-0 border-t-2 border-dashed border-(--paper-3) sm:h-auto sm:w-0 sm:border-t-0 sm:border-l-2">
-        <span className="absolute -top-3 -left-3 size-6 rounded-full bg-(--table) sm:-top-3 sm:-left-3" />
-        <span className="absolute -top-3 -right-3 size-6 rounded-full bg-(--table) sm:top-auto sm:right-auto sm:-bottom-3 sm:-left-3" />
+      <span aria-hidden className="relative w-0 border-l-2 border-dashed border-(--paper-3)">
+        <span className="absolute -top-3 -left-3 size-6 rounded-full bg-(--table)" />
+        <span className="absolute -bottom-3 -left-3 size-6 rounded-full bg-(--table)" />
       </span>
       {/* Body */}
-      <div className="relative min-w-0 flex-1 px-5 pt-5 pb-4 sm:px-7">
-        <header className="flex flex-wrap items-start gap-x-2">
-          <div className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
-            <p className={cn(MONO, "text-xs text-(--ink-2)")}>
-              {day.weekday}　{day.city}
-            </p>
-            <h2 className="mt-1 text-2xl font-black tracking-tight" style={{ color }}>
+      <div className="relative min-w-0 flex-1 py-5 pr-4 pl-5 sm:pr-5 sm:pl-7">
+        {/* The last two columns mirror the rows' price and action columns (sm:gap-x-4, 2rem), so the day total sits over the prices. */}
+        <header className="grid grid-cols-[minmax(0,1fr)_auto_2rem] items-start gap-x-3 sm:gap-x-4">
+          <div className="min-w-0 flex-1">
+            <p className={cn(TYPE.meta, "text-(--ink-2)")}>第 {day.day} 天　{day.city}</p>
+            <h2 className={cn(TYPE.day, "mt-0.5")}>
               {onToggle ? (
-                <button type="button" onClick={onToggle} aria-expanded={open} className="text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--rust)">
+                <button
+                  type="button"
+                  onClick={onToggle}
+                  aria-expanded={open}
+                  className="group/fold inline-flex items-center gap-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--rust)"
+                >
                   {day.theme}
+                  <ChevronDown aria-hidden className={cn("size-4 text-(--ink-2) transition-transform group-hover/fold:text-(--ink)", !open && "-rotate-90")} />
                 </button>
               ) : (
                 day.theme
               )}
             </h2>
           </div>
-          <span className={cn(MONO, "pt-2 text-sm sm:pt-6")}>{formatCost(trip.costOf(day.day))}</span>
-          <div className="ml-auto flex items-center pt-0 sm:ml-0 sm:pt-4">
-            {onFocus && (
-              <button type="button" onClick={onFocus} aria-label={`只看第 ${day.day} 天`} title="只看這天" className={ON_PAPER_BTN}>
-                <Focus />
-              </button>
-            )}
-            <button type="button" onClick={() => trip.openEdit({ key, label: `第 ${day.day} 天：${day.theme}` })} aria-label={`請 AI 調整第 ${day.day} 天`} title="請 AI 調整這天" data-edit-trigger className={ON_PAPER_BTN}>
-              <Sparkles />
-            </button>
+          <span className={cn(TYPE.body, "pt-5 font-medium")}>{formatCost(trip.costOf(day.day))}</span>
+          <div className="flex justify-end pt-3.5">
             <MoreMenu
               trigger={
                 <button type="button" aria-label={`第 ${day.day} 天的更多動作`} className={ON_PAPER_BTN}>
@@ -329,28 +421,28 @@ function Ticket({
               contentClassName={MENU.content}
               itemClassName={MENU.item}
               dangerClassName={MENU.danger}
-              items={[{ label: "刪除這一天", icon: <Trash2 />, danger: true, onSelect: () => trip.removeDay(day.day) }]}
+              items={[
+                ...(onFocus ? [{ label: "只看這天", onSelect: onFocus }] : []),
+                { label: "請 AI 調整這天", onSelect: () => trip.openEdit({ key, label: `第 ${day.day} 天：${day.theme}` }) },
+                { label: "刪除這一天", danger: true, onSelect: () => trip.removeDay(day.day) },
+              ]}
             />
-            {onToggle && (
-              <button type="button" onClick={onToggle} aria-label={open ? "收起這天" : "展開這天"} aria-expanded={open} className={ON_PAPER_BTN}>
-                <ChevronDown className={cn("transition-transform", !open && "-rotate-90")} />
-              </button>
-            )}
           </div>
         </header>
         {trip.editing?.key === key && <FloatingComposer trip={trip} className="top-20 right-6" />}
 
+        {/* Single-day summary: one quiet line of facts, separated by space rather than boxes or badges. */}
         {detailed && (
-          <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-(--paper-3) sm:grid-cols-4">
+          <dl className={cn(TYPE.body, "mt-3 flex flex-wrap gap-x-6 gap-y-1 text-(--ink-2)")}>
             {[
-              ["時段", daySpan(list) || "—"],
+              ["時段", daySpan(list) || "未安排"],
               ["景點", `${stops} 個`],
               ["用餐", `${meals} 餐`],
               ["住宿", day.lodging],
             ].map(([label, value]) => (
-              <div key={label} className="bg-(--paper-2) px-3.5 py-2.5">
-                <dt className="text-xs text-(--ink-2)">{label}</dt>
-                <dd className={cn(label === "住宿" ? "truncate text-sm font-medium" : cn(MONO, "text-sm"))}>{value}</dd>
+              <div key={label} className="flex gap-2">
+                <dt>{label}</dt>
+                <dd className="font-medium text-(--ink)">{value}</dd>
               </div>
             ))}
           </dl>
@@ -358,41 +450,31 @@ function Ticket({
 
         {open ? (
           <>
-            <DayList day={day.day} items={list} className="mt-3 border-t border-dashed border-(--paper-3)">
-              {list.map((item) => (
-                <Row key={item.id} item={item} day={day} trip={trip} detailed={detailed} />
+            <DayList day={day.day} items={list} className={cn("border-t border-(--paper-3)", detailed ? "mt-5" : "mt-4")}>
+              {list.map((item, index) => (
+                <Fragment key={item.id}>
+                  {index > 0 && <Leg text={legBetween(list[index - 1], item)} hidden={Boolean(dragging)} />}
+                  <Row item={item} day={day} trip={trip} detailed={detailed} />
+                </Fragment>
               ))}
             </DayList>
-            {list.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-(--paper-3) p-5 text-sm text-(--ink-2)">這張票還空著。把其他天的行程拖進來，或按「請 AI 調整這天」。</p>}
+            {list.length === 0 && <p className={cn(TYPE.body, "mt-4 rounded-xl border border-dashed border-(--paper-3) p-5 text-(--ink-2)")}>這張票還空著。把其他天的行程拖進來，或從「⋯」請 AI 安排。</p>}
           </>
         ) : (
-          <p className="mt-2 truncate text-sm text-(--ink-2)">
-            {list.length > 0 ? list.map((item) => item.name).join("　›　") : "還沒有安排"}
-          </p>
+          <p className={cn(TYPE.body, "mt-2 truncate text-(--ink-2)")}>{list.length > 0 ? list.map((item) => item.name).join("　›　") : "還沒有安排"}</p>
         )}
       </div>
     </article>
   );
 }
 
-/** Lodging as a light bracket on the table, grouping the tickets that end at the same place. */
-function StayBracket({ lodging, nights, children }: { lodging: string; nights: number; children: ReactNode }) {
+/** Lodging as a quiet group heading over the tickets that end at the same place (secondary, not the structure). */
+function StayGroup({ lodging, nights, children }: { lodging: string; nights: number; children: ReactNode }) {
   return (
-    <div className="relative flex flex-col gap-4 border-l border-(--table-3) pl-4 sm:pl-5">
-      <p className="-ml-[calc(1rem+5px)] flex items-center gap-2 text-sm text-(--on-table-2) sm:-ml-[calc(1.25rem+5px)]">
-        <span className="size-2.5 rounded-full border-2 border-(--on-table-2) bg-(--table)" />
-        {nights > 0 ? (
-          <>
-            <BedDouble className="size-4" />
-            {lodging}
-            <span className={MONO}>{nights} 晚</span>
-          </>
-        ) : (
-          "最後一天，不過夜"
-        )}
-      </p>
+    <section className="flex flex-col gap-3">
+      <h2 className={cn(TYPE.body, "px-1 text-(--on-table-2)")}>{nights > 0 ? `住 ${lodging}　${nights} 晚` : "最後一天，不過夜"}</h2>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -407,7 +489,7 @@ function DayPicker({ day, active, onSelect }: { day: Day; active: boolean; onSel
       aria-selected={active}
       onClick={onSelect}
       className={cn(
-        "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 transition-colors",
+        "group flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 transition-colors",
         active ? "bg-(--paper) text-(--ink)" : "bg-(--table-2) text-(--on-table-2) hover:text-(--on-table)",
         isOver && "ring-2 ring-(--paper)",
       )}
@@ -415,20 +497,20 @@ function DayPicker({ day, active, onSelect }: { day: Day; active: boolean; onSel
       <svg viewBox="0 0 64 64" className="size-5" aria-hidden>
         {shape(active ? color : "currentColor")}
       </svg>
-      <span className={cn(MONO, "text-xs")}>{day.date}</span>
-      <span className="text-sm">第 {day.day} 天</span>
+      <span className={TYPE.body}>
+        第 {day.day} 天<span className="ml-1.5 text-(--ink-2) group-aria-[selected=false]:text-(--on-table-2)">{day.date}</span>
+      </span>
     </button>
   );
 }
 
 /** Undo or move notice: keyed per message, so each one gets its own countdown. */
-function DockMessage({ text, action, onAction, icon, onDismiss }: { text: string; action: string; onAction: () => void; icon: ReactNode; onDismiss: () => void }) {
+function DockMessage({ text, action, onAction, onDismiss }: { text: string; action: string; onAction: () => void; onDismiss: () => void }) {
   const handlers = useAutoDismiss(onDismiss);
   return (
     <span role="status" {...handlers} className="flex items-center gap-3">
       <span>{text}</span>
-      <button type="button" onClick={onAction} className="-mr-2 flex items-center gap-1.5 rounded-full bg-(--ink) px-3.5 py-1.5 text-(--paper) [&_svg]:size-4">
-        {icon}
+      <button type="button" onClick={onAction} className="-mr-2 rounded-full bg-(--ink) px-4 py-1.5 font-medium text-(--paper)">
         {action}
       </button>
     </span>
@@ -451,13 +533,12 @@ function Dock({ onShowDay }: { onShowDay: (day: number) => void }) {
         )}
       >
         {mode === "undo" && undo ? (
-          <DockMessage key={`undo-${undo.id}`} text={`已刪除「${undo.label}」`} action="復原" icon={<Undo2 />} onAction={restore} onDismiss={dismiss} />
+          <DockMessage key={`undo-${undo.id}`} text={`已刪除「${undo.label}」`} action="復原" onAction={restore} onDismiss={dismiss} />
         ) : mode === "notice" && notice ? (
           <DockMessage
             key={`notice-${notice.id}`}
             text={notice.text}
             action="查看"
-            icon={<Focus />}
             onAction={() => {
               onShowDay(notice.day);
               dismiss();
@@ -481,13 +562,13 @@ function Budget({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
   return (
     <section aria-label="預估花費" className="border-b border-(--table-3) px-6 pt-6 pb-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm text-(--on-table-2)">預估花費　{TRIP.party}</h2>
-        <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex items-center gap-1 rounded-full text-xs text-(--on-table-2) hover:text-(--on-table)">
+        <h2 className={cn(TYPE.body, "text-(--on-table-2)")}>預估花費（{TRIP.party}）</h2>
+        <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className={cn(TYPE.meta, "flex items-center gap-1 rounded-full text-(--on-table-2) hover:text-(--on-table)")}>
           每天明細
           <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
         </button>
       </div>
-      <p className={cn(MONO, "mt-1 text-3xl font-light text-(--on-table)")}>{formatCost(trip.total)}</p>
+      <p className={cn(TYPE.page, "mt-1 text-(--on-table)")}>{formatCost(trip.total)}</p>
       <div className="mt-4 flex h-2.5 gap-[3px] overflow-hidden rounded-full" aria-hidden>
         {trip.days.map((day) => (
           <span
@@ -498,15 +579,15 @@ function Budget({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
         ))}
       </div>
       {open && (
-        <dl className="mt-4 flex flex-col gap-2 text-sm text-(--on-table)">
+        <dl className={cn(TYPE.body, "mt-4 flex flex-col gap-2 text-(--on-table)")}>
           {trip.days.map((day) => (
             <div key={day.day} className={cn("flex items-center gap-2.5", focusDay !== undefined && focusDay !== day.day && "opacity-50")}>
               <dt className="flex min-w-0 items-center gap-2.5">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: art(day.day).color }} />
-                <span className={cn(MONO, "text-xs text-(--on-table-2)")}>{day.date}</span>
+                <span className="text-(--on-table-2)">{day.date}</span>
                 <span className="truncate">{day.theme}</span>
               </dt>
-              <dd className={cn(MONO, "ml-auto text-xs")}>{formatCost(trip.costOf(day.day))}</dd>
+              <dd className="ml-auto">{formatCost(trip.costOf(day.day))}</dd>
             </div>
           ))}
         </dl>
@@ -524,19 +605,16 @@ function Assistant({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
         {trip.messages.map((message) =>
           message.role === "user" ? (
             <div key={message.id} className="ml-8 self-end text-right">
-              {message.context && <p className="mb-1.5 text-xs text-(--on-table-2)">關於 {message.context}</p>}
-              <p className="inline-block rounded-2xl rounded-br-md bg-(--paper) px-4 py-2.5 text-left text-sm text-(--ink)">{message.text}</p>
+              {message.context && <p className={cn(TYPE.meta, "mb-1.5 text-(--on-table-2)")}>關於 {message.context}</p>}
+              <p className={cn(TYPE.body, "inline-block rounded-2xl rounded-br-md bg-(--paper) px-4 py-2.5 text-left text-(--ink)")}>{message.text}</p>
             </div>
           ) : (
             <div key={message.id} className="mr-4 flex flex-col gap-3">
-              <p className="flex gap-2.5 text-sm leading-relaxed">
-                <Sparkles className="mt-0.5 size-4 shrink-0 text-(--on-table-2)" />
-                {message.text}
-              </p>
+              <p className={cn(TYPE.body, "leading-relaxed")}>{message.text}</p>
               {message.replies && (
-                <div className="flex flex-wrap gap-2 pl-6">
+                <div className="flex flex-wrap gap-2">
                   {QUICK_REPLIES.map((reply) => (
-                    <button key={reply} type="button" onClick={() => trip.send(reply)} className="rounded-full px-3.5 py-1.5 text-sm ring-1 ring-(--table-3) hover:bg-(--table-3)">
+                    <button key={reply} type="button" onClick={() => trip.send(reply)} className={cn(TYPE.body, "rounded-full px-3.5 py-1.5 ring-1 ring-(--table-3) hover:bg-(--table-3)")}>
                       {reply}
                     </button>
                   ))}
@@ -564,10 +642,10 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
     <div role="radiogroup" aria-label="瀏覽方式" className="flex rounded-full bg-(--table-2) p-1">
       {(
         [
-          ["all", "全部天數", <Rows3 key="all" />],
-          ["day", "單日", <Focus key="day" />],
+          ["all", "全部天數"],
+          ["day", "單日"],
         ] as const
-      ).map(([value, label, icon]) => (
+      ).map(([value, label]) => (
         <button
           key={value}
           type="button"
@@ -575,11 +653,10 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
           aria-checked={view === value}
           onClick={() => onChange(value)}
           className={cn(
-            "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-colors [&_svg]:size-4",
+            "rounded-full px-4 py-1.5 text-sm transition-colors",
             view === value ? "bg-(--paper) text-(--ink)" : "text-(--on-table-2) hover:text-(--on-table)",
           )}
         >
-          {icon}
           {label}
         </button>
       ))}
@@ -618,9 +695,9 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
           <div className="mx-auto flex max-w-3xl flex-col gap-6">
             <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 text-(--on-table)">
               <div>
-                <h1 className="text-4xl font-black tracking-tight">{TRIP.title}</h1>
-                <p className={cn(MONO, "mt-2 text-xs text-(--on-table-2)")}>
-                  05.10 – 05.14　{TRIP.party}　{TRIP.length}
+                <h1 className={TYPE.page}>{TRIP.title}</h1>
+                <p className={cn(TYPE.body, "mt-1 text-(--on-table-2)")}>
+                  {TRIP.range}　{TRIP.party}　{TRIP.length}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -634,19 +711,15 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
                   contentClassName={MENU.content}
                   itemClassName={MENU.item}
                   dangerClassName={MENU.danger}
-                  items={[
-                    { label: "編輯偏好", icon: <Settings2 /> },
-                    { label: "輸出成 PDF", icon: <Upload /> },
-                    { label: "刪除行程", icon: <Trash2 />, danger: true },
-                  ]}
+                  items={[{ label: "編輯偏好" }, { label: "輸出成 PDF" }, { label: "刪除行程", danger: true }]}
                 />
               </div>
             </header>
 
             {view === "all" ? (
-              <div className="flex flex-col gap-8">
+              <div className="flex flex-col gap-10">
                 {stayGroups(trip.days).map((group) => (
-                  <StayBracket key={group.days[0].day} lodging={group.lodging} nights={group.nights}>
+                  <StayGroup key={group.days[0].day} lodging={group.lodging} nights={group.nights}>
                     {group.days.map((day) => (
                       <Ticket
                         key={day.day}
@@ -660,7 +733,7 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
                         }}
                       />
                     ))}
-                  </StayBracket>
+                  </StayGroup>
                 ))}
               </div>
             ) : (
@@ -671,12 +744,12 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
                   ))}
                 </div>
                 <Ticket day={shownDay} trip={trip} open detailed />
-                <div className="flex items-center justify-between text-sm text-(--on-table-2)">
+                <div className={cn(TYPE.body, "flex items-center justify-between text-(--on-table-2)")}>
                   <button type="button" onClick={() => step(-1)} disabled={focusIndex === 0} className="flex items-center gap-1 rounded-full px-3 py-1.5 hover:bg-(--table-2) hover:text-(--on-table) disabled:invisible [&_svg]:size-4">
                     <ChevronLeft />
                     第 {trip.days[focusIndex - 1]?.day} 天
                   </button>
-                  <span className="text-xs">鍵盤 ← → 切換</span>
+                  <span className={TYPE.meta}>鍵盤 ← → 切換</span>
                   <button type="button" onClick={() => step(1)} disabled={focusIndex === trip.days.length - 1} className="flex items-center gap-1 rounded-full px-3 py-1.5 hover:bg-(--table-2) hover:text-(--on-table) disabled:invisible [&_svg]:size-4">
                     第 {trip.days[focusIndex + 1]?.day} 天
                     <ChevronRight />
@@ -699,12 +772,12 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
   );
 }
 
-export default function TicketsMockup() {
+export function TicketsMockup({ palette = OAK_PALETTE }: { palette?: TicketsPalette }) {
   const trip = useTrip();
   const area = useRef<HTMLElement>(null);
   return (
-    <div style={PALETTE} className={cn(latin.variable, cjk.variable, mono.variable, "flex min-h-0 flex-1 flex-col bg-(--table) text-(--on-table)")}>
-      <TripDnd trip={trip} area={area} renderOverlay={(item) => <Line item={item} lifted />}>
+    <div style={{ ...palette, fontFamily: "var(--font-c-sans), sans-serif" } as CSSProperties} className={cn(sans.variable, "flex min-h-0 flex-1 flex-col bg-(--table) text-(--on-table) tabular-nums")}>
+      <TripDnd trip={trip} area={area} renderOverlay={(item) => <Line item={item} />}>
         <Desk trip={trip} area={area} />
       </TripDnd>
     </div>

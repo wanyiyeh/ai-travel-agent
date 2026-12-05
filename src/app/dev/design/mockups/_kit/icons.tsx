@@ -12,6 +12,7 @@ export {
   ChevronRight,
   Ellipsis,
   Focus,
+  NorthStar,
   GripVertical,
   Plane,
   Rows3,
