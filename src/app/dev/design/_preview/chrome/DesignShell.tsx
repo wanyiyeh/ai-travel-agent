@@ -102,7 +102,7 @@ export function DesignShell({ children }: { children: ReactNode }) {
           </Link>
           <div className="flex items-center gap-3">
             <Link
-              href="/dev/design/mockup"
+              href="/dev/design/mockups"
               className="hidden rounded-sm text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline"
             >
               行程頁 mockup

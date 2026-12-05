@@ -8,7 +8,7 @@ import { StopItem } from "@/components/itinerary/StopItem";
 import { TransitLeg } from "@/components/itinerary/TransitLeg";
 import { cn } from "@/lib/cn";
 
-import { DetailsLink, ItemActions, TRIP_CURRENCY, TRIP_STOPS, TRIP_TRANSIT } from "../_preview/itineraryFixtures";
+import { DetailsLink, ItemActions, TRIP_CURRENCY, TRIP_STOPS, TRIP_TRANSIT } from "../../_preview/itineraryFixtures";
 
 // The mock-up's timeline rows: sample data, and the sortable wrapper that
 // turns a StopItem or TransitLeg into a dnd-kit item.

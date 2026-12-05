@@ -33,9 +33,9 @@ import { TrashDropZone } from "@/components/itinerary/TrashDropZone";
 import { TripHeader } from "@/components/itinerary/TripHeader";
 import { SquarePen, Trash2 } from "@/components/ui/icons";
 
-import { CHAT_CONTEXT, CHAT_QUICK_REPLIES } from "../_preview/chatFixtures";
-import { TripActions } from "../_preview/docs/TripHeaderDoc";
-import { TRIP, TRIP_CURRENCY } from "../_preview/itineraryFixtures";
+import { CHAT_CONTEXT, CHAT_QUICK_REPLIES } from "../../_preview/chatFixtures";
+import { TripActions } from "../../_preview/docs/TripHeaderDoc";
+import { TRIP, TRIP_CURRENCY } from "../../_preview/itineraryFixtures";
 import { COLLAPSE_MS, INITIAL_SLOTS, slotLabel, SlotCard, SortableSlot, type Slot, type Slots } from "./slots";
 import { UndoToast } from "./UndoToast";
 
