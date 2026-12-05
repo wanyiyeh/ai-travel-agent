@@ -1,31 +1,13 @@
 "use client";
 
-import { Azeret_Mono, Hanken_Grotesk, Noto_Sans_TC } from "next/font/google";
+import { Bricolage_Grotesque, Noto_Sans_TC } from "next/font/google";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { cn } from "@/lib/cn";
 
-import { daySpan, formatCost, formatMinutes, itemLabel, MEAL_LABEL, QUICK_REPLIES, stayGroups, TIME_OF_DAY_LABEL, timeOfDay, TRIP, type Day, type Item } from "../_kit/data";
+import { daySpan, formatCost, formatMinutes, itemLabel, MEAL_LABEL, QUICK_REPLIES, stayGroups, timeOfDay, TRIP, type Day, type Item } from "../_kit/data";
 import { DayList, TripDnd, useDayDrop, useDeleteDock, useDragState, useTripItem } from "../_kit/dnd";
-import {
-  ArrowUp,
-  BedDouble,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Ellipsis,
-  Focus,
-  GripVertical,
-  Plane,
-  Rows3,
-  Settings2,
-  Sparkles,
-  Star,
-  Trash2,
-  Undo2,
-  Upload,
-  Utensils,
-} from "../_kit/icons";
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, GripVertical, Trash2 } from "../_kit/icons";
 import { ComposerField, ItemMenu, MoreMenu, useArrowKeys, useAutoDismiss, useDismiss, type MenuStyle } from "../_kit/ui";
 import { useTrip, type Trip } from "../_kit/useTrip";
 
@@ -38,14 +20,17 @@ import { useTrip, type Trip } from "../_kit/useTrip";
 // chapter with more detail; delete target only while
 // dragging, undo in the same place); lodging groups the contents, it isn't
 // the structure.
-// Type: sans only. Hanken Grotesk's light weight sets the large chapter
-// numerals (the one bold move); Noto Sans TC for Chinese; Azeret Mono for
-// times and prices, the way a timetable prints them.
+// Type (design/direction.md): Noto Sans TC only, five sizes (12 / 14 / 16 /
+// 20 / 24) and three weights; the one exception is the light chapter
+// numeral, the page's signature.
+// Icons: only the chapter ⋯, the ledger toggle, send and the day stepper are
+// always visible; row actions appear on hover or focus.
 // Dark: the forest and river tones of the reference, low glare for planning.
 
-const latin = Hanken_Grotesk({ subsets: ["latin"], weight: ["200", "300", "400", "500", "600", "700"], variable: "--font-c-latin" });
-const cjk = Noto_Sans_TC({ weight: ["400", "500", "700", "900"], preload: false, variable: "--font-c-cjk" });
-const mono = Azeret_Mono({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-c-mono" });
+const sans = Noto_Sans_TC({ weight: ["400", "500", "600"], preload: false, variable: "--font-c-sans" });
+// The chapter numerals' own face: a display grotesk with soft, drawn figures,
+// closer to the Studio Oxley shapes than Noto's plain light digits.
+const numerals = Bricolage_Grotesque({ subsets: ["latin"], weight: ["400"], variable: "--font-c-numeral" });
 
 const PALETTE = {
   "--bg": "#22211B",
@@ -54,15 +39,23 @@ const PALETTE = {
   "--line": "#423F34",
   "--ink": "#ECE5D4",
   "--muted": "#A29A86",
-  "--faint": "#7A7466",
   "--danger": "#D27650",
-  fontFamily: "var(--font-c-latin), var(--font-c-cjk), sans-serif",
+  fontFamily: "var(--font-c-sans), sans-serif",
 } as CSSProperties;
 
-const MONO = "font-(family-name:--font-c-mono)";
-const NUMERAL = "font-(family-name:--font-c-latin) font-extralight tracking-tighter";
+/** The type scale: five sizes, three weights. Nothing else sets a font size. */
+const TYPE = {
+  page: "text-2xl font-semibold tracking-tight",
+  day: "text-xl font-semibold",
+  item: "text-base font-medium",
+  body: "text-sm",
+  meta: "text-xs",
+};
+/** The signature: large chapter numerals in their own face, the one place outside the scale. */
+const NUMERAL = "font-(family-name:--font-c-numeral) font-normal tracking-tight";
 
-const BANDS = ["#5B6D55", "#9C5C3D", "#4E6872", "#85704A", "#5E4B5D"];
+// Dark enough that 12–14px text on them passes WCAG AA (≥ 4.5).
+const BANDS = ["#52634C", "#8E5236", "#465E67", "#716040", "#554354"];
 const band = (day: number) => BANDS[(day - 1) % BANDS.length];
 
 const BTN =
@@ -72,7 +65,7 @@ const REVEAL = "opacity-0 transition-opacity group-hover/row:opacity-100 group-f
 
 const MENU: MenuStyle = {
   content: "min-w-48 rounded-xl bg-(--raised) p-1 text-(--ink) shadow-2xl ring-1 ring-(--line)",
-  item: "flex cursor-default items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-(--line) data-disabled:opacity-40 data-[state=open]:bg-(--line) [&_svg]:size-4",
+  item: "flex cursor-default items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-(--line) data-disabled:opacity-40 data-[state=open]:bg-(--line)",
   danger: "text-(--danger)",
   separator: "my-1 h-px bg-(--line)",
   label: "px-3 pt-1.5 pb-1 text-xs text-(--muted)",
@@ -95,39 +88,56 @@ function Pattern({ tall = false }: { tall?: boolean }) {
   );
 }
 
-function Line({ item, detailed = false, lifted = false }: { item: Item; detailed?: boolean; lifted?: boolean }) {
+/** 早餐 / 午餐 / 晚餐 / 交通: its own column, so names start at the same x on every row. */
+function kindLabel(item: Item) {
+  if (item.kind === "transit") return "交通";
+  if (item.kind === "meal" && item.mealType) return MEAL_LABEL[item.mealType];
+  return undefined;
+}
+
+/**
+ * One column grid shared by every row (and the drag overlay), so time, kind,
+ * name, duration and price line up across rows. Phones fold duration and
+ * price under the name.
+ */
+const ROW_GRID =
+  "grid grid-cols-[3rem_minmax(0,1fr)_auto] items-baseline gap-x-3 sm:grid-cols-[3.5rem_2.5rem_minmax(0,1fr)_5.5rem_4.75rem_4.5rem] sm:gap-x-4";
+
+function Cells({ item, detailed = false, actions }: { item: Item; detailed?: boolean; actions?: ReactNode }) {
   return (
-    <div className={cn("grid min-w-0 flex-1 grid-cols-[3rem_1fr] items-baseline gap-x-3 py-3.5 sm:grid-cols-[3.25rem_1fr_auto] sm:gap-x-4", lifted && "w-[34rem] max-w-[80vw] rounded-xl bg-(--raised) px-4 text-(--ink) shadow-2xl ring-1 ring-(--line)")}>
-      <span className={cn(MONO, "text-sm text-(--muted)")}>{item.time}</span>
+    <>
+      <span className={cn(TYPE.body, "text-(--muted)")}>{item.time}</span>
+      <span className={cn(TYPE.meta, "hidden text-(--muted) sm:block")}>{kindLabel(item)}</span>
       <div className="min-w-0">
-        <p className="flex items-center gap-2">
-          {item.kind === "transit" && <Plane className="size-4 shrink-0 text-(--danger)" aria-label="交通" />}
-          {item.kind === "meal" && <Utensils className="size-4 shrink-0 text-(--danger)" aria-label="用餐" />}
-          {item.kind === "meal" && item.mealType && <span className="shrink-0 text-sm text-(--danger)">{MEAL_LABEL[item.mealType]}</span>}
-          <span className="truncate font-medium">{item.name}</span>
+        <p className={cn(TYPE.item, "truncate")}>
+          {kindLabel(item) && <span className={cn(TYPE.meta, "mr-2 font-normal text-(--muted) sm:hidden")}>{kindLabel(item)}</span>}
+          {item.name}
         </p>
-        {/* On phones the duration and price sit under the name instead of in their own column. */}
-        <p className={cn(MONO, "mt-1 text-xs text-(--muted) sm:hidden")}>
+        <p className={cn(TYPE.meta, "mt-1 text-(--muted) sm:hidden")}>
           {formatMinutes(item.minutes)}　{formatCost(item.cost)}
         </p>
-        {detailed && item.note && <p className="mt-1 text-sm leading-relaxed text-(--muted)">{item.note}</p>}
-        {detailed && (item.area || item.rating) && (
-          <p className="mt-1.5 flex items-center gap-3 text-xs text-(--faint)">
-            {item.area}
-            {item.rating && (
-              <span className="flex items-center gap-0.5 [&_svg]:size-3">
-                <Star solid />
-                {item.rating.toFixed(1)}
-              </span>
-            )}
-          </p>
-        )}
       </div>
-      <span className={cn(MONO, "hidden text-right text-xs leading-relaxed text-(--muted) sm:block")}>
-        {formatMinutes(item.minutes)}
-        <br />
-        {formatCost(item.cost)}
-      </span>
+      <span className={cn(TYPE.meta, "hidden text-right text-(--muted) sm:block")}>{formatMinutes(item.minutes)}</span>
+      <span className={cn(TYPE.meta, "hidden text-right text-(--muted) sm:block")}>{formatCost(item.cost)}</span>
+      <div className="row-span-2 flex justify-end self-start">{actions}</div>
+      {/* Single-day detail: a second row under the name that spans the name, duration and price columns. */}
+      {detailed && (item.note || item.area || item.rating) && (
+        <div className="col-start-2 sm:col-start-3 sm:col-end-6">
+          {item.note && <p className={cn(TYPE.body, "mt-1.5 max-w-prose leading-relaxed text-(--muted)")}>{item.note}</p>}
+          {(item.area || item.rating) && (
+            <p className={cn(TYPE.meta, "mt-1 text-(--muted)")}>{[item.area, item.rating && `評分 ${item.rating.toFixed(1)}`].filter(Boolean).join("　")}</p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The drag overlay: the same cells, lifted. */
+function Line({ item }: { item: Item }) {
+  return (
+    <div className={cn(ROW_GRID, "w-[40rem] max-w-[85vw] rounded-xl bg-(--raised) px-4 py-3 text-(--ink) shadow-2xl ring-1 ring-(--line)")}>
+      <Cells item={item} />
     </div>
   );
 }
@@ -152,38 +162,58 @@ function FloatingComposer({ trip, className }: { trip: Trip; className?: string 
   );
 }
 
-function Row({ item, day, trip, detailed, part }: { item: Item; day: Day; trip: Trip; detailed: boolean; part?: string }) {
+/** Quiet text action, instead of a generic AI icon. */
+const ASK_BTN =
+  "rounded-full px-2.5 py-1 text-xs text-(--muted) transition-colors hover:bg-(--raised) hover:text-(--ink) focus-visible:outline-2 focus-visible:outline-(--ink)";
+
+function Row({ item, day, trip, detailed, newPart }: { item: Item; day: Day; trip: Trip; detailed: boolean; newPart: boolean }) {
   const { rowRef, rowStyle, foldRef, handleProps, isDragging } = useTripItem(item, { gap: 0 });
   const key = `item-${item.id}`;
+  const editing = trip.editing?.key === key;
   return (
-    <li ref={rowRef} style={rowStyle} className={cn("relative", trip.editing?.key === key && "z-20")} aria-hidden={trip.leaving.has(item.id) || undefined}>
-      <div ref={foldRef} className="overflow-hidden">
-        {part && <p className="pt-4 pb-1 pl-9 text-xs text-(--faint)">{part}</p>}
-        <div className={cn("group/row flex items-center gap-1 border-b border-(--line)", isDragging && "opacity-30", trip.editing?.key === key && "bg-(--panel)")}>
-          <span {...handleProps} className={cn(BTN, "size-7", handleProps ? cn(REVEAL, "cursor-grab active:cursor-grabbing") : "invisible")}>
-            <GripVertical />
-          </span>
-          <Line item={item} detailed={detailed} />
-          <div className={cn("flex", trip.editing?.key === key ? "opacity-100" : REVEAL)}>
-            <button type="button" aria-label={`請 AI 調整「${itemLabel(item)}」`} title="請 AI 調整" data-edit-trigger className={BTN} onClick={() => trip.openEdit({ key, label: `第 ${day.day} 天・${itemLabel(item)}` })}>
-              <Sparkles />
-            </button>
-            <ItemMenu
-              trigger={
-                <button type="button" aria-label={`「${itemLabel(item)}」的更多動作`} className={BTN}>
-                  <Ellipsis />
+    <li ref={rowRef} style={rowStyle} className={cn("group/list relative", editing && "z-20")} aria-hidden={trip.leaving.has(item.id) || undefined}>
+      {/* -ml-8 pl-8: room inside the fold for the grip that hangs in the margin. A new part of the day (morning → afternoon) gets more space above, not a label. */}
+      <div ref={foldRef} className={cn("-ml-8 overflow-hidden pl-8", newPart && "pt-5")}>
+        <div
+          className={cn(
+            ROW_GRID,
+            "group/row relative border-b border-(--line) group-last/list:border-b-0",
+            detailed ? "py-4" : "py-3",
+            isDragging && "opacity-30",
+            editing && "bg-(--panel)",
+          )}
+        >
+          {handleProps && (
+            <span {...handleProps} className={cn(BTN, "absolute top-3 -left-8 size-7 cursor-grab active:cursor-grabbing", REVEAL)}>
+              <GripVertical />
+            </span>
+          )}
+          <Cells
+            item={item}
+            detailed={detailed}
+            actions={
+              <div className={cn("flex items-center", editing ? "opacity-100" : REVEAL)}>
+                <button type="button" aria-label={`請 AI 調整「${itemLabel(item)}」`} data-edit-trigger className={ASK_BTN} onClick={() => trip.openEdit({ key, label: `第 ${day.day} 天・${itemLabel(item)}` })}>
+                  問 AI
                 </button>
-              }
-              style={MENU}
-              days={trip.days.map((entry) => ({ day: entry.day, label: `第 ${entry.day} 天　${entry.theme}` }))}
-              currentDay={day.day}
-              onMove={(target) => trip.moveTo(item.id, target)}
-              onDelete={() => trip.removeItem(item.id)}
-            />
-          </div>
+                <ItemMenu
+                  trigger={
+                    <button type="button" aria-label={`「${itemLabel(item)}」的更多動作`} className={cn(BTN, "size-7")}>
+                      <Ellipsis />
+                    </button>
+                  }
+                  style={MENU}
+                  days={trip.days.map((entry) => ({ day: entry.day, label: `第 ${entry.day} 天　${entry.theme}` }))}
+                  currentDay={day.day}
+                  onMove={(target) => trip.moveTo(item.id, target)}
+                  onDelete={() => trip.removeItem(item.id)}
+                />
+              </div>
+            }
+          />
         </div>
       </div>
-      {trip.editing?.key === key && <FloatingComposer trip={trip} className="top-full right-0 mt-1" />}
+      {editing && <FloatingComposer trip={trip} className="top-full right-0 mt-1" />}
     </li>
   );
 }
@@ -191,36 +221,30 @@ function Row({ item, day, trip, detailed, part }: { item: Item; day: Day; trip: 
 function Chapter({ day, trip, onFocus, detailed = false }: { day: Day; trip: Trip; onFocus?: () => void; detailed?: boolean }) {
   const list = trip.items[day.day] ?? [];
   const key = `day-${day.day}`;
-  const stats: [string, string][] = [
-    ["時段", daySpan(list) || "—"],
+  const facts: [string, string][] = [
+    ["時段", daySpan(list) || "未安排"],
     ["景點", `${list.filter((item) => item.kind === "stop").length} 個`],
     ["用餐", `${list.filter((item) => item.kind === "meal").length} 餐`],
-    ["花費", formatCost(trip.costOf(day.day))],
+    ["住宿", day.lodging === "當天返程" ? "不過夜" : day.lodging],
   ];
   return (
     <section id={`v10-day-${day.day}`} aria-label={`第 ${day.day} 天：${day.theme}`} className="relative scroll-mt-4">
-      <header style={{ background: band(day.day) }} className={cn("relative overflow-hidden rounded-2xl px-6 text-(--ink)", detailed ? "py-7" : "py-5")}>
+      <header style={{ background: band(day.day) }} className={cn("relative overflow-hidden rounded-2xl px-6 text-(--ink)", detailed ? "py-6" : "py-5")}>
         <Pattern tall={detailed} />
-        <div className="relative flex flex-wrap items-end gap-x-5 gap-y-3">
-          <span className={cn(NUMERAL, "leading-[0.8]", detailed ? "text-7xl sm:text-8xl" : "text-5xl sm:text-6xl")} aria-hidden>
+        {/* gap-4 and a 4.5rem action cluster mirror the rows' last two columns, so the day total sits over the price column. */}
+        <div className="relative flex items-end gap-4">
+          {/* w-28 + gap-4 = the rows' time and kind columns with their gaps, so the day title starts where item names start. */}
+          <span className={cn(NUMERAL, "w-14 shrink-0 leading-[0.8] sm:w-28", detailed ? "text-6xl" : "text-5xl")} aria-hidden>
             {day.day}
           </span>
-          <div className="min-w-0 flex-1 basis-48">
-            <p className={cn(MONO, "text-xs opacity-80")}>
+          <div className="min-w-0 flex-1">
+            <p className={TYPE.meta}>
               {day.date}　{day.weekday}　{day.city}
             </p>
-            <h2 className={cn("mt-1 font-bold tracking-tight", detailed ? "text-3xl" : "text-2xl")}>{day.theme}</h2>
+            <h2 className={cn(TYPE.day, "mt-1")}>{day.theme}</h2>
           </div>
-          {!detailed && <span className={cn(MONO, "pb-1 text-sm opacity-90")}>{formatCost(trip.costOf(day.day))}</span>}
-          <div className="flex items-center pb-0.5">
-            {onFocus && (
-              <button type="button" onClick={onFocus} aria-label={`只看第 ${day.day} 天`} title="只看這天" className={ON_BAND_BTN}>
-                <Focus />
-              </button>
-            )}
-            <button type="button" onClick={() => trip.openEdit({ key, label: `第 ${day.day} 天：${day.theme}` })} aria-label={`請 AI 調整第 ${day.day} 天`} title="請 AI 調整這天" data-edit-trigger className={ON_BAND_BTN}>
-              <Sparkles />
-            </button>
+          <span className={cn(TYPE.body, "pb-0.5 font-medium")}>{formatCost(trip.costOf(day.day))}</span>
+          <div className="-mb-1.5 flex w-18 shrink-0 justify-end">
             <MoreMenu
               trigger={
                 <button type="button" aria-label={`第 ${day.day} 天的更多動作`} className={ON_BAND_BTN}>
@@ -230,59 +254,60 @@ function Chapter({ day, trip, onFocus, detailed = false }: { day: Day; trip: Tri
               contentClassName={MENU.content}
               itemClassName={MENU.item}
               dangerClassName={MENU.danger}
-              items={[{ label: "刪除這一天", icon: <Trash2 />, danger: true, onSelect: () => trip.removeDay(day.day) }]}
+              items={[
+                ...(onFocus ? [{ label: "只看這天", onSelect: onFocus }] : []),
+                { label: "請 AI 調整這天", onSelect: () => trip.openEdit({ key, label: `第 ${day.day} 天：${day.theme}` }) },
+                { label: "刪除這一天", danger: true, onSelect: () => trip.removeDay(day.day) },
+              ]}
             />
           </div>
         </div>
-        {detailed && (
-          <dl className="relative mt-6 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-(--ink)/25 pt-4 sm:grid-cols-4">
-            {stats.map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-xs opacity-75">{label}</dt>
-                <dd className={cn(MONO, "mt-0.5 text-sm")}>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
       </header>
       {trip.editing?.key === key && <FloatingComposer trip={trip} className="top-24 right-4" />}
-      <DayList day={day.day} items={list} className="mt-1 px-1">
-        {list.map((item, index) => {
-          const part = timeOfDay(item.time);
-          const changed = index > 0 && timeOfDay(list[index - 1].time) !== part;
-          return <Row key={item.id} item={item} day={day} trip={trip} detailed={detailed} part={changed ? TIME_OF_DAY_LABEL[part] : undefined} />;
-        })}
+      {/* Single-day facts: one quiet line under the band, separated by space rather than boxes or badges. */}
+      {detailed && (
+        <dl className={cn(TYPE.body, "mt-4 flex flex-wrap gap-x-6 gap-y-1 px-6 text-(--muted)")}>
+          {facts.map(([label, value]) => (
+            <div key={label} className="flex gap-2">
+              <dt>{label}</dt>
+              <dd className="font-medium text-(--ink)">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <DayList day={day.day} items={list} className={cn("px-6", detailed ? "mt-3" : "mt-1")}>
+        {list.map((item, index) => (
+          <Row key={item.id} item={item} day={day} trip={trip} detailed={detailed} newPart={index > 0 && timeOfDay(list[index - 1].time) !== timeOfDay(item.time)} />
+        ))}
       </DayList>
-      {list.length === 0 && <p className="px-3 py-6 text-sm text-(--muted)">這一章還空著。把其他天的行程拖進來，或請 AI 安排。</p>}
-      <p className="flex items-center gap-1.5 px-3 pt-3 text-xs text-(--faint) [&_svg]:size-3.5">
-        <BedDouble />
-        {day.lodging === "當天返程" ? "當天返程，不過夜" : `住 ${day.lodging}`}
-      </p>
+      {list.length === 0 && <p className={cn(TYPE.body, "px-6 py-6 text-(--muted)")}>這一章還空著。把其他天的行程拖進來，或從「⋯」請 AI 安排。</p>}
     </section>
   );
 }
 
+/** Contents entry: the current one gets a filled background, like a selected nav item, with the day's color as a small dot. */
 function ContentsEntry({ day, trip, active, onSelect }: { day: Day; trip: Trip; active: boolean; onSelect: () => void }) {
   const { setNodeRef, isOver } = useDayDrop(day.day);
   return (
-    <li ref={setNodeRef} className="relative">
-      <span aria-hidden className={cn("absolute top-3 bottom-3 -left-px w-0.5 rounded-full transition-colors", active ? "" : "bg-transparent")} style={active ? { background: band(day.day) } : undefined} />
+    <li ref={setNodeRef}>
       <button
         type="button"
         onClick={onSelect}
         aria-current={active ? "true" : undefined}
         className={cn(
-          "grid w-full grid-cols-[2.75rem_1fr] items-center gap-x-2 rounded-xl py-2 pr-2 pl-3 text-left transition-colors",
-          active ? "text-(--ink)" : "text-(--muted) hover:text-(--ink)",
-          isOver && "bg-(--raised) text-(--ink)",
+          "grid w-full grid-cols-[1.5rem_1fr] items-baseline gap-x-2 rounded-lg px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-(--ink)",
+          active ? "bg-(--raised) text-(--ink)" : "text-(--muted) hover:bg-(--panel) hover:text-(--ink)",
+          isOver && "bg-(--raised) text-(--ink) ring-1 ring-(--muted)",
         )}
       >
-        <span className={cn(NUMERAL, "text-4xl leading-none")} style={active ? { color: band(day.day) } : undefined}>
-          {day.day}
-        </span>
+        <span className={cn(TYPE.body, "font-medium")}>{day.day}</span>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold">{day.theme}</span>
-          <span className={cn(MONO, "text-xs text-(--faint)")}>
+          <span className={cn(TYPE.body, "flex items-center gap-2 font-medium")}>
+            <span className="truncate">{day.theme}</span>
+            {active && <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: band(day.day) }} />}
+          </span>
+          {/* On the filled current item, the muted gray drops under AA: use a softened ink instead. */}
+          <span className={cn(TYPE.meta, active ? "text-(--ink)/80" : "text-(--muted)")}>
             {day.date}　{(trip.items[day.day] ?? []).length} 項
           </span>
         </span>
@@ -296,9 +321,9 @@ function Contents({ trip, active, view, onView, onSelect }: { trip: Trip; active
     <nav aria-label="目錄" className="flex flex-col lg:min-h-0 gap-6 border-(--line) px-4 py-8 lg:border-r">
       <div className="flex items-start justify-between gap-2 px-3">
         <div>
-          <h1 className="text-2xl leading-tight font-bold tracking-tight">{TRIP.title}</h1>
-          <p className={cn(MONO, "mt-1.5 text-xs text-(--muted)")}>
-            05.10–05.14　{TRIP.party}
+          <h1 className={TYPE.page}>{TRIP.title}</h1>
+          <p className={cn(TYPE.body, "mt-1 text-(--muted)")}>
+            {TRIP.range}　{TRIP.party}
           </p>
         </div>
         <MoreMenu
@@ -310,29 +335,24 @@ function Contents({ trip, active, view, onView, onSelect }: { trip: Trip; active
           contentClassName={MENU.content}
           itemClassName={MENU.item}
           dangerClassName={MENU.danger}
-          items={[
-            { label: "編輯偏好", icon: <Settings2 /> },
-            { label: "輸出成 PDF", icon: <Upload /> },
-            { label: "刪除行程", icon: <Trash2 />, danger: true },
-          ]}
+          items={[{ label: "編輯偏好" }, { label: "輸出成 PDF" }, { label: "刪除行程", danger: true }]}
         />
       </div>
       <div role="radiogroup" aria-label="瀏覽方式" className="mx-3 grid grid-cols-2 rounded-xl bg-(--panel) p-1">
         {(
           [
-            ["all", "全部", <Rows3 key="all" />],
-            ["day", "單日", <Focus key="day" />],
+            ["all", "全部"],
+            ["day", "單日"],
           ] as const
-        ).map(([value, label, icon]) => (
+        ).map(([value, label]) => (
           <button
             key={value}
             type="button"
             role="radio"
             aria-checked={view === value}
             onClick={() => onView(value)}
-            className={cn("flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm transition-colors [&_svg]:size-4", view === value ? "bg-(--raised) text-(--ink)" : "text-(--muted) hover:text-(--ink)")}
+            className={cn(TYPE.body, "rounded-lg py-1.5 transition-colors", view === value ? "bg-(--raised) text-(--ink)" : "text-(--muted) hover:text-(--ink)")}
           >
-            {icon}
             {label}
           </button>
         ))}
@@ -357,12 +377,11 @@ function Contents({ trip, active, view, onView, onSelect }: { trip: Trip; active
       <div className="hidden min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain pr-1 lg:flex">
         {stayGroups(trip.days).map((group) => (
           <div key={group.days[0].day}>
-            <p className="mb-1 flex items-center gap-1.5 px-3 text-xs text-(--faint) [&_svg]:size-3.5">
-              <BedDouble />
-              <span className="truncate">{group.nights > 0 ? group.lodging : "最後一天，不過夜"}</span>
-              {group.nights > 0 && <span className={cn(MONO, "ml-auto shrink-0")}>{group.nights} 晚</span>}
+            <p className={cn(TYPE.meta, "mb-1 flex gap-2 px-3 text-(--muted)")}>
+              <span className="truncate">{group.nights > 0 ? `住 ${group.lodging}` : "最後一天，不過夜"}</span>
+              {group.nights > 0 && <span className="ml-auto shrink-0">{group.nights} 晚</span>}
             </p>
-            <ol className="border-l border-(--line)">
+            <ol className="flex flex-col gap-0.5">
               {group.days.map((day) => (
                 <ContentsEntry key={day.day} day={day} trip={trip} active={day.day === active} onSelect={() => onSelect(day.day)} />
               ))}
@@ -381,28 +400,28 @@ function Margin({ trip, active }: { trip: Trip; active: number }) {
   return (
     <aside aria-label="預估花費與 AI 助理" className="flex flex-col lg:min-h-0 bg-(--panel) xl:border-l xl:border-(--line)">
       <section aria-label="預估花費" className="border-b border-(--line) px-6 pt-6 pb-4">
-        <p className="text-sm text-(--muted)">預估花費　{TRIP.party}</p>
-        <p className={cn(MONO, "mt-1 text-3xl font-light")}>{formatCost(trip.total)}</p>
+        <p className={cn(TYPE.body, "text-(--muted)")}>預估花費（{TRIP.party}）</p>
+        <p className={cn(TYPE.page, "mt-1")}>{formatCost(trip.total)}</p>
         {current && (
-          <p className="mt-3 flex items-center gap-2 text-sm">
+          <p className={cn(TYPE.body, "mt-3 flex items-center gap-2")}>
             <span className="size-2.5 rounded-full" style={{ background: band(current.day) }} />
             第 {current.day} 天
-            <span className={cn(MONO, "ml-auto text-(--muted)")}>{formatCost(trip.costOf(current.day))}</span>
+            <span className="ml-auto text-(--muted)">{formatCost(trip.costOf(current.day))}</span>
           </p>
         )}
-        <button type="button" onClick={() => setLedger((value) => !value)} aria-expanded={ledger} className="mt-3 flex items-center gap-1 text-xs text-(--muted) hover:text-(--ink)">
+        <button type="button" onClick={() => setLedger((value) => !value)} aria-expanded={ledger} className={cn(TYPE.meta, "mt-3 flex items-center gap-1 text-(--muted) hover:text-(--ink)")}>
           {ledger ? "收起每天明細" : "看每天明細"}
           <ChevronDown className={cn("size-3.5 transition-transform", ledger && "rotate-180")} />
         </button>
         {ledger && (
-          <dl className="mt-3 flex flex-col gap-2 text-xs">
+          <dl className={cn(TYPE.meta, "mt-3 flex flex-col gap-2")}>
             {trip.days.map((day) => (
               <div key={day.day} className="grid grid-cols-[3.25rem_1fr_5.5rem] items-center gap-2.5">
                 <dt className={cn(day.day === active ? "text-(--ink)" : "text-(--muted)")}>第 {day.day} 天</dt>
                 <span className="h-1.5 overflow-hidden rounded-full bg-(--raised)">
                   <span className="block h-full rounded-full" style={{ width: `${(trip.costOf(day.day) / max) * 100}%`, background: band(day.day) }} />
                 </span>
-                <dd className={cn(MONO, "text-right text-(--muted)")}>{formatCost(trip.costOf(day.day))}</dd>
+                <dd className="text-right text-(--muted)">{formatCost(trip.costOf(day.day))}</dd>
               </div>
             ))}
           </dl>
@@ -413,19 +432,16 @@ function Margin({ trip, active }: { trip: Trip; active: number }) {
         {trip.messages.map((message) =>
           message.role === "user" ? (
             <div key={message.id} className="ml-8 self-end text-right">
-              {message.context && <p className="mb-1.5 text-xs text-(--muted)">關於 {message.context}</p>}
-              <p className="inline-block rounded-2xl rounded-br-md bg-(--raised) px-4 py-2.5 text-left text-sm">{message.text}</p>
+              {message.context && <p className={cn(TYPE.meta, "mb-1.5 text-(--muted)")}>關於 {message.context}</p>}
+              <p className={cn(TYPE.body, "inline-block rounded-2xl rounded-br-md bg-(--raised) px-4 py-2.5 text-left")}>{message.text}</p>
             </div>
           ) : (
             <div key={message.id} className="mr-4 flex flex-col gap-3">
-              <p className="flex gap-2.5 text-sm leading-relaxed">
-                <Sparkles className="mt-0.5 size-4 shrink-0 text-(--muted)" />
-                {message.text}
-              </p>
+              <p className={cn(TYPE.body, "leading-relaxed")}>{message.text}</p>
               {message.replies && (
-                <div className="flex flex-wrap gap-2 pl-6">
+                <div className="flex flex-wrap gap-2">
                   {QUICK_REPLIES.map((reply) => (
-                    <button key={reply} type="button" onClick={() => trip.send(reply)} className="rounded-full px-3.5 py-1.5 text-sm ring-1 ring-(--line) hover:bg-(--raised)">
+                    <button key={reply} type="button" onClick={() => trip.send(reply)} className={cn(TYPE.body, "rounded-full px-3.5 py-1.5 ring-1 ring-(--line) hover:bg-(--raised)")}>
                       {reply}
                     </button>
                   ))}
@@ -448,13 +464,12 @@ function Margin({ trip, active }: { trip: Trip; active: number }) {
   );
 }
 
-function DockMessage({ text, action, icon, onAction, onDismiss }: { text: string; action: string; icon: ReactNode; onAction: () => void; onDismiss: () => void }) {
+function DockMessage({ text, action, onAction, onDismiss }: { text: string; action: string; onAction: () => void; onDismiss: () => void }) {
   const handlers = useAutoDismiss(onDismiss);
   return (
     <span role="status" {...handlers} className="flex items-center gap-3">
       <span>{text}</span>
-      <button type="button" onClick={onAction} className="-mr-2 flex items-center gap-1.5 rounded-full bg-(--bg) px-3.5 py-1.5 text-(--ink) [&_svg]:size-4">
-        {icon}
+      <button type="button" onClick={onAction} className="-mr-2 rounded-full bg-(--bg) px-4 py-1.5 font-medium text-(--ink)">
         {action}
       </button>
     </span>
@@ -478,13 +493,12 @@ function Dock({ onShowDay }: { onShowDay: (day: number) => void }) {
         )}
       >
         {mode === "undo" && undo ? (
-          <DockMessage key={`undo-${undo.id}`} text={`已刪除「${undo.label}」`} action="復原" icon={<Undo2 />} onAction={restore} onDismiss={dismiss} />
+          <DockMessage key={`undo-${undo.id}`} text={`已刪除「${undo.label}」`} action="復原" onAction={restore} onDismiss={dismiss} />
         ) : mode === "notice" && notice ? (
           <DockMessage
             key={`notice-${notice.id}`}
             text={notice.text}
             action="查看"
-            icon={<Focus />}
             onAction={() => {
               onShowDay(notice.day);
               dismiss();
@@ -581,8 +595,8 @@ function Book({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
                       >
                         {index === 0 ? <ChevronLeft /> : <ChevronRight />}
                         <span className="min-w-0">
-                          <span className={cn(MONO, "block text-xs text-(--muted)")}>第 {day.day} 天</span>
-                          <span className="block truncate text-sm font-semibold">{day.theme}</span>
+                          <span className={cn(TYPE.meta, "block text-(--muted)")}>第 {day.day} 天</span>
+                          <span className={cn(TYPE.body, "block truncate font-medium")}>{day.theme}</span>
                         </span>
                       </button>
                     ) : (
@@ -590,7 +604,7 @@ function Book({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
                     ),
                   )}
                 </div>
-                <p className="text-center text-xs text-(--faint)">鍵盤 ← → 也可以切換</p>
+                <p className={cn(TYPE.meta, "text-center text-(--muted)")}>鍵盤 ← → 也可以切換</p>
               </div>
             )}
           </div>
@@ -611,8 +625,8 @@ export default function ChaptersMockup() {
   const trip = useTrip();
   const area = useRef<HTMLElement>(null);
   return (
-    <div style={PALETTE} className={cn(latin.variable, cjk.variable, mono.variable, "flex min-h-0 flex-1 flex-col bg-(--bg) text-(--ink)")}>
-      <TripDnd trip={trip} area={area} renderOverlay={(item) => <Line item={item} lifted />}>
+    <div style={PALETTE} className={cn(sans.variable, numerals.variable, "flex min-h-0 flex-1 flex-col bg-(--bg) text-(--ink) tabular-nums")}>
+      <TripDnd trip={trip} area={area} renderOverlay={(item) => <Line item={item} />}>
         <Book trip={trip} area={area} />
       </TripDnd>
     </div>
