@@ -11,7 +11,7 @@
 | [機場](airports.md) | stable | 2026-10-29 |
 | [手機版排版](mobile-layout.md) | stable | 2026-11-24 |
 | [行程聊天助理](itinerary-chat.md) | stable | 2026-11-28 |
-| [設計系統](design-system.md) | draft | 2026-12-03 |
+| [設計系統](design-system.md) | draft | 2026-12-04 |
 
 ## 功能頁模板
 

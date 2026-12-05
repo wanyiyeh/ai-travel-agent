@@ -24,7 +24,7 @@ export function DocSection({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-20 border-t border-border pt-8 pb-14">
+    <section id={id} className="scroll-mt-6 border-t border-border pt-8 pb-14">
       <header className="mb-6 flex flex-col gap-1.5">
         <Eyebrow>{hint}</Eyebrow>
         <h2 className="text-xl font-semibold">{title}</h2>
