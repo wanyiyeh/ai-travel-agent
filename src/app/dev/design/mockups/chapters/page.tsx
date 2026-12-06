@@ -20,7 +20,7 @@ import { useTrip, type Trip } from "../_kit/useTrip";
 // chapter with more detail; delete target only while
 // dragging, undo in the same place); lodging groups the contents, it isn't
 // the structure.
-// Type (design/direction.md): Noto Sans TC only, five sizes (12 / 14 / 16 /
+// Type (docs/design/preferences.md, 字型): Noto Sans TC only, five sizes (12 / 14 / 16 /
 // 20 / 24) and three weights; the one exception is the light chapter
 // numeral, the page's signature.
 // Icons: only the chapter ⋯, the ledger toggle, send and the day stepper are

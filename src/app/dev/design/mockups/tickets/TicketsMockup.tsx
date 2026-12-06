@@ -21,7 +21,7 @@ import { useTrip, type Trip } from "../_kit/useTrip";
 //   and the undo offer shows up in the same spot.
 // - Lodging is a light bracket on the table grouping tickets, not the main
 //   structure.
-// Type (design/direction.md): Noto Sans TC for everything, Chinese and
+// Type (docs/design/preferences.md, 字型): Noto Sans TC for everything, Chinese and
 // Latin, in five sizes (12 / 14 / 16 / 20 / 24) and three weights. No mono:
 // in this layout it read as decoration, not as a label.
 // Icons: only the day's ⋯ and fold arrow, send, and the day stepper are

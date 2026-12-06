@@ -25,6 +25,9 @@
 | `docs/plans/` | 計畫（規格）：做之前寫，完成後封存 |
 | `docs/runbook.md` | 維運步驟：量測花費、排程、成本排查 |
 | `docs/deploy.md` | 第一次部署到 Vercel + Neon 的設定步驟 |
+| `DESIGN.md` | 已定案的 UI 視覺方向（意圖與用法，數值在 `globals.css`） |
+| `docs/design/brief.md` | UI 正在探索的題目、候選版本、還沒決定的事（覆寫式） |
+| `docs/design/preferences.md` | 使用者的 UI 偏好庫：從糾正整理出的規則，分類、可合併 |
 | GitHub Issues | 待辦、優先序、「明確不做」（唯一來源） |
 | `.claude/rules/git.md` | 分支、PR、CI、合併、commit 規範（每次載入） |
 | `.claude/rules/coding.md` | 技術棧細節、資料庫、測試、已知陷阱（動 `src/`、`prisma/`、`scripts/`、`tests/` 時載入） |
@@ -88,6 +91,8 @@
 | 為什麼這樣決定 | `docs/adr/`（功能頁只放連結） |
 | 權重、門檻、參數 | 程式碼（文件引用路徑） |
 | 專有名詞 | `docs/glossary.md` |
+| UI 視覺方向（已定案） | `DESIGN.md` |
+| UI 偏好 | `docs/design/preferences.md` |
 | 規則與踩雷 | 本檔第 11 節 |
 
 ## 8. 計畫（docs/plans/）：自動辨識
