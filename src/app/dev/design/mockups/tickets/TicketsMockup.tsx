@@ -36,13 +36,13 @@ import { FOLD_MS, useTrip, type Trip } from "../_kit/useTrip";
 // - Lodging is a light bracket on the table grouping tickets, not the main
 //   structure.
 // Type (docs/design/preferences.md, 字型): Noto Sans TC for everything, Chinese and
-// Latin, in five sizes (12 / 14 / 16 / 20 / 24) and three weights. No mono:
+// Latin, in a small scale (see TYPE). No mono:
 // in this layout it read as decoration, not as a label.
 // Icons: only the day's ⋯ and fold arrow, send, and the day stepper are
 // always visible; row actions appear on hover or focus.
-// Dark: birch tickets read as objects on the oak; the day colors stay rich.
+// Dark: birch tickets read as objects on the oak.
 
-const sans = Noto_Sans_TC({ weight: ["400", "500", "600"], preload: false, variable: "--font-c-sans" });
+const sans = Noto_Sans_TC({ weight: ["400", "500", "600", "700"], preload: false, variable: "--font-c-sans" });
 
 /** Colors the mock-up reads; swap the whole set to try another palette. */
 export type TicketsPalette = Record<
@@ -64,66 +64,17 @@ export const OAK_PALETTE: TicketsPalette = {
   "--rust": "#9C4322",
 };
 
-/** The type scale: five sizes, three weights. Nothing else sets a font size. */
+/**
+ * The type scale. Nothing else sets a font size. The day title is a step
+ * smaller and heavier than the 20px semibold it started at (design review).
+ */
 const TYPE = {
   page: "text-2xl font-semibold tracking-tight",
-  day: "text-xl font-semibold",
+  day: "text-lg font-bold",
   item: "text-base font-medium",
   body: "text-sm",
   meta: "text-xs",
 };
-
-/** One color and shape per day, after the still-life exhibition tickets. */
-const DAY_ART: { color: string; shape: (fill: string) => ReactNode }[] = [
-  {
-    color: "#55613C",
-    shape: (fill) => (
-      <path
-        fill={fill}
-        d="M32 4c3 0 4 4 5 8 3-3 7-5 9-3s0 6-3 9c4 1 8 2 8 5s-4 4-8 5c3 3 5 7 3 9s-6 0-9-3c-1 4-2 8-5 8s-4-4-5-8c-3 3-7 5-9 3s0-6 3-9c-4-1-8-2-8-5s4-4 8-5c-3-3-5-7-3-9s6 0 9 3c1-4 2-8 5-8Z"
-        transform="translate(0 6)"
-      />
-    ),
-  },
-  {
-    color: "#B07A2E",
-    shape: (fill) => (
-      <g fill={fill}>
-        <ellipse cx="32" cy="22" rx="16" ry="12" />
-        <path d="M18 34h28l-4 26H22Z" />
-      </g>
-    ),
-  },
-  {
-    color: "#4F6E76",
-    shape: (fill) => (
-      <g fill={fill}>
-        <circle cx="32" cy="16" r="6" />
-        <ellipse cx="32" cy="36" rx="14" ry="16" />
-      </g>
-    ),
-  },
-  {
-    color: "#A3462B",
-    shape: (fill) => (
-      <g fill={fill}>
-        <path d="M14 14h36c0 9-8 14-18 14S14 23 14 14Z" />
-        <path d="M14 32h36c0 9-8 14-18 14S14 41 14 32Z" />
-        <path d="M14 50h36c0 7-8 10-18 10S14 57 14 50Z" />
-      </g>
-    ),
-  },
-  {
-    color: "#5A3447",
-    shape: (fill) => (
-      <g fill={fill}>
-        <rect x="18" y="8" width="28" height="22" rx="11" />
-        <path d="M22 32h20v6c6 3 10 8 10 14a20 20 0 0 1-40 0c0-6 4-11 10-14Z" />
-      </g>
-    ),
-  },
-];
-const art = (day: number) => DAY_ART[(day - 1) % DAY_ART.length];
 
 const ON_PAPER_BTN =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-2) transition-colors hover:bg-(--paper-2) hover:text-(--ink) focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--rust) [&_svg]:size-4";
@@ -271,22 +222,49 @@ function Line({ item }: { item: Item }) {
   );
 }
 
-function FloatingComposer({ trip, className }: { trip: Trip; className?: string }) {
+/** What the floating composer is about; picks its suggested requests. */
+type EditKind = "day" | "stop" | "meal" | "stay";
+
+/** Common requests offered under the floating composer, one set per kind of target. */
+const EDIT_SUGGESTIONS: Record<EditKind, string[]> = {
+  day: ["放慢節奏", "加入室內行程", "換個區域玩", "早點結束"],
+  stop: ["換一個類似的景點", "縮短停留時間", "改到別天", "找更便宜的"],
+  meal: ["換一家餐廳", "找在地特色", "預算低一點", "離上個景點近一點"],
+  stay: ["換一間住宿", "找更便宜的", "離車站近一點", "多住一晚"],
+};
+
+function FloatingComposer({ trip, kind, className }: { trip: Trip; kind: EditKind; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   useDismiss(box, trip.closeEdit);
   if (!trip.editing) return null;
   return (
-    <div ref={box} role="dialog" aria-label={`請 AI 調整：${trip.editing.label}`} className={cn("absolute z-30 w-full max-w-md", className)}>
+    <div
+      ref={box}
+      role="dialog"
+      aria-label={`請 AI 調整：${trip.editing.label}`}
+      className={cn("absolute z-30 w-full max-w-md rounded-2xl bg-(--table-2) p-3 text-(--on-table) shadow-2xl ring-1 ring-(--table-3)", className)}
+    >
       <ComposerField
         autoFocus
         placeholder={`想怎麼調整「${trip.editing.label}」？`}
         onSubmit={trip.sendEdit}
-        className="flex items-end gap-2 rounded-2xl bg-(--table-2) p-3 text-(--on-table) shadow-2xl ring-1 ring-(--table-3)"
+        className="flex items-end gap-2"
         fieldClassName="text-sm placeholder:text-(--on-table-2)"
         buttonClassName="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-(--paper) text-(--ink) disabled:opacity-40 [&_svg]:size-4"
         button={<ArrowUp />}
       />
-      <p className="mt-1.5 px-2 text-xs text-(--on-table-2)">送出後會出現在右邊的對話裡　Esc 取消</p>
+      <div className="-mx-3 mt-3 flex flex-wrap gap-1.5 border-t border-(--table-3) px-3 pt-3">
+        {EDIT_SUGGESTIONS[kind].map((text) => (
+          <button
+            key={text}
+            type="button"
+            onClick={() => trip.sendEdit(text)}
+            className={cn(TYPE.meta, "rounded-full bg-(--table-3) px-3 py-1.5 text-(--on-table) transition-colors hover:bg-(--on-table-2)/35 focus-visible:outline-2 focus-visible:outline-(--paper)")}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -359,7 +337,7 @@ function Row({ item, day, trip, detailed }: { item: Item; day: Day; trip: Trip; 
           />
         </div>
       </div>
-      {editing && <FloatingComposer trip={trip} className="top-full right-0 mt-1" />}
+      {editing && <FloatingComposer trip={trip} kind={item.kind === "meal" ? "meal" : "stop"} className="top-full right-0 mt-1" />}
       {showDetail && <DetailPlaceholder item={item} onClose={() => setShowDetail(false)} />}
     </li>
   );
@@ -369,8 +347,10 @@ function Row({ item, day, trip, detailed }: { item: Item; day: Day; trip: Trip; 
  * Keeps a block mounted while it folds away and animates its height and
  * opacity both ways, so closing mirrors opening. Put `ref` on a wrapper
  * without margins (use padding inside it).
+ * `instant` skips the animation: the block is gone (or there) in the same
+ * commit, so the page can correct its scroll before anything is painted.
  */
-function useFold(show: boolean) {
+function useFold(show: boolean, instant = false) {
   const ref = useRef<HTMLDivElement>(null);
   const [settled, setSettled] = useState(show);
   const running = useRef<Animation | null>(null);
@@ -384,6 +364,11 @@ function useFold(show: boolean) {
     const from = running.current && node ? { height: `${node.offsetHeight}px`, opacity: Number(getComputedStyle(node).opacity) } : undefined;
     running.current?.cancel();
     running.current = null;
+    if (instant) {
+      if (node) node.style.overflow = "";
+      setSettled(show);
+      return;
+    }
     if (!node) return;
     const shut = { height: "0px", opacity: 0 };
     const full = { height: `${node.scrollHeight}px`, opacity: 1 };
@@ -404,8 +389,10 @@ function useFold(show: boolean) {
         setSettled(show);
       })
       .catch(() => {});
+    // `instant` is read only when `show` changes: it describes that one change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show]);
-  return { ref, mounted: show || settled };
+  return { ref, mounted: show || (settled && !instant) };
 }
 
 /** Clicks on these never open or close the ticket: they have their own job. */
@@ -427,6 +414,7 @@ function Ticket({
   onToggle,
   onFocus,
   detailed = false,
+  instant = false,
   sort,
 }: {
   day: Day;
@@ -435,6 +423,8 @@ function Ticket({
   onToggle?: () => void;
   onFocus?: () => void;
   detailed?: boolean;
+  /** Open or close without animating (the ticket is off screen). */
+  instant?: boolean;
   sort?: TicketSort;
 }) {
   const list = trip.items[day.day] ?? [];
@@ -443,8 +433,8 @@ function Ticket({
   const stops = list.filter((item) => item.kind === "stop").length;
   const meals = list.filter((item) => item.kind === "meal").length;
   const { dragging } = useDragState();
-  const { ref: rowsRef, mounted: rowsMounted } = useFold(open);
-  const { ref: summaryRef, mounted: summaryMounted } = useFold(!open);
+  const { ref: rowsRef, mounted: rowsMounted } = useFold(open, instant);
+  const { ref: summaryRef, mounted: summaryMounted } = useFold(!open, instant);
   const press = useRef<{ x: number; y: number }>(undefined);
 
   // A click on the ticket's own surface (stub, title area, summary) opens or closes it.
@@ -530,7 +520,7 @@ function Ticket({
             />
           </div>
         </header>
-        {trip.editing?.key === key && <FloatingComposer trip={trip} className="top-20 right-6" />}
+        {trip.editing?.key === key && <FloatingComposer trip={trip} kind="day" className="top-20 right-6" />}
 
         {/* Single-day summary: one quiet line of facts, separated by space rather than boxes or badges. */}
         {detailed && (
@@ -589,9 +579,9 @@ type TicketDrag = {
 
 /** Where a ticket lands: a line in the gap, on the table. */
 function DropLine() {
-  // -my-1.5 cancels the extra flex gap, so the line sits in the gap without moving anything.
+  // -my-2 cancels the extra flex gap, so the line sits in the gap without moving anything.
   return (
-    <div aria-hidden className="relative -my-1.5 h-0">
+    <div aria-hidden className="relative -my-2 h-0">
       <span className="absolute inset-x-4 -top-0.5 h-1 rounded-full bg-(--on-table)" />
     </div>
   );
@@ -603,8 +593,8 @@ const STAY_INFO: Record<string, { rating: number; checkIn: string; checkOut: str
   "Hotel Bologna・比薩車站": { rating: 4.1, checkIn: "14:00", checkOut: "10:30", climate: "5 月比薩：白天約 23°C，多半晴朗，日落 20:40" },
 };
 
-/** The gap between the stay heading and its first ticket (the group's gap-3). */
-const STAY_GAP = 12;
+/** The gap between the stay heading and its first ticket (the group's gap-4). */
+const STAY_GAP = 16;
 
 /** 「5/10」 plus n days, in the same form. */
 function addDays(date: string, n: number) {
@@ -681,7 +671,7 @@ function StayHeader({ lodging, nights, days, trip }: { lodging: string; nights: 
           ]}
         />
       </span>
-      {editing && <FloatingComposer trip={trip} className="top-[calc(100%+0.75rem)] right-0" />}
+      {editing && <FloatingComposer trip={trip} kind="stay" className="top-[calc(100%+0.75rem)] right-0" />}
 
       {showCard && (
         <div ref={card} role="dialog" aria-label={`${name}的資訊`} className="absolute top-9 left-0 z-30 w-80 rounded-2xl bg-(--paper) p-5 text-(--ink) shadow-2xl ring-1 ring-(--paper-3)">
@@ -818,7 +808,7 @@ function StayGroup({
   const line = drag && drag.to !== null && drag.to !== drag.from ? (drag.to < drag.from ? drag.to : drag.to + 1) : undefined;
 
   return (
-    <section ref={box} className="flex flex-col gap-3">
+    <section ref={box} className="flex flex-col gap-4">
       <StayHeader lodging={lodging} nights={nights} days={days} trip={trip} />
       {days.map((day, index) => {
         const lifted = drag?.from === index;
@@ -851,7 +841,7 @@ function StayGroup({
   );
 }
 
-/** Wide enough for contents + a full-width ticket + chat (240 + 832 + 368). */
+/** Wide enough for contents + a full-width ticket + chat (288 + 800 + 352; the ticket gives up a little of its 768px). */
 const WIDE = "(min-width: 1440px)";
 
 function useWide() {
@@ -888,37 +878,24 @@ function useCurrentDay(area: RefObject<HTMLElement | null>, days: Day[], enabled
   return current;
 }
 
-/** A day in the contents: jumps to its ticket, takes items dropped on it, and offers 請 AI 調整 on hover. */
-function NavDay({ day, active, onSelect, onEdit }: { day: Day; active: boolean; onSelect: () => void; onEdit: () => void }) {
+/** A day in the contents: jumps to its ticket and takes items dropped on it. */
+function NavDay({ day, active, onSelect }: { day: Day; active: boolean; onSelect: () => void }) {
   const { setNodeRef, isOver } = useDayDrop(day.day);
   return (
-    <li ref={setNodeRef} className="group/nav relative">
+    <li ref={setNodeRef}>
       <button
         type="button"
         onClick={onSelect}
         aria-current={active ? "location" : undefined}
         className={cn(
           TYPE.body,
-          "flex w-full items-baseline gap-2 rounded-lg py-2 pr-10 pl-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-(--paper)",
+          "flex w-full items-baseline gap-2 rounded-lg px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-(--paper)",
           active ? "bg-(--table-3) text-(--on-table)" : "text-(--on-table-2) hover:text-(--on-table)",
           isOver && "bg-(--table-3) text-(--on-table) ring-2 ring-(--on-table-2) ring-inset",
         )}
       >
         <span className="w-9 shrink-0">{day.date}</span>
         <span className="min-w-0 flex-1 truncate">{day.theme}</span>
-      </button>
-      <button
-        type="button"
-        data-edit-trigger
-        aria-label={`請 AI 調整第 ${day.day} 天`}
-        title="請 AI 調整這天"
-        onClick={onEdit}
-        className={cn(
-          ON_TABLE_BTN,
-          "absolute top-1/2 right-1 size-7 -translate-y-1/2 opacity-0 group-focus-within/nav:opacity-100 group-hover/nav:opacity-100 pointer-coarse:opacity-100",
-        )}
-      >
-        <NorthStar />
       </button>
     </li>
   );
@@ -927,23 +904,12 @@ function NavDay({ day, active, onSelect, onEdit }: { day: Day; active: boolean; 
 /**
  * Contents on wide screens: the days grouped by where you sleep, the day in view
  * marked, and every day a drop target so an item can move without scrolling.
- * While it is shown the budget keeps only its total and bar.
+ * Same surface as the chat, so the two side panels read as a pair.
+ * While it is shown the budget keeps only its total.
  */
-function TripNav({
-  trip,
-  current,
-  onSelect,
-  onEdit,
-  onCollapse,
-}: {
-  trip: Trip;
-  current?: number;
-  onSelect: (day: number) => void;
-  onEdit: (day: Day) => void;
-  onCollapse: () => void;
-}) {
+function TripNav({ trip, current, onSelect, onCollapse }: { trip: Trip; current?: number; onSelect: (day: number) => void; onCollapse: () => void }) {
   return (
-    <nav aria-label="行程目錄" className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r border-(--table-3) px-3 py-8 text-(--on-table)">
+    <nav aria-label="行程目錄" className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r border-(--table-3) bg-(--table-2) px-3 py-8 text-(--on-table)">
       <div className="flex items-center justify-between pl-3">
         <p className={cn(TYPE.body, "font-medium")}>目錄</p>
         <button type="button" aria-label="收起目錄" title="收起目錄" onClick={onCollapse} className={cn(ON_TABLE_BTN, "size-8")}>
@@ -958,24 +924,75 @@ function TripNav({
           </h3>
           <ol className="flex flex-col gap-0.5">
             {group.days.map((day) => (
-              <NavDay key={day.id} day={day} active={current === day.day} onSelect={() => onSelect(day.day)} onEdit={() => onEdit(day)} />
+              <NavDay key={day.id} day={day} active={current === day.day} onSelect={() => onSelect(day.day)} />
             ))}
           </ol>
         </section>
       ))}
-      <p className={cn(TYPE.meta, "mt-auto px-3 leading-relaxed text-(--on-table-2)")}>把行程拖到這裡的某一天，就會移過去。</p>
     </nav>
   );
 }
 
-/** The contents folded away: a thin rail with the icon that brings it back. */
-function NavRail({ onExpand }: { onExpand: () => void }) {
+/** One dot per day: jumps to it and takes items dropped on it. Hover or focus shows the day and its theme. */
+function DotDay({ day, active, onSelect }: { day: Day; active: boolean; onSelect: () => void }) {
+  const { setNodeRef, isOver } = useDayDrop(day.day);
+  const [dismissed, setDismissed] = useState(false);
   return (
-    <div className="flex flex-col items-center border-r border-(--table-3) py-8">
-      <button type="button" aria-label="展開目錄" title="展開目錄" onClick={onExpand} className={cn(ON_TABLE_BTN, "size-8")}>
-        <PanelLeft />
+    <li
+      ref={setNodeRef}
+      className="group/dot relative flex"
+      onMouseLeave={() => setDismissed(false)}
+      onBlur={() => setDismissed(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setDismissed(true);
+      }}
+    >
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-label={`第 ${day.day} 天：${day.theme}`}
+        aria-current={active ? "location" : undefined}
+        className="flex size-3.5 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-(--paper)"
+      >
+        <span
+          className={cn(
+            "size-1.5 rounded-full transition-[background-color,scale]",
+            active ? "bg-(--on-table)" : "bg-(--on-table-2)/50 group-hover/dot:scale-150 group-hover/dot:bg-(--on-table-2)",
+            isOver && "scale-150 bg-(--on-table)",
+          )}
+        />
       </button>
-    </div>
+      {/* The bridge (pl-2) keeps the tooltip open while the pointer moves onto it. */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none invisible absolute top-1/2 left-full z-20 -translate-y-1/2 pl-2 opacity-0 transition-opacity",
+          "group-hover/dot:pointer-events-auto group-hover/dot:visible group-hover/dot:opacity-100",
+          "group-has-focus-visible/dot:visible group-has-focus-visible/dot:opacity-100",
+          dismissed && "hidden",
+        )}
+      >
+        <div className="flex flex-col gap-0.5 rounded-lg bg-(--paper) px-3 py-2 whitespace-nowrap text-(--ink) shadow-xl">
+          <span className={cn(TYPE.meta, "text-(--ink-2)")}>
+            第 {day.day} 天　{day.date}
+          </span>
+          <span className={cn(TYPE.body, "font-semibold")}>{day.theme}</span>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** The contents folded away: a column of dots, the day in view filled (after the earth-tone mock-up). */
+function DayDots({ days, current, onSelect, className }: { days: Day[]; current?: number; onSelect: (day: number) => void; className?: string }) {
+  return (
+    <nav aria-label="跳到某一天" className={cn("z-20", className)}>
+      <ol className="flex flex-col items-center gap-0.5">
+        {days.map((day) => (
+          <DotDay key={day.id} day={day} active={current === day.day} onSelect={() => onSelect(day.day)} />
+        ))}
+      </ol>
+    </nav>
   );
 }
 
@@ -1001,9 +1018,9 @@ function StripDay({ day, active, onSelect }: { day: Day; active: boolean; onSele
 }
 
 /** Narrower screens (or contents closed): the days as a strip that stays at the top while scrolling. */
-function DateStrip({ days, current, onSelect }: { days: Day[]; current?: number; onSelect: (day: number) => void }) {
+function DateStrip({ days, current, onSelect, className }: { days: Day[]; current?: number; onSelect: (day: number) => void; className?: string }) {
   return (
-    <nav aria-label="跳到某一天" className="sticky top-0 z-20 -mx-1 -mt-2 bg-(--table) px-1 py-2">
+    <nav aria-label="跳到某一天" className={cn("sticky top-0 z-20 -mx-1 -mt-2 bg-(--table) px-1 py-2", className)}>
       <ol className="flex gap-1.5 overflow-x-auto">
         {days.map((day) => (
           <StripDay key={day.id} day={day} active={current === day.day} onSelect={() => onSelect(day.day)} />
@@ -1090,7 +1107,7 @@ function Dock({ onShowDay }: { onShowDay: (day: number) => void }) {
 function Budget({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: number; breakdown: boolean }) {
   const [expanded, setOpen] = useState(false);
   const open = breakdown && expanded;
-  const total = trip.total || 1;
+  const max = Math.max(...trip.days.map((day) => trip.costOf(day.day)), 1);
   return (
     <section aria-label="預估花費" className="border-b border-(--table-3) px-6 pt-6 pb-5">
       <div className="flex items-baseline justify-between gap-3">
@@ -1101,27 +1118,21 @@ function Budget({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: number; 
         </button>}
       </div>
       <p className={cn(TYPE.page, "mt-1 text-(--on-table)")}>{formatCost(trip.total)}</p>
-      <div className="mt-4 flex h-2.5 gap-[3px] overflow-hidden rounded-full" aria-hidden>
-        {trip.days.map((day) => (
-          <span
-            key={day.day}
-            className="h-full transition-opacity"
-            style={{ flexGrow: trip.costOf(day.day) / total, background: art(day.day).color, opacity: focusDay === undefined || focusDay === day.day ? 1 : 0.3 }}
-          />
-        ))}
-      </div>
+      {/* One bar per day in a single tone, scaled to the costliest day (after the chapters mock-up). */}
       {open && (
-        <dl className={cn(TYPE.body, "mt-4 flex flex-col gap-2 text-(--on-table)")}>
-          {trip.days.map((day) => (
-            <div key={day.day} className={cn("flex items-center gap-2.5", focusDay !== undefined && focusDay !== day.day && "opacity-50")}>
-              <dt className="flex min-w-0 items-center gap-2.5">
-                <span className="size-2.5 shrink-0 rounded-full" style={{ background: art(day.day).color }} />
-                <span className="text-(--on-table-2)">{day.date}</span>
-                <span className="truncate">{day.theme}</span>
-              </dt>
-              <dd className="ml-auto">{formatCost(trip.costOf(day.day))}</dd>
-            </div>
-          ))}
+        <dl className={cn(TYPE.meta, "mt-4 flex flex-col gap-2")}>
+          {trip.days.map((day) => {
+            const current = focusDay === day.day;
+            return (
+              <div key={day.day} className="grid grid-cols-[3.25rem_1fr_5.5rem] items-center gap-2.5">
+                <dt className={current ? "text-(--on-table)" : "text-(--on-table-2)"}>第 {day.day} 天</dt>
+                <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-(--table-3)">
+                  <span className="block h-full rounded-full bg-(--on-table-2)" style={{ width: `${(trip.costOf(day.day) / max) * 100}%` }} />
+                </span>
+                <dd className={cn("text-right", current ? "text-(--on-table)" : "text-(--on-table-2)")}>{formatCost(trip.costOf(day.day))}</dd>
+              </div>
+            );
+          })}
         </dl>
       )}
     </section>
@@ -1146,7 +1157,7 @@ function Assistant({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: numbe
               {message.replies && (
                 <div className="flex flex-wrap gap-2">
                   {QUICK_REPLIES.map((reply) => (
-                    <button key={reply} type="button" onClick={() => trip.send(reply)} className={cn(TYPE.body, "rounded-full px-3.5 py-1.5 ring-1 ring-(--table-3) hover:bg-(--table-3)")}>
+                    <button key={reply} type="button" onClick={() => trip.send(reply)} className={cn(TYPE.body, "rounded-full bg-(--table-3) px-3.5 py-1.5 transition-colors hover:bg-(--on-table-2)/35 focus-visible:outline-2 focus-visible:outline-(--paper)")}>
                       {reply}
                     </button>
                   ))}
@@ -1196,6 +1207,81 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
   );
 }
 
+/** Where the ticket's top lands when brought into view (its scroll-mt-6). */
+const TICKET_TOP = 24;
+/** How long the one smooth scroll to a ticket takes. */
+const JUMP_MS = 450;
+
+/** The element that scrolls the tickets: the middle column on desktop, the whole page grid on phones. */
+function scrollParent(node: HTMLElement): HTMLElement | null {
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    const { overflowY } = getComputedStyle(parent);
+    if (overflowY === "auto" || overflowY === "scroll") return parent;
+  }
+  return null;
+}
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+/**
+ * One smooth scroll that brings a ticket to the top while tickets around it
+ * are still folding. It aims at where the ticket is on every frame rather than
+ * where it was at the start, so it lands right however the folds move it.
+ * A wheel, touch or key press hands the scroll back to the user.
+ */
+function chaseScroll(scroller: HTMLElement, ticket: () => HTMLElement | null): () => void {
+  const start = scroller.scrollTop;
+  const began = performance.now();
+  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : JUMP_MS;
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    for (const type of ["wheel", "touchstart", "keydown"] as const) scroller.removeEventListener(type, stop);
+  };
+  const tick = (now: number) => {
+    const node = ticket();
+    if (!node) return stop();
+    const goal = scroller.scrollTop + node.getBoundingClientRect().top - scroller.getBoundingClientRect().top - TICKET_TOP;
+    const end = Math.max(0, Math.min(goal, scroller.scrollHeight - scroller.clientHeight));
+    const progress = duration === 0 ? 1 : Math.min(1, (now - began) / duration);
+    scroller.scrollTop = start + (end - start) * easeInOut(progress);
+    if (progress < 1) frame = requestAnimationFrame(tick);
+    else stop();
+  };
+  for (const type of ["wheel", "touchstart", "keydown"] as const) scroller.addEventListener(type, stop, { passive: true });
+  frame = requestAnimationFrame(tick);
+  return stop;
+}
+
+/**
+ * Room under the last ticket, so even the last day can scroll up to where the
+ * contents count it as the day in view. Kept as its own block: a site footer
+ * can go here later.
+ */
+function BottomRoom({ area }: { area: RefObject<HTMLElement | null> }) {
+  const room = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const main = area.current;
+    if (!main) return;
+    const measure = () => {
+      const tickets = main.querySelectorAll<HTMLElement>("[data-ticket]");
+      const last = tickets[tickets.length - 1];
+      const scroller = last && scrollParent(last);
+      if (!last || !scroller || !room.current) return setHeight(0);
+      // Everything from the last ticket's top to the end of the scroll, minus this room, must still fill the view.
+      const below = scroller.scrollHeight - (scroller.scrollTop + last.getBoundingClientRect().top - scroller.getBoundingClientRect().top) - room.current.offsetHeight;
+      setHeight(Math.max(0, scroller.clientHeight - TICKET_TOP - below));
+    };
+    const resize = new ResizeObserver(measure);
+    resize.observe(main);
+    if (main.firstElementChild) resize.observe(main.firstElementChild);
+    measure();
+    return () => resize.disconnect();
+  }, [area]);
+  return <div ref={room} aria-hidden style={{ height }} />;
+}
+
 function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> }) {
   const [view, setView] = useState<View>("all");
   const [focus, setFocus] = useState(1);
@@ -1217,45 +1303,86 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
   const [navOpen, setNavOpen] = useState(true);
   const showNav = wide && navOpen;
   const current = useCurrentDay(area, trip.days, view === "all");
-  // Open the day's ticket and bring it to the top (contents, date strip, the dock's 「去看看」).
+  // Tickets that open or close off screen this time: no animation, nobody would see it.
+  const [instant, setInstant] = useState<Set<string>>(() => new Set());
+  // A jump in progress: the ticket to land on, and a ticket on screen to hold still while the ones off screen fold.
+  const jump = useRef<{ day: number; anchor?: HTMLElement; anchorTop: number }>(undefined);
+  const stopJump = useRef<() => void>(undefined);
+  useEffect(() => () => stopJump.current?.(), []);
+
+  /**
+   * Open the day's ticket and bring it to the top in one movement (contents,
+   * dots, date strip, the dock's 「查看」). Other tickets stay as they are.
+   * Opening off screen happens at once; one smooth scroll follows the ticket
+   * to the top.
+   */
   const showDay = (day: number) => {
     const id = trip.days.find((entry) => entry.day === day)?.id;
-    if (id) setOpen((set) => new Set(set).add(id));
     setFocus(day);
-    if (view === "all") requestAnimationFrame(() => document.getElementById(`v9-day-${day}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    if (!id || view !== "all") return;
+    const main = area.current;
+    const box = main?.getBoundingClientRect();
+    const onScreen = (node: Element) => {
+      const rect = node.getBoundingClientRect();
+      const top = Math.max(box?.top ?? 0, 0);
+      const bottom = Math.min(box?.bottom ?? innerHeight, innerHeight);
+      return rect.bottom > top && rect.top < bottom;
+    };
+    const next = new Set(open).add(id);
+    const changed = trip.days.filter((entry) => next.has(entry.id) !== open.has(entry.id));
+    setInstant(new Set(changed.filter((entry) => !onScreen(document.getElementById(`v9-day-${entry.day}`) ?? document.body)).map((entry) => entry.id)));
+    setOpen(next);
+    const anchor = main ? Array.from(main.querySelectorAll<HTMLElement>("[data-ticket]")).find(onScreen) : undefined;
+    jump.current = { day, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? 0 };
   };
 
-  const toggle = (id: string) =>
+  // After the commit that folded the off-screen tickets (their blocks are already gone):
+  // put back the height lost above the view, then scroll once to the ticket.
+  useLayoutEffect(() => {
+    const pending = jump.current;
+    if (!pending) return;
+    jump.current = undefined;
+    const ticket = () => document.getElementById(`v9-day-${pending.day}`);
+    const target = ticket();
+    const scroller = target && scrollParent(target);
+    if (!target || !scroller) {
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (pending.anchor?.isConnected) scroller.scrollTop += pending.anchor.getBoundingClientRect().top - pending.anchorTop;
+    stopJump.current?.();
+    stopJump.current = chaseScroll(scroller, ticket);
+  }, [open]);
+
+  // `instant` describes one change only: any other open or close animates as usual.
+  const toggle = (id: string) => {
+    setInstant(new Set());
     setOpen((set) => {
       const next = new Set(set);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
 
   return (
     <div
       className={cn(
-        "grid min-h-0 flex-1 overflow-y-auto lg:overflow-hidden",
-        !wide ? "lg:grid-cols-[minmax(0,1fr)_23rem]" : navOpen ? "lg:grid-cols-[15rem_minmax(0,1fr)_23rem]" : "lg:grid-cols-[3.5rem_minmax(0,1fr)_23rem]",
+        "grid min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] lg:overflow-hidden",
+        // Column widths follow the chapters mock-up: 18rem contents, 22rem chat.
+        showNav ? "lg:grid-cols-[18rem_minmax(0,1fr)_22rem]" : "lg:grid-cols-[minmax(0,1fr)_22rem]",
       )}
     >
-      {showNav && (
-        <TripNav
-          trip={trip}
-          current={view === "all" ? current : focusDay.day}
-          onSelect={view === "all" ? showDay : setFocus}
-          onEdit={(day) => {
-            if (view === "all") showDay(day.day);
-            else setFocus(day.day);
-            trip.openEdit({ key: `day-${day.day}`, label: `第 ${day.day} 天：${day.theme}` });
-          }}
-          onCollapse={() => setNavOpen(false)}
-        />
-      )}
-      {wide && !navOpen && <NavRail onExpand={() => setNavOpen(true)} />}
+      {showNav && <TripNav trip={trip} current={view === "all" ? current : focusDay.day} onSelect={view === "all" ? showDay : setFocus} onCollapse={() => setNavOpen(false)} />}
       <div className="relative min-w-0 lg:flex lg:min-h-0 lg:flex-col">
-        <main ref={area} className={cn("min-w-0 px-4 pt-8 pb-32 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain", showNav ? "md:px-8" : "md:px-10")}>
+        {/* Contents folded away: no column left behind, only the icon in the top-left corner (where it sat in the contents) and the dots under it. */}
+        {wide && !navOpen && (
+          <button type="button" aria-label="展開目錄" title="展開目錄" onClick={() => setNavOpen(true)} className={cn(ON_TABLE_BTN, "absolute top-8 left-3 z-20 size-8")}>
+            <PanelLeft />
+          </button>
+        )}
+        {view === "all" && !showNav && <DayDots days={trip.days} current={current} onSelect={showDay} className="absolute top-20 left-5 hidden lg:block" />}
+        <main ref={area} className={cn("min-w-0 px-4 pt-8 pb-32 [overflow-anchor:none] lg:flex-1 lg:overflow-y-auto lg:overscroll-contain", showNav ? "md:px-8" : "md:px-10")}>
           <div className="mx-auto flex max-w-3xl flex-col gap-6">
             <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 text-(--on-table)">
               <div>
@@ -1280,7 +1407,8 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
               </div>
             </header>
 
-            {view === "all" && !showNav && <DateStrip days={trip.days} current={current} onSelect={showDay} />}
+            {/* Phones have no room beside the tickets for the dots: the days stay a strip there. */}
+            {view === "all" && !showNav && <DateStrip days={trip.days} current={current} onSelect={showDay} className="lg:hidden" />}
             {view === "all" ? (
               <div className="flex flex-col gap-10">
                 {stayGroups(trip.days).map((group) => (
@@ -1296,6 +1424,7 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
                         day={day}
                         trip={trip}
                         open={open.has(day.id) || draggingDay === day.day}
+                        instant={instant.has(day.id) && !dragging}
                         onToggle={() => toggle(day.id)}
                         onFocus={() => {
                           setFocus(day.day);
@@ -1306,6 +1435,7 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
                     )}
                   />
                 ))}
+                <BottomRoom area={area} />
               </div>
             ) : (
               <div className="flex flex-col gap-5">
