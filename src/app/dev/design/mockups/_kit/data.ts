@@ -25,6 +25,8 @@ export interface Item {
 }
 
 export interface Day {
+  /** Stable identity of the day's plan: it survives reordering, while day, date and weekday follow the position. */
+  id: string;
   day: number;
   /** e.g. 「5/10」. */
   date: string;
@@ -46,11 +48,11 @@ export const TRIP = {
 };
 
 export const DAYS: Day[] = [
-  { day: 1, date: "5/10", weekday: "週一", city: "巴黎", theme: "抵達，先在左岸散步", lodging: "Hôtel du Lys・拉丁區", start: "14:00" },
-  { day: 2, date: "5/11", weekday: "週二", city: "巴黎", theme: "鐵塔與塞納河", lodging: "Hôtel du Lys・拉丁區", start: "08:30" },
-  { day: 3, date: "5/12", weekday: "週三", city: "巴黎", theme: "羅浮宮一整天", lodging: "Hôtel du Lys・拉丁區", start: "09:00" },
-  { day: 4, date: "5/13", weekday: "週四", city: "比薩", theme: "飛往義大利", lodging: "Hotel Bologna・比薩車站", start: "09:00", kind: "transit" },
-  { day: 5, date: "5/14", weekday: "週五", city: "比薩", theme: "斜塔與奇蹟廣場", lodging: "當天返程", start: "09:00" },
+  { id: "d1", day: 1, date: "5/10", weekday: "週一", city: "巴黎", theme: "抵達，先在左岸散步", lodging: "Hôtel du Lys・拉丁區", start: "14:00" },
+  { id: "d2", day: 2, date: "5/11", weekday: "週二", city: "巴黎", theme: "鐵塔與塞納河", lodging: "Hôtel du Lys・拉丁區", start: "08:30" },
+  { id: "d3", day: 3, date: "5/12", weekday: "週三", city: "巴黎", theme: "羅浮宮一整天", lodging: "Hôtel du Lys・拉丁區", start: "09:00" },
+  { id: "d4", day: 4, date: "5/13", weekday: "週四", city: "比薩", theme: "飛往義大利", lodging: "Hotel Bologna・比薩車站", start: "09:00", kind: "transit" },
+  { id: "d5", day: 5, date: "5/14", weekday: "週五", city: "比薩", theme: "斜塔與奇蹟廣場", lodging: "當天返程", start: "09:00" },
 ];
 
 export const MEAL_LABEL: Record<MealType, string> = { breakfast: "早餐", lunch: "午餐", dinner: "晚餐" };

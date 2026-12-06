@@ -6,6 +6,7 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
+  MeasuringStrategy,
   PointerSensor,
   pointerWithin,
   useDroppable,
@@ -115,9 +116,24 @@ export function TripDnd({
       const box = area.current?.getBoundingClientRect();
       const pointer = args.pointerCoordinates;
       if (box && pointer && (pointer.x < box.left || pointer.x > box.right || pointer.y < box.top || pointer.y > box.bottom)) return [];
-      return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== TRASH_ID) });
+      // Measure from the pointer, not the overlay's center, so the row lands where the pointer is.
+      const collisionRect = pointer ? { top: pointer.y, bottom: pointer.y, left: pointer.x, right: pointer.x, width: 0, height: 0 } : args.collisionRect;
+      // Day targets only count while the pointer is on them (above).
+      const lists = args.droppableContainers.filter((c) => c.id !== TRASH_ID && !c.data.current?.target);
+      const hits = closestCenter({ ...args, collisionRect, droppableContainers: lists });
+      // A day's whole list has its center in the middle of its rows, so it used to beat
+      // them there: the sortable then saw no row under the item and kept it where it
+      // entered the day (the top). Narrow a list hit down to that day's rows.
+      const first = hits[0] ? String(hits[0].id) : undefined;
+      if (first?.startsWith(DAY_PREFIX)) {
+        const day = dayOf(items, first);
+        const ids = new Set((day === undefined ? [] : (items[day] ?? [])).map((item) => item.id));
+        const rows = lists.filter((c) => ids.has(String(c.id)));
+        if (rows.length > 0) return closestCenter({ ...args, collisionRect, droppableContainers: rows });
+      }
+      return hits;
     },
-    [area],
+    [area, items],
   );
 
   const end = () => {
@@ -148,6 +164,8 @@ export function TripDnd({
       if (!moving) return all;
       const target = all[to] ?? [];
       const overIndex = target.findIndex((item) => item.id === over.id);
+      // Take the slot of the row under the pointer, as sorting within a day does, so the
+      // next collision lands on the item itself instead of flipping it past that row.
       const index = overIndex === -1 ? target.length : overIndex;
       return {
         ...all,
@@ -196,6 +214,8 @@ export function TripDnd({
         id={useId()}
         sensors={sensors}
         collisionDetection={collision}
+        // Rows move between days and tickets open and fold mid-drag: keep every target's box current.
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}

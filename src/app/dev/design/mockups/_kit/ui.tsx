@@ -131,6 +131,8 @@ export function MoreMenu({
   itemClassName,
   dangerClassName,
   align = "end",
+  alignOffset,
+  sideOffset = 6,
 }: {
   trigger: ReactNode;
   items: { label: string; icon?: ReactNode; onSelect?: () => void; danger?: boolean }[];
@@ -138,12 +140,15 @@ export function MoreMenu({
   itemClassName: string;
   dangerClassName?: string;
   align?: "start" | "end";
+  /** Pixel offsets from the trigger, for menus that line up with something else. */
+  alignOffset?: number;
+  sideOffset?: number;
 }) {
   return (
     <Menu.Root>
       <Menu.Trigger asChild>{trigger}</Menu.Trigger>
       {/* No portal: the content must stay inside the mock-up's root, which defines its colors and fonts. */}
-      <Menu.Content align={align} sideOffset={6} className={cn("z-50", contentClassName)}>
+      <Menu.Content align={align} alignOffset={alignOffset} sideOffset={sideOffset} avoidCollisions={alignOffset === undefined} className={cn("z-50", contentClassName)}>
         {items.map((item) => (
           <Menu.Item key={item.label} onSelect={item.onSelect} className={cn(itemClassName, item.danger && dangerClassName)}>
             {item.icon}

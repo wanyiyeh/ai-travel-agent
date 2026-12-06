@@ -1,15 +1,29 @@
 "use client";
 
 import { Noto_Sans_TC } from "next/font/google";
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { cn } from "@/lib/cn";
 
 import { daySpan, formatCost, formatMinutes, itemLabel, MEAL_LABEL, QUICK_REPLIES, stayGroups, TRIP, type Day, type Item } from "../_kit/data";
 import { DayList, TripDnd, useDayDrop, useDeleteDock, useDragState, useTripItem } from "../_kit/dnd";
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, GripVertical, NorthStar, Trash2 } from "../_kit/icons";
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, GripVertical, NorthStar, PanelLeft, Star, Trash2 } from "../_kit/icons";
 import { ComposerField, MoreMenu, useArrowKeys, useAutoDismiss, useDismiss, type MenuStyle } from "../_kit/ui";
-import { useTrip, type Trip } from "../_kit/useTrip";
+import { FOLD_MS, useTrip, type Trip } from "../_kit/useTrip";
 
 // Itinerary mock-up · Tickets. Every day is a ticket on an oak table. From
 // the design review:
@@ -40,9 +54,9 @@ export const OAK_PALETTE: TicketsPalette = {
   "--table": "#2A1912",
   "--table-2": "#352219",
   "--table-3": "#433027",
-  "--paper": "#F2EBDD",
-  "--paper-2": "#E7DDCB",
-  "--paper-3": "#D9CDB6",
+  "--paper": "#D4CBBB",
+  "--paper-2": "#C9BFAE",
+  "--paper-3": "#B4A891",
   "--ink": "#2A1A12",
   "--ink-2": "#6F5E4C",
   "--on-table": "#EFE4D2",
@@ -156,7 +170,14 @@ function Cells({ item, detailed = false, actions }: { item: Item; detailed?: boo
           <span style={{ color: KIND_TONE[item.kind] }} className="font-medium">
             {kindLabel(item)}
           </span>
-          {item.rating !== undefined && `・評分 ${item.rating.toFixed(1)}`}
+          {item.rating !== undefined && (
+            <>
+              ・
+              <Star aria-hidden solid animated={false} className="mr-0.5 inline-block size-3 -translate-y-px" />
+              <span className="sr-only">評分 </span>
+              {item.rating.toFixed(1)}
+            </>
+          )}
           <span className="sm:hidden">
             ・{formatMinutes(item.minutes)}・{formatCost(item.cost)}
           </span>
@@ -310,7 +331,6 @@ function Row({ item, day, trip, detailed }: { item: Item; day: Day; trip: Trip; 
             "group/row relative cursor-pointer outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--rust)",
             detailed ? "py-4" : "py-3",
             isDragging && "opacity-30",
-            editing && "bg-(--paper-2)",
           )}
         >
           {/* A hint only: the whole row drags. It sits in the margin, so the time column lines up with the day title above it. */}
@@ -345,6 +365,61 @@ function Row({ item, day, trip, detailed }: { item: Item; day: Day; trip: Trip; 
   );
 }
 
+/**
+ * Keeps a block mounted while it folds away and animates its height and
+ * opacity both ways, so closing mirrors opening. Put `ref` on a wrapper
+ * without margins (use padding inside it).
+ */
+function useFold(show: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [settled, setSettled] = useState(show);
+  const running = useRef<Animation | null>(null);
+  // Compared with the last value rather than "first run", so Strict Mode's second mount doesn't animate.
+  const last = useRef(show);
+  useLayoutEffect(() => {
+    if (last.current === show) return;
+    last.current = show;
+    const node = ref.current;
+    // Mid-fold: start from where it is now instead of jumping to the end.
+    const from = running.current && node ? { height: `${node.offsetHeight}px`, opacity: Number(getComputedStyle(node).opacity) } : undefined;
+    running.current?.cancel();
+    running.current = null;
+    if (!node) return;
+    const shut = { height: "0px", opacity: 0 };
+    const full = { height: `${node.scrollHeight}px`, opacity: 1 };
+    node.style.overflow = "hidden";
+    const run = node.animate(show ? [from ?? shut, full] : [from ?? full, shut], {
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : FOLD_MS,
+      easing: "ease-in-out",
+      fill: "forwards",
+    });
+    running.current = run;
+    run.finished
+      .then(() => {
+        running.current = null;
+        if (show) {
+          run.cancel();
+          node.style.overflow = "";
+        }
+        setSettled(show);
+      })
+      .catch(() => {});
+  }, [show]);
+  return { ref, mounted: show || settled };
+}
+
+/** Clicks on these never open or close the ticket: they have their own job. */
+const NO_TOGGLE = "button, a, input, textarea, select, ol, [role=button], [role=dialog], [role=menu], [role=menuitem]";
+/** Pointer travel (px) past which a press is a drag, not a click. */
+const CLICK_SLOP = 4;
+/** Shown on hover or focus of the ticket; always on touch screens. */
+// Hidden again while the pointer is on an item row: the row is its own drag handle there.
+const TICKET_REVEAL =
+  "opacity-0 transition-opacity group-hover/ticket:opacity-100 group-has-[[data-row]:hover]/ticket:opacity-0 focus-visible:opacity-100 pointer-coarse:opacity-100";
+
+/** Props a stay group hands each ticket so it can be dragged within the group. */
+type TicketSort = { grip?: ReactNode; style?: CSSProperties; lifted?: boolean; outside?: boolean };
+
 function Ticket({
   day,
   trip,
@@ -352,6 +427,7 @@ function Ticket({
   onToggle,
   onFocus,
   detailed = false,
+  sort,
 }: {
   day: Day;
   trip: Trip;
@@ -359,29 +435,54 @@ function Ticket({
   onToggle?: () => void;
   onFocus?: () => void;
   detailed?: boolean;
+  sort?: TicketSort;
 }) {
   const list = trip.items[day.day] ?? [];
-  const { color, shape } = art(day.day);
   const key = `day-${day.day}`;
   const [month, date] = day.date.split("/");
   const stops = list.filter((item) => item.kind === "stop").length;
   const meals = list.filter((item) => item.kind === "meal").length;
   const { dragging } = useDragState();
+  const { ref: rowsRef, mounted: rowsMounted } = useFold(open);
+  const { ref: summaryRef, mounted: summaryMounted } = useFold(!open);
+  const press = useRef<{ x: number; y: number }>(undefined);
+
+  // A click on the ticket's own surface (stub, title area, summary) opens or closes it.
+  const onClick = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!onToggle) return;
+    const target = event.target as Element;
+    // Menus render in a portal: their clicks bubble here through React but are not inside the ticket.
+    if (!event.currentTarget.contains(target) || target.closest(NO_TOGGLE)) return;
+    const start = press.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP) return;
+    onToggle();
+  };
 
   return (
-    <article id={`v9-day-${day.day}`} aria-label={`第 ${day.day} 天：${day.theme}`} className="relative flex scroll-mt-6 rounded-2xl bg-(--paper) text-(--ink) shadow-[0_24px_40px_-28px_rgba(0,0,0,0.8)]">
-      {/* Stub: the date the way it reads on a ticket, and the day's shape (open tickets only, so a closed one stays short). */}
+    <article
+      id={`v9-day-${day.day}`}
+      data-ticket
+      aria-label={`第 ${day.day} 天：${day.theme}`}
+      onPointerDownCapture={(event) => {
+        press.current = { x: event.clientX, y: event.clientY };
+      }}
+      onClick={onClick}
+      style={sort?.style}
+      className={cn(
+        "group/ticket relative flex scroll-mt-6 rounded-2xl bg-(--paper) text-(--ink) shadow-[0_24px_40px_-28px_rgba(0,0,0,0.8)]",
+        onToggle && "cursor-pointer",
+        sort?.lifted && "z-20 cursor-grabbing shadow-2xl",
+        sort?.outside && "opacity-70",
+      )}
+    >
+      {sort?.grip}
+      {/* Stub: the date the way it reads on a ticket. */}
       <div className="flex w-20 shrink-0 flex-col items-center gap-3 px-2 py-5 sm:w-24">
         <p className="flex flex-col items-center leading-tight">
           <span className={cn(TYPE.meta, "text-(--ink-2)")}>{Number(month)} 月</span>
           <span className={cn(TYPE.page, "leading-none")}>{Number(date)}</span>
           <span className={cn(TYPE.meta, "mt-1 text-(--ink-2)")}>{day.weekday}</span>
         </p>
-        {open && (
-          <svg viewBox="0 0 64 64" className="size-10" aria-hidden>
-            {shape(color)}
-          </svg>
-        )}
       </div>
       {/* Perforation */}
       <span aria-hidden className="relative w-0 border-l-2 border-dashed border-(--paper-3)">
@@ -448,39 +549,472 @@ function Ticket({
           </dl>
         )}
 
-        {open ? (
-          <>
-            <DayList day={day.day} items={list} className={cn("border-t border-(--paper-3)", detailed ? "mt-5" : "mt-4")}>
-              {list.map((item, index) => (
-                <Fragment key={item.id}>
-                  {index > 0 && <Leg text={legBetween(list[index - 1], item)} hidden={Boolean(dragging)} />}
-                  <Row item={item} day={day} trip={trip} detailed={detailed} />
-                </Fragment>
-              ))}
-            </DayList>
-            {list.length === 0 && <p className={cn(TYPE.body, "mt-4 rounded-xl border border-dashed border-(--paper-3) p-5 text-(--ink-2)")}>這張票還空著。把其他天的行程拖進來，或從「⋯」請 AI 安排。</p>}
-          </>
-        ) : (
-          <p className={cn(TYPE.body, "mt-2 truncate text-(--ink-2)")}>{list.length > 0 ? list.map((item) => item.name).join("　›　") : "還沒有安排"}</p>
+        {rowsMounted && (
+          <div ref={rowsRef}>
+            <div className={detailed ? "pt-5" : "pt-4"}>
+              <DayList day={day.day} items={list} className="border-t border-(--paper-3)">
+                {list.map((item, index) => (
+                  <Fragment key={item.id}>
+                    {index > 0 && <Leg text={legBetween(list[index - 1], item)} hidden={Boolean(dragging)} />}
+                    <Row item={item} day={day} trip={trip} detailed={detailed} />
+                  </Fragment>
+                ))}
+              </DayList>
+              {list.length === 0 && <p className={cn(TYPE.body, "mt-4 rounded-xl border border-dashed border-(--paper-3) p-5 text-(--ink-2)")}>這張票還空著。把其他天的行程拖進來，或從「⋯」請 AI 安排。</p>}
+            </div>
+          </div>
+        )}
+        {summaryMounted && (
+          <div ref={summaryRef}>
+            <p className={cn(TYPE.body, "truncate pt-2 text-(--ink-2)")}>{list.length > 0 ? list.map((item) => item.name).join("　›　") : "還沒有安排"}</p>
+          </div>
         )}
       </div>
     </article>
   );
 }
 
-/** Lodging as a quiet group heading over the tickets that end at the same place (secondary, not the structure). */
-function StayGroup({ lodging, nights, children }: { lodging: string; nights: number; children: ReactNode }) {
+/** How long a ticket dropped where it may not go takes to slide back. */
+const RETURN_MS = 200;
+
+type TicketDrag = {
+  /** Index of the lifted ticket in its group. */
+  from: number;
+  /** How far it follows the pointer from its slot (px). */
+  dy: number;
+  /** Where it would land (index in the group once moved), or null over a place it may not go. */
+  to: number | null;
+  returning: boolean;
+};
+
+/** Where a ticket lands: a line in the gap, on the table. */
+function DropLine() {
+  // -my-1.5 cancels the extra flex gap, so the line sits in the gap without moving anything.
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className={cn(TYPE.body, "px-1 text-(--on-table-2)")}>{nights > 0 ? `住 ${lodging}　${nights} 晚` : "最後一天，不過夜"}</h2>
-      {children}
+    <div aria-hidden className="relative -my-1.5 h-0">
+      <span className="absolute inset-x-4 -top-0.5 h-1 rounded-full bg-(--on-table)" />
+    </div>
+  );
+}
+
+/** Made-up lodging facts for the mock-up; the real ones would come from Places at view time (never stored). */
+const STAY_INFO: Record<string, { rating: number; checkIn: string; checkOut: string; climate: string }> = {
+  "Hôtel du Lys・拉丁區": { rating: 4.3, checkIn: "15:00", checkOut: "11:00", climate: "5 月巴黎：白天約 19°C，偶有陣雨，日落 21:30" },
+  "Hotel Bologna・比薩車站": { rating: 4.1, checkIn: "14:00", checkOut: "10:30", climate: "5 月比薩：白天約 23°C，多半晴朗，日落 20:40" },
+};
+
+/** The gap between the stay heading and its first ticket (the group's gap-3). */
+const STAY_GAP = 12;
+
+/** 「5/10」 plus n days, in the same form. */
+function addDays(date: string, n: number) {
+  const [month, day] = date.split("/").map(Number);
+  const next = new Date(2026, month - 1, day + n);
+  return `${next.getMonth() + 1}/${next.getDate()}`;
+}
+
+/**
+ * The lodging heading. At rest it reads like the old quiet label (plus the stay's
+ * dates); on hover or focus it shows 請 AI 調整 and ⋯, and the name opens a card
+ * with the hotel's facts. No box around the group: the tickets stay the structure.
+ */
+function StayHeader({ lodging, nights, days, trip }: { lodging: string; nights: number; days: Day[]; trip: Trip }) {
+  const [showCard, setShowCard] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+  const closeCard = useCallback(() => setShowCard(false), []);
+  useDismiss(card, closeCard);
+  const key = `stay-${days[0].id}`;
+  const editing = trip.editing?.key === key;
+
+  const row = useRef<HTMLDivElement>(null);
+  // The ⋯ menu opens over the first ticket, its top-right corner on the ticket's: measured as the trigger is pressed.
+  const [menuOffset, setMenuOffset] = useState({ align: 0, side: STAY_GAP });
+  const measureMenu = (event: { currentTarget: HTMLElement }) => {
+    const box = row.current?.getBoundingClientRect();
+    const trigger = event.currentTarget.getBoundingClientRect();
+    if (box) setMenuOffset({ align: trigger.right - box.right, side: box.bottom - trigger.bottom + STAY_GAP });
+  };
+  if (nights === 0) return <h2 className={cn(TYPE.body, "px-1 text-(--on-table-2)")}>最後一天，不過夜</h2>;
+
+  const info = STAY_INFO[lodging];
+  const [name, area] = lodging.split("・");
+  const label = `住 ${name} 的 ${nights} 晚`;
+  const reveal = editing || showCard ? "opacity-100" : "opacity-0 transition-opacity group-hover/stay:opacity-100 group-focus-within/stay:opacity-100 pointer-coarse:opacity-100";
+
+  return (
+    <div ref={row} className="group/stay relative flex items-center gap-2 px-1">
+      <h2 className={cn(TYPE.body, "min-w-0 text-(--on-table-2)")}>
+        <button
+          type="button"
+          data-edit-trigger
+          aria-expanded={showCard}
+          onClick={() => setShowCard((shown) => !shown)}
+          className="rounded-md text-left underline-offset-4 transition-colors hover:text-(--on-table) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--paper)"
+        >
+          住 {lodging}
+        </button>
+        <span className="ml-3">{nights} 晚</span>
+      </h2>
+      <span className={cn("ml-auto flex", reveal)}>
+        <button type="button" data-edit-trigger aria-label={`請 AI 調整${label}`} title="請 AI 重新規劃這段" onClick={() => trip.openEdit({ key, label })} className={cn(ON_TABLE_BTN, "size-8")}>
+          <NorthStar />
+        </button>
+        <MoreMenu
+          trigger={
+            <button type="button" aria-label={`${name}的更多動作`} onPointerDown={measureMenu} onKeyDown={measureMenu} className={cn(ON_TABLE_BTN, "size-8")}>
+              <Ellipsis />
+            </button>
+          }
+          contentClassName={MENU.content}
+          itemClassName={MENU.item}
+          dangerClassName={MENU.danger}
+          align="end"
+          alignOffset={menuOffset.align}
+          sideOffset={menuOffset.side}
+          items={[
+            { label: "看住宿資訊", onSelect: () => setShowCard(true) },
+            { label: "換一間住宿（整段）" },
+            { label: "多住一晚" },
+            { label: "少住一晚" },
+            { label: "在 Google 地圖查看" },
+            { label: "到 Booking.com 找房" },
+          ]}
+        />
+      </span>
+      {editing && <FloatingComposer trip={trip} className="top-[calc(100%+0.75rem)] right-0" />}
+
+      {showCard && (
+        <div ref={card} role="dialog" aria-label={`${name}的資訊`} className="absolute top-9 left-0 z-30 w-80 rounded-2xl bg-(--paper) p-5 text-(--ink) shadow-2xl ring-1 ring-(--paper-3)">
+          <div aria-hidden className="h-28 rounded-xl bg-(--paper-2)" />
+          <p className={cn(TYPE.item, "mt-3")}>{name}</p>
+          <p className={cn(TYPE.meta, "mt-0.5 flex items-center gap-1 text-(--ink-2)")}>
+            {area}
+            {info && (
+              <>
+                <span>・</span>
+                <Star animated={false} aria-hidden className="size-3 fill-current" />
+                <span className="sr-only">評分</span>
+                {info.rating}
+              </>
+            )}
+          </p>
+          {info && (
+            <dl className={cn(TYPE.body, "mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5")}>
+              <dt className="text-(--ink-2)">入住</dt>
+              <dd>
+                {days[0].date}　{info.checkIn} 後
+              </dd>
+              <dt className="text-(--ink-2)">退房</dt>
+              <dd>
+                {addDays(days[0].date, nights)}　{info.checkOut} 前
+              </dd>
+              <dt className="text-(--ink-2)">氣候</dt>
+              <dd>{info.climate}</dd>
+            </dl>
+          )}
+          <p className={cn(TYPE.meta, "mt-4 text-(--ink-2)")}>照片、評分來自 Google（候選畫面為示意資料）</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Lodging as a quiet group heading over the tickets that end at the same place
+ * (secondary, not the structure). Tickets can be dragged by their grip, or moved
+ * with ↑ / ↓ on it, but only within the group: the nights there don't change.
+ */
+function StayGroup({
+  lodging,
+  nights,
+  days,
+  trip,
+  onMove,
+  renderTicket,
+}: {
+  lodging: string;
+  nights: number;
+  days: Day[];
+  trip: Trip;
+  /** Indices within the group: the ticket at `from` ends up at `to`. */
+  onMove: (from: number, to: number) => void;
+  renderTicket: (day: Day, sort: TicketSort) => ReactNode;
+}) {
+  const box = useRef<HTMLElement>(null);
+  const [drag, setDrag] = useState<TicketDrag>();
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const sortable = days.length > 1;
+
+  const lift = (from: number, event: ReactPointerEvent<HTMLButtonElement>) => {
+    const section = box.current;
+    if (event.button !== 0 || !section) return;
+    event.preventDefault();
+    clearTimeout(settle.current);
+    const tickets = () => Array.from(section.querySelectorAll<HTMLElement>(":scope > [data-ticket]"));
+    // Where a ticket's slot is on screen, ignoring the offset it is drawn with; measured
+    // on every move, so scrolling mid-drag is fine.
+    const slotTop = (ticket: HTMLElement) => section.getBoundingClientRect().top + ticket.offsetTop - section.offsetTop;
+    const grab = event.clientY - slotTop(tickets()[from]);
+    let to: number | null = null;
+    let moved = false;
+
+    const onPointerMove = (move: PointerEvent) => {
+      const all = tickets();
+      const dy = move.clientY - grab - slotTop(all[from]);
+      if (!moved && Math.abs(dy) < CLICK_SLOP) return;
+      moved = true;
+      const area = section.getBoundingClientRect();
+      const inside = move.clientX >= area.left && move.clientX <= area.right && move.clientY >= area.top && move.clientY <= area.bottom;
+      // Its new place: after every other ticket whose middle is above the pointer.
+      to = inside
+        ? all.filter((ticket, index) => {
+            const rect = ticket.getBoundingClientRect();
+            return index !== from && rect.top + rect.height / 2 < move.clientY;
+          }).length
+        : null;
+      setDrag({ from, dy, to, returning: false });
+    };
+    const stop = (commit: boolean) => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+      window.removeEventListener("keydown", onKeyDown);
+      if (!moved) {
+        setDrag(undefined);
+        return;
+      }
+      if (commit && to !== null && to !== from) {
+        onMove(from, to);
+        setDrag(undefined);
+        return;
+      }
+      // Nowhere it may go (or Esc): slide back to its slot.
+      setDrag({ from, dy: 0, to: null, returning: true });
+      settle.current = setTimeout(() => setDrag(undefined), RETURN_MS);
+    };
+    const onPointerUp = () => stop(true);
+    const onPointerCancel = () => stop(false);
+    const onKeyDown = (key: KeyboardEvent) => {
+      if (key.key === "Escape") stop(false);
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown);
+  };
+
+  const nudge = (from: number, event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const to = event.key === "ArrowUp" ? from - 1 : event.key === "ArrowDown" ? from + 1 : undefined;
+    if (to === undefined) return;
+    event.preventDefault();
+    if (to < 0 || to >= days.length) return;
+    const id = days[from].id;
+    onMove(from, to);
+    // Reordering moves the DOM node, which can drop focus: put it back on the same grip.
+    requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`[data-ticket-grip="${id}"]`)?.focus());
+  };
+
+  // The gap the line goes in, counted in the current order (the lifted ticket still holds its slot).
+  const line = drag && drag.to !== null && drag.to !== drag.from ? (drag.to < drag.from ? drag.to : drag.to + 1) : undefined;
+
+  return (
+    <section ref={box} className="flex flex-col gap-3">
+      <StayHeader lodging={lodging} nights={nights} days={days} trip={trip} />
+      {days.map((day, index) => {
+        const lifted = drag?.from === index;
+        return (
+          <Fragment key={day.id}>
+            {line === index && <DropLine />}
+            {renderTicket(day, {
+              lifted: lifted && !drag?.returning,
+              outside: lifted && !drag?.returning && drag?.to === null,
+              style: lifted ? { transform: `translateY(${drag.dy}px)`, transition: drag.returning ? `transform ${RETURN_MS}ms ease-out` : "none" } : undefined,
+              grip: sortable ? (
+                <button
+                  type="button"
+                  data-ticket-grip={day.id}
+                  aria-label={`調整第 ${day.day} 天的順序（拖拉或按 ↑ ↓，只能在同一個住宿內移動）`}
+                  title="拖拉調整順序"
+                  onPointerDown={(event) => lift(index, event)}
+                  onKeyDown={(event) => nudge(index, event)}
+                  className={cn(ON_PAPER_BTN, "absolute top-1.5 left-1.5 z-10 size-6 cursor-grab touch-none", lifted ? "opacity-100" : TICKET_REVEAL)}
+                >
+                  <GripVertical />
+                </button>
+              ) : undefined,
+            })}
+          </Fragment>
+        );
+      })}
+      {line === days.length && <DropLine />}
     </section>
+  );
+}
+
+/** Wide enough for contents + a full-width ticket + chat (240 + 832 + 368). */
+const WIDE = "(min-width: 1440px)";
+
+function useWide() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  );
+}
+
+/** The day whose ticket is at the top of the scrolling area (scroll-spy). */
+function useCurrentDay(area: RefObject<HTMLElement | null>, days: Day[], enabled: boolean) {
+  const [current, setCurrent] = useState<number>();
+  useEffect(() => {
+    const main = area.current;
+    if (!main || !enabled) return;
+    const onScroll = () => {
+      const line = main.getBoundingClientRect().top + 120;
+      let found = days[0]?.day;
+      for (const day of days) {
+        const ticket = document.getElementById(`v9-day-${day.day}`);
+        if (ticket && ticket.getBoundingClientRect().top <= line) found = day.day;
+      }
+      setCurrent(found);
+    };
+    onScroll();
+    main.addEventListener("scroll", onScroll, { passive: true });
+    return () => main.removeEventListener("scroll", onScroll);
+  }, [area, days, enabled]);
+  return current;
+}
+
+/** A day in the contents: jumps to its ticket, takes items dropped on it, and offers 請 AI 調整 on hover. */
+function NavDay({ day, active, onSelect, onEdit }: { day: Day; active: boolean; onSelect: () => void; onEdit: () => void }) {
+  const { setNodeRef, isOver } = useDayDrop(day.day);
+  return (
+    <li ref={setNodeRef} className="group/nav relative">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={active ? "location" : undefined}
+        className={cn(
+          TYPE.body,
+          "flex w-full items-baseline gap-2 rounded-lg py-2 pr-10 pl-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-(--paper)",
+          active ? "bg-(--table-3) text-(--on-table)" : "text-(--on-table-2) hover:text-(--on-table)",
+          isOver && "bg-(--table-3) text-(--on-table) ring-2 ring-(--on-table-2) ring-inset",
+        )}
+      >
+        <span className="w-9 shrink-0">{day.date}</span>
+        <span className="min-w-0 flex-1 truncate">{day.theme}</span>
+      </button>
+      <button
+        type="button"
+        data-edit-trigger
+        aria-label={`請 AI 調整第 ${day.day} 天`}
+        title="請 AI 調整這天"
+        onClick={onEdit}
+        className={cn(
+          ON_TABLE_BTN,
+          "absolute top-1/2 right-1 size-7 -translate-y-1/2 opacity-0 group-focus-within/nav:opacity-100 group-hover/nav:opacity-100 pointer-coarse:opacity-100",
+        )}
+      >
+        <NorthStar />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Contents on wide screens: the days grouped by where you sleep, the day in view
+ * marked, and every day a drop target so an item can move without scrolling.
+ * While it is shown the budget keeps only its total and bar.
+ */
+function TripNav({
+  trip,
+  current,
+  onSelect,
+  onEdit,
+  onCollapse,
+}: {
+  trip: Trip;
+  current?: number;
+  onSelect: (day: number) => void;
+  onEdit: (day: Day) => void;
+  onCollapse: () => void;
+}) {
+  return (
+    <nav aria-label="行程目錄" className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r border-(--table-3) px-3 py-8 text-(--on-table)">
+      <div className="flex items-center justify-between pl-3">
+        <p className={cn(TYPE.body, "font-medium")}>目錄</p>
+        <button type="button" aria-label="收起目錄" title="收起目錄" onClick={onCollapse} className={cn(ON_TABLE_BTN, "size-8")}>
+          <PanelLeft />
+        </button>
+      </div>
+      {stayGroups(trip.days).map((group) => (
+        <section key={group.days[0].id} aria-label={group.nights > 0 ? `住 ${group.lodging}` : "最後一天"} className="flex flex-col gap-0.5">
+          <h3 className={cn(TYPE.meta, "flex items-baseline gap-2 px-3 pb-1 text-(--on-table-2)")}>
+            <span className="min-w-0 flex-1 truncate">{group.nights > 0 ? group.lodging.split("・")[0] : "不過夜"}</span>
+            {group.nights > 0 && <span className="shrink-0">{group.nights} 晚</span>}
+          </h3>
+          <ol className="flex flex-col gap-0.5">
+            {group.days.map((day) => (
+              <NavDay key={day.id} day={day} active={current === day.day} onSelect={() => onSelect(day.day)} onEdit={() => onEdit(day)} />
+            ))}
+          </ol>
+        </section>
+      ))}
+      <p className={cn(TYPE.meta, "mt-auto px-3 leading-relaxed text-(--on-table-2)")}>把行程拖到這裡的某一天，就會移過去。</p>
+    </nav>
+  );
+}
+
+/** The contents folded away: a thin rail with the icon that brings it back. */
+function NavRail({ onExpand }: { onExpand: () => void }) {
+  return (
+    <div className="flex flex-col items-center border-r border-(--table-3) py-8">
+      <button type="button" aria-label="展開目錄" title="展開目錄" onClick={onExpand} className={cn(ON_TABLE_BTN, "size-8")}>
+        <PanelLeft />
+      </button>
+    </div>
+  );
+}
+
+function StripDay({ day, active, onSelect }: { day: Day; active: boolean; onSelect: () => void }) {
+  const { setNodeRef, isOver } = useDayDrop(day.day);
+  return (
+    <li ref={setNodeRef} className="shrink-0">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={active ? "location" : undefined}
+        className={cn(
+          TYPE.body,
+          "rounded-full px-3 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-(--paper)",
+          active ? "bg-(--paper) text-(--ink)" : "bg-(--table-2) text-(--on-table-2) hover:text-(--on-table)",
+          isOver && "ring-2 ring-(--paper)",
+        )}
+      >
+        第 {day.day} 天<span className="ml-1.5 opacity-70">{day.date}</span>
+      </button>
+    </li>
+  );
+}
+
+/** Narrower screens (or contents closed): the days as a strip that stays at the top while scrolling. */
+function DateStrip({ days, current, onSelect }: { days: Day[]; current?: number; onSelect: (day: number) => void }) {
+  return (
+    <nav aria-label="跳到某一天" className="sticky top-0 z-20 -mx-1 -mt-2 bg-(--table) px-1 py-2">
+      <ol className="flex gap-1.5 overflow-x-auto">
+        {days.map((day) => (
+          <StripDay key={day.id} day={day} active={current === day.day} onSelect={() => onSelect(day.day)} />
+        ))}
+      </ol>
+    </nav>
   );
 }
 
 function DayPicker({ day, active, onSelect }: { day: Day; active: boolean; onSelect: () => void }) {
   const { setNodeRef, isOver } = useDayDrop(day.day);
-  const { color, shape } = art(day.day);
   return (
     <button
       ref={setNodeRef}
@@ -494,9 +1028,6 @@ function DayPicker({ day, active, onSelect }: { day: Day; active: boolean; onSel
         isOver && "ring-2 ring-(--paper)",
       )}
     >
-      <svg viewBox="0 0 64 64" className="size-5" aria-hidden>
-        {shape(active ? color : "currentColor")}
-      </svg>
       <span className={TYPE.body}>
         第 {day.day} 天<span className="ml-1.5 text-(--ink-2) group-aria-[selected=false]:text-(--on-table-2)">{day.date}</span>
       </span>
@@ -556,17 +1087,18 @@ function Dock({ onShowDay }: { onShowDay: (day: number) => void }) {
   );
 }
 
-function Budget({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
-  const [open, setOpen] = useState(false);
+function Budget({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: number; breakdown: boolean }) {
+  const [expanded, setOpen] = useState(false);
+  const open = breakdown && expanded;
   const total = trip.total || 1;
   return (
     <section aria-label="預估花費" className="border-b border-(--table-3) px-6 pt-6 pb-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className={cn(TYPE.body, "text-(--on-table-2)")}>預估花費（{TRIP.party}）</h2>
-        <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className={cn(TYPE.meta, "flex items-center gap-1 rounded-full text-(--on-table-2) hover:text-(--on-table)")}>
+        {breakdown && <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className={cn(TYPE.meta, "flex items-center gap-1 rounded-full text-(--on-table-2) hover:text-(--on-table)")}>
           每天明細
           <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-        </button>
+        </button>}
       </div>
       <p className={cn(TYPE.page, "mt-1 text-(--on-table)")}>{formatCost(trip.total)}</p>
       <div className="mt-4 flex h-2.5 gap-[3px] overflow-hidden rounded-full" aria-hidden>
@@ -596,10 +1128,10 @@ function Budget({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
   );
 }
 
-function Assistant({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
+function Assistant({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: number; breakdown: boolean }) {
   return (
     <aside aria-label="預估花費與 AI 助理" className="flex flex-col lg:min-h-0 bg-(--table-2) text-(--on-table) xl:border-l xl:border-(--table-3)">
-      <Budget trip={trip} focusDay={focusDay} />
+      <Budget trip={trip} focusDay={focusDay} breakdown={breakdown} />
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-5">
         <div className="flex-1" />
         {trip.messages.map((message) =>
@@ -667,7 +1199,8 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
 function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> }) {
   const [view, setView] = useState<View>("all");
   const [focus, setFocus] = useState(1);
-  const [open, setOpen] = useState<Set<number>>(() => new Set([1, 2]));
+  // Keyed by the plan's id, so a ticket stays open or closed when it is moved to another day.
+  const [open, setOpen] = useState<Set<string>>(() => new Set(trip.days.slice(0, 2).map((day) => day.id)));
   const { dragging } = useDragState();
   const draggingDay = dragging ? trip.days.find((day) => (trip.items[day.day] ?? []).some((item) => item.id === dragging.id))?.day : undefined;
   const focusIndex = Math.max(0, trip.days.findIndex((day) => day.day === focus));
@@ -680,18 +1213,49 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
   };
   useArrowKeys(view === "day", step);
 
-  const toggle = (day: number) =>
+  const wide = useWide();
+  const [navOpen, setNavOpen] = useState(true);
+  const showNav = wide && navOpen;
+  const current = useCurrentDay(area, trip.days, view === "all");
+  // Open the day's ticket and bring it to the top (contents, date strip, the dock's 「去看看」).
+  const showDay = (day: number) => {
+    const id = trip.days.find((entry) => entry.day === day)?.id;
+    if (id) setOpen((set) => new Set(set).add(id));
+    setFocus(day);
+    if (view === "all") requestAnimationFrame(() => document.getElementById(`v9-day-${day}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  const toggle = (id: string) =>
     setOpen((set) => {
       const next = new Set(set);
-      if (next.has(day)) next.delete(day);
-      else next.add(day);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
 
   return (
-    <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_23rem] lg:overflow-hidden">
+    <div
+      className={cn(
+        "grid min-h-0 flex-1 overflow-y-auto lg:overflow-hidden",
+        !wide ? "lg:grid-cols-[minmax(0,1fr)_23rem]" : navOpen ? "lg:grid-cols-[15rem_minmax(0,1fr)_23rem]" : "lg:grid-cols-[3.5rem_minmax(0,1fr)_23rem]",
+      )}
+    >
+      {showNav && (
+        <TripNav
+          trip={trip}
+          current={view === "all" ? current : focusDay.day}
+          onSelect={view === "all" ? showDay : setFocus}
+          onEdit={(day) => {
+            if (view === "all") showDay(day.day);
+            else setFocus(day.day);
+            trip.openEdit({ key: `day-${day.day}`, label: `第 ${day.day} 天：${day.theme}` });
+          }}
+          onCollapse={() => setNavOpen(false)}
+        />
+      )}
+      {wide && !navOpen && <NavRail onExpand={() => setNavOpen(true)} />}
       <div className="relative min-w-0 lg:flex lg:min-h-0 lg:flex-col">
-        <main ref={area} className="min-w-0 px-4 pt-8 pb-32 md:px-10 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+        <main ref={area} className={cn("min-w-0 px-4 pt-8 pb-32 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain", showNav ? "md:px-8" : "md:px-10")}>
           <div className="mx-auto flex max-w-3xl flex-col gap-6">
             <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 text-(--on-table)">
               <div>
@@ -716,24 +1280,31 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
               </div>
             </header>
 
+            {view === "all" && !showNav && <DateStrip days={trip.days} current={current} onSelect={showDay} />}
             {view === "all" ? (
               <div className="flex flex-col gap-10">
                 {stayGroups(trip.days).map((group) => (
-                  <StayGroup key={group.days[0].day} lodging={group.lodging} nights={group.nights}>
-                    {group.days.map((day) => (
+                  <StayGroup
+                    key={group.days[0].day}
+                    lodging={group.lodging}
+                    nights={group.nights}
+                    days={group.days}
+                    trip={trip}
+                    onMove={(from, to) => trip.moveDay(group.days[from].day, group.days[to].day)}
+                    renderTicket={(day, sort) => (
                       <Ticket
-                        key={day.day}
                         day={day}
                         trip={trip}
-                        open={open.has(day.day) || draggingDay === day.day}
-                        onToggle={() => toggle(day.day)}
+                        open={open.has(day.id) || draggingDay === day.day}
+                        onToggle={() => toggle(day.id)}
                         onFocus={() => {
                           setFocus(day.day);
                           setView("day");
                         }}
+                        sort={sort}
                       />
-                    ))}
-                  </StayGroup>
+                    )}
+                  />
                 ))}
               </div>
             ) : (
@@ -759,15 +1330,9 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
             )}
           </div>
         </main>
-        <Dock
-          onShowDay={(day) => {
-            setOpen((set) => new Set(set).add(day));
-            setFocus(day);
-            if (view === "all") requestAnimationFrame(() => document.getElementById(`v9-day-${day}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
-          }}
-        />
+        <Dock onShowDay={showDay} />
       </div>
-      <Assistant trip={trip} focusDay={view === "day" ? shownDay.day : undefined} />
+      <Assistant trip={trip} focusDay={view === "day" ? shownDay.day : undefined} breakdown={!showNav} />
     </div>
   );
 }

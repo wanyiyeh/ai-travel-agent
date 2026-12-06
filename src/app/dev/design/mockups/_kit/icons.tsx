@@ -13,6 +13,7 @@ export {
   Ellipsis,
   Focus,
   NorthStar,
+  PanelLeft,
   GripVertical,
   Plane,
   Rows3,

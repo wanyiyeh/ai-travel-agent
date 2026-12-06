@@ -125,6 +125,32 @@ export function useTrip() {
     setDays((list) => list.filter((entry) => entry.day !== day));
   };
 
+  /**
+   * Reorder whole days, `from` and `to` being day numbers. The plan (theme,
+   * city, start, kind and the items) moves with the day; the day number,
+   * date, weekday and lodging belong to the position and stay put, so the
+   * calendar keeps reading 1, 2, 3 from top to bottom.
+   */
+  const moveDay = (from: number, to: number) => {
+    const fromIndex = days.findIndex((entry) => entry.day === from);
+    const toIndex = days.findIndex((entry) => entry.day === to);
+    if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) return;
+    const plans = [...days];
+    const [moving] = plans.splice(fromIndex, 1);
+    plans.splice(toIndex, 0, moving);
+    const nextDays = plans.map((plan, index) => {
+      const slot = days[index];
+      return { ...plan, day: slot.day, date: slot.date, weekday: slot.weekday, lodging: slot.lodging };
+    });
+    const nextItems: Items = { ...items };
+    plans.forEach((plan, index) => {
+      nextItems[days[index].day] = items[plan.day] ?? [];
+    });
+    setEditing(undefined);
+    setDays(nextDays);
+    setItemsRaw(retimeAll(nextDays, nextItems));
+  };
+
   const restore = () => {
     if (!undo) return;
     const current = new Set(Object.values(items).flat().map((item) => item.id));
@@ -154,6 +180,7 @@ export function useTrip() {
     notice,
     dismissNotice,
     removeDay,
+    moveDay,
     leaving,
     restored,
     undo,
