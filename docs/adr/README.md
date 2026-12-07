@@ -20,6 +20,7 @@
 | 0012 | [LLM 從 OpenAI 換成 Claude API](0012-llm-provider-claude.md) | Accepted | 2026-11-22 |
 | 0013 | [聊天助理由伺服器分類訊息、決定能輸出什麼，修改一律提案再確認](0013-chat-server-side-authorization.md) | Accepted | 2026-11-24 |
 | 0014 | [「重新規劃行程」改由聊天進入，精靈在聊天版驗收後刪除](0014-restructure-via-chat.md) | Accepted | 2026-11-24 |
+| 0015 | [設計系統改以 shadcn/ui 為標準，深色模式改用 `.dark` class](0015-shadcn-ui-as-component-standard.md) | Accepted | 2026-12-07 |
 
 ## 模板
 
