@@ -9,7 +9,7 @@
     "db:up": "docker compose up -d --wait db",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.mts",
@@ -24,7 +24,15 @@
     "build-airports": "tsx scripts/build-airports.ts",
     "audit-google-content": "tsx scripts/audit-google-content.ts",
     "cleanup-google-content": "tsx scripts/cleanup-google-content.ts",
-    "copy-sqlite-to-postgres": "tsx scripts/copy-sqlite-to-postgres.ts"
+    "copy-sqlite-to-postgres": "tsx scripts/copy-sqlite-to-postgres.ts",
+    "dev:design": "MOCK_PLACES=1 MOCK_AI=1 DATABASE_URL=${MOCK_DATABASE_URL:-postgresql://travel:travel@localhost:5432/travel_mock} next dev -p 3110",
+    "typecheck": "next typegen && tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "design:check": "DESIGN_BASE=http://localhost:3110 node scripts/design-check.mjs",
+    "design:regress": "playwright test",
+    "design:baseline": "playwright test --update-snapshots",
+    "prepare": "husky"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
@@ -48,18 +56,30 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
     "playwright": "^1.63.0",
+    "prettier": "^3.10.2",
     "prisma": "^5.22.0",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^4.1.11"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "prettier --write",
+      "eslint --fix --no-warn-ignored --max-warnings 0"
+    ],
+    "*.{css,md,json,yml,yaml}": "prettier --write"
   }
 }

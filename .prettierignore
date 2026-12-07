@@ -1,0 +1,17 @@
+# Generated or vendored
+.next/
+out/
+build/
+node_modules/
+package-lock.json
+prisma/migrations/
+src/data/
+next-env.d.ts
+
+# Design tooling output and copied scripts (uiflow)
+.claude/
+scripts/design-lint.js
+screenshots/
+test-results/
+playwright-report/
+tests/visual/__screenshots__/

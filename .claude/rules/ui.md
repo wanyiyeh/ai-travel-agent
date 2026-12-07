@@ -67,3 +67,15 @@ paths:
 
 - 一次遷移一個區塊，換成 token 與基礎元件，畫面應與遷移前相同（`/dev/design` 與原頁面對照）。
 - 遷移完的目錄加進 `src/components/ui/tokenGuard.test.ts` 的 `GUARDED_DIRS`。
+
+## RWD 與設計檢查（uiflow）
+
+設計流程見 `/uiflow`；比較頁在 `/dev/design/rounds`（元件目錄 `/dev/design` 不變）。
+
+- 先寫手機也成立的版面，再用斷點加寬；不寫死容器寬度。
+- 頁面不橫向捲動；寬的內容放在自己的 `overflow-x-auto` 容器。
+- 手機上可點的元素至少 44×44；文字至少 12px。
+- 數字、名次、時間加 `tabular-nums` 並且不換行。
+- 比較頁的探索版本可以在元件內定義自己的 CSS 變數，定案後才搬進 `globals.css`。
+- 改完新版面或大改：`npm run dev:design`（port 3110，Google 與 Claude 都是假資料）開著，跑 `npm run design:check -- <題目> <輪>`，處理所有警告（含無障礙）；小改只跑型別檢查與 lint。
+- 視覺回歸由 pre-commit hook 在改到 `src/` 時自動跑。被擋下時照 `/uiflow regress`：意外就修；預期的改動就把差異圖傳給使用者，確認後才 `npm run design:baseline` 更新基準。不用 `--no-verify` 跳過。
