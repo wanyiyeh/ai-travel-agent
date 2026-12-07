@@ -13,7 +13,6 @@ import InputDoc from "./InputDoc";
 import LabelDoc from "./LabelDoc";
 import MealItemDoc from "./MealItemDoc";
 import QuickRepliesDoc from "./QuickRepliesDoc";
-import SegmentedControlDoc from "./SegmentedControlDoc";
 import SelectDoc from "./SelectDoc";
 import SeparatorDoc from "./SeparatorDoc";
 import SpendingCardDoc from "./SpendingCardDoc";
@@ -24,6 +23,7 @@ import StopItemDoc from "./StopItemDoc";
 import TextareaDoc from "./TextareaDoc";
 import TimelinePartsDoc from "./TimelinePartsDoc";
 import ToggleDoc from "./ToggleDoc";
+import ToggleGroupDoc from "./ToggleGroupDoc";
 import TransitLegDoc from "./TransitLegDoc";
 import TrashDropZoneDoc from "./TrashDropZoneDoc";
 import TripHeaderDoc from "./TripHeaderDoc";
@@ -32,7 +32,7 @@ import TripHeaderDoc from "./TripHeaderDoc";
 export const DOCS: Record<string, ReactNode> = {
   button: <ButtonDoc />,
   toggle: <ToggleDoc />,
-  "segmented-control": <SegmentedControlDoc />,
+  "toggle-group": <ToggleGroupDoc />,
   field: <FieldDoc />,
   label: <LabelDoc />,
   input: <InputDoc />,
