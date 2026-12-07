@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle, type CardProps } from "@/components/ui/Card";
 
 import { Code, DocSection, Example, Matrix, Usage } from "../chrome/DocKit";

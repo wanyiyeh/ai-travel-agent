@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { Info, SquarePen, Trash2 } from "@/components/ui/icons";
 
 // Made-up sample data and stand-ins for the itinerary docs. Nothing here

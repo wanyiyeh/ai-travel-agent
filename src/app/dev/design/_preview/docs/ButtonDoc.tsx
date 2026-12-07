@@ -1,13 +1,17 @@
 "use client";
 
-import { Button, type ButtonProps } from "@/components/ui/Button";
+import type { ComponentProps } from "react";
+
+import { Button } from "@/components/ui/button";
 import { Plus } from "@/components/ui/icons";
 
 import { Code, DocSection, Example, forceState, Matrix, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
 
+type ButtonProps = ComponentProps<typeof Button>;
+
 const VARIANTS = allValues<NonNullable<ButtonProps["variant"]>>()([
-  "primary",
+  "default",
   "secondary",
   "outline",
   "soft",
@@ -17,7 +21,7 @@ const VARIANTS = allValues<NonNullable<ButtonProps["variant"]>>()([
   "link-danger",
 ]);
 const SHAPES = allValues<NonNullable<ButtonProps["shape"]>>()(["default", "round"]);
-const SIZES = allValues<NonNullable<ButtonProps["size"]>>()(["sm", "md", "lg", "icon-sm", "icon"]);
+const SIZES = allValues<NonNullable<ButtonProps["size"]>>()(["sm", "default", "lg", "icon-sm", "icon"]);
 const TEXT_SIZES = SIZES.filter((size) => !size.startsWith("icon"));
 const ICON_SIZES = SIZES.filter((size) => size.startsWith("icon"));
 const STATES = ["default", "hover", "focus-visible", "active", "disabled", "loading"] as const;
@@ -47,7 +51,7 @@ export default function ButtonDoc() {
         />
         <p className="mt-6 mb-2 text-xs text-muted-foreground">形狀：圓形用在景點卡片的動作與聊天的送出鈕</p>
         <Matrix
-          rows={["primary", "soft"] as const}
+          rows={["default", "soft"] as const}
           columns={SHAPES}
           render={(variant, shape) => (
             <Button variant={variant} size="icon-sm" shape={shape} aria-label="新增景點">
@@ -81,7 +85,7 @@ export default function ButtonDoc() {
 
       <DocSection id="examples" title="組合範例" hint="Examples">
         <div className="grid gap-6 lg:grid-cols-2">
-          <Example title="表單送出：一個 primary，其餘降級">
+          <Example title="表單送出：一個 default，其餘降級">
             <div className="flex flex-col gap-3">
               <Button size="lg" className="w-full">
                 生成行程
@@ -108,7 +112,7 @@ export default function ButtonDoc() {
       <DocSection id="usage" title="使用規則" hint="Usage">
         <Usage
           use={[
-            <>一個畫面最多一個 <Code>primary</Code>，其他動作用 secondary、outline 或 ghost。</>,
+            <>一個畫面最多一個主要動作（<Code>default</Code>），其他動作用 secondary、outline 或 ghost。</>,
             <>卡片上安靜但要看得到的圖示動作（景點的編輯、刪除）用 <Code>soft</Code> 加 <Code>shape=&quot;round&quot;</Code>。</>,
             <>非同步動作用 <Code>loading</Code>，不要自己放 Spinner 或改文字。</>,
             <>不能復原的動作（刪除、清空）用 <Code>destructive</Code>；夾在其他文字動作旁、低調的刪除用 <Code>link-danger</Code>。</>,
@@ -118,7 +122,7 @@ export default function ButtonDoc() {
             <>自己寫 <Code>&lt;button className=&quot;bg-…&quot;&gt;</Code>。</>,
             <>用 className 覆寫顏色或圓角；需要新樣式就新增 variant。</>,
             <>只有圖示卻沒有 <Code>aria-label</Code>。</>,
-            <>導到其他頁面用 Button；那是連結，用 <Code>&lt;Link&gt;</Code>。</>,
+            <>導到其他頁面時用 <Code>&lt;button&gt;</Code>；那是連結，外觀要像按鈕就寫 <Code>&lt;Button asChild&gt;&lt;Link …/&gt;&lt;/Button&gt;</Code>。</>,
           ]}
         />
       </DocSection>

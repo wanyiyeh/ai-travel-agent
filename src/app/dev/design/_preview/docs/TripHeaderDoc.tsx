@@ -1,7 +1,7 @@
 "use client";
 
 import { TripHeader } from "@/components/itinerary/TripHeader";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,

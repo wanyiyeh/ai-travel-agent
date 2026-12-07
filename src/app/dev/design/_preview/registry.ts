@@ -30,7 +30,7 @@ export interface ComponentEntry {
 }
 
 export const COMPONENTS: ComponentEntry[] = [
-  { slug: "button", name: "Button", group: "actions", file: "ui/Button.tsx", summary: "所有可點擊的動作" },
+  { slug: "button", name: "Button", group: "actions", file: "ui/button.tsx", summary: "所有可點擊的動作" },
   {
     slug: "dropdown-menu",
     name: "DropdownMenu",

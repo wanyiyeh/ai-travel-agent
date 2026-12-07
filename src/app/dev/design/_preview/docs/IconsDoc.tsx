@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import * as Icons from "@/components/ui/icons";
 
 import { Code, DocSection, Usage } from "../chrome/DocKit";
