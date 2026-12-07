@@ -35,7 +35,7 @@ export const COMPONENTS: ComponentEntry[] = [
     slug: "dropdown-menu",
     name: "DropdownMenu",
     group: "actions",
-    file: "ui/DropdownMenu.tsx",
+    file: "ui/dropdown-menu.tsx",
     exports: ["DropdownMenu", "DropdownMenuTrigger", "DropdownMenuContent", "DropdownMenuItem", "DropdownMenuSeparator"],
     summary: "「⋯」後面的次要動作選單",
   },

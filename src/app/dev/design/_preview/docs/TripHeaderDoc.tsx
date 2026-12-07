@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/DropdownMenu";
+} from "@/components/ui/dropdown-menu";
 import { Ellipsis, SquarePen, Trash2, Upload } from "@/components/ui/icons";
 
 import { Code, DocSection, Example, Usage } from "../chrome/DocKit";
