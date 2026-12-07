@@ -10,10 +10,12 @@ import DayCardDoc from "./DayCardDoc";
 import DayNavDoc from "./DayNavDoc";
 import FieldDoc from "./FieldDoc";
 import InputDoc from "./InputDoc";
+import LabelDoc from "./LabelDoc";
 import MealItemDoc from "./MealItemDoc";
 import QuickRepliesDoc from "./QuickRepliesDoc";
 import SegmentedControlDoc from "./SegmentedControlDoc";
 import SelectDoc from "./SelectDoc";
+import SeparatorDoc from "./SeparatorDoc";
 import SpendingCardDoc from "./SpendingCardDoc";
 import SpinnerDoc from "./SpinnerDoc";
 import IconsDoc from "./IconsDoc";
@@ -32,6 +34,7 @@ export const DOCS: Record<string, ReactNode> = {
   toggle: <ToggleDoc />,
   "segmented-control": <SegmentedControlDoc />,
   field: <FieldDoc />,
+  label: <LabelDoc />,
   input: <InputDoc />,
   textarea: <TextareaDoc />,
   select: <SelectDoc />,
@@ -41,6 +44,7 @@ export const DOCS: Record<string, ReactNode> = {
   icons: <IconsDoc />,
   "dropdown-menu": <DropdownMenuDoc />,
   card: <CardDoc />,
+  separator: <SeparatorDoc />,
   "day-card": <DayCardDoc />,
   "stop-item": <StopItemDoc />,
   "meal-item": <MealItemDoc />,
