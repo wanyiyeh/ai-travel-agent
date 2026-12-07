@@ -24,7 +24,14 @@ export const FOLD_MS = 220;
 export type Items = Record<number, Item[]>;
 /** What an edit button asked the assistant about: an item or a whole day. */
 export type EditTarget = { key: string; label: string };
-type Snapshot = { id: number; label: string; days: Day[]; items: Items };
+/** `text` replaces the dock's default 「已刪除「label」」 (e.g. after a swap or an add). */
+type Snapshot = {
+  id: number;
+  label: string;
+  text?: string;
+  days: Day[];
+  items: Items;
+};
 
 function retimeAll(days: Day[], items: Items): Items {
   return Object.fromEntries(
@@ -43,12 +50,18 @@ export function useTrip() {
   const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
   const [restored, setRestored] = useState<Set<string>>(() => new Set());
   /** Said after a 「移到…」, so the item isn't lost when its new day is folded or off screen. */
-  const [notice, setNotice] = useState<{ id: number; text: string; day: number }>();
+  const [notice, setNotice] = useState<{
+    id: number;
+    text: string;
+    day: number;
+  }>();
 
   /** Replace the items and lay every day out again. */
   const setItems = useCallback(
     (next: Items | ((all: Items) => Items)) =>
-      setItemsRaw((all) => retimeAll(days, typeof next === "function" ? next(all) : next)),
+      setItemsRaw((all) =>
+        retimeAll(days, typeof next === "function" ? next(all) : next),
+      ),
     [days],
   );
 
@@ -61,7 +74,10 @@ export function useTrip() {
   }, []);
 
   const openEdit = useCallback(
-    (target: EditTarget) => setEditing((current) => (current?.key === target.key ? undefined : target)),
+    (target: EditTarget) =>
+      setEditing((current) =>
+        current?.key === target.key ? undefined : target,
+      ),
     [],
   );
   const closeEdit = useCallback(() => setEditing(undefined), []);
@@ -84,9 +100,9 @@ export function useTrip() {
   );
 
   /** Remember the state before a delete, for 復原; a pending move notice gives way to it. */
-  const snapshot = (label: string) => {
+  const snapshot = (label: string, text?: string) => {
     setNotice(undefined);
-    setUndo((last) => ({ id: (last?.id ?? 0) + 1, label, days, items }));
+    setUndo((last) => ({ id: (last?.id ?? 0) + 1, label, text, days, items }));
   };
 
   /** Fold the row first so the ones below slide up, then drop it from the data. */
@@ -96,7 +112,14 @@ export function useTrip() {
     snapshot(itemLabel(item));
     setLeaving((set) => new Set(set).add(id));
     setTimeout(() => {
-      setItems((all) => Object.fromEntries(Object.entries(all).map(([day, list]) => [day, list.filter((entry) => entry.id !== id)])));
+      setItems((all) =>
+        Object.fromEntries(
+          Object.entries(all).map(([day, list]) => [
+            day,
+            list.filter((entry) => entry.id !== id),
+          ]),
+        ),
+      );
       setLeaving((set) => {
         const next = new Set(set);
         next.delete(id);
@@ -108,14 +131,59 @@ export function useTrip() {
   /** Move an item to the end of another day (the 「移到…」 menu: no drag needed). */
   const moveTo = (id: string, day: number) => {
     const item = findItem(id);
-    if (item) setNotice((last) => ({ id: (last?.id ?? 0) + 1, text: `已把「${itemLabel(item)}」移到第 ${day} 天`, day }));
+    if (item)
+      setNotice((last) => ({
+        id: (last?.id ?? 0) + 1,
+        text: `已把「${itemLabel(item)}」移到第 ${day} 天`,
+        day,
+      }));
     setItems((all) => {
-      const item = Object.values(all).flat().find((entry) => entry.id === id);
+      const item = Object.values(all)
+        .flat()
+        .find((entry) => entry.id === id);
       if (!item) return all;
-      const without = Object.fromEntries(Object.entries(all).map(([key, list]) => [key, list.filter((entry) => entry.id !== id)])) as Items;
+      const without = Object.fromEntries(
+        Object.entries(all).map(([key, list]) => [
+          key,
+          list.filter((entry) => entry.id !== id),
+        ]),
+      ) as Items;
       return { ...without, [day]: [...(without[day] ?? []), item] };
     });
   };
+  /** Add an item at the end of a day (added by name, or picked from suggestions); 復原 takes it back out. */
+  // "00:00": retime gives it the slot after the previous item (a meal keeps a later time of its own).
+  const addItem = (day: number, item: Omit<Item, "time">) => {
+    const added = { ...item, time: "00:00" };
+    snapshot(itemLabel(added), `已加入「${item.name}」`);
+    setItems((all) => ({ ...all, [day]: [...(all[day] ?? []), added] }));
+  };
+
+  /** Put another place in an item's slot (換一個 / 換一家): same position, the new item's own details. */
+  const replaceItem = (id: string, next: Omit<Item, "time">) => {
+    const item = findItem(id);
+    if (!item) return;
+    snapshot(itemLabel(item), `已換成「${next.name}」`);
+    setItems((all) =>
+      Object.fromEntries(
+        Object.entries(all).map(([day, list]) => [
+          day,
+          list.map((entry) =>
+            entry.id === id ? { ...next, time: entry.time } : entry,
+          ),
+        ]),
+      ),
+    );
+  };
+
+  /** Swap the lodging for every night of a stay (換住宿). */
+  const replaceLodging = (from: string, to: string) => {
+    snapshot(from, `已換成「${to.split("・")[0]}」`);
+    setDays((list) =>
+      list.map((day) => (day.lodging === from ? { ...day, lodging: to } : day)),
+    );
+  };
+
   const dismissNotice = useCallback(() => setNotice(undefined), []);
 
   const removeDay = (day: number) => {
@@ -140,7 +208,13 @@ export function useTrip() {
     plans.splice(toIndex, 0, moving);
     const nextDays = plans.map((plan, index) => {
       const slot = days[index];
-      return { ...plan, day: slot.day, date: slot.date, weekday: slot.weekday, lodging: slot.lodging };
+      return {
+        ...plan,
+        day: slot.day,
+        date: slot.date,
+        weekday: slot.weekday,
+        lodging: slot.lodging,
+      };
     });
     const nextItems: Items = { ...items };
     plans.forEach((plan, index) => {
@@ -153,16 +227,34 @@ export function useTrip() {
 
   const restore = () => {
     if (!undo) return;
-    const current = new Set(Object.values(items).flat().map((item) => item.id));
-    setRestored(new Set(Object.values(undo.items).flat().filter((item) => !current.has(item.id)).map((item) => item.id)));
+    const current = new Set(
+      Object.values(items)
+        .flat()
+        .map((item) => item.id),
+    );
+    setRestored(
+      new Set(
+        Object.values(undo.items)
+          .flat()
+          .filter((item) => !current.has(item.id))
+          .map((item) => item.id),
+      ),
+    );
     setDays(undo.days);
     setItemsRaw(undo.items);
     setUndo(undefined);
   };
   const dismissUndo = useCallback(() => setUndo(undefined), []);
 
-  const costOf = useCallback((day: number) => (items[day] ?? []).reduce((sum, item) => sum + item.cost, 0), [items]);
-  const total = useMemo(() => days.reduce((sum, day) => sum + costOf(day.day), 0), [days, costOf]);
+  const costOf = useCallback(
+    (day: number) =>
+      (items[day] ?? []).reduce((sum, item) => sum + item.cost, 0),
+    [items],
+  );
+  const total = useMemo(
+    () => days.reduce((sum, day) => sum + costOf(day.day), 0),
+    [days, costOf],
+  );
 
   return {
     days,
@@ -177,6 +269,9 @@ export function useTrip() {
     sendEdit,
     removeItem,
     moveTo,
+    addItem,
+    replaceItem,
+    replaceLodging,
     notice,
     dismissNotice,
     removeDay,

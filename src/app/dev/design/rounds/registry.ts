@@ -150,6 +150,132 @@ export const rounds: Round[] = [
       },
     ],
   },
+  {
+    topic: "itinerary",
+    round: "detail-add-stop",
+    title: "用名稱加景點（使用者故事 2.6）",
+    question:
+      "票券上要怎麼直接用名稱加景點，又分得清「我自己加」和「請 AI 推薦」？",
+    variants: [
+      {
+        id: "inline",
+        label: "最後一列就地輸入",
+        hypothesis:
+          "票券最後一列安靜的「＋ 加景點」點開就變成輸入框，下面另放一顆小的「問 AI」chip，夠不夠讓人一眼分清直接加入和問 AI。",
+      },
+      {
+        id: "between",
+        label: "插在兩站之間",
+        hypothesis:
+          "能在兩個項目之間的線上直接插入，會不會比只能加在最後更符合排行程的想法。",
+      },
+      {
+        id: "composer",
+        label: "浮動輸入框分兩種模式",
+        hypothesis:
+          "一個入口、用「搜尋地點／請 AI 推薦」分段切換兩種模式，會不會比兩個分開的入口更清楚。",
+      },
+      {
+        id: "suggest-first",
+        label: "先看附近建議",
+        hypothesis:
+          "先擺出兩、三張附近的建議卡片、旁邊附名稱搜尋，邊看邊加會不會比只有空白輸入框更容易下手。",
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "detail-guest",
+    title: "訪客知道行程會過期（使用者故事 7.1）",
+    question:
+      "過期提醒放在哪裡，才會被看到又不擋編輯？（網址加 ?hours=1 看剩不到 2 小時的樣子）",
+    variants: [
+      {
+        id: "below-title",
+        label: "標題下一行",
+        hypothesis:
+          "把過期時間當成行程的一項事實，像日期一樣安靜地寫在標題下，看得到又不搶票券。",
+      },
+      {
+        id: "top-bar",
+        label: "頂端橫條",
+        hypothesis:
+          "全寬橫條最不會被錯過，可以收成標題下的小 chip，讓不想被打擾的人保有版面、倒數仍看得到。",
+      },
+      {
+        id: "panel-status",
+        label: "右欄狀態",
+        hypothesis:
+          "過期是「行程狀態」的一部分，和預算放在一起最自然，又完全不碰行程本身。",
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "detail-mobile-actions",
+    title: "手機的刪除與移到別天",
+    question:
+      "手機沒有 hover、只能拖拉時，刪除和移到別天要用哪種點擊方式？（桌機維持原樣，請用 375 寬看）",
+    variants: [
+      {
+        id: "action-sheet",
+        label: "底部動作面板",
+        hypothesis:
+          "手機上點項目就從底部拉出看詳情、移到別天、請 AI 調整、刪除；選天與詳情是同一面板的第二步，拇指不必離開畫面下方。",
+      },
+      {
+        id: "row-menu",
+        label: "每列 ⋯ 選單",
+        hypothesis:
+          "手機每列多一個 ⋯（「移到另一天」是子選單），點列本身仍是看詳情，讓「點列」在桌機和手機意思一致。",
+      },
+      {
+        id: "inline-tray",
+        label: "列下動作列",
+        hypothesis:
+          "點項目後在它正下方、票券裡面展開 2×2 按鈕；不浮在頁面上，動作就貼在它作用的東西旁邊。",
+      },
+      {
+        id: "select-mode",
+        label: "選取模式（批次）",
+        hypothesis:
+          "標題下的「選取」開關讓每列可以勾選，底部工具列一次移動或刪除多項，測試批次操作值不值得多一個模式。",
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "detail-candidates",
+    title: "換景點、餐廳、住宿的候選清單（使用者故事 2.4、2.10、2.11）",
+    question:
+      "候選清單放在哪裡、長什麼樣，才能邊挑邊判斷順不順路？（hover 一列按「換一個」；住宿從 ⋯ 選單打開）",
+    variants: [
+      {
+        id: "inline",
+        label: "列內展開",
+        hypothesis:
+          "候選直接展開在那一列底下，前後的行程一直看得到，最容易判斷換了順不順路。",
+      },
+      {
+        id: "drawer",
+        label: "右側抽屜",
+        hypothesis:
+          "候選放在右欄（手機是底部面板），票券保持完整、被換的那列加框標出，看候選時不會擠到行程。",
+      },
+      {
+        id: "popover",
+        label: "列旁小清單",
+        hypothesis:
+          "跟住宿資訊卡同款的小清單掛在那一列旁邊，不改動版面、可以只用鍵盤挑，最快換完。",
+      },
+      {
+        id: "chat",
+        label: "在對話裡挑",
+        hypothesis:
+          "候選卡片直接出現在 AI 對話裡，自己挑跟請 AI 縮小範圍（近一點、便宜一點）在同一處完成，不必切換。",
+      },
+    ],
+  },
 ];
 
 export function findRound(topic: string, round: string) {

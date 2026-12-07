@@ -1,0 +1,210 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+
+import { cn } from "@/lib/utils";
+
+import { TicketsFrame } from "../../../mockups/tickets/TicketsMockup";
+import type { Trip } from "../../../mockups/_kit/useTrip";
+import {
+  aiTarget,
+  Away,
+  Facts,
+  focusBack,
+  itemTarget,
+  neighbours,
+  NOUN,
+  PanelHeader,
+  PAPER_CHIP,
+  Photo,
+  RouteLine,
+  stayMenuTrigger,
+  stayTarget,
+  swap,
+  SwapButton,
+  targetName,
+  TYPE,
+  useBatches,
+  useEscape,
+  usePanelFocus,
+  withStaySwap,
+  type Shown,
+  type SwapTarget,
+} from "./_shared";
+
+// Variant: inline. The row opens up in place into a strip of small cards, so
+// the rows before and after stay in view while choosing: the route is judged
+// on the ticket itself. A stay opens the same strip under its heading, on a
+// sheet of paper (the heading sits on the table). Esc or ✕ folds it back;
+// outside clicks don't, since it is part of the page rather than a layer.
+
+function Strip({
+  trip,
+  target,
+  onClose,
+}: {
+  trip: Trip;
+  target: SwapTarget;
+  onClose: () => void;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const picked = useRef<string>(undefined);
+  usePanelFocus(panel, () => focusBack(target, picked.current));
+  useEscape(onClose);
+  const batches = useBatches(trip, target);
+  const around = neighbours(trip, target);
+  const name = targetName(target);
+  const stay = target.kind === "stay";
+
+  const pick = (candidate: Shown) => {
+    picked.current = swap(trip, target, candidate);
+    onClose();
+  };
+  const askAi = () => {
+    onClose();
+    trip.openEdit(aiTarget(target));
+  };
+
+  return (
+    <div
+      ref={panel}
+      role="region"
+      aria-label={`「${name}」的候選${NOUN[target.kind]}`}
+      // Rows: indented to the name column on wider screens, so the strip reads as belonging to its row.
+      className={cn(
+        stay
+          ? "rounded-2xl bg-(--paper) p-4 text-(--ink) sm:p-5"
+          : "pt-1 pb-4 sm:pl-16",
+      )}
+    >
+      <PanelHeader
+        title={
+          stay
+            ? `換掉「${name}」：附近的住宿`
+            : `換掉「${name}」：附近的${NOUN[target.kind]}`
+        }
+        onClose={onClose}
+        tone="paper"
+      >
+        <RouteLine
+          trip={trip}
+          target={target}
+          className="mt-0.5 text-(--ink-2)"
+        />
+      </PanelHeader>
+
+      {batches.empty ? (
+        <p
+          className={cn(
+            TYPE.body,
+            "mt-3 rounded-xl border border-dashed border-(--paper-3) p-4 text-(--ink-2)",
+          )}
+        >
+          {batches.emptyText}
+        </p>
+      ) : (
+        // Its own horizontal scroll: the page never scrolls sideways.
+        <ul
+          aria-label="候選"
+          className="-mx-1 mt-3 flex snap-x gap-2 overflow-x-auto px-1 pb-1"
+        >
+          {batches.shown.map((candidate, index) => (
+            <li key={candidate.id} className="snap-start">
+              <button
+                type="button"
+                data-autofocus={index === 0 || undefined}
+                onClick={() => pick(candidate)}
+                className="flex w-40 shrink-0 flex-col gap-1 rounded-xl p-2 text-left ring-1 ring-transparent transition-colors hover:ring-(--paper-3) focus-visible:outline-2 focus-visible:outline-(--rust) sm:w-44"
+              >
+                <Photo className="mb-1 h-20 w-full" />
+                <span className={cn(TYPE.body, "truncate font-medium")}>
+                  <span className="sr-only">換成</span>
+                  {candidate.name}
+                </span>
+                <Facts
+                  candidate={candidate}
+                  kind={target.kind}
+                  className="text-(--ink-2)"
+                />
+                <Away
+                  candidate={candidate}
+                  around={around}
+                  strong="text-(--ink)"
+                  className="text-(--ink-2)"
+                />
+                <span className={cn(TYPE.meta, "line-clamp-2 text-(--ink-2)")}>
+                  {candidate.why}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-2 flex flex-wrap gap-2">
+        {batches.empty ? (
+          batches.canRestart && (
+            <button
+              type="button"
+              data-autofocus
+              onClick={batches.restart}
+              className={PAPER_CHIP}
+            >
+              從頭再看
+            </button>
+          )
+        ) : (
+          <button type="button" onClick={batches.more} className={PAPER_CHIP}>
+            換一批
+          </button>
+        )}
+        <button type="button" onClick={askAi} className={PAPER_CHIP}>
+          請 AI 幫我挑
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function CandidatesInline() {
+  const [target, setTarget] = useState<SwapTarget>();
+  const close = useCallback(() => setTarget(undefined), []);
+  const toggle = (next: SwapTarget | undefined) =>
+    setTarget((current) => (current?.key === next?.key ? undefined : next));
+
+  return (
+    <TicketsFrame
+      slots={{
+        rowActions: ({ item, day }) => (
+          <SwapButton
+            item={item}
+            active={target?.key === `item-${item.id}`}
+            onOpen={(button) => toggle(itemTarget(item, day, button))}
+          />
+        ),
+        rowBelow: ({ item, trip }) =>
+          target && target.kind !== "stay" && target.item.id === item.id ? (
+            <Strip
+              key={target.key}
+              trip={trip}
+              target={target}
+              onClose={close}
+            />
+          ) : null,
+        stayMenu: ({ lodging, days, items }) =>
+          withStaySwap(items, () =>
+            setTarget(stayTarget(lodging, days, stayMenuTrigger(lodging))),
+          ),
+        stayBelow: ({ lodging, trip }) =>
+          target?.kind === "stay" && target.lodging === lodging ? (
+            <Strip
+              key={target.key}
+              trip={trip}
+              target={target}
+              onClose={close}
+            />
+          ) : null,
+      }}
+    />
+  );
+}
