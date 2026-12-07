@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
@@ -48,6 +48,7 @@ export default function FieldDoc() {
             <CardHeader>
               <CardTitle>機票資訊</CardTitle>
             </CardHeader>
+            <CardContent>
             <form
               className="flex flex-col gap-4"
               onSubmit={(event) => {
@@ -75,6 +76,7 @@ export default function FieldDoc() {
                 生成行程
               </Button>
             </form>
+            </CardContent>
           </Card>
         </Example>
       </DocSection>

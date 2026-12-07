@@ -62,7 +62,7 @@ export const COMPONENTS: ComponentEntry[] = [
     exports: ["SquarePen", "Trash2"],
     summary: "有動畫的圖示（PulsoIcon）",
   },
-  { slug: "card", name: "Card", group: "layout", file: "ui/Card.tsx", summary: "成組內容的容器" },
+  { slug: "card", name: "Card", group: "layout", file: "ui/card.tsx", summary: "成組內容的容器" },
   {
     slug: "day-card",
     name: "DayCard",
