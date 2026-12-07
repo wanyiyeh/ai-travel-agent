@@ -78,23 +78,47 @@ export function ComposerField({
   );
 }
 
-/** Close on Esc or a pointer press outside `box`; presses on [data-edit-trigger] are left to the trigger. */
-export function useDismiss(box: RefObject<HTMLElement | null>, onClose: () => void) {
+/** Eats the click that follows the current press; a later press (say, one that turned into a drag) cancels it. */
+function swallowNextClick() {
+  const onClick = (event: MouseEvent) => {
+    event.stopPropagation();
+    event.preventDefault();
+    done();
+  };
+  const done = () => {
+    document.removeEventListener("click", onClick, true);
+    document.removeEventListener("pointerdown", done, true);
+  };
+  document.addEventListener("click", onClick, true);
+  // Added while the current press is being dispatched, so it only sees the next one.
+  document.addEventListener("pointerdown", done, true);
+}
+
+/**
+ * Close on Esc or a pointer press outside `box`. The outside press only
+ * closes: it never reaches what was under it (no details, no drag, no other
+ * popover), so a second press is needed for that. This includes the trigger,
+ * which therefore toggles.
+ */
+export function useDismiss(box: RefObject<HTMLElement | null>, onClose: () => void, active = true) {
   useEffect(() => {
+    if (!active) return;
     const onPointer = (event: PointerEvent) => {
-      const target = event.target as Element;
-      if (!box.current?.contains(target) && !target.closest("[data-edit-trigger]")) onClose();
+      if (box.current?.contains(event.target as Node)) return;
+      event.stopPropagation();
+      swallowNextClick();
+      onClose();
     };
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
-    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("pointerdown", onPointer, true);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("pointerdown", onPointer, true);
       document.removeEventListener("keydown", onKey);
     };
-  }, [box, onClose]);
+  }, [box, onClose, active]);
 }
 
 /** How long the undo offer stays. */
