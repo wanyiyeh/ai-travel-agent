@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 import { ChevronDown } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { DISABLED, FOCUS_RING } from "@/components/ui/styles";
@@ -107,7 +107,7 @@ export function DayCard({
             <div className="flex min-w-0 items-center gap-3">{title}</div>
           )}
           {tag && (
-            <Badge variant={tag.variant} size="sm">
+            <Badge variant={tag.variant}>
               {tag.label}
             </Badge>
           )}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 import { Star } from "@/components/ui/icons";
 
 import { formatCost, formatDuration } from "./format";
