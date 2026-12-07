@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { Spinner } from "./Spinner";
+import { Spinner } from "./spinner";
 import { DISABLED, FOCUS_RING } from "./styles";
 
 export const buttonVariants = cva(
@@ -89,7 +89,7 @@ export function Button({
       className={cn(buttonVariants({ variant, size, shape }), className)}
       {...props}
     >
-      {loading && <Spinner />}
+      {loading && <Spinner aria-hidden />}
       {children}
     </button>
   );

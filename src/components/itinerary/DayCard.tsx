@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Badge } from "@/components/ui/Badge";
 import { ChevronDown } from "@/components/ui/icons";
-import { Spinner } from "@/components/ui/Spinner";
+import { Spinner } from "@/components/ui/spinner";
 import { DISABLED, FOCUS_RING } from "@/components/ui/styles";
 import { cn } from "@/lib/utils";
 
@@ -125,7 +125,7 @@ export function DayCard({
         <p className="-mt-2 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 pl-7 text-xs text-muted-foreground">
           {busyLabel ? (
             <span className="flex items-center gap-1.5">
-              <Spinner className="size-3.5" />
+              <Spinner className="size-3.5" aria-hidden />
               {busyLabel}
             </span>
           ) : (

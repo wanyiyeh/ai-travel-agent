@@ -53,7 +53,7 @@ export const COMPONENTS: ComponentEntry[] = [
   { slug: "select", name: "Select", group: "forms", file: "ui/Select.tsx", summary: "原生下拉選單" },
   { slug: "alert", name: "Alert", group: "feedback", file: "ui/Alert.tsx", summary: "錯誤、警告與通知訊息" },
   { slug: "badge", name: "Badge", group: "feedback", file: "ui/Badge.tsx", summary: "狀態或分類的短標籤" },
-  { slug: "spinner", name: "Spinner", group: "feedback", file: "ui/Spinner.tsx", summary: "進行中的轉圈" },
+  { slug: "spinner", name: "Spinner", group: "feedback", file: "ui/spinner.tsx", summary: "進行中的轉圈" },
   {
     slug: "icons",
     name: "Icons",
