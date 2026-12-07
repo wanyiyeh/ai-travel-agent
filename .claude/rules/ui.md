@@ -22,7 +22,8 @@ paths:
 
 ## 元件
 
-- 先用 `src/components/ui/` 的元件：`Button`、`Toggle`、`SegmentedControl`、`Field`、`Input`、`Textarea`、`Select`、`Alert`、`Badge`、`Spinner`、`Card`、`DropdownMenu`（「⋯」後的次要動作，Radix）、圖示從 `@/components/ui/icons` 匯入。用法與該用哪個看 `/dev/design/<slug>` 的「使用規則」。
+- 先用 `src/components/ui/` 的元件（shadcn/ui，ADR-0015）：`Button`、`Toggle`、`ToggleGroup`（一組選項與模式切換）、`Field`、`Label`、`Input`、`Textarea`、`Select`、`Alert`、`Badge`、`Spinner`、`Card`、`Separator`、`DropdownMenu`（「⋯」後的次要動作）、圖示從 `@/components/ui/icons` 匯入。用法與該用哪個看 `/dev/design/<slug>` 的「使用規則」。
+- 需要新的基礎元件：先看 shadcn 有沒有（可用 shadcn MCP 查），用 `npx shadcn add <name>` 加入，再調成專案的樣子：`lucide-react` 的圖示改從 `@/components/ui/icons` 匯入（缺的就從 PulsoIcon 補進 icons），`dark:` 與 shadcn 的預設色改成語意 token，尺寸與圓角照下方規則。shadcn 的結構、命名（`variant="default"`、`size="default"`、`asChild`、`data-slot`）與 Radix 行為不改。
 - **不寫**裸 `<button className="…">`、`<input className="…">`；外觀只透過 `variant`、`size` 等 props。`className` 只用來調版面（寬度、間距、grid 位置），不覆寫顏色、圓角、高度。
 - 現有元件不夠用：先在元件加 variant，不要在頁面裡拼樣式。
 - 合併 class 用 `cn()`（`src/lib/utils.ts`，shadcn 的 `cn` 套件），不要用字串樣板接 class。
@@ -41,7 +42,7 @@ paths:
 
 ## 新增或修改元件時（全部都要做）
 
-1. 基礎元件放 `src/components/ui/<Name>.tsx`、領域元件放 `src/components/<領域>/<Name>.tsx`；variant 用 `cva` 定義，互動狀態用 `hover:`、`focus-visible:`、`active:`（`/dev/design` 才能固定顯示）。
+1. 基礎元件放 `src/components/ui/<name>.tsx`（shadcn 的小寫連字號檔名，如 `toggle-group.tsx`）、領域元件放 `src/components/<領域>/<Name>.tsx`；variant 用 `cva` 定義，互動狀態用 `hover:`、`focus-visible:`、`active:`（`/dev/design` 才能固定顯示）。
 2. 在 `src/app/dev/design/_preview/registry.ts` 登記，在 `_preview/docs/<Name>Doc.tsx` 寫文件頁（變體 → 狀態 → 組合範例 → 使用規則；領域元件的假資料放 `_preview/itineraryFixtures.tsx` 這類檔案，不呼叫 Google），並加進 `_preview/docs/index.tsx`。
 3. 文件頁的 variant 清單用 `allValues<…>()`，漏列會讓 `tsc` 失敗。
 4. 新的領域資料夾加進 `registry.ts` 的 `DOCUMENTED_DIRS` 與 `tokenGuard.test.ts` 的 `GUARDED_DIRS`。

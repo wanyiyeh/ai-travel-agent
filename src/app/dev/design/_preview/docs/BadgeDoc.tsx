@@ -1,22 +1,26 @@
 "use client";
 
-import { Badge, type BadgeProps } from "@/components/ui/Badge";
+import type { ComponentProps } from "react";
+
+import { Badge } from "@/components/ui/badge";
 
 import { DocSection, Example, Matrix, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
 
+type BadgeProps = ComponentProps<typeof Badge>;
+
 const VARIANTS = allValues<NonNullable<BadgeProps["variant"]>>()([
-  "neutral",
+  "default",
   "outline",
   "info",
   "success",
   "warning",
   "destructive",
 ]);
-const SIZES = allValues<NonNullable<BadgeProps["size"]>>()(["sm", "md"]);
+const SIZES = allValues<NonNullable<BadgeProps["size"]>>()(["default", "lg"]);
 
 const LABEL: Record<(typeof VARIANTS)[number], string> = {
-  neutral: "Day 2",
+  default: "Day 2",
   outline: "可選",
   info: "AI 建議",
   success: "已訂位",
@@ -45,7 +49,7 @@ export default function BadgeDoc() {
 
       <DocSection id="usage" title="使用規則" hint="Usage">
         <Usage
-          use={[<>一到四個字的狀態或分類。</>, <>顏色只表達狀態；分類用 neutral 或 outline。</>]}
+          use={[<>一到四個字的狀態或分類。</>, <>顏色只表達狀態；分類用 default 或 outline。</>]}
           avoid={[<>可以點：用 Toggle 的 chip。</>, <>一列放三個以上 Badge。</>]}
         />
       </DocSection>

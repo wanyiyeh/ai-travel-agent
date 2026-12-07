@@ -32,7 +32,6 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@prisma/client": "^5.22.0",
-    "@radix-ui/react-dropdown-menu": "^2.2.1",
     "@vis.gl/react-google-maps": "^1.10.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

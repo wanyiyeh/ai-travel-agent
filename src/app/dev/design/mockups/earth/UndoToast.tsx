@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { Undo2 } from "@/components/ui/icons";
 
 /** How long the undo offer stays before it goes away on its own. */

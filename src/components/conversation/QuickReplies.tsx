@@ -1,5 +1,4 @@
 import { Pencil } from "@/components/ui/icons";
-import { FOCUS_RING } from "@/components/ui/styles";
 import { cn } from "@/lib/utils";
 
 export interface QuickReply {
@@ -19,7 +18,7 @@ export interface QuickRepliesProps {
 
 const ROW = cn(
   "flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-accent active:bg-muted",
-  FOCUS_RING,
+  "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
   "focus-visible:ring-inset focus-visible:ring-offset-0",
 );
 

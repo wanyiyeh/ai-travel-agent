@@ -1,25 +1,39 @@
 "use client";
 
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Card, CardDescription, CardHeader, CardTitle, type CardProps } from "@/components/ui/Card";
+import type { ComponentProps } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 import { Code, DocSection, Example, Matrix, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
 
+type CardProps = ComponentProps<typeof Card>;
+
 const TONES = allValues<NonNullable<CardProps["tone"]>>()(["default", "muted"]);
-const PADDINGS = allValues<NonNullable<CardProps["padding"]>>()(["none", "sm", "md"]);
+const SIZES = allValues<NonNullable<CardProps["size"]>>()(["default", "sm"]);
 
 export default function CardDoc() {
   return (
     <>
-      <DocSection id="variants" title="底色與內距" hint="Tone × Padding">
+      <DocSection id="variants" title="底色與內距" hint="Tone × Size">
         <Matrix
           rows={TONES}
-          columns={PADDINGS}
-          render={(tone, padding) => (
-            <Card tone={tone} padding={padding} className="w-48">
-              <p className="text-sm">內容</p>
+          columns={SIZES}
+          render={(tone, size) => (
+            <Card tone={tone} size={size} className="w-48">
+              <CardContent>
+                <p className="text-sm">內容</p>
+              </CardContent>
             </Card>
           )}
         />
@@ -30,28 +44,32 @@ export default function CardDoc() {
           <Example title="行程的一天">
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>Day 1 · 京都</CardTitle>
-                  <Badge>4 個景點</Badge>
-                </div>
+                <CardTitle>Day 1 · 京都</CardTitle>
                 <CardDescription>清水寺、二年坂、八坂神社、祇園</CardDescription>
+                <CardAction>
+                  <Badge>4 個景點</Badge>
+                </CardAction>
               </CardHeader>
-              <Card tone="muted" padding="sm" className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">住宿</span>
-                <span>Hotel Kanra Kyoto</span>
-              </Card>
-              <div className="mt-4 flex justify-end gap-2">
+              <CardContent>
+                <Card tone="muted" size="sm">
+                  <CardContent className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">住宿</span>
+                    <span>Hotel Kanra Kyoto</span>
+                  </CardContent>
+                </Card>
+              </CardContent>
+              <CardFooter className="justify-end">
                 <Button variant="ghost" size="sm">
                   重新規劃
                 </Button>
                 <Button variant="outline" size="sm">
                   編輯
                 </Button>
-              </div>
+              </CardFooter>
             </Card>
           </Example>
-          <Example title="padding=none：清單貼齊邊緣">
-            <Card padding="none" className="overflow-hidden">
+          <Example title="清單貼齊邊緣：不包 CardContent，拿掉上下內距">
+            <Card className="py-0">
               <ul className="divide-y divide-border text-sm">
                 {["伏見稻荷大社", "東福寺", "三十三間堂"].map((place) => (
                   <li key={place} className="px-5 py-3">
@@ -68,6 +86,10 @@ export default function CardDoc() {
         <Usage
           use={[
             <>頁面上一組相關內容：表單、行程的一天、設定區塊。</>,
+            <>
+              內容放在 <Code>CardHeader</Code>、<Code>CardContent</Code>、<Code>CardFooter</Code> 裡，左右內距由它們負責；標題旁的徽章或選單放{" "}
+              <Code>CardAction</Code>。
+            </>,
             <>卡片裡要再分區時用 <Code>tone=&quot;muted&quot;</Code>，不要卡片疊卡片框線。</>,
           ]}
           avoid={[<>自己用 div 加圓角、框線與底色拼出卡片。</>, <>整頁只有一張卡片：直接放在頁面上即可。</>]}

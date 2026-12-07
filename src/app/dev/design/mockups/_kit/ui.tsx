@@ -1,6 +1,6 @@
 "use client";
 
-import * as Menu from "@radix-ui/react-dropdown-menu";
+import { DropdownMenu as Menu } from "radix-ui";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import { cn } from "@/lib/utils";

@@ -1,9 +1,8 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 import { ChevronDown } from "@/components/ui/icons";
-import { Spinner } from "@/components/ui/Spinner";
-import { DISABLED, FOCUS_RING } from "@/components/ui/styles";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 import { formatCost, formatDuration } from "./format";
@@ -82,7 +81,9 @@ export function DayCard({
   );
 
   const meta = [
-    totalDurationMinutes !== undefined && totalDurationMinutes > 0 ? `總時長 ${formatDuration(totalDurationMinutes)}` : undefined,
+    totalDurationMinutes !== undefined && totalDurationMinutes > 0
+      ? `總時長 ${formatDuration(totalDurationMinutes)}`
+      : undefined,
     cost !== undefined ? `預估 ${formatCost(cost, currency)}` : undefined,
     weatherNote,
     lodging ? `住宿：${lodging}` : undefined,
@@ -98,7 +99,10 @@ export function DayCard({
               type="button"
               onClick={onToggleCollapsed}
               aria-expanded={!collapsed}
-              className={cn("flex min-w-0 items-center gap-3 rounded-md text-left", FOCUS_RING)}
+              className={cn(
+                "flex min-w-0 items-center gap-3 rounded-md text-left",
+                "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              )}
               data-print-show
             >
               {title}
@@ -106,11 +110,7 @@ export function DayCard({
           ) : (
             <div className="flex min-w-0 items-center gap-3">{title}</div>
           )}
-          {tag && (
-            <Badge variant={tag.variant} size="sm">
-              {tag.label}
-            </Badge>
-          )}
+          {tag && <Badge variant={tag.variant}>{tag.label}</Badge>}
           {kind === "transit" && transitTo && (
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
               前往 {transitTo}
@@ -125,7 +125,7 @@ export function DayCard({
         <p className="-mt-2 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 pl-7 text-xs text-muted-foreground">
           {busyLabel ? (
             <span className="flex items-center gap-1.5">
-              <Spinner className="size-3.5" />
+              <Spinner className="size-3.5" aria-hidden />
               {busyLabel}
             </span>
           ) : (
@@ -145,15 +145,11 @@ export function DayCard({
 }
 
 /** A quiet icon or text button in a day's heading (編輯、刪除、導航). Pass `href` for a link. */
-export function DayHeaderAction({
-  className,
-  href,
-  ...props
-}: ComponentProps<"button"> & { href?: string }) {
+export function DayHeaderAction({ className, href, ...props }: ComponentProps<"button"> & { href?: string }) {
   const classes = cn(
     "inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent active:bg-muted [&_svg]:size-4",
-    FOCUS_RING,
-    DISABLED,
+    "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    "disabled:cursor-not-allowed disabled:opacity-50",
     className,
   );
   if (href) {

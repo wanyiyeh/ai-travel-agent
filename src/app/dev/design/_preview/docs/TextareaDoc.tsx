@@ -1,9 +1,13 @@
 "use client";
 
-import { Textarea, type TextareaProps } from "@/components/ui/Textarea";
+import type { ComponentProps } from "react";
+
+import { Textarea } from "@/components/ui/textarea";
 
 import { Code, DocSection, forceState, Matrix, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
+
+type TextareaProps = ComponentProps<typeof Textarea>;
 
 const VARIANTS = allValues<NonNullable<TextareaProps["variant"]>>()(["default", "bare"]);
 

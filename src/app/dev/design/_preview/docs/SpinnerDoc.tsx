@@ -1,6 +1,6 @@
 "use client";
 
-import { Spinner } from "@/components/ui/Spinner";
+import { Spinner } from "@/components/ui/spinner";
 
 import { Code, DocSection, Matrix, Usage } from "../chrome/DocKit";
 
@@ -16,14 +16,14 @@ export default function SpinnerDoc() {
 
       <DocSection id="examples" title="組合範例" hint="Examples">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner label="載入中" />
+          <Spinner aria-hidden />
           正在找附近的餐廳…
         </div>
       </DocSection>
 
       <DocSection id="usage" title="使用規則" hint="Usage">
         <Usage
-          use={[<>區塊內容載入中，旁邊加一句說明。</>, <>單獨出現、沒有文字時給 <Code>label</Code>。</>]}
+          use={[<>區塊內容載入中，旁邊加一句說明。</>, <>預設以「載入中」報讀；旁邊已有文字說明時加 <Code>aria-hidden</Code>，避免重複唸。</>]}
           avoid={[<>按鈕裡自己放 Spinner：用 Button 的 <Code>loading</Code>。</>, <>整頁生成行程的長時間等待：用串流預覽。</>]}
         />
       </DocSection>
