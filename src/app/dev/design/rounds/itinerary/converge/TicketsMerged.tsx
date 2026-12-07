@@ -139,11 +139,21 @@ const TYPE = {
   meta: "text-xs",
 };
 
-// Round icon buttons grow to 44px on phones (max-sm), where there is no hover and a finger needs the room.
-const ON_PAPER_BTN =
-  "inline-flex size-8 max-sm:size-11 shrink-0 items-center justify-center rounded-full text-(--ink-2) transition-colors hover:bg-(--paper-2) hover:text-(--ink) focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--rust) [&_svg]:size-4";
-const ON_TABLE_BTN =
-  "inline-flex size-9 max-sm:size-11 shrink-0 items-center justify-center rounded-full text-(--on-table-2) transition-colors hover:bg-(--table-3) hover:text-(--on-table) focus-visible:outline-2 focus-visible:outline-(--paper) [&_svg]:size-4";
+// Round icon buttons on phones (max-sm): a 44px box a finger can hit, but transparent, with the
+// visible circle (hover, press) drawn 32px inside it, so they look as small as on desktop and the
+// circle never spills out of its row.
+const PHONE_CIRCLE =
+  "relative isolate max-sm:size-11 max-sm:bg-transparent max-sm:hover:bg-transparent max-sm:before:absolute max-sm:before:inset-1.5 max-sm:before:-z-10 max-sm:before:rounded-full max-sm:before:transition-colors max-sm:before:content-['']";
+const ON_PAPER_BTN = cn(
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-2) transition-colors hover:bg-(--paper-2) hover:text-(--ink) focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--rust) [&_svg]:size-4",
+  PHONE_CIRCLE,
+  "max-sm:hover:before:bg-(--paper-2) max-sm:active:before:bg-(--paper-2)",
+);
+const ON_TABLE_BTN = cn(
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-(--on-table-2) transition-colors hover:bg-(--table-3) hover:text-(--on-table) focus-visible:outline-2 focus-visible:outline-(--paper) [&_svg]:size-4",
+  PHONE_CIRCLE,
+  "max-sm:hover:before:bg-(--table-3) max-sm:active:before:bg-(--table-3)",
+);
 /** Hidden until the row is hovered or focused; always shown on touch screens. */
 // Keyboard focus only (focus-visible): a row keeps plain focus after a mouse drag, and that must not keep its grip and AI button showing.
 const REVEAL =
@@ -256,6 +266,10 @@ const KIND_TONE: Record<Item["kind"], string> = {
 // row and the day header, so the columns still line up.
 const ROW_GRID =
   "grid grid-cols-[3rem_minmax(0,1fr)_var(--act)] items-center gap-x-3 sm:grid-cols-[3rem_minmax(0,1fr)_5.5rem_4.75rem_var(--act)] sm:gap-x-4";
+/** The refined page drops the duration column (converge-2): time, name, price, actions. */
+const ROW_GRID_REFINED =
+  "grid grid-cols-[3rem_minmax(0,1fr)_var(--act)] items-center gap-x-3 sm:grid-cols-[3rem_minmax(0,1fr)_4.75rem_var(--act)] sm:gap-x-4";
+const rowGrid = (refined?: boolean) => (refined ? ROW_GRID_REFINED : ROW_GRID);
 
 function Cells({
   item,
@@ -269,6 +283,8 @@ function Cells({
   /** The row's own name element (its button); the drag overlay just shows the text. */
   name?: ReactNode;
 }) {
+  // Refined (converge-2): no duration, on any width.
+  const { refined } = useSlots();
   return (
     <>
       <span className={cn(TYPE.body, "text-(--ink-2)")}>{item.time}</span>
@@ -292,15 +308,18 @@ function Cells({
             </>
           )}
           <span className="sm:hidden">
-            ・{formatMinutes(item.minutes)}・{formatCost(item.cost)}
+            {!refined && <>・{formatMinutes(item.minutes)}</>}・
+            {formatCost(item.cost)}
           </span>
         </p>
       </div>
-      <span
-        className={cn(TYPE.meta, "hidden text-right text-(--ink-2) sm:block")}
-      >
-        {formatMinutes(item.minutes)}
-      </span>
+      {!refined && (
+        <span
+          className={cn(TYPE.meta, "hidden text-right text-(--ink-2) sm:block")}
+        >
+          {formatMinutes(item.minutes)}
+        </span>
+      )}
       <span
         className={cn(TYPE.meta, "hidden text-right text-(--ink-2) sm:block")}
       >
@@ -309,7 +328,12 @@ function Cells({
       <div className="flex justify-end">{actions}</div>
       {/* Single-day detail: a second row under the name that spans the name, duration and price columns. */}
       {detailed && (item.note || item.area) && (
-        <div className="col-start-2 sm:col-end-5">
+        <div
+          className={cn(
+            "col-start-2",
+            refined ? "sm:col-end-4" : "sm:col-end-5",
+          )}
+        >
           {item.note && (
             <p
               className={cn(
@@ -390,7 +414,11 @@ function DetailPlaceholder({
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-(--table)/70 p-6"
-      onClick={onClose}
+      // The layer sits inside a ticket in the React tree: keep its click from reaching the ticket, which would fold it.
+      onClick={(event) => {
+        event.stopPropagation();
+        onClose();
+      }}
     >
       <div
         role="dialog"
@@ -427,10 +455,11 @@ function DetailPlaceholder({
 
 /** The drag overlay: the same cells on a lifted strip of paper. */
 function Line({ item }: { item: Item }) {
+  const { refined } = useSlots();
   return (
     <div
       className={cn(
-        ROW_GRID,
+        rowGrid(refined),
         "w-[40rem] max-w-[85vw] rounded-xl [--act:2rem] bg-(--paper) px-4 py-3 text-(--ink) shadow-2xl ring-1 ring-(--paper-3)",
       )}
     >
@@ -772,7 +801,7 @@ function Row({
         <div
           onPointerDown={dragPointer}
           className={cn(
-            ROW_GRID,
+            rowGrid(slots.refined),
             "group/row relative cursor-pointer select-none",
             detailed ? "py-4" : "py-3",
             isDragging && "opacity-30",
@@ -1084,23 +1113,37 @@ function Ticket({
         <span className="absolute -top-3 -right-3 size-6 rounded-full bg-(--table) sm:top-auto sm:right-auto sm:-bottom-3 sm:-left-3" />
       </span>
       {/* The last two columns mirror the rows' price and action columns (sm:gap-x-4, --act), so the day total sits over the prices. */}
-      {/* Refined phones: one quiet line (day, date, city) with the total and ⋯ beside it, the title alone under it. */}
+      {/* Refined phones: two blocks centred on each other: the small line (day, date, city, and the total at its end) over the title, and the ⋯. */}
       <header
         className={cn(
           "col-start-2 row-start-1 grid grid-cols-[minmax(0,1fr)_auto_var(--act)] items-center gap-x-3 py-4 pr-3 sm:col-start-3 sm:items-start sm:gap-x-4 sm:pt-5 sm:pr-5 sm:pb-0 sm:pl-7",
           slots.refined &&
-            "max-sm:col-start-1 max-sm:items-start max-sm:pt-3 max-sm:pb-3 max-sm:pl-4",
+            "max-sm:col-start-1 max-sm:grid-cols-[minmax(0,1fr)_var(--act)] max-sm:pt-3 max-sm:pb-3 max-sm:pl-4",
         )}
       >
         <div className="min-w-0 flex-1">
-          <p className={cn(TYPE.meta, "text-(--ink-2)")}>
-            第 {day.day} 天
+          <p
+            className={cn(
+              TYPE.meta,
+              "text-(--ink-2)",
+              slots.refined &&
+                "max-sm:flex max-sm:justify-between max-sm:gap-3",
+            )}
+          >
+            <span className="min-w-0 truncate">
+              第 {day.day} 天
+              {slots.refined && (
+                <span className="sm:hidden">
+                  ・{day.date} {day.weekday}
+                </span>
+              )}
+              　{day.city}
+            </span>
             {slots.refined && (
-              <span className="sm:hidden">
-                ・{day.date} {day.weekday}
+              <span className="shrink-0 font-medium text-(--ink) sm:hidden">
+                {formatCost(trip.costOf(day.day))}
               </span>
             )}
-            　{day.city}
           </p>
           <h2 className={cn(TYPE.day, "mt-0.5")}>
             {onToggle ? (
@@ -1108,7 +1151,12 @@ function Ticket({
                 type="button"
                 onClick={onToggle}
                 aria-expanded={open}
-                className="group/fold inline-flex items-center gap-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--rust) max-sm:min-h-11"
+                // Refined phones: the 44px hit area comes from padding taken back by a negative margin, so the title keeps its desktop spacing under the small line.
+                className={cn(
+                  "group/fold inline-flex items-center gap-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--rust) max-sm:min-h-11",
+                  slots.refined &&
+                    "max-sm:min-h-0 max-sm:-my-2.5 max-sm:py-2.5",
+                )}
               >
                 {day.theme}
                 <ChevronDown
@@ -1128,7 +1176,7 @@ function Ticket({
           className={cn(
             TYPE.body,
             "font-medium sm:pt-5",
-            slots.refined && "max-sm:leading-4",
+            slots.refined && "max-sm:hidden",
           )}
         >
           {formatCost(trip.costOf(day.day))}
@@ -1136,7 +1184,7 @@ function Ticket({
         <div
           className={cn(
             "flex justify-end sm:pt-3.5",
-            slots.refined && "max-sm:-my-3.5 max-sm:-mr-1",
+            slots.refined && "max-sm:-mr-1",
           )}
         >
           <MoreMenu

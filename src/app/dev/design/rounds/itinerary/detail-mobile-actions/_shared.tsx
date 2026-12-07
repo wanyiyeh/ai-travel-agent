@@ -169,7 +169,11 @@ export function Sheet({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-(--table)/70"
-      onClick={onClose}
+      // The layer sits inside a ticket in the React tree: keep its click from reaching the ticket, which would fold it.
+      onClick={(event) => {
+        event.stopPropagation();
+        onClose();
+      }}
     >
       <div
         ref={panel}

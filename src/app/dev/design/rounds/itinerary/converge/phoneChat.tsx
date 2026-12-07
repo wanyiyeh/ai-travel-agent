@@ -18,7 +18,7 @@ import { Assistant } from "./TicketsMerged";
 // whichever, the keyboard must not cover the field.
 
 /** Tall enough for a 44px control plus padding and the safe area. */
-const BAR = "max-lg:[--phone-bar:4.5rem]";
+export const BAR = "max-lg:[--phone-bar:4.5rem]";
 
 /**
  * The panel in a bottom sheet: Esc, ✕ or the backdrop close it, and its
@@ -126,8 +126,12 @@ export function PhoneChatBar() {
   return <PhoneChat bar render={(trip) => <BarEntry trip={trip} />} />;
 }
 
-/** 2. A small pill at the bottom centre (the Gemini test); it opens a half-height sheet over the tickets. */
-function PillEntry({ trip }: { trip: Trip }) {
+/**
+ * 2. A small pill at the bottom centre (the Gemini test); it opens a
+ * half-height sheet over the tickets. Picked: the table's brown with a thin
+ * rim, so it reads as part of the table rather than another paper ticket.
+ */
+export function PillEntry({ trip }: { trip: Trip }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -135,7 +139,7 @@ function PillEntry({ trip }: { trip: Trip }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-(--paper) px-5 text-sm font-medium text-(--ink) shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--paper) [&_svg]:size-4"
+          className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-(--on-table-2)/45 bg-(--table-3) px-5 text-sm font-medium text-(--on-table) shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--paper) [&_svg]:size-4"
         >
           <NorthStar aria-hidden />問 AI 助理
         </button>

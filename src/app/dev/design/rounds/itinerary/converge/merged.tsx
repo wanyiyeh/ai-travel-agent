@@ -10,6 +10,7 @@ import { useInlineCandidateSlots } from "../detail-candidates/inline";
 import { guestPageMenu, useGuestTime } from "../detail-guest/_shared";
 import { GuestBar, GuestChip } from "../detail-guest/top-bar";
 import { useAddStopSlots } from "./addStop";
+import { BAR, PillEntry } from "./phoneChat";
 import { TicketsMergedFrame, type MergedSlots } from "./TicketsMerged";
 
 // The two variants of the converge round: the tickets mock-up as it was
@@ -43,7 +44,7 @@ function GuestLine({
     <section
       aria-label="訪客行程提醒"
       className={cn(
-        "flex items-center gap-1 border-b pl-4 text-xs sm:hidden",
+        "flex items-center gap-1 border-b pl-4 text-sm sm:hidden",
         urgent
           ? "border-(--rust) bg-(--rust) text-(--paper)"
           : "border-(--table-3) bg-(--table-2) text-(--on-table-2)",
@@ -130,16 +131,26 @@ export function ConvergeMerged({ extra }: { extra?: MergedSlots }) {
 /**
  * Converge-2, the refined page: the first converge plus the phone fixes
  * (slim guest line, no view switch, ⋯ beside the title, tickets without a date
- * stub, AI inputs as bottom sheets) and the inline candidate lists, whose AI
- * entry now opens inside the strip. `extra` adds the phone chat round's slot.
+ * stub, AI inputs as bottom sheets, no durations), the inline candidate
+ * lists, whose AI entry opens inside the strip, and the chat pill on phones.
  */
 export function ConvergeRefined({ extra }: { extra?: MergedSlots }) {
   const guest = useGuestSlots({ compact: true });
   const addStop = useAddStopSlots();
   const candidates = useInlineCandidateSlots();
+  // Phones reach the budget and chat through the pill picked in detail-phone-chat (a round's `extra` may swap it).
   return (
-    <TicketsMergedFrame
-      slots={{ refined: true, ...guest, ...addStop, ...candidates, ...extra }}
-    />
+    <div className={cn("contents", BAR)}>
+      <TicketsMergedFrame
+        slots={{
+          refined: true,
+          phoneAssistant: ({ trip }) => <PillEntry trip={trip} />,
+          ...guest,
+          ...addStop,
+          ...candidates,
+          ...extra,
+        }}
+      />
+    </div>
   );
 }
