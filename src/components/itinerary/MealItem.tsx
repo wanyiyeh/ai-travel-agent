@@ -4,14 +4,14 @@ import { cn } from "@/lib/cn";
 import type { MealType } from "@/types/itinerary";
 
 import { formatCost } from "./format";
-import { TimelineMarker } from "./TimelineParts";
+import { GripIcon, ItemCard, TimelineMarker } from "./TimelineParts";
 
-export const MEAL_LABELS: Record<MealType, { label: string; icon: string }> = {
-  breakfast: { label: "早餐", icon: "🌅" },
-  lunch: { label: "午餐", icon: "☀️" },
-  snack: { label: "點心", icon: "🍰" },
-  dinner: { label: "晚餐", icon: "🌙" },
-  nightcap: { label: "小酌", icon: "🍷" },
+export const MEAL_LABELS: Record<MealType, { label: string }> = {
+  breakfast: { label: "早餐" },
+  lunch: { label: "午餐" },
+  snack: { label: "點心" },
+  dinner: { label: "晚餐" },
+  nightcap: { label: "小酌" },
 };
 
 export interface MealItemProps {
@@ -32,9 +32,9 @@ export interface MealItemProps {
   details?: ReactNode;
   /** Replaces the plain cost line, e.g. an inline price editor. */
   costSlot?: ReactNode;
-  /** Text actions on the right: 換一家, 刪除. */
+  /** Round icon buttons, the same as StopItem's (編輯、刪除). In the tab on the right; under the content on phones. */
   actions?: ReactNode;
-  /** dnd-kit attributes and listeners: lunch, snack and dinner can move. */
+  /** dnd-kit attributes and listeners: lunch, snack and dinner can move. Without it the grip is left out. */
   handleProps?: Record<string, unknown>;
   className?: string;
 }
@@ -57,49 +57,54 @@ export function MealItem({
   handleProps,
   className,
 }: MealItemProps) {
-  const { label, icon } = MEAL_LABELS[mealType];
-  return (
-    <div data-slot="meal-item" className={cn("flex gap-3 sm:gap-4", className)}>
-      <TimelineMarker tone="meal" handleProps={handleProps} label={handleProps ? `拖拉調整${label}的位置` : undefined}>
-        <span aria-hidden>{icon}</span>
-      </TimelineMarker>
+  const { label } = MEAL_LABELS[mealType];
+  // Same leading grip as a stop; meals that keep their place (breakfast,
+  // nightcap) get an empty marker so the content still lines up.
+  const marker = (
+    <TimelineMarker tone="stop" handleProps={handleProps} label={handleProps ? `拖拉調整${label}的位置` : undefined}>
+      {handleProps && <GripIcon />}
+    </TimelineMarker>
+  );
 
-      {name === undefined ? (
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2">
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          {actions && <div className="flex items-center gap-3">{actions}</div>}
-        </div>
-      ) : (
-        <>
-          {media}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-meal">
-                  {label}
-                  {repeatNote && (
-                    <span className="ml-1.5 rounded-sm bg-muted px-1.5 py-0.5 font-normal text-muted-foreground">
-                      {repeatNote}
-                    </span>
-                  )}
-                </p>
-                <p className="leading-snug font-semibold text-foreground">
-                  {fixed && <span aria-label="固定行程">📌 </span>}
-                  {name}
-                </p>
-              </div>
-              {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
-            </div>
-            {description && <p className="mt-1 text-sm leading-snug text-muted-foreground">{description}</p>}
-            {address && <p className="mt-1 line-clamp-1 text-xs leading-tight text-muted-foreground">{address}</p>}
-            {details && <div className="mt-1">{details}</div>}
-            {costSlot ??
-              (cost !== undefined && (
-                <p className="mt-1 text-xs font-medium text-success">{formatCost(cost, currency, { from: costFrom })}</p>
-              ))}
+  if (name === undefined) {
+    return (
+      <div
+        data-slot="meal-item"
+        className={cn("flex items-center gap-3 rounded-3xl border border-dashed border-border px-4 py-3", className)}
+      >
+        {marker}
+        <p className="flex-1 text-xs font-medium text-muted-foreground">{label}</p>
+        {actions && <div className="flex items-center gap-2">{actions}</div>}
+      </div>
+    );
+  }
+
+  return (
+    <ItemCard data-slot="meal-item" className={className} leading={marker} actions={actions}>
+      <div className="flex min-w-0 gap-4">
+        {media}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="text-xs font-medium text-meal">
+            {label}
+            {repeatNote && (
+              <span className="ml-1.5 rounded-sm bg-muted px-1.5 py-0.5 font-normal text-muted-foreground">{repeatNote}</span>
+            )}
+          </p>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <p className="leading-snug font-semibold text-foreground">
+              {fixed && <span aria-label="固定行程">📌 </span>}
+              {name}
+            </p>
+            {details}
           </div>
-        </>
-      )}
-    </div>
+          {description && <p className="text-sm leading-snug text-foreground/85">{description}</p>}
+          {address && <p className="line-clamp-1 text-xs leading-tight text-muted-foreground">{address}</p>}
+          {costSlot ??
+            (cost !== undefined && (
+              <p className="text-xs text-muted-foreground">{formatCost(cost, currency, { from: costFrom })}</p>
+            ))}
+        </div>
+      </div>
+    </ItemCard>
   );
 }

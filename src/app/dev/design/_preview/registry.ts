@@ -8,12 +8,13 @@ export const COMPONENT_GROUPS = [
   { id: "feedback", label: "回饋", hint: "Feedback" },
   { id: "layout", label: "版面", hint: "Layout" },
   { id: "itinerary", label: "行程", hint: "Itinerary" },
+  { id: "chat", label: "聊天", hint: "Chat" },
 ] as const;
 
 export type ComponentGroupId = (typeof COMPONENT_GROUPS)[number]["id"];
 
 /** Folders under src/components whose every .tsx file must be documented here. */
-export const DOCUMENTED_DIRS = ["ui", "itinerary"] as const;
+export const DOCUMENTED_DIRS = ["ui", "itinerary", "conversation"] as const;
 
 export interface ComponentEntry {
   /** URL segment: /dev/design/<slug>. */
@@ -30,6 +31,14 @@ export interface ComponentEntry {
 
 export const COMPONENTS: ComponentEntry[] = [
   { slug: "button", name: "Button", group: "actions", file: "ui/Button.tsx", summary: "所有可點擊的動作" },
+  {
+    slug: "dropdown-menu",
+    name: "DropdownMenu",
+    group: "actions",
+    file: "ui/DropdownMenu.tsx",
+    exports: ["DropdownMenu", "DropdownMenuTrigger", "DropdownMenuContent", "DropdownMenuItem", "DropdownMenuSeparator"],
+    summary: "「⋯」後面的次要動作選單",
+  },
   { slug: "toggle", name: "Toggle", group: "actions", file: "ui/Toggle.tsx", summary: "可開關的選項與 chip" },
   {
     slug: "segmented-control",
@@ -45,6 +54,14 @@ export const COMPONENTS: ComponentEntry[] = [
   { slug: "alert", name: "Alert", group: "feedback", file: "ui/Alert.tsx", summary: "錯誤、警告與通知訊息" },
   { slug: "badge", name: "Badge", group: "feedback", file: "ui/Badge.tsx", summary: "狀態或分類的短標籤" },
   { slug: "spinner", name: "Spinner", group: "feedback", file: "ui/Spinner.tsx", summary: "進行中的轉圈" },
+  {
+    slug: "icons",
+    name: "Icons",
+    group: "layout",
+    file: "ui/icons.tsx",
+    exports: ["SquarePen", "Trash2"],
+    summary: "有動畫的圖示（PulsoIcon）",
+  },
   { slug: "card", name: "Card", group: "layout", file: "ui/Card.tsx", summary: "成組內容的容器" },
   {
     slug: "day-card",
@@ -52,7 +69,7 @@ export const COMPONENTS: ComponentEntry[] = [
     group: "itinerary",
     file: "itinerary/DayCard.tsx",
     exports: ["DayCard", "DayHeaderAction"],
-    summary: "行程的一天：色帶標題與當天時間軸",
+    summary: "行程的一天：標題列與當天時間軸",
   },
   { slug: "stop-item", name: "StopItem", group: "itinerary", file: "itinerary/StopItem.tsx", summary: "時間軸上的一個景點" },
   { slug: "meal-item", name: "MealItem", group: "itinerary", file: "itinerary/MealItem.tsx", summary: "時間軸上的一餐或空的餐點位置" },
@@ -68,9 +85,36 @@ export const COMPONENTS: ComponentEntry[] = [
     name: "TimelineParts",
     group: "itinerary",
     file: "itinerary/TimelineParts.tsx",
-    exports: ["TimeOfDayDivider", "TravelConnector", "TimelineMarker"],
-    summary: "時段分隔、景點間交通、圓形標記",
+    exports: ["ItemCard", "TimeOfDayDivider", "TravelConnector", "TimelineMarker"],
+    summary: "項目卡片外框、時段分隔、景點間交通、拖拉把手",
   },
+  { slug: "trip-header", name: "TripHeader", group: "itinerary", file: "itinerary/TripHeader.tsx", summary: "行程頁頂端的名稱與動作" },
+  { slug: "day-nav", name: "DayNav", group: "itinerary", file: "itinerary/DayNav.tsx", summary: "行程旁的每日圓點導覽" },
+  {
+    slug: "spending-card",
+    name: "SpendingCard",
+    group: "itinerary",
+    file: "itinerary/SpendingCard.tsx",
+    exports: ["SpendingCard", "type SpendingDay"],
+    summary: "側欄的預估花費與每日明細",
+  },
+  {
+    slug: "trash-drop-zone",
+    name: "TrashDropZone",
+    group: "itinerary",
+    file: "itinerary/TrashDropZone.tsx",
+    summary: "把景點拖進去刪除的資料夾",
+  },
+  { slug: "chat-message", name: "ChatMessage", group: "chat", file: "conversation/ChatMessage.tsx", summary: "旅客與 AI 助理的一則訊息" },
+  {
+    slug: "quick-replies",
+    name: "QuickReplies",
+    group: "chat",
+    file: "conversation/QuickReplies.tsx",
+    exports: ["QuickReplies", "type QuickReply"],
+    summary: "助理訊息下方的建議回答",
+  },
+  { slug: "chat-composer", name: "ChatComposer", group: "chat", file: "conversation/ChatComposer.tsx", summary: "輸入訊息與送出" },
 ];
 
 export function findComponent(slug: string) {

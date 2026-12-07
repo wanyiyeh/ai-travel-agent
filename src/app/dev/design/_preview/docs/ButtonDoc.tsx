@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, type ButtonProps } from "@/components/ui/Button";
+import { Plus } from "@/components/ui/icons";
 
 import { Code, DocSection, Example, forceState, Matrix, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
@@ -9,23 +10,17 @@ const VARIANTS = allValues<NonNullable<ButtonProps["variant"]>>()([
   "primary",
   "secondary",
   "outline",
+  "soft",
   "ghost",
   "destructive",
   "link",
   "link-danger",
 ]);
+const SHAPES = allValues<NonNullable<ButtonProps["shape"]>>()(["default", "round"]);
 const SIZES = allValues<NonNullable<ButtonProps["size"]>>()(["sm", "md", "lg", "icon-sm", "icon"]);
 const TEXT_SIZES = SIZES.filter((size) => !size.startsWith("icon"));
 const ICON_SIZES = SIZES.filter((size) => size.startsWith("icon"));
 const STATES = ["default", "hover", "focus-visible", "active", "disabled", "loading"] as const;
-
-function PlusIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
-    </svg>
-  );
-}
 
 export default function ButtonDoc() {
   return (
@@ -46,7 +41,17 @@ export default function ButtonDoc() {
           columns={ICON_SIZES}
           render={(variant, size) => (
             <Button variant={variant} size={size} aria-label="新增景點">
-              <PlusIcon />
+              <Plus />
+            </Button>
+          )}
+        />
+        <p className="mt-6 mb-2 text-xs text-muted-foreground">形狀：圓形用在景點卡片的動作與聊天的送出鈕</p>
+        <Matrix
+          rows={["primary", "soft"] as const}
+          columns={SHAPES}
+          render={(variant, shape) => (
+            <Button variant={variant} size="icon-sm" shape={shape} aria-label="新增景點">
+              <Plus />
             </Button>
           )}
         />
@@ -104,6 +109,7 @@ export default function ButtonDoc() {
         <Usage
           use={[
             <>一個畫面最多一個 <Code>primary</Code>，其他動作用 secondary、outline 或 ghost。</>,
+            <>卡片上安靜但要看得到的圖示動作（景點的編輯、刪除）用 <Code>soft</Code> 加 <Code>shape=&quot;round&quot;</Code>。</>,
             <>非同步動作用 <Code>loading</Code>，不要自己放 Spinner 或改文字。</>,
             <>不能復原的動作（刪除、清空）用 <Code>destructive</Code>；夾在其他文字動作旁、低調的刪除用 <Code>link-danger</Code>。</>,
             <>寬度用 <Code>className=&quot;w-full&quot;</Code> 調整；顏色、高度只透過 variant 與 size。</>,

@@ -1,0 +1,240 @@
+"use client";
+
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+
+import { cn } from "@/lib/cn";
+
+// Behaviour the mock-ups share, with no look of their own: each design
+// passes its own classes.
+
+/**
+ * A message box: Enter sends, Shift+Enter starts a new line, and Enter while
+ * an input method is composing (注音) doesn't send.
+ */
+export function ComposerField({
+  placeholder = "問問 AI 助手…",
+  onSubmit,
+  autoFocus = false,
+  className,
+  fieldClassName,
+  buttonClassName,
+  button,
+  rows = 2,
+  label = "給 AI 助手的訊息",
+}: {
+  placeholder?: string;
+  onSubmit: (text: string) => void;
+  autoFocus?: boolean;
+  className?: string;
+  fieldClassName?: string;
+  buttonClassName?: string;
+  /** The send button's content, usually an icon. */
+  button: ReactNode;
+  rows?: number;
+  label?: string;
+}) {
+  const [value, setValue] = useState("");
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus();
+  }, [autoFocus]);
+
+  const submit = () => {
+    const text = value.trim();
+    if (!text) return;
+    onSubmit(text);
+    setValue("");
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      submit();
+    }
+  };
+
+  return (
+    <form
+      className={className}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <textarea
+        ref={ref}
+        rows={rows}
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={onKeyDown}
+        className={cn("w-full resize-none bg-transparent outline-none", fieldClassName)}
+      />
+      <button type="submit" aria-label="送出" disabled={!value.trim()} className={buttonClassName}>
+        {button}
+      </button>
+    </form>
+  );
+}
+
+/** Close on Esc or a pointer press outside `box`; presses on [data-edit-trigger] are left to the trigger. */
+export function useDismiss(box: RefObject<HTMLElement | null>, onClose: () => void) {
+  useEffect(() => {
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!box.current?.contains(target) && !target.closest("[data-edit-trigger]")) onClose();
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [box, onClose]);
+}
+
+/** How long the undo offer stays. */
+const UNDO_MS = 6000;
+
+/**
+ * Calls `onDismiss` after a while; the countdown pauses while hovered or
+ * focused, and starts over whenever `resetKey` changes (a new message).
+ */
+export function useAutoDismiss(onDismiss: () => void, resetKey?: unknown) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(onDismiss);
+  useEffect(() => {
+    latest.current = onDismiss;
+  });
+  const pause = useCallback(() => clearTimeout(timer.current), []);
+  const start = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => latest.current(), UNDO_MS);
+  }, []);
+  useEffect(() => {
+    if (resetKey === null) return;
+    start();
+    return pause;
+  }, [start, pause, resetKey]);
+  return { onPointerEnter: pause, onPointerLeave: start, onFocus: pause, onBlur: start };
+}
+
+/** Radix dropdown with the mock-up's own classes; items are [label, icon, onSelect, danger?]. */
+export function MoreMenu({
+  trigger,
+  items,
+  contentClassName,
+  itemClassName,
+  dangerClassName,
+  align = "end",
+  alignOffset,
+  sideOffset = 6,
+}: {
+  trigger: ReactNode;
+  items: { label: string; icon?: ReactNode; onSelect?: () => void; danger?: boolean }[];
+  contentClassName: string;
+  itemClassName: string;
+  dangerClassName?: string;
+  align?: "start" | "end";
+  /** Pixel offsets from the trigger, for menus that line up with something else. */
+  alignOffset?: number;
+  sideOffset?: number;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{trigger}</Menu.Trigger>
+      {/* No portal: the content must stay inside the mock-up's root, which defines its colors and fonts. */}
+      <Menu.Content align={align} alignOffset={alignOffset} sideOffset={sideOffset} avoidCollisions={alignOffset === undefined} className={cn("z-50", contentClassName)}>
+        {items.map((item) => (
+          <Menu.Item key={item.label} onSelect={item.onSelect} className={cn(itemClassName, item.danger && dangerClassName)}>
+            {item.icon}
+            {item.label}
+          </Menu.Item>
+        ))}
+      </Menu.Content>
+    </Menu.Root>
+  );
+}
+
+export interface MenuStyle {
+  content: string;
+  item: string;
+  danger: string;
+  separator: string;
+  label: string;
+}
+
+/**
+ * The 「⋯」 menu on an item: 移到另一天 (a submenu, so changing the day never
+ * needs a drag), then delete. The trigger is passed in so each design draws its own.
+ */
+export function ItemMenu({
+  trigger,
+  style,
+  days,
+  currentDay,
+  onMove,
+  onDelete,
+  extra,
+}: {
+  trigger: ReactNode;
+  style: MenuStyle;
+  days: { day: number; label: string }[];
+  currentDay: number;
+  onMove: (day: number) => void;
+  onDelete: () => void;
+  extra?: { label: string; icon?: ReactNode; onSelect: () => void }[];
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{trigger}</Menu.Trigger>
+      {/* No portal, for the same reason as MoreMenu. */}
+      <Menu.Content align="end" sideOffset={6} className={cn("z-50", style.content)}>
+        {extra?.map((entry) => (
+          <Menu.Item key={entry.label} onSelect={entry.onSelect} className={style.item}>
+            {entry.icon}
+            {entry.label}
+          </Menu.Item>
+        ))}
+        <Menu.Sub>
+          <Menu.SubTrigger className={style.item}>移到另一天</Menu.SubTrigger>
+          <Menu.SubContent sideOffset={4} className={cn("z-50", style.content)}>
+            <Menu.Label className={style.label}>移到這一天的最後</Menu.Label>
+            {days.map((day) => (
+              <Menu.Item key={day.day} disabled={day.day === currentDay} onSelect={() => onMove(day.day)} className={style.item}>
+                {day.label}
+              </Menu.Item>
+            ))}
+          </Menu.SubContent>
+        </Menu.Sub>
+        <Menu.Separator className={style.separator} />
+        <Menu.Item onSelect={onDelete} className={cn(style.item, style.danger)}>
+          刪除
+        </Menu.Item>
+      </Menu.Content>
+    </Menu.Root>
+  );
+}
+
+/** ← / → while nothing is being typed: for stepping through days in the single-day view. */
+export function useArrowKeys(enabled: boolean, onStep: (step: -1 | 1) => void) {
+  const latest = useRef(onStep);
+  useEffect(() => {
+    latest.current = onStep;
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, [role=menu], [contenteditable=true]")) return;
+      if (event.key === "ArrowLeft") latest.current(-1);
+      if (event.key === "ArrowRight") latest.current(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enabled]);
+}

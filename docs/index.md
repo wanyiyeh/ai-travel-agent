@@ -13,6 +13,7 @@
 | 怎麼量測花費、排查 | [Runbook](runbook.md) |
 | 第一次部署到 Vercel + Neon | [部署](deploy.md) |
 | 用了哪些外部資料、條款與出處 | [資料來源](data-sources.md) |
+| UI 長怎樣、正在探索什麼、使用者偏好 | [DESIGN.md](../DESIGN.md)、[探索中](design/brief.md)、[UI 偏好](design/preferences.md) |
 
 ## 遷移中的舊文件
 

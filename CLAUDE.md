@@ -25,6 +25,9 @@
 | `docs/plans/` | 計畫（規格）：做之前寫，完成後封存 |
 | `docs/runbook.md` | 維運步驟：量測花費、排程、成本排查 |
 | `docs/deploy.md` | 第一次部署到 Vercel + Neon 的設定步驟 |
+| `DESIGN.md` | 已定案的 UI 視覺方向（意圖與用法，數值在 `globals.css`） |
+| `docs/design/brief.md` | UI 正在探索的題目、候選版本、還沒決定的事（覆寫式） |
+| `docs/design/preferences.md` | 使用者的 UI 偏好庫：從糾正整理出的規則，分類、可合併 |
 | GitHub Issues | 待辦、優先序、「明確不做」（唯一來源） |
 | `.claude/rules/git.md` | 分支、PR、CI、合併、commit 規範（每次載入） |
 | `.claude/rules/coding.md` | 技術棧細節、資料庫、測試、已知陷阱（動 `src/`、`prisma/`、`scripts/`、`tests/` 時載入） |
@@ -49,7 +52,7 @@
 - `src/app/`：頁面與路由；`src/app/api/v1/**` 是薄薄一層，邏輯幾乎都在 `src/lib/`；`src/app/api/auth/` 是 Auth.js；`src/app/api/cron/` 是 Vercel Cron 的每日清理（`vercel.json`）
 - `src/lib/`：商業邏輯（生成、Places、快取、驗證、額度）；`src/lib/scheduler/` 是規則引擎（純函式）；`src/lib/auth/` 是使用者、訪客、擁有權；`src/lib/chat/` 是行程聊天助理（訊息分類、各類別的輸出 schema、名稱比對，ADR-0013）
 - `src/auth.ts`：Auth.js 設定；`src/proxy.ts`：API 限流與 body 大小上限
-- `src/components/`、`src/hooks/`：前端；`src/components/ui/` 是基礎元件、`src/components/itinerary/` 是行程的領域元件（設計系統，見 `docs/features/design-system.md`），`src/app/dev/design/` 是它們的展示頁；`src/types/`：共用型別
+- `src/components/`、`src/hooks/`：前端；`src/components/ui/` 是基礎元件、`src/components/itinerary/` 是行程的領域元件、`src/components/conversation/` 是對話畫面的領域元件（設計系統，見 `docs/features/design-system.md`；正式的聊天助理仍在 `src/components/chat/`），`src/app/dev/design/` 是它們的展示頁；`src/types/`：共用型別
 - `src/data/`：`npm run build-airports` 產生的機場與國家資料（ADR-0011），不手動編輯；人工覆寫放 `src/lib/airports.ts`
 - `prisma/`：schema 與 `migrations/`；舊的 SQLite 檔（`dev.db`、`mock.db`，不進 git）只剩搬資料用
 - `docker-compose.yml`、`docker/`：本機 Postgres（ADR-0007）
@@ -88,6 +91,8 @@
 | 為什麼這樣決定 | `docs/adr/`（功能頁只放連結） |
 | 權重、門檻、參數 | 程式碼（文件引用路徑） |
 | 專有名詞 | `docs/glossary.md` |
+| UI 視覺方向（已定案） | `DESIGN.md` |
+| UI 偏好 | `docs/design/preferences.md` |
 | 規則與踩雷 | 本檔第 11 節 |
 
 ## 8. 計畫（docs/plans/）：自動辨識

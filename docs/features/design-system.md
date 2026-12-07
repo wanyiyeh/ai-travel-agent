@@ -1,10 +1,11 @@
 ---
 status: draft
-updated: 2026-12-03
+updated: 2026-12-04
 source:
   - src/app/globals.css
   - src/components/ui/
   - src/components/itinerary/
+  - src/components/conversation/
   - src/lib/cn.ts
   - src/app/dev/design/
   - src/components/ui/tokenGuard.test.ts
@@ -40,10 +41,11 @@ flowchart LR
 | 色票 `--palette-*` | `src/app/globals.css` 第 1 層 | 只有語意 token |
 | 語意 token | `src/app/globals.css` 第 2 層，`@theme inline` 對應成 utility | 所有元件 |
 | 基礎元件 | `src/components/ui/`，用 `cva` 定義 variant 與 size | 所有頁面 |
-| 領域元件 | `src/components/itinerary/`：`DayCard`、`StopItem`、`MealItem`、`TransitLeg`、`TimelineParts`；只負責畫面，互動由 props 與 slot 傳入 | 行程相關頁面 |
-| 領域 token | `globals.css` 第 3 層：`--day-header*` 漸層、`meal`、`transit` 系列 | 只有領域元件 |
-| 展示頁 | `src/app/dev/design/`，正式環境回 404 | 開發時查看、調色 |
+| 領域元件 | `src/components/itinerary/`：`TripHeader`、`DayNav`、`DayCard`、`StopItem`、`MealItem`、`TransitLeg`、`TimelineParts`（含共用外框 `ItemCard`）、`SpendingCard`、`TrashDropZone`；`src/components/conversation/`：`ChatMessage`、`QuickReplies`、`ChatComposer`。只負責畫面，互動由 props 與 slot 傳入 | 行程相關頁面 |
+| 領域 token | `globals.css` 第 3、4 層：`brand`、`item`、`item-action`、`meal`、`transit`、`decor-*`、`spend`、`trash`（行程）；`bubble`（對話） | 只有對應的領域元件 |
+| 展示頁 | `src/app/dev/design/`，正式環境回 404；`/dev/design/mockups` 是行程頁 mockup 的索引：大地色版（用真元件拼）、票券版與章節版（頁面內的候選元件，選定後再轉成正式元件） | 開發時查看、調色 |
 
+- **配色開關**：`globals.css` 有兩組語意 token 數值。`:root` 是現行配色；`:root[data-palette="earth"]` 是大地色（來自設計稿 `travel-agent-ui.af` 的行程頁），同樣的 token 名稱、不同的數值，元件不用改。正式站沒有設定 `data-palette`，所以仍是現行配色；`/dev/design` 進入時一律設成大地色，不提供切換。大地色的深色值由淺色推導：深咖啡底、沙色字，狀態色調亮到在每個表面上對比都至少 4.5。
 - **深色模式**：每個語意 token 用 `light-dark(淺, 深)`，跟著 `color-scheme` 切換，元件不寫 `dark:`。`/dev/design` 用 `<html data-theme>` 強制淺色或深色。
 - **互動狀態**：`globals.css` 覆寫了 `hover`、`focus-visible`、`active` 三個 variant，額外接受 `data-force-state`，展示頁才能把各狀態並排固定顯示；真實操作行為不變。
 - **展示頁結構**：`/dev/design` 是基礎總覽（色彩、對比、卡片邊界、字型、字級、圓角、元件索引）；`/dev/design/<slug>` 每個元件一頁，固定四段：變體、狀態、組合範例、使用規則。
@@ -66,7 +68,8 @@ flowchart LR
 
 - 既有畫面還沒遷移：`src/app/`、`src/components/` 仍直接寫 zinc 等色票與 `dark:`。遷移一個區塊後，把它加進 `GUARDED_DIRS`（#382）。
 - 還沒關掉 Tailwind 預設色票（`--color-*: initial`），要等所有畫面遷移完（#382）。
-- 行程頁還沒改用領域元件（#385）。
+- 行程頁還沒改用領域元件（#385）；新的行程元件與 `/dev/design/mockups` 是設計稿的版型，正式行程頁仍是舊畫面。
+- 大地色只在 `/dev/design` 生效；確認後要把 `:root` 換成大地色的數值（或在正式站設 `data-palette`），才會出現在正式站。
 - `body` 的 `font-family: Arial` 蓋過了 `layout.tsx` 載入的 Geist，實際畫面是 Arial（#383）。
 
 ## 相關連結
