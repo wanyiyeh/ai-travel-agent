@@ -59,7 +59,7 @@ paths:
 | 畫面不變的遷移 | 把某區塊換成 token 與元件，外觀相同 | 每遷完一個區塊就合併 |
 | 看得見的改版 | 換配色、改版行程卡片 | 必須藏在開關後面，預設關閉，照樣小步合併；全部確認後才打開開關 |
 
-- 新配色做成「另一組 token 數值」，由開關決定套用哪一組，不在元件裡寫兩套樣式。目前的開關是 `<html data-palette="earth">`：大地色寫在 `globals.css` 的 `:root[data-palette="earth"]` 與 `:root[data-palette="earth"].dark`，只有 `/dev/design` 會設這個屬性（`_preview/lib/palette.ts`），正式站維持現行配色。新增或修改語意 token 時，兩組數值都要給。使用者確認後，才把大地色的數值搬到 `:root`（或讓正式站設定屬性），另開 PR。
+- 新配色做成「另一組 token 數值」，由開關決定套用哪一組，不在元件裡寫兩套樣式。目前的開關是 `<html data-palette="…">`：大地色寫在 `globals.css` 的 `:root[data-palette="earth"]`，票券色以大地色為底、只改表面、文字、線條與焦點，寫在 `:root[data-palette="tickets"]`（兩者都有 `.dark`）。只有 `/dev/design` 會設這個屬性，目前設成 `tickets`（`_preview/lib/palette.ts`），正式站維持現行配色。新增或修改語意 token 時，每一組都要給數值。使用者確認後，才把數值搬到 `:root`（或讓正式站設定屬性），另開 PR。
 - 每個 PR 都有 Vercel Preview 網址；畫面類的改動在 PR description 附上要看的頁面，用 Preview 審畫面，不用等合併。
 - 分支越久沒合併，越容易和其他人改同一批檔案（例如 `EditableItineraryCard.tsx`）衝突；一個 PR 只做一個區塊或一個元件。
 

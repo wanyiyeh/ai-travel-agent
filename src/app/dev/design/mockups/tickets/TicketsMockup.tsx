@@ -223,7 +223,7 @@ function Line({ item }: { item: Item }) {
 }
 
 /** What the floating composer is about; picks its suggested requests. */
-type EditKind = "day" | "stop" | "meal" | "stay";
+type EditKind = "day" | "stop" | "meal" | "stay" | "budget";
 
 /** Common requests offered under the floating composer, one set per kind of target. */
 const EDIT_SUGGESTIONS: Record<EditKind, string[]> = {
@@ -231,6 +231,7 @@ const EDIT_SUGGESTIONS: Record<EditKind, string[]> = {
   stop: ["換一個類似的景點", "縮短停留時間", "改到別天", "找更便宜的"],
   meal: ["換一家餐廳", "找在地特色", "預算低一點", "離上個景點近一點"],
   stay: ["換一間住宿", "找更便宜的", "離車站近一點", "多住一晚"],
+  budget: ["壓低總花費", "餐費省一點", "住宿可以升級", "每人控制在 NT$ 20,000 內"],
 };
 
 function FloatingComposer({ trip, kind, className }: { trip: Trip; kind: EditKind; className?: string }) {
@@ -905,7 +906,6 @@ function NavDay({ day, active, onSelect }: { day: Day; active: boolean; onSelect
  * Contents on wide screens: the days grouped by where you sleep, the day in view
  * marked, and every day a drop target so an item can move without scrolling.
  * Same surface as the chat, so the two side panels read as a pair.
- * While it is shown the budget keeps only its total.
  */
 function TripNav({ trip, current, onSelect, onCollapse }: { trip: Trip; current?: number; onSelect: (day: number) => void; onCollapse: () => void }) {
   return (
@@ -1104,23 +1104,56 @@ function Dock({ onShowDay }: { onShowDay: (day: number) => void }) {
   );
 }
 
-function Budget({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: number; breakdown: boolean }) {
-  const [expanded, setOpen] = useState(false);
-  const open = breakdown && expanded;
+/**
+ * The cost per person, with the daily breakdown always one click away
+ * (whether or not the contents are open). The AI button sits in the corner,
+ * shown on hover, and opens the same floating composer as the itinerary rows,
+ * outside the side panel to its left so it reads as a layer above the page.
+ */
+function Budget({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
+  const [open, setOpen] = useState(false);
+  const perPerson = (cost: number) => Math.round(cost / TRIP.partySize);
   const max = Math.max(...trip.days.map((day) => trip.costOf(day.day)), 1);
+  const editing = trip.editing?.key === "budget";
   return (
-    <section aria-label="預估花費" className="border-b border-(--table-3) px-6 pt-6 pb-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className={cn(TYPE.body, "text-(--on-table-2)")}>預估花費（{TRIP.party}）</h2>
-        {breakdown && <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className={cn(TYPE.meta, "flex items-center gap-1 rounded-full text-(--on-table-2) hover:text-(--on-table)")}>
-          每天明細
-          <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-        </button>}
+    <section aria-label="預估花費" className="group/row relative border-b border-(--table-3) px-6 pt-5 pb-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col items-start gap-0.5">
+          <p className="flex items-baseline gap-1">
+            <span className="sr-only">預估花費每人 </span>
+            <span className="text-xl font-semibold">{formatCost(perPerson(trip.total))}</span>
+            <span className={cn(TYPE.meta, "text-(--on-table-2)")}>/人</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            className={cn(
+              TYPE.meta,
+              "-ml-2 flex items-center gap-1 rounded-full px-2 py-1.5 text-(--on-table-2) transition-colors hover:text-(--on-table) focus-visible:outline-2 focus-visible:outline-(--paper)",
+            )}
+          >
+            每天明細
+            <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+          </button>
+        </div>
+        <button
+          type="button"
+          aria-label="請 AI 調整預算"
+          title="請 AI 調整預算"
+          data-edit-trigger
+          aria-expanded={editing}
+          onClick={() => trip.openEdit({ key: "budget", label: "預算" })}
+          className={cn(ON_TABLE_BTN, "-mr-2 size-8", editing ? "bg-(--table-3) text-(--on-table) opacity-100" : REVEAL)}
+        >
+          <NorthStar />
+        </button>
       </div>
-      <p className={cn(TYPE.page, "mt-1 text-(--on-table)")}>{formatCost(trip.total)}</p>
-      {/* One bar per day in a single tone, scaled to the costliest day (after the chapters mock-up). */}
+      {/* Wide screens: just left of the side panel, level with the budget. Stacked layouts: under the block. */}
+      {editing && <FloatingComposer trip={trip} kind="budget" className="top-full right-4 left-4 mt-1 w-auto lg:top-3 lg:right-full lg:left-auto lg:mt-0 lg:mr-3 lg:w-96" />}
+      {/* One bar per day in a single tone, scaled to the costliest day. */}
       {open && (
-        <dl className={cn(TYPE.meta, "mt-4 flex flex-col gap-2")}>
+        <dl className={cn(TYPE.meta, "mt-3 flex flex-col gap-2")}>
           {trip.days.map((day) => {
             const current = focusDay === day.day;
             return (
@@ -1129,7 +1162,7 @@ function Budget({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: number; 
                 <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-(--table-3)">
                   <span className="block h-full rounded-full bg-(--on-table-2)" style={{ width: `${(trip.costOf(day.day) / max) * 100}%` }} />
                 </span>
-                <dd className={cn("text-right", current ? "text-(--on-table)" : "text-(--on-table-2)")}>{formatCost(trip.costOf(day.day))}</dd>
+                <dd className={cn("text-right", current ? "text-(--on-table)" : "text-(--on-table-2)")}>{formatCost(perPerson(trip.costOf(day.day)))}</dd>
               </div>
             );
           })}
@@ -1139,10 +1172,10 @@ function Budget({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: number; 
   );
 }
 
-function Assistant({ trip, focusDay, breakdown }: { trip: Trip; focusDay?: number; breakdown: boolean }) {
+function Assistant({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
   return (
     <aside aria-label="預估花費與 AI 助理" className="flex flex-col lg:min-h-0 bg-(--table-2) text-(--on-table) xl:border-l xl:border-(--table-3)">
-      <Budget trip={trip} focusDay={focusDay} breakdown={breakdown} />
+      <Budget trip={trip} focusDay={focusDay} />
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-5">
         <div className="flex-1" />
         {trip.messages.map((message) =>
@@ -1369,7 +1402,7 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
     <div
       className={cn(
         "grid min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] lg:overflow-hidden",
-        // Column widths follow the chapters mock-up: 18rem contents, 22rem chat.
+        // 18rem contents, 22rem chat.
         showNav ? "lg:grid-cols-[18rem_minmax(0,1fr)_22rem]" : "lg:grid-cols-[minmax(0,1fr)_22rem]",
       )}
     >
@@ -1462,7 +1495,7 @@ function Desk({ trip, area }: { trip: Trip; area: RefObject<HTMLElement | null> 
         </main>
         <Dock onShowDay={showDay} />
       </div>
-      <Assistant trip={trip} focusDay={view === "day" ? shownDay.day : undefined} breakdown={!showNav} />
+      <Assistant trip={trip} focusDay={view === "day" ? shownDay.day : undefined} />
     </div>
   );
 }

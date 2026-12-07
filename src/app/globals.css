@@ -25,10 +25,11 @@
  * Values match the Tailwind zinc/blue/red/emerald/amber steps the existing
  * screens use, so moving a screen onto tokens doesn't change how it looks.
  *
- * A second set of semantic values, the earth palette, lives under
- * :root[data-palette="earth"] further down. Nothing in production sets that
- * attribute yet; /dev/design switches it on so the new look can be reviewed
- * before it replaces the default (see .claude/rules/ui.md, 合併節奏).
+ * Two more sets of semantic values live further down: the earth palette
+ * (:root[data-palette="earth"]) and the tickets palette built on it
+ * (:root[data-palette="tickets"]). Nothing in production sets the attribute
+ * yet; /dev/design switches tickets on so the new look can be reviewed before
+ * it replaces the default (see .claude/rules/ui.md, 合併節奏).
  */
 :root {
   color-scheme: light;
@@ -168,6 +169,27 @@
   --palette-brick-700: #6a3328;
   --palette-brick-800: #8c2c1f;
   --palette-brick-950: #361c17;
+
+  /* Tickets: oak table, birch paper and rust ink, from the tickets mock-up. */
+  --palette-oak-950: #2a1912;
+  --palette-oak-900: #352219;
+  --palette-oak-850: #3c271e;
+  --palette-oak-800: #433027;
+  --palette-oak-700: #523d32;
+  --palette-oak-600: #634c3f;
+  --palette-birch-50: #f7f2e8;
+  --palette-birch-100: #f2ebdd;
+  --palette-birch-200: #e9e0ce;
+  --palette-birch-300: #e2d7c3;
+  --palette-birch-400: #d9cdb6;
+  --palette-birch-500: #d4cbbb;
+  --palette-birch-600: #c9bfae;
+  --palette-birch-700: #b7a38b;
+  --palette-birch-800: #6a5947;
+  --palette-birch-900: #efe4d2;
+  --palette-tint-950: #2a1a12;
+  --palette-rust-700: #9c4322;
+  --palette-rust-300: #e08a66;
 
   /* ── 2. Semantic ────────────────────────────────────────────────────── */
   /* Page */
@@ -356,7 +378,7 @@
  * derived from the light ones: espresso-black surfaces, sand text, and the
  * status colors lifted until they reach 4.5:1 on every surface.
  */
-:root[data-palette="earth"] {
+:root:is([data-palette="earth"], [data-palette="tickets"]) {
   --background: var(--palette-sand-100);
   --foreground: var(--palette-ink-950);
   --card: var(--palette-sand-300);
@@ -418,7 +440,7 @@
   --bubble-muted: var(--palette-tan-800);
 }
 
-:root[data-palette="earth"].dark {
+:root:is([data-palette="earth"], [data-palette="tickets"]).dark {
   --background: var(--palette-night-900);
   --foreground: var(--palette-ink-50);
   --card: var(--palette-night-800);
@@ -475,6 +497,69 @@
   --bubble: var(--palette-umber-700);
   --bubble-foreground: var(--palette-umber-50);
   --bubble-muted: var(--palette-umber-300);
+}
+
+/*
+ * Tickets palette: the tickets mock-up's oak table and birch paper, on top of
+ * the earth palette (status, itinerary and chat tokens come from there; the
+ * :is() selectors above share them). Only surfaces, text, lines and focus
+ * change. Light is birch paper on a pale birch desk with oak ink; dark is the
+ * mock-up itself: oak surfaces, birch text, the paper as the primary color.
+ * Every token set in the light block is set again in the dark block, so the
+ * earth dark values (higher specificity) never leak through.
+ */
+:root[data-palette="tickets"] {
+  --background: var(--palette-birch-200);
+  --foreground: var(--palette-tint-950);
+  --card: var(--palette-birch-100);
+  --card-foreground: var(--palette-tint-950);
+  --popover: var(--palette-birch-100);
+  --popover-foreground: var(--palette-tint-950);
+  --muted: var(--palette-birch-300);
+  --muted-foreground: var(--palette-birch-800);
+  --accent: var(--palette-birch-300);
+  --accent-foreground: var(--palette-tint-950);
+  --primary: var(--palette-oak-950);
+  --primary-foreground: var(--palette-birch-900);
+  --secondary: var(--palette-birch-300);
+  --secondary-foreground: var(--palette-tint-950);
+  --border: var(--palette-birch-400);
+  --input: var(--palette-birch-600);
+  --field: var(--palette-birch-50);
+  --ring: var(--palette-rust-700);
+  --destructive: var(--palette-rust-700);
+  --item: var(--palette-birch-100);
+  --item-action: var(--palette-birch-300);
+  --bubble: var(--palette-birch-300);
+  --bubble-foreground: var(--palette-tint-950);
+  --bubble-muted: var(--palette-birch-800);
+}
+
+:root[data-palette="tickets"].dark {
+  --background: var(--palette-oak-950);
+  --foreground: var(--palette-birch-900);
+  --card: var(--palette-oak-900);
+  --card-foreground: var(--palette-birch-900);
+  --popover: var(--palette-oak-800);
+  --popover-foreground: var(--palette-birch-900);
+  --muted: var(--palette-oak-900);
+  --muted-foreground: var(--palette-birch-700);
+  --accent: var(--palette-oak-800);
+  --accent-foreground: var(--palette-birch-900);
+  --primary: var(--palette-birch-500);
+  --primary-foreground: var(--palette-tint-950);
+  --secondary: var(--palette-oak-800);
+  --secondary-foreground: var(--palette-birch-900);
+  --border: var(--palette-oak-700);
+  --input: var(--palette-oak-600);
+  --field: var(--palette-oak-850);
+  --ring: var(--palette-birch-500);
+  --destructive: var(--palette-rust-300);
+  --item: var(--palette-oak-800);
+  --item-action: var(--palette-oak-700);
+  --bubble: var(--palette-birch-500);
+  --bubble-foreground: var(--palette-tint-950);
+  --bubble-muted: var(--palette-oak-600);
 }
 
 /* Expose the semantic layer as Tailwind utilities (bg-card, text-muted-foreground, ...). */
