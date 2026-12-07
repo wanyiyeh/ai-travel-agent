@@ -81,7 +81,9 @@ const ON_PAPER_BTN =
 const ON_TABLE_BTN =
   "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-(--on-table-2) transition-colors hover:bg-(--table-3) hover:text-(--on-table) focus-visible:outline-2 focus-visible:outline-(--paper) [&_svg]:size-4";
 /** Hidden until the row is hovered or focused; always shown on touch screens. */
-const REVEAL = "opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100";
+// Keyboard focus only (focus-visible): a row keeps plain focus after a mouse drag, and that must not keep its grip and AI button showing.
+const REVEAL =
+  "opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 pointer-coarse:opacity-100";
 
 const MENU: MenuStyle = {
   content: "min-w-48 rounded-xl bg-(--paper) p-1 text-(--ink) shadow-2xl ring-1 ring-(--paper-3)",
@@ -236,7 +238,7 @@ const EDIT_SUGGESTIONS: Record<EditKind, string[]> = {
 
 function FloatingComposer({ trip, kind, className }: { trip: Trip; kind: EditKind; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
-  useDismiss(box, trip.closeEdit);
+  useDismiss(box, trip.closeEdit, Boolean(trip.editing));
   if (!trip.editing) return null;
   return (
     <div
@@ -581,8 +583,9 @@ type TicketDrag = {
 /** Where a ticket lands: a line in the gap, on the table. */
 function DropLine() {
   // -my-2 cancels the extra flex gap, so the line sits in the gap without moving anything.
+  // z-10: above the tickets' punched holes, which reach into the gap.
   return (
-    <div aria-hidden className="relative -my-2 h-0">
+    <div aria-hidden className="relative z-10 -my-2 h-0">
       <span className="absolute inset-x-4 -top-0.5 h-1 rounded-full bg-(--on-table)" />
     </div>
   );
@@ -613,7 +616,7 @@ function StayHeader({ lodging, nights, days, trip }: { lodging: string; nights: 
   const [showCard, setShowCard] = useState(false);
   const card = useRef<HTMLDivElement>(null);
   const closeCard = useCallback(() => setShowCard(false), []);
-  useDismiss(card, closeCard);
+  useDismiss(card, closeCard, showCard);
   const key = `stay-${days[0].id}`;
   const editing = trip.editing?.key === key;
 
