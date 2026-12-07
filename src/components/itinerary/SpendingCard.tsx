@@ -1,5 +1,4 @@
 import { ChevronDown } from "@/components/ui/icons";
-import { FOCUS_RING } from "@/components/ui/styles";
 import { cn } from "@/lib/utils";
 
 import { formatCost } from "./format";
@@ -41,7 +40,14 @@ function SpendPattern() {
 }
 
 /** Estimated spending for the whole trip in the sidebar; expands into a per-day list. */
-export function SpendingCard({ total, currency, days = [], expanded = false, onToggleExpanded, className }: SpendingCardProps) {
+export function SpendingCard({
+  total,
+  currency,
+  days = [],
+  expanded = false,
+  onToggleExpanded,
+  className,
+}: SpendingCardProps) {
   const canExpand = onToggleExpanded !== undefined && days.length > 0;
   return (
     <section
@@ -60,7 +66,10 @@ export function SpendingCard({ total, currency, days = [], expanded = false, onT
               onClick={onToggleExpanded}
               aria-expanded={expanded}
               aria-label={expanded ? "收合每日花費" : "展開每日花費"}
-              className={cn("flex size-8 items-center justify-center rounded-full hover:bg-spend-pattern", FOCUS_RING)}
+              className={cn(
+                "flex size-8 items-center justify-center rounded-full hover:bg-spend-pattern",
+                "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              )}
             >
               <ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} />
             </button>

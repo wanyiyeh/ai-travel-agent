@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 
-import { FOCUS_RING } from "@/components/ui/styles";
 import { cn } from "@/lib/utils";
 
 export interface DayNavProps {
@@ -27,8 +26,11 @@ export function DayNav({ days, themes = [], active, onSelect, className }: DayNa
   const [dismissed, setDismissed] = useState<number>();
 
   return (
-    <nav aria-label="跳到某一天" data-slot="day-nav" // z-10: the tooltips overlap the itinerary next to it, which comes later in the page.
-      className={cn("relative z-10 flex flex-col items-center gap-1", className)}>
+    <nav
+      aria-label="跳到某一天"
+      data-slot="day-nav" // z-10: the tooltips overlap the itinerary next to it, which comes later in the page.
+      className={cn("relative z-10 flex flex-col items-center gap-1", className)}
+    >
       {Array.from({ length: days }, (_, index) => {
         const day = index + 1;
         const current = day === active;
@@ -50,7 +52,10 @@ export function DayNav({ days, themes = [], active, onSelect, className }: DayNa
               aria-label={`第 ${day} 天`}
               aria-describedby={theme ? tooltipId : undefined}
               aria-current={current ? "true" : undefined}
-              className={cn("flex size-4 items-center justify-center rounded-full", FOCUS_RING)}
+              className={cn(
+                "flex size-4 items-center justify-center rounded-full",
+                "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              )}
             >
               <span
                 className={cn(
