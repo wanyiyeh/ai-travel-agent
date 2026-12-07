@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { TicketsFrame } from "../../../mockups/tickets/TicketsMockup";
+import { X } from "../../../mockups/_kit/icons";
+import { useInlineCandidateSlots } from "../detail-candidates/inline";
 import { guestPageMenu, useGuestTime } from "../detail-guest/_shared";
 import { GuestBar, GuestChip } from "../detail-guest/top-bar";
 import { useAddStopSlots } from "./addStop";
@@ -20,8 +24,61 @@ export function ConvergeBase() {
   return <TicketsFrame />;
 }
 
+/**
+ * Phones (converge-2): the notice as one slim line, the way apps show a guest
+ * or offline state: what is going on, one action, a close. The full sentence
+ * and the pill button only fit on wider screens.
+ */
+function GuestLine({
+  left,
+  urgent,
+  onCollapse,
+}: {
+  left: string;
+  urgent: boolean;
+  onCollapse: () => void;
+}) {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <section
+      aria-label="訪客行程提醒"
+      className={cn(
+        "flex items-center gap-1 border-b pl-4 text-xs sm:hidden",
+        urgent
+          ? "border-(--rust) bg-(--rust) text-(--paper)"
+          : "border-(--table-3) bg-(--table-2) text-(--on-table-2)",
+      )}
+    >
+      <p className="min-w-0 flex-1 truncate">
+        訪客行程・
+        <span className={urgent ? "font-medium" : "text-(--on-table)"}>
+          {urgent ? `剩不到 ${left}` : `${left}後刪除`}
+        </span>
+      </p>
+      <button
+        type="button"
+        onClick={() => setPressed(true)}
+        className={cn(
+          "min-h-11 shrink-0 px-2 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-(--paper)",
+          urgent ? "text-(--paper)" : "text-(--on-table)",
+        )}
+      >
+        {pressed ? "前往 Google…" : "登入保存"}
+      </button>
+      <button
+        type="button"
+        aria-label="收起提醒"
+        onClick={onCollapse}
+        className="inline-flex size-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-(--paper) [&_svg]:size-4"
+      >
+        <X />
+      </button>
+    </section>
+  );
+}
+
 /** The guest notice: a bar over the page that folds into a chip under the title. */
-function useGuestSlots(): Pick<
+function useGuestSlots({ compact = false }: { compact?: boolean } = {}): Pick<
   MergedSlots,
   "pageTop" | "belowTitle" | "pageMenu"
 > {
@@ -29,7 +86,22 @@ function useGuestSlots(): Pick<
   const { left, urgent } = useGuestTime();
   return {
     pageTop: () =>
-      collapsed ? null : (
+      collapsed ? null : compact ? (
+        <>
+          <GuestLine
+            left={left}
+            urgent={urgent}
+            onCollapse={() => setCollapsed(true)}
+          />
+          <div className="max-sm:hidden">
+            <GuestBar
+              left={left}
+              urgent={urgent}
+              onCollapse={() => setCollapsed(true)}
+            />
+          </div>
+        </>
+      ) : (
         <GuestBar
           left={left}
           urgent={urgent}
@@ -53,4 +125,21 @@ export function ConvergeMerged({ extra }: { extra?: MergedSlots }) {
   const guest = useGuestSlots();
   const addStop = useAddStopSlots();
   return <TicketsMergedFrame slots={{ ...guest, ...addStop, ...extra }} />;
+}
+
+/**
+ * Converge-2, the refined page: the first converge plus the phone fixes
+ * (slim guest line, no view switch, ⋯ beside the title, tickets without a date
+ * stub, AI inputs as bottom sheets) and the inline candidate lists, whose AI
+ * entry now opens inside the strip. `extra` adds the phone chat round's slot.
+ */
+export function ConvergeRefined({ extra }: { extra?: MergedSlots }) {
+  const guest = useGuestSlots({ compact: true });
+  const addStop = useAddStopSlots();
+  const candidates = useInlineCandidateSlots();
+  return (
+    <TicketsMergedFrame
+      slots={{ refined: true, ...guest, ...addStop, ...candidates, ...extra }}
+    />
+  );
 }

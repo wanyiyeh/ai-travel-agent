@@ -75,6 +75,11 @@ export type Round = {
   tasks?: Task[];
   variants: Variant[];
   /**
+   * Reviewed: the user has seen it and given feedback. The index lists it
+   * under 封存 instead of with the rounds still waiting for a look.
+   */
+  archived?: boolean;
+  /**
    * Finalized: screenshots of every variant at every width are kept as the
    * visual-regression baseline (npm run design:regress). Exploration rounds
    * change daily, so only set this once a round is decided.
@@ -153,6 +158,7 @@ export const rounds: Round[] = [
   {
     topic: "itinerary",
     round: "detail-add-stop",
+    archived: true,
     title: "用名稱加景點（使用者故事 2.6）",
     question:
       "票券上要怎麼直接用名稱加景點，又分得清「我自己加」和「請 AI 推薦」？",
@@ -186,6 +192,7 @@ export const rounds: Round[] = [
   {
     topic: "itinerary",
     round: "detail-guest",
+    archived: true,
     title: "訪客知道行程會過期（使用者故事 7.1）",
     question:
       "過期提醒放在哪裡，才會被看到又不擋編輯？（網址加 ?hours=1 看剩不到 2 小時的樣子）",
@@ -213,6 +220,7 @@ export const rounds: Round[] = [
   {
     topic: "itinerary",
     round: "detail-mobile-actions",
+    archived: true,
     title: "手機的刪除與移到別天",
     question:
       "手機沒有 hover、只能拖拉時，刪除和移到別天要用哪種點擊方式？（桌機維持原樣，請用 375 寬看）",
@@ -246,6 +254,7 @@ export const rounds: Round[] = [
   {
     topic: "itinerary",
     round: "detail-candidates",
+    archived: true,
     title: "換景點、餐廳、住宿的候選清單（使用者故事 2.4、2.10、2.11）",
     question:
       "候選清單放在哪裡、長什麼樣，才能邊挑邊判斷順不順路？（hover 一列按「換一個」；住宿從 ⋯ 選單打開）",
@@ -279,6 +288,7 @@ export const rounds: Round[] = [
   {
     topic: "itinerary",
     round: "converge",
+    archived: true,
     title: "收斂：修正檢查警告＋併入各輪選擇",
     question:
       "跟原本的票券版比，收斂版好在哪、差在哪？（手機請用 375 寬看直式票券與 ⋯ 動作面板）",
@@ -299,6 +309,7 @@ export const rounds: Round[] = [
   {
     topic: "itinerary",
     round: "detail-candidates-merged",
+    archived: true,
     title: "候選清單（套在收斂版上）",
     question:
       "入口改成桌機 hover 時「⇄ 換一個」和「✦ 請 AI 調整」並排、手機從 ⋯ 面板進入後，四種候選清單哪一種最好用？",
@@ -326,6 +337,59 @@ export const rounds: Round[] = [
         label: "在對話裡挑",
         hypothesis:
           "候選卡片直接出現在 AI 對話裡，自己挑跟請 AI 縮小範圍（近一點、便宜一點）在同一處完成，不必切換。",
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "converge-2",
+    title: "收斂優化版",
+    question:
+      "第一版收斂的意見改完了嗎？手機（375 寬）：訪客提示、標題列、票券頂部、AI 調整面板；桌機：候選清單的 AI 入口。",
+    variants: [
+      {
+        id: "previous",
+        label: "第一版收斂",
+        hypothesis: "上一輪的收斂版，當作對照。",
+      },
+      {
+        id: "refined",
+        label: "優化版",
+        hypothesis:
+          "手機：訪客提示縮成一行、拿掉全部天數／單日、⋯ 移到標題右邊、票券拿掉日期票根改成一行小字＋標題、AI 調整改成底部面板。候選清單用列內展開，「描述想找的地方」就地打開 AI 輸入框、清單不收起。",
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "detail-phone-chat",
+    title: "手機聊天室（套在優化版上）",
+    question:
+      "手機上預算與 AI 對話要放在哪、怎麼打開，才不會藏在頁面最下面？（請用 375 寬看）",
+    variants: [
+      {
+        id: "bar",
+        label: "底部常駐輸入列",
+        hypothesis:
+          "輸入列一直在畫面底部，點了展開接近全螢幕的對話；AI 隨時可用，適合常用的助理（PatternFly、Agentman 的做法）。",
+      },
+      {
+        id: "pill",
+        label: "浮動膠囊",
+        hypothesis:
+          "底部中間一顆小膠囊，點了展開半屏對話，還看得到上半部的行程；比輸入列安靜（Gemini 在測的做法）。",
+      },
+      {
+        id: "fab",
+        label: "右下圓形按鈕",
+        hypothesis:
+          "右下角一顆圓鈕，有新回覆時加紅點，點了開四分之三高的對話；最不佔版面，適合偶爾用（客服小工具常見）。",
+      },
+      {
+        id: "tabs",
+        label: "底部分頁",
+        hypothesis:
+          "底部兩個分頁「行程｜預算與 AI」，聊天是獨立的一頁；切換最明確，但看對話時看不到行程。",
       },
     ],
   },

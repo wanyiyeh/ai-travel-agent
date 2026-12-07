@@ -21,7 +21,17 @@ import {
   CandidatesPopover,
   CandidatesPopoverMerged,
 } from "./itinerary/detail-candidates/popover";
-import { ConvergeBase, ConvergeMerged } from "./itinerary/converge/merged";
+import {
+  ConvergeBase,
+  ConvergeMerged,
+  ConvergeRefined,
+} from "./itinerary/converge/merged";
+import {
+  PhoneChatBar,
+  PhoneChatFab,
+  PhoneChatPill,
+  PhoneChatTabs,
+} from "./itinerary/converge/phoneChat";
 import { GuestBelowTitle } from "./itinerary/detail-guest/below-title";
 import { GuestPanelStatus } from "./itinerary/detail-guest/panel-status";
 import { GuestTopBar } from "./itinerary/detail-guest/top-bar";
@@ -47,6 +57,12 @@ export const variants: Record<string, ComponentType> = {
   "itinerary/detail-candidates-merged/popover": CandidatesPopoverMerged,
   "itinerary/detail-candidates-merged/chat": CandidatesChatMerged,
   "itinerary/converge/base": ConvergeBase,
+  "itinerary/detail-phone-chat/bar": PhoneChatBar,
+  "itinerary/detail-phone-chat/pill": PhoneChatPill,
+  "itinerary/detail-phone-chat/fab": PhoneChatFab,
+  "itinerary/detail-phone-chat/tabs": PhoneChatTabs,
+  "itinerary/converge-2/previous": ConvergeMerged,
+  "itinerary/converge-2/refined": ConvergeRefined,
   "itinerary/converge/merged": ConvergeMerged,
   "itinerary/detail-guest/below-title": GuestBelowTitle,
   "itinerary/detail-guest/top-bar": GuestTopBar,

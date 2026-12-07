@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 
 import { TicketsFrame } from "../../../mockups/tickets/TicketsMockup";
 import { ConvergeMerged } from "../converge/merged";
+import { FloatingComposer } from "../converge/TicketsMerged";
+import { NorthStar } from "../../../mockups/_kit/icons";
 import type { Day, Item } from "../../../mockups/_kit/data";
 import type { CandidateSlots } from "./_shared";
 import type { Trip } from "../../../mockups/_kit/useTrip";
@@ -45,25 +47,46 @@ function Strip({
   trip,
   target,
   onClose,
+  askInline = false,
 }: {
   trip: Trip;
   target: SwapTarget;
   onClose: () => void;
+  /**
+   * Converge-2: the AI entry asks for a different kind of place and opens the
+   * AI input right under the cards, keeping them open (instead of closing the
+   * strip and opening the row's composer).
+   */
+  askInline?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const picked = useRef<string>(undefined);
+  const askKey = `swap-${target.key}`;
+  const asking = trip.editing?.key === askKey;
   usePanelFocus(panel, () => focusBack(target, picked.current));
-  useEscape(onClose);
+  // Esc first closes the AI input when it is open (it handles that itself), then the strip.
+  useEscape(() => {
+    if (!asking) onClose();
+  });
   const batches = useBatches(trip, target);
   const around = neighbours(trip, target);
   const name = targetName(target);
   const stay = target.kind === "stay";
 
-  const pick = (candidate: Shown) => {
-    picked.current = swap(trip, target, candidate);
+  // Closing the strip takes its AI input with it, so no stale target is left open.
+  const closeStrip = () => {
+    if (asking) trip.closeEdit();
     onClose();
   };
+  const pick = (candidate: Shown) => {
+    picked.current = swap(trip, target, candidate);
+    closeStrip();
+  };
   const askAi = () => {
+    if (askInline) {
+      trip.openEdit({ key: askKey, label: name });
+      return;
+    }
     onClose();
     trip.openEdit(aiTarget(target));
   };
@@ -86,7 +109,7 @@ function Strip({
             ? `換掉「${name}」：附近的住宿`
             : `換掉「${name}」：附近的${NOUN[target.kind]}`
         }
-        onClose={onClose}
+        onClose={closeStrip}
         tone="paper"
       >
         <RouteLine
@@ -161,16 +184,33 @@ function Strip({
             換一批
           </button>
         )}
-        <button type="button" onClick={askAi} className={PAPER_CHIP}>
-          請 AI 幫我挑
-        </button>
+        {askInline ? (
+          <button
+            type="button"
+            aria-expanded={asking}
+            onClick={askAi}
+            className={cn(PAPER_CHIP, "gap-1.5 [&_svg]:size-3.5")}
+          >
+            <NorthStar aria-hidden />
+            沒有想要的？描述想找的地方
+          </button>
+        ) : (
+          <button type="button" onClick={askAi} className={PAPER_CHIP}>
+            請 AI 幫我挑
+          </button>
+        )}
       </div>
+      {askInline && asking && (
+        <div className="mt-3">
+          <FloatingComposer trip={trip} kind="swap" inline />
+        </div>
+      )}
     </div>
   );
 }
 
 /** The variant's state and slots; the two exports below differ only in the entry. */
-function useInline() {
+function useInline({ askInline = false }: { askInline?: boolean } = {}) {
   const [target, setTarget] = useState<SwapTarget>();
   const close = useCallback(() => setTarget(undefined), []);
   const toggle = (next: SwapTarget | undefined) =>
@@ -181,7 +221,13 @@ function useInline() {
   const slots: CandidateSlots = {
     rowBelow: ({ item, trip }) =>
       target && target.kind !== "stay" && target.item.id === item.id ? (
-        <Strip key={target.key} trip={trip} target={target} onClose={close} />
+        <Strip
+          key={target.key}
+          trip={trip}
+          target={target}
+          onClose={close}
+          askInline={askInline}
+        />
       ) : null,
     stayMenu: ({ lodging, days, items }) =>
       withStaySwap(items, () =>
@@ -189,7 +235,13 @@ function useInline() {
       ),
     stayBelow: ({ lodging, trip }) =>
       target?.kind === "stay" && target.lodging === lodging ? (
-        <Strip key={target.key} trip={trip} target={target} onClose={close} />
+        <Strip
+          key={target.key}
+          trip={trip}
+          target={target}
+          onClose={close}
+          askInline={askInline}
+        />
       ) : null,
   };
   return { target, open, slots };
@@ -215,6 +267,23 @@ export function CandidatesInline() {
 }
 
 /** On the converged page: its own entry (the ⇄ icon beside the AI icon, 換一個 in the phone's ⋯ sheet). */
+/** For the converged page itself (converge-2): the inline strip with the AI input opening inside it. */
+export function useInlineCandidateSlots() {
+  const { open, slots } = useInline({ askInline: true });
+  return {
+    onSwap: ({
+      item,
+      day,
+      trigger,
+    }: {
+      item: Item;
+      day: Day;
+      trigger: HTMLElement | null;
+    }) => open(item, day, trigger),
+    ...slots,
+  };
+}
+
 export function CandidatesInlineMerged() {
   const { open, slots } = useInline();
   return (

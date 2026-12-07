@@ -53,6 +53,7 @@ import {
   PanelLeft,
   Star,
   Trash2,
+  X,
 } from "../../../mockups/_kit/icons";
 import {
   ComposerField,
@@ -68,6 +69,7 @@ import {
   Sheet,
   SHEET_ITEM,
   SheetHeader,
+  usePhone,
 } from "../detail-mobile-actions/_shared";
 
 // Converged tickets page (uiflow converge, topic "itinerary"): the tickets
@@ -214,6 +216,17 @@ export type MergedSlots = {
   stayBelow?: (ctx: { lodging: string; days: Day[]; trip: Trip }) => ReactNode;
   /** Mounted once over the page (sheets, drawers, dialogs). */
   overlay?: (ctx: { trip: Trip }) => ReactNode;
+  /**
+   * The refined phone layout (converge-2): no view switch, the page ⋯ beside
+   * the title, tickets without a date stub, AI inputs as bottom sheets. Off,
+   * the page stays as the first converge round showed it.
+   */
+  refined?: boolean;
+  /**
+   * Below lg, where the budget and chat panel would stack under the tickets:
+   * hide that panel and render this instead (the phone chat round).
+   */
+  phoneAssistant?: (ctx: { trip: Trip }) => ReactNode;
 };
 
 const SlotsContext = createContext<MergedSlots>({});
@@ -427,7 +440,8 @@ function Line({ item }: { item: Item }) {
 }
 
 /** What the floating composer is about; picks its suggested requests. */
-type EditKind = "day" | "stop" | "meal" | "stay" | "budget" | "recommend";
+type EditKind =
+  "day" | "stop" | "meal" | "stay" | "budget" | "recommend" | "swap";
 
 /** Common requests offered under the floating composer, one set per kind of target. */
 const EDIT_SUGGESTIONS: Record<EditKind, string[]> = {
@@ -437,6 +451,8 @@ const EDIT_SUGGESTIONS: Record<EditKind, string[]> = {
   stay: ["換一間住宿", "找更便宜的", "離車站近一點", "多住一晚"],
   // 加景點 → 請 AI 推薦: loose directions rather than edits.
   recommend: ["公園綠地", "想放鬆一下", "甜點咖啡", "下雨也能去", "看夜景"],
+  // The candidates don't fit: say what kind of place instead.
+  swap: ["室內的", "近一點的", "便宜一點", "評分高一點", "在地小店"],
   budget: [
     "壓低總花費",
     "餐費省一點",
@@ -447,37 +463,82 @@ const EDIT_SUGGESTIONS: Record<EditKind, string[]> = {
 
 /** What the composer's field asks; 請 AI 推薦 wants a direction, not an edit. */
 function composerPrompt(kind: EditKind, label: string) {
-  return kind === "recommend"
-    ? "想找什麼樣的地方？例如：公園、想放鬆、甜點"
-    : `想怎麼調整「${label}」？`;
+  if (kind === "recommend") return "想找什麼樣的地方？例如：公園、想放鬆、甜點";
+  if (kind === "swap") return "想找什麼樣的？例如：室內、便宜一點、在地小店";
+  return `想怎麼調整「${label}」？`;
 }
 
+function composerTitle(kind: EditKind, label: string) {
+  if (kind === "recommend") return `請 AI 推薦：${label}`;
+  if (kind === "swap") return `請 AI 找其他選擇：${label}`;
+  return `請 AI 調整：${label}`;
+}
+
+/**
+ * The one AI input every AI entry opens (preferences.md, 所有 AI 入口打開同一種輸入框):
+ * a field plus suggested requests for its kind. Three ways to show it:
+ * floating under its target (the default); `inline`, in the flow of a panel
+ * that stays open around it (outside presses don't close it, Esc does); and,
+ * on the refined phone layout, as a bottom sheet, since an anchored layer has
+ * no room there.
+ */
 export function FloatingComposer({
   trip,
   kind,
   className,
+  inline = false,
 }: {
   trip: Trip;
   kind: EditKind;
   className?: string;
+  inline?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  useDismiss(box, trip.closeEdit, Boolean(trip.editing));
+  const phone = usePhone();
+  const { refined } = useSlots();
+  const sheet = refined && phone && !inline;
+  useDismiss(box, trip.closeEdit, Boolean(trip.editing) && !inline);
+  useEffect(() => {
+    if (!inline || !trip.editing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") trip.closeEdit();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [inline, trip]);
   if (!trip.editing) return null;
-  return (
+  const title = composerTitle(kind, trip.editing.label);
+  const body = (
     <div
       ref={box}
       role="dialog"
-      aria-label={
-        kind === "recommend"
-          ? `請 AI 推薦：${trip.editing.label}`
-          : `請 AI 調整：${trip.editing.label}`
-      }
+      aria-label={title}
+      aria-modal={sheet || undefined}
       className={cn(
-        "absolute z-30 w-full max-w-md rounded-2xl bg-(--table-2) p-3 text-(--on-table) shadow-2xl ring-1 ring-(--table-3)",
-        className,
+        "rounded-2xl bg-(--table-2) p-3 text-(--on-table) ring-1 ring-(--table-3)",
+        inline
+          ? "w-full"
+          : sheet
+            ? "w-full rounded-b-none px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+            : "absolute z-30 w-full max-w-md shadow-2xl",
+        !sheet && className,
       )}
     >
+      {sheet && (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className={cn(TYPE.body, "min-w-0 truncate font-medium")}>
+            {title}
+          </p>
+          <button
+            type="button"
+            aria-label="關閉"
+            onClick={trip.closeEdit}
+            className={cn(ON_TABLE_BTN, "-mr-2")}
+          >
+            <X />
+          </button>
+        </div>
+      )}
       <ComposerField
         autoFocus
         placeholder={composerPrompt(kind, trip.editing.label)}
@@ -503,6 +564,14 @@ export function FloatingComposer({
         ))}
       </div>
     </div>
+  );
+  // The backdrop is outside the box, so a press on it closes the sheet through useDismiss.
+  return sheet ? (
+    <div className="fixed inset-0 z-50 flex items-end bg-(--table)/70">
+      {body}
+    </div>
+  ) : (
+    body
   );
 }
 
@@ -978,6 +1047,8 @@ function Ticket({
       // Wider: the stub on the left spans both rows, the perforation runs down, title over rows.
       className={cn(
         "group/ticket relative grid scroll-mt-6 grid-cols-[auto_minmax(0,1fr)] rounded-2xl bg-(--paper) text-(--ink) shadow-[0_24px_40px_-28px_rgba(0,0,0,0.8)] sm:grid-cols-[6rem_0_minmax(0,1fr)]",
+        // Refined phones: no date stub; the date joins the small line over the title.
+        slots.refined && "max-sm:grid-cols-[minmax(0,1fr)]",
         onToggle && "cursor-pointer",
         sort?.lifted && "z-20 cursor-grabbing shadow-2xl",
         sort?.outside && "opacity-70",
@@ -985,7 +1056,12 @@ function Ticket({
     >
       {sort?.grip}
       {/* Stub: the date the way it reads on a ticket. */}
-      <div className="col-start-1 row-start-1 flex flex-col items-center justify-center py-4 pr-2 pl-4 sm:row-span-2 sm:justify-start sm:px-2 sm:py-5">
+      <div
+        className={cn(
+          "col-start-1 row-start-1 flex flex-col items-center justify-center py-4 pr-2 pl-4 sm:row-span-2 sm:justify-start sm:px-2 sm:py-5",
+          slots.refined && "max-sm:hidden",
+        )}
+      >
         <p className="flex flex-col items-center leading-tight">
           <span className={cn(TYPE.meta, "text-(--ink-2)")}>
             {Number(month)} 月
@@ -999,16 +1075,32 @@ function Ticket({
       {/* Perforation: across the ticket on phones, down it on wider screens; the punched holes sit on its ends. */}
       <span
         aria-hidden
-        className="relative col-span-2 row-start-2 h-0 border-t-2 border-dashed border-(--paper-3) sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:h-auto sm:w-0 sm:border-t-0 sm:border-l-2"
+        className={cn(
+          "relative col-span-2 row-start-2 h-0 border-t-2 border-dashed border-(--paper-3) sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:h-auto sm:w-0 sm:border-t-0 sm:border-l-2",
+          slots.refined && "max-sm:col-span-1",
+        )}
       >
         <span className="absolute -top-3 -left-3 size-6 rounded-full bg-(--table)" />
         <span className="absolute -top-3 -right-3 size-6 rounded-full bg-(--table) sm:top-auto sm:right-auto sm:-bottom-3 sm:-left-3" />
       </span>
       {/* The last two columns mirror the rows' price and action columns (sm:gap-x-4, --act), so the day total sits over the prices. */}
-      <header className="col-start-2 row-start-1 grid grid-cols-[minmax(0,1fr)_auto_var(--act)] items-center gap-x-3 py-4 pr-3 sm:col-start-3 sm:items-start sm:gap-x-4 sm:pt-5 sm:pr-5 sm:pb-0 sm:pl-7">
+      {/* Refined phones: one quiet line (day, date, city) with the total and ⋯ beside it, the title alone under it. */}
+      <header
+        className={cn(
+          "col-start-2 row-start-1 grid grid-cols-[minmax(0,1fr)_auto_var(--act)] items-center gap-x-3 py-4 pr-3 sm:col-start-3 sm:items-start sm:gap-x-4 sm:pt-5 sm:pr-5 sm:pb-0 sm:pl-7",
+          slots.refined &&
+            "max-sm:col-start-1 max-sm:items-start max-sm:pt-3 max-sm:pb-3 max-sm:pl-4",
+        )}
+      >
         <div className="min-w-0 flex-1">
           <p className={cn(TYPE.meta, "text-(--ink-2)")}>
-            第 {day.day} 天　{day.city}
+            第 {day.day} 天
+            {slots.refined && (
+              <span className="sm:hidden">
+                ・{day.date} {day.weekday}
+              </span>
+            )}
+            　{day.city}
           </p>
           <h2 className={cn(TYPE.day, "mt-0.5")}>
             {onToggle ? (
@@ -1032,10 +1124,21 @@ function Ticket({
             )}
           </h2>
         </div>
-        <span className={cn(TYPE.body, "font-medium sm:pt-5")}>
+        <span
+          className={cn(
+            TYPE.body,
+            "font-medium sm:pt-5",
+            slots.refined && "max-sm:leading-4",
+          )}
+        >
           {formatCost(trip.costOf(day.day))}
         </span>
-        <div className="flex justify-end sm:pt-3.5">
+        <div
+          className={cn(
+            "flex justify-end sm:pt-3.5",
+            slots.refined && "max-sm:-my-3.5 max-sm:-mr-1",
+          )}
+        >
           <MoreMenu
             trigger={
               <button
@@ -1057,7 +1160,12 @@ function Ticket({
         <FloatingComposer trip={trip} kind="day" className="top-20 right-6" />
       )}
       {/* Body */}
-      <div className="relative col-span-2 row-start-3 min-w-0 px-4 pb-5 sm:col-span-1 sm:col-start-3 sm:row-start-2 sm:pr-5 sm:pl-7">
+      <div
+        className={cn(
+          "relative col-span-2 row-start-3 min-w-0 px-4 pb-5 sm:col-span-1 sm:col-start-3 sm:row-start-2 sm:pr-5 sm:pl-7",
+          slots.refined && "max-sm:col-span-1",
+        )}
+      >
         {/* Single-day summary: one quiet line of facts, separated by space rather than boxes or badges. */}
         {detailed && (
           <dl
@@ -1913,7 +2021,8 @@ function DockMessage({
 function Dock({ onShowDay }: { onShowDay: (day: number) => void }) {
   const { setNodeRef, mode, undo, restore, notice, dismiss } = useDeleteDock();
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-6 z-40 flex justify-center px-4">
+    // --phone-bar: the height of a bar a phone chat variant pins to the bottom, so the dock clears it.
+    <div className="pointer-events-none absolute inset-x-0 bottom-[calc(1.5rem+var(--phone-bar,0px))] z-40 flex justify-center px-4">
       <div
         ref={setNodeRef}
         role={mode === "drag" || mode === "over" ? "region" : undefined}
@@ -2077,11 +2186,23 @@ function AssistantTop({ trip }: { trip: Trip }) {
   return slots.assistantTop?.({ trip }) ?? null;
 }
 
-function Assistant({ trip, focusDay }: { trip: Trip; focusDay?: number }) {
+/** The budget and the chat, as the right-hand panel; the phone chat round reuses it inside its own containers. */
+export function Assistant({
+  trip,
+  focusDay,
+  className,
+}: {
+  trip: Trip;
+  focusDay?: number;
+  className?: string;
+}) {
   return (
     <aside
       aria-label="預估花費與 AI 助理"
-      className="flex flex-col lg:min-h-0 bg-(--table-2) text-(--on-table) xl:border-l xl:border-(--table-3)"
+      className={cn(
+        "flex flex-col lg:min-h-0 bg-(--table-2) text-(--on-table) xl:border-l xl:border-(--table-3)",
+        className,
+      )}
     >
       <AssistantTop trip={trip} />
       <Budget trip={trip} focusDay={focusDay} />
@@ -2454,8 +2575,15 @@ function Desk({
           )}
         >
           <div className="mx-auto flex max-w-3xl flex-col gap-6">
-            <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 text-(--on-table)">
-              <div>
+            {/* Refined phones: the title and ⋯ share one row (no view switch: phones browse all days). */}
+            <header
+              className={cn(
+                "flex flex-wrap items-end justify-between gap-x-6 gap-y-4 text-(--on-table)",
+                slots.refined &&
+                  "max-sm:flex-nowrap max-sm:items-start max-sm:gap-x-3",
+              )}
+            >
+              <div className="min-w-0">
                 <h1 className={TYPE.page}>{TRIP.title}</h1>
                 <p className={cn(TYPE.body, "mt-1 text-(--on-table-2)")}>
                   {TRIP.range}　{TRIP.party}　{TRIP.length}
@@ -2463,7 +2591,9 @@ function Desk({
                 {slots.belowTitle?.({ trip })}
               </div>
               <div className="flex items-center gap-2">
-                <ViewSwitch view={view} onChange={setView} />
+                <div className={cn(slots.refined && "max-sm:hidden")}>
+                  <ViewSwitch view={view} onChange={setView} />
+                </div>
                 <MoreMenu
                   trigger={
                     <button
@@ -2574,7 +2704,9 @@ function Desk({
       <Assistant
         trip={trip}
         focusDay={view === "day" ? shownDay.day : undefined}
+        className={cn(slots.phoneAssistant && "max-lg:hidden")}
       />
+      {slots.phoneAssistant?.({ trip })}
     </div>
   );
 }
