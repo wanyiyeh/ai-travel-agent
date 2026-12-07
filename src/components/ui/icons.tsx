@@ -6,12 +6,18 @@
 // asks for reduced motion. The package ships without "use client", so every
 // icon goes through this module: server components can then render them too.
 //
-// Icons render aria-hidden; label the button around them instead.
+// Icons render aria-hidden; label the button around them instead. The
+// shadcn/ui components import their built-in icons (chevrons, check, close)
+// from here too, so switching icon libraries means editing only this file.
 
 export {
   ArrowDown,
   ArrowUp,
+  Check,
   ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Circle,
   CircleAlert,
   CircleCheck,
   Clock,
@@ -29,5 +35,6 @@ export {
   TriangleAlert,
   Undo2,
   Upload,
+  X,
 } from "pulsoicon-react";
 export type { IconHandle } from "pulsoicon-react";
