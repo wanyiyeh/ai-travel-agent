@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 
 import { FOCUS_RING } from "@/components/ui/styles";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 export interface DayNavProps {
   /** Number of days in the trip. */

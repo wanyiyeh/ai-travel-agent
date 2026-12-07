@@ -10,7 +10,7 @@ import {
   dropdownMenuItemVariants,
 } from "@/components/ui/DropdownMenu";
 import { Ellipsis, SquarePen, Trash2, Upload } from "@/components/ui/icons";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { Code, DocSection, Example, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";

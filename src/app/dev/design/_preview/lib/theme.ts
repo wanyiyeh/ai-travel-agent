@@ -2,35 +2,21 @@
 
 import { useSyncExternalStore } from "react";
 
-// The design pages can force light or dark with data-theme on <html>
-// (globals.css switches color-scheme, and every token uses light-dark()).
-// Without the attribute the page follows the OS.
+// next-themes (src/components/ThemeProvider.tsx) puts the `dark` class on
+// <html> from the OS preference, or from the design pages' toggle. These
+// helpers read that class so plain modules can follow it too.
 
 export type Theme = "light" | "dark";
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
 export function currentTheme(): Theme {
-  const forced = document.documentElement.dataset.theme;
-  if (forced === "light" || forced === "dark") return forced;
-  return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
-export function setTheme(theme: Theme | null) {
-  if (theme) document.documentElement.dataset.theme = theme;
-  else delete document.documentElement.dataset.theme;
-}
-
-/** Calls `listener` when the forced theme or the OS preference changes. */
+/** Calls `listener` whenever the light/dark class on <html> changes. */
 export function subscribeToTheme(listener: () => void) {
   const observer = new MutationObserver(listener);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  const media = window.matchMedia(DARK_QUERY);
-  media.addEventListener("change", listener);
-  return () => {
-    observer.disconnect();
-    media.removeEventListener("change", listener);
-  };
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
 }
 
 export function useTheme(): Theme {

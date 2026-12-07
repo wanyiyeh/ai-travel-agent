@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 /** The default mark in the icon tile: a soft eight-petal flower. */
 function FlowerMark() {

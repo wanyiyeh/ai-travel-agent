@@ -4,6 +4,7 @@ import "./globals.css";
 import AccountBar from "@/components/AccountBar";
 import HideOnDevPages from "@/components/HideOnDevPages";
 import SiteFooter from "@/components/SiteFooter";
+import { ThemeProvider } from "@/components/ThemeProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,17 +30,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-TW">
+    // next-themes sets the theme class on <html> before React hydrates.
+    <html lang="zh-TW" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <HideOnDevPages>
-          <AccountBar />
-        </HideOnDevPages>
-        {children}
-        <HideOnDevPages>
-          <SiteFooter />
-        </HideOnDevPages>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <HideOnDevPages>
+            <AccountBar />
+          </HideOnDevPages>
+          {children}
+          <HideOnDevPages>
+            <SiteFooter />
+          </HideOnDevPages>
+        </ThemeProvider>
       </body>
     </html>
   );

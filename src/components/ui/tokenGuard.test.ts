@@ -21,7 +21,7 @@ const RULES = [
       "g",
     ),
   },
-  { name: "dark: variant (tokens switch themselves with light-dark())", pattern: /\bdark:[a-z[]/g },
+  { name: "dark: variant (tokens switch themselves in :root and .dark)", pattern: /\bdark:[a-z[]/g },
   { name: "hex color in a class (add a token to globals.css)", pattern: /\[#[0-9a-fA-F]{3,8}\]/g },
   { name: "pixel font size (use the type scale, e.g. text-2xs)", pattern: /\btext-\[\d+px\]/g },
 ];

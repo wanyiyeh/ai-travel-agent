@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { StopItem } from "@/components/itinerary/StopItem";
 import { TransitLeg } from "@/components/itinerary/TransitLeg";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { DetailsLink, ItemActions, TRIP_CURRENCY, TRIP_STOPS, TRIP_TRANSIT } from "../../_preview/itineraryFixtures";
 

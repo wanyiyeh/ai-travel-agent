@@ -1,15 +1,16 @@
 ---
 status: draft
-updated: 2026-12-04
+updated: 2026-12-07
 source:
   - src/app/globals.css
   - src/components/ui/
   - src/components/itinerary/
   - src/components/conversation/
-  - src/lib/cn.ts
+  - src/lib/utils.ts
   - src/app/dev/design/
   - src/components/ui/tokenGuard.test.ts
-adr: []
+adr:
+  - docs/adr/0015-shadcn-ui-as-component-standard.md
 plan:
 ---
 
@@ -23,7 +24,7 @@ plan:
 
 ```mermaid
 flowchart LR
-  P["色票 --palette-*<br/>（globals.css）"] --> S["語意 token<br/>--card、--muted-foreground…<br/>light-dark() 內含淺深兩色"]
+  P["色票 --palette-*<br/>（globals.css）"] --> S["語意 token<br/>--card、--muted-foreground…<br/>淺色在 :root、深色在 .dark"]
   S --> T["Tailwind utility<br/>bg-card、text-muted-foreground"]
   T --> U["基礎元件<br/>src/components/ui/*"]
   U --> I["領域元件<br/>src/components/itinerary/*"]
@@ -46,7 +47,8 @@ flowchart LR
 | 展示頁 | `src/app/dev/design/`，正式環境回 404；`/dev/design/mockups` 是行程頁 mockup 的索引：大地色版（用真元件拼）、票券版與章節版（頁面內的候選元件，選定後再轉成正式元件） | 開發時查看、調色 |
 
 - **配色開關**：`globals.css` 有兩組語意 token 數值。`:root` 是現行配色；`:root[data-palette="earth"]` 是大地色（來自設計稿 `travel-agent-ui.af` 的行程頁），同樣的 token 名稱、不同的數值，元件不用改。正式站沒有設定 `data-palette`，所以仍是現行配色；`/dev/design` 進入時一律設成大地色，不提供切換。大地色的深色值由淺色推導：深咖啡底、沙色字，狀態色調亮到在每個表面上對比都至少 4.5。
-- **深色模式**：每個語意 token 用 `light-dark(淺, 深)`，跟著 `color-scheme` 切換，元件不寫 `dark:`。`/dev/design` 用 `<html data-theme>` 強制淺色或深色。
+- **深色模式**：照 shadcn/ui 的做法，每個語意 token 的淺色值寫在 `:root`、深色值寫在 `.dark`（大地色是 `:root[data-palette="earth"]` 與 `:root[data-palette="earth"].dark`），元件不寫 `dark:`。next-themes（`src/components/ThemeProvider.tsx`）依系統設定在 `<html>` 加上 `dark` class；`/dev/design` 的切換鈕用 next-themes 強制淺色或深色，離開時恢復跟隨系統。決策見 [ADR-0015](../adr/0015-shadcn-ui-as-component-standard.md)。
+- **shadcn/ui**：`components.json` 是 shadcn CLI 的設定（Radix 底層、Nova 預設），`cn` 在 `src/lib/utils.ts`；`.mcp.json` 有 shadcn MCP。圓角用 `--radius` 推算，倍率與 Tailwind 預設相同。
 - **互動狀態**：`globals.css` 覆寫了 `hover`、`focus-visible`、`active` 三個 variant，額外接受 `data-force-state`，展示頁才能把各狀態並排固定顯示；真實操作行為不變。
 - **展示頁結構**：`/dev/design` 是基礎總覽（色彩、對比、卡片邊界、字型、字級、圓角、元件索引）；`/dev/design/<slug>` 每個元件一頁，固定四段：變體、狀態、組合範例、使用規則。
 - **防止漏掉**：

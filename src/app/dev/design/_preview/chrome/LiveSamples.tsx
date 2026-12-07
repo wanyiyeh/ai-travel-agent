@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { setOverride, useIsOverridden } from "../lib/colorOverrides";
 import { contrastLevel, contrastRatio, toHex } from "../lib/contrast";

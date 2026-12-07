@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/Badge";
 import { ChevronDown } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/Spinner";
 import { DISABLED, FOCUS_RING } from "@/components/ui/styles";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { formatCost, formatDuration } from "./format";
 

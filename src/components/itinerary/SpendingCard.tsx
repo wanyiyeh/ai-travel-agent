@@ -1,6 +1,6 @@
 import { ChevronDown } from "@/components/ui/icons";
 import { FOCUS_RING } from "@/components/ui/styles";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { formatCost } from "./format";
 

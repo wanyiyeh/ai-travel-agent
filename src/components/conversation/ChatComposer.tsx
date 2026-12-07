@@ -4,7 +4,7 @@ import type { FormEvent, KeyboardEvent, RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import { ArrowUp } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/Textarea";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 const composerVariants = cva(
   "flex flex-col gap-2 rounded-xl border border-input bg-card px-3 pt-2.5 pb-2 transition-colors focus-within:border-ring",
