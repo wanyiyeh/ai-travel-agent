@@ -18,12 +18,12 @@ import { useTheme as useThemeSetting } from "next-themes";
 import { useTheme } from "../lib/theme";
 
 /**
- * The design pages always show the earth palette under review. Only these
+ * The design pages always show the tickets palette under review. Only these
  * pages set data-palette, so production keeps the current look.
  */
-function useEarthPalette() {
+function useReviewPalette() {
   useEffect(() => {
-    setPalette("earth");
+    setPalette("tickets");
     // Leaving the design pages hands the palette back to production's default.
     return () => setPalette(null);
   }, []);
@@ -91,7 +91,7 @@ function ColorOverridesBar() {
 
 /** Top bar and floating tools shared by every /dev/design page. */
 export function DesignShell({ children }: { children: ReactNode }) {
-  useEarthPalette();
+  useReviewPalette();
   return (
     // The shell fills the window and never scrolls itself: each page lays out
     // its own scroll areas, so one column never drags another along.

@@ -36,7 +36,7 @@ const sans = Noto_Sans_TC({ weight: ["400", "500", "600"], preload: false, varia
 
 type PaletteName = "paper" | "forest";
 
-/** 票券紙色 = the tickets mock-up's paper on oak; 章節深色 = the chapters mock-up. */
+/** 票券紙色 = the tickets mock-up's paper on oak; 森林深色 = a dark green-black (from the retired chapters mock-up). */
 const PALETTES: Record<PaletteName, { label: string; vars: Record<string, string> }> = {
   paper: {
     label: "票券紙色",
@@ -57,7 +57,7 @@ const PALETTES: Record<PaletteName, { label: string; vars: Record<string, string
     },
   },
   forest: {
-    label: "章節深色",
+    label: "森林深色",
     vars: {
       "--page": "#1C1B16",
       "--on-page": "#ECE5D4",

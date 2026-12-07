@@ -18,7 +18,7 @@ ai-travel-agent **已定案**的視覺方向。探索中的方向不寫在這裡
 
 - 只用語意 token（`bg-card`、`text-muted-foreground`…），每個 token 自帶淺色與深色。
 - 中性色為主；狀態色（info、success、warning、destructive）只用在狀態；行程與對話有自己的領域 token，只在對應的領域元件裡用。
-- 正式站是現行配色；大地色（`:root[data-palette="earth"]`）還在探索。
+- 正式站是現行配色；票券色（`:root[data-palette="tickets"]`，以大地色為底）在 `/dev/design` 探索中。
 
 ## 形狀、線條與陰影
 
@@ -32,7 +32,7 @@ ai-travel-agent **已定案**的視覺方向。探索中的方向不寫在這裡
 
 ## 招牌元素
 
-尚未定案：行程頁的票券票根或章節大數字，見 brief。
+尚未定案：行程頁的票券票根，見 brief。
 
 ## 刻意不做
 

@@ -1,4 +1,4 @@
-// Sample trip shared by the tickets and chapters mock-ups: France → Italy, 5 days.
+// Sample trip shared by the itinerary mock-ups: France → Italy, 5 days.
 // Richer than the first mock-up (times, meals, areas, lodging) so each
 // layout can show how it groups a real day. Nothing here calls an API.
 
@@ -42,6 +42,7 @@ export interface Day {
 export const TRIP = {
   title: "法國義大利之旅",
   party: "2 人",
+  partySize: 2,
   length: "5 天 4 夜",
   range: "5/10 – 5/14",
   currency: "TWD",
