@@ -1,11 +1,15 @@
 "use client";
 
-import { Input, type InputProps } from "@/components/ui/Input";
+import type { ComponentProps } from "react";
+
+import { Input } from "@/components/ui/input";
 
 import { Code, DocSection, Example, forceState, Matrix, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
 
-const SIZES = allValues<NonNullable<InputProps["size"]>>()(["sm", "md"]);
+type InputProps = ComponentProps<typeof Input>;
+
+const SIZES = allValues<NonNullable<InputProps["size"]>>()(["default", "sm"]);
 const STATES = ["placeholder", "filled", "hover", "focus-visible", "invalid", "disabled"] as const;
 
 export default function InputDoc() {
@@ -36,7 +40,7 @@ export default function InputDoc() {
         description="錯誤狀態由 aria-invalid 觸發，通常是包在 Field 裡、傳入 error 時自動加上。"
       >
         <Matrix
-          rows={["md"] as const}
+          rows={["default"] as const}
           columns={STATES}
           render={(size, state) => (
             <div className="w-44">

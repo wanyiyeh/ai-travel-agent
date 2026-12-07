@@ -2,8 +2,8 @@
 
 import { StopItem, type StopItemProps } from "@/components/itinerary/StopItem";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/Textarea";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 import { Code, DocSection, Example, Usage } from "../chrome/DocKit";
 import { allValues } from "../lib/allValues";
