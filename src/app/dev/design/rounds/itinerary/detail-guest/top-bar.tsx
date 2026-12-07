@@ -14,7 +14,7 @@ import { guestPageMenu, SignInButton, useGuestTime } from "./_shared";
 // the countdown in view and opens the bar again. Under two hours the bar (or
 // the chip) turns rust.
 
-function Bar({
+export function GuestBar({
   left,
   urgent,
   onCollapse,
@@ -37,13 +37,13 @@ function Bar({
         <p className="min-w-0 text-sm">
           {urgent ? (
             <>
-              <span className="font-semibold">剩不到 {left}</span>
+              <span className="font-medium">剩不到 {left}</span>
               ，這個訪客行程就會自動刪除。
             </>
           ) : (
             <>
               你目前是訪客，這個行程會在{" "}
-              <span className="font-semibold">{left}</span>後自動刪除。
+              <span className="font-medium">{left}</span>後自動刪除。
             </>
           )}
           <span className={urgent ? "text-(--paper)" : "text-(--on-table-2)"}>
@@ -71,7 +71,7 @@ function Bar({
 }
 
 /** The folded bar: a chip like the quick replies, under the dates. */
-function Chip({
+export function GuestChip({
   left,
   urgent,
   onExpand,
@@ -105,7 +105,7 @@ export function GuestTopBar() {
       slots={{
         pageTop: () =>
           collapsed ? null : (
-            <Bar
+            <GuestBar
               left={left}
               urgent={urgent}
               onCollapse={() => setCollapsed(true)}
@@ -113,7 +113,7 @@ export function GuestTopBar() {
           ),
         belowTitle: () =>
           collapsed ? (
-            <Chip
+            <GuestChip
               left={left}
               urgent={urgent}
               onExpand={() => setCollapsed(false)}

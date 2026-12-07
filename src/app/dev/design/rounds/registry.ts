@@ -276,6 +276,59 @@ export const rounds: Round[] = [
       },
     ],
   },
+  {
+    topic: "itinerary",
+    round: "converge",
+    title: "收斂：修正檢查警告＋併入各輪選擇",
+    question:
+      "跟原本的票券版比，收斂版好在哪、差在哪？（手機請用 375 寬看直式票券與 ⋯ 動作面板）",
+    variants: [
+      {
+        id: "base",
+        label: "原版",
+        hypothesis: "原本的票券 mockup，沒有任何更動，當作對照。",
+      },
+      {
+        id: "merged",
+        label: "收斂版",
+        hypothesis:
+          "修掉原版的對比、巢狀按鈕、點擊範圍、字重與列表結構問題；手機票券改直式、列上固定 ⋯ 開動作面板；併入頂端訪客橫條與先看附近建議的加景點。",
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "detail-candidates-merged",
+    title: "候選清單（套在收斂版上）",
+    question:
+      "入口改成桌機 hover 時「⇄ 換一個」和「✦ 請 AI 調整」並排、手機從 ⋯ 面板進入後，四種候選清單哪一種最好用？",
+    variants: [
+      {
+        id: "inline",
+        label: "列內展開",
+        hypothesis:
+          "候選直接展開在那一列底下，前後的行程一直看得到，最容易判斷換了順不順路。",
+      },
+      {
+        id: "drawer",
+        label: "右側抽屜",
+        hypothesis:
+          "候選放在右欄（手機是底部面板），票券保持完整、被換的那列加框標出，看候選時不會擠到行程。",
+      },
+      {
+        id: "popover",
+        label: "列旁小清單",
+        hypothesis:
+          "跟住宿資訊卡同款的小清單掛在那一列旁邊，不改動版面、可以只用鍵盤挑，最快換完。",
+      },
+      {
+        id: "chat",
+        label: "在對話裡挑",
+        hypothesis:
+          "候選卡片直接出現在 AI 對話裡，自己挑跟請 AI 縮小範圍（近一點、便宜一點）在同一處完成，不必切換。",
+      },
+    ],
+  },
 ];
 
 export function findRound(topic: string, round: string) {

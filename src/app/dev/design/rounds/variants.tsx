@@ -5,10 +5,23 @@ import { AddStopBetween } from "./itinerary/detail-add-stop/between";
 import { AddStopComposer } from "./itinerary/detail-add-stop/composer";
 import { AddStopInline } from "./itinerary/detail-add-stop/inline";
 import { AddStopSuggestFirst } from "./itinerary/detail-add-stop/suggest";
-import { CandidatesChat } from "./itinerary/detail-candidates/chat";
-import { CandidatesDrawer } from "./itinerary/detail-candidates/drawer";
-import { CandidatesInline } from "./itinerary/detail-candidates/inline";
-import { CandidatesPopover } from "./itinerary/detail-candidates/popover";
+import {
+  CandidatesChat,
+  CandidatesChatMerged,
+} from "./itinerary/detail-candidates/chat";
+import {
+  CandidatesDrawer,
+  CandidatesDrawerMerged,
+} from "./itinerary/detail-candidates/drawer";
+import {
+  CandidatesInline,
+  CandidatesInlineMerged,
+} from "./itinerary/detail-candidates/inline";
+import {
+  CandidatesPopover,
+  CandidatesPopoverMerged,
+} from "./itinerary/detail-candidates/popover";
+import { ConvergeBase, ConvergeMerged } from "./itinerary/converge/merged";
 import { GuestBelowTitle } from "./itinerary/detail-guest/below-title";
 import { GuestPanelStatus } from "./itinerary/detail-guest/panel-status";
 import { GuestTopBar } from "./itinerary/detail-guest/top-bar";
@@ -29,6 +42,12 @@ export const variants: Record<string, ComponentType> = {
   "itinerary/detail-candidates/drawer": CandidatesDrawer,
   "itinerary/detail-candidates/popover": CandidatesPopover,
   "itinerary/detail-candidates/chat": CandidatesChat,
+  "itinerary/detail-candidates-merged/inline": CandidatesInlineMerged,
+  "itinerary/detail-candidates-merged/drawer": CandidatesDrawerMerged,
+  "itinerary/detail-candidates-merged/popover": CandidatesPopoverMerged,
+  "itinerary/detail-candidates-merged/chat": CandidatesChatMerged,
+  "itinerary/converge/base": ConvergeBase,
+  "itinerary/converge/merged": ConvergeMerged,
   "itinerary/detail-guest/below-title": GuestBelowTitle,
   "itinerary/detail-guest/top-bar": GuestTopBar,
   "itinerary/detail-guest/panel-status": GuestPanelStatus,

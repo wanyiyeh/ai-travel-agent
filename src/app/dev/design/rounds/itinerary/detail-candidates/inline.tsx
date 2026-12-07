@@ -5,6 +5,9 @@ import { useCallback, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { TicketsFrame } from "../../../mockups/tickets/TicketsMockup";
+import { ConvergeMerged } from "../converge/merged";
+import type { Day, Item } from "../../../mockups/_kit/data";
+import type { CandidateSlots } from "./_shared";
 import type { Trip } from "../../../mockups/_kit/useTrip";
 import {
   aiTarget,
@@ -166,12 +169,35 @@ function Strip({
   );
 }
 
-export function CandidatesInline() {
+/** The variant's state and slots; the two exports below differ only in the entry. */
+function useInline() {
   const [target, setTarget] = useState<SwapTarget>();
   const close = useCallback(() => setTarget(undefined), []);
   const toggle = (next: SwapTarget | undefined) =>
     setTarget((current) => (current?.key === next?.key ? undefined : next));
 
+  const open = (item: Item, day: Day, button: HTMLElement | null) =>
+    toggle(itemTarget(item, day, button));
+  const slots: CandidateSlots = {
+    rowBelow: ({ item, trip }) =>
+      target && target.kind !== "stay" && target.item.id === item.id ? (
+        <Strip key={target.key} trip={trip} target={target} onClose={close} />
+      ) : null,
+    stayMenu: ({ lodging, days, items }) =>
+      withStaySwap(items, () =>
+        setTarget(stayTarget(lodging, days, stayMenuTrigger(lodging))),
+      ),
+    stayBelow: ({ lodging, trip }) =>
+      target?.kind === "stay" && target.lodging === lodging ? (
+        <Strip key={target.key} trip={trip} target={target} onClose={close} />
+      ) : null,
+  };
+  return { target, open, slots };
+}
+
+/** On the original tickets mock-up: the swap button sits in the row's hover actions. */
+export function CandidatesInline() {
+  const { target, open, slots } = useInline();
   return (
     <TicketsFrame
       slots={{
@@ -179,31 +205,23 @@ export function CandidatesInline() {
           <SwapButton
             item={item}
             active={target?.key === `item-${item.id}`}
-            onOpen={(button) => toggle(itemTarget(item, day, button))}
+            onOpen={(button) => open(item, day, button)}
           />
         ),
-        rowBelow: ({ item, trip }) =>
-          target && target.kind !== "stay" && target.item.id === item.id ? (
-            <Strip
-              key={target.key}
-              trip={trip}
-              target={target}
-              onClose={close}
-            />
-          ) : null,
-        stayMenu: ({ lodging, days, items }) =>
-          withStaySwap(items, () =>
-            setTarget(stayTarget(lodging, days, stayMenuTrigger(lodging))),
-          ),
-        stayBelow: ({ lodging, trip }) =>
-          target?.kind === "stay" && target.lodging === lodging ? (
-            <Strip
-              key={target.key}
-              trip={trip}
-              target={target}
-              onClose={close}
-            />
-          ) : null,
+        ...slots,
+      }}
+    />
+  );
+}
+
+/** On the converged page: its own entry (the ⇄ icon beside the AI icon, 換一個 in the phone's ⋯ sheet). */
+export function CandidatesInlineMerged() {
+  const { open, slots } = useInline();
+  return (
+    <ConvergeMerged
+      extra={{
+        onSwap: ({ item, day, trigger }) => open(item, day, trigger),
+        ...slots,
       }}
     />
   );

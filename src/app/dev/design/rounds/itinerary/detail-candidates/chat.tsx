@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 
 import { ArrowUp, X } from "../../../mockups/_kit/icons";
 import { TicketsFrame } from "../../../mockups/tickets/TicketsMockup";
+import { ConvergeMerged } from "../converge/merged";
+import type { Day, Item } from "../../../mockups/_kit/data";
+import type { CandidateSlots } from "./_shared";
 import { ComposerField, useDismiss } from "../../../mockups/_kit/ui";
 import type { Trip } from "../../../mockups/_kit/useTrip";
 import {
@@ -258,10 +261,35 @@ function Thread({
   );
 }
 
-export function CandidatesChat() {
+/** The variant's state and slots; the two exports below differ only in the entry. */
+function useChat() {
   const [target, setTarget] = useState<SwapTarget>();
   const close = useCallback(() => setTarget(undefined), []);
 
+  const open = (item: Item, day: Day, button: HTMLElement | null) => {
+    revealRow(button);
+    setTarget(itemTarget(item, day, button));
+  };
+  const slots: CandidateSlots = {
+    rowBelow: ({ item }) =>
+      target && target.kind !== "stay" && target.item.id === item.id ? (
+        <RowMark />
+      ) : null,
+    stayMenu: ({ lodging, days, items }) =>
+      withStaySwap(items, () =>
+        setTarget(stayTarget(lodging, days, stayMenuTrigger(lodging))),
+      ),
+    overlay: ({ trip }) =>
+      target ? (
+        <Thread key={target.key} trip={trip} target={target} onClose={close} />
+      ) : null,
+  };
+  return { target, open, slots };
+}
+
+/** On the original tickets mock-up: the swap button sits in the row's hover actions. */
+export function CandidatesChat() {
+  const { target, open, slots } = useChat();
   return (
     <TicketsFrame
       slots={{
@@ -269,29 +297,23 @@ export function CandidatesChat() {
           <SwapButton
             item={item}
             active={target?.key === `item-${item.id}`}
-            onOpen={(button) => {
-              revealRow(button);
-              setTarget(itemTarget(item, day, button));
-            }}
+            onOpen={(button) => open(item, day, button)}
           />
         ),
-        rowBelow: ({ item }) =>
-          target && target.kind !== "stay" && target.item.id === item.id ? (
-            <RowMark />
-          ) : null,
-        stayMenu: ({ lodging, days, items }) =>
-          withStaySwap(items, () =>
-            setTarget(stayTarget(lodging, days, stayMenuTrigger(lodging))),
-          ),
-        overlay: ({ trip }) =>
-          target ? (
-            <Thread
-              key={target.key}
-              trip={trip}
-              target={target}
-              onClose={close}
-            />
-          ) : null,
+        ...slots,
+      }}
+    />
+  );
+}
+
+/** On the converged page: its own entry (the ⇄ icon beside the AI icon, 換一個 in the phone's ⋯ sheet). */
+export function CandidatesChatMerged() {
+  const { open, slots } = useChat();
+  return (
+    <ConvergeMerged
+      extra={{
+        onSwap: ({ item, day, trigger }) => open(item, day, trigger),
+        ...slots,
       }}
     />
   );

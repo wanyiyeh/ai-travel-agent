@@ -33,7 +33,7 @@ import {
 
 const MAX_CARDS = 3;
 
-function NearbyCard({
+export function NearbyCard({
   place,
   added,
   onAdd,

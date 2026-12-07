@@ -11,6 +11,9 @@ import {
 import { cn } from "@/lib/utils";
 
 import { TicketsFrame } from "../../../mockups/tickets/TicketsMockup";
+import { ConvergeMerged } from "../converge/merged";
+import type { Day, Item } from "../../../mockups/_kit/data";
+import type { CandidateSlots } from "./_shared";
 import { useDismiss } from "../../../mockups/_kit/ui";
 import type { Trip } from "../../../mockups/_kit/useTrip";
 import {
@@ -207,10 +210,49 @@ function Popover({
   );
 }
 
-export function CandidatesPopover() {
+/** The variant's state and slots; the two exports below differ only in the entry. */
+function usePopover() {
   const [target, setTarget] = useState<SwapTarget>();
   const close = useCallback(() => setTarget(undefined), []);
 
+  const open = (item: Item, day: Day, button: HTMLElement | null) =>
+    setTarget(itemTarget(item, day, button));
+  const slots: CandidateSlots = {
+    // The row's li is the anchor, as for the floating composer.
+    rowBelow: ({ item, trip }) =>
+      target && target.kind !== "stay" && target.item.id === item.id ? (
+        <Popover
+          key={target.key}
+          trip={trip}
+          target={target}
+          onClose={close}
+          className="top-full right-0 mt-1"
+        />
+      ) : null,
+    stayMenu: ({ lodging, days, items }) =>
+      withStaySwap(items, () =>
+        setTarget(stayTarget(lodging, days, stayMenuTrigger(lodging))),
+      ),
+    // A zero-height anchor under the heading; -mt-4 takes back the group's gap so nothing moves.
+    stayBelow: ({ lodging, trip }) =>
+      target?.kind === "stay" && target.lodging === lodging ? (
+        <div className="relative -mt-4 h-0">
+          <Popover
+            key={target.key}
+            trip={trip}
+            target={target}
+            onClose={close}
+            className="top-1 left-0"
+          />
+        </div>
+      ) : null,
+  };
+  return { target, open, slots };
+}
+
+/** On the original tickets mock-up: the swap button sits in the row's hover actions. */
+export function CandidatesPopover() {
+  const { target, open, slots } = usePopover();
   return (
     <TicketsFrame
       slots={{
@@ -218,37 +260,23 @@ export function CandidatesPopover() {
           <SwapButton
             item={item}
             active={target?.key === `item-${item.id}`}
-            onOpen={(button) => setTarget(itemTarget(item, day, button))}
+            onOpen={(button) => open(item, day, button)}
           />
         ),
-        // The row's li is the anchor, as for the floating composer.
-        rowBelow: ({ item, trip }) =>
-          target && target.kind !== "stay" && target.item.id === item.id ? (
-            <Popover
-              key={target.key}
-              trip={trip}
-              target={target}
-              onClose={close}
-              className="top-full right-0 mt-1"
-            />
-          ) : null,
-        stayMenu: ({ lodging, days, items }) =>
-          withStaySwap(items, () =>
-            setTarget(stayTarget(lodging, days, stayMenuTrigger(lodging))),
-          ),
-        // A zero-height anchor under the heading; -mt-4 takes back the group's gap so nothing moves.
-        stayBelow: ({ lodging, trip }) =>
-          target?.kind === "stay" && target.lodging === lodging ? (
-            <div className="relative -mt-4 h-0">
-              <Popover
-                key={target.key}
-                trip={trip}
-                target={target}
-                onClose={close}
-                className="top-1 left-0"
-              />
-            </div>
-          ) : null,
+        ...slots,
+      }}
+    />
+  );
+}
+
+/** On the converged page: its own entry (the ⇄ icon beside the AI icon, 換一個 in the phone's ⋯ sheet). */
+export function CandidatesPopoverMerged() {
+  const { open, slots } = usePopover();
+  return (
+    <ConvergeMerged
+      extra={{
+        onSwap: ({ item, day, trigger }) => open(item, day, trigger),
+        ...slots,
       }}
     />
   );

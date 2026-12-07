@@ -20,6 +20,7 @@ import {
 } from "../../../mockups/_kit/data";
 import { Star, X } from "../../../mockups/_kit/icons";
 import type { Trip } from "../../../mockups/_kit/useTrip";
+import type { MergedSlots } from "../converge/TicketsMerged";
 import {
   SIMILAR_MEALS,
   SIMILAR_STAYS,
@@ -571,3 +572,9 @@ export function RowMark() {
     />
   );
 }
+
+/** The slots a variant fills besides its entry (shared by the original page and the converged one). */
+export type CandidateSlots = Pick<
+  MergedSlots,
+  "rowBelow" | "stayMenu" | "stayBelow" | "overlay"
+>;
