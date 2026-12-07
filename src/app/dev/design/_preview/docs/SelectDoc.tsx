@@ -103,7 +103,7 @@ export default function SelectDoc() {
             </>,
           ]}
           avoid={[
-            <>二到四個短選項：用 SegmentedControl 或 Toggle，選項一眼看得到。</>,
+            <>二到四個短選項：用 ToggleGroup，選項一眼看得到。</>,
             <>需要搜尋的長清單（城市、機場）：用搜尋式下拉。</>,
           ]}
         />

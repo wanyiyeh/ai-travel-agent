@@ -41,7 +41,7 @@ flowchart LR
 | --- | --- | --- |
 | 色票 `--palette-*` | `src/app/globals.css` 第 1 層 | 只有語意 token |
 | 語意 token | `src/app/globals.css` 第 2 層，`@theme inline` 對應成 utility | 所有元件 |
-| 基礎元件 | `src/components/ui/`，用 `cva` 定義 variant 與 size | 所有頁面 |
+| 基礎元件 | `src/components/ui/`：shadcn/ui 元件（Radix 底層、小寫檔名），保留專案的尺寸、配色與自訂 variant；圖示一律經過 `ui/icons.tsx`（PulsoIcon） | 所有頁面 |
 | 領域元件 | `src/components/itinerary/`：`TripHeader`、`DayNav`、`DayCard`、`StopItem`、`MealItem`、`TransitLeg`、`TimelineParts`（含共用外框 `ItemCard`）、`SpendingCard`、`TrashDropZone`；`src/components/conversation/`：`ChatMessage`、`QuickReplies`、`ChatComposer`。只負責畫面，互動由 props 與 slot 傳入 | 行程相關頁面 |
 | 領域 token | `globals.css` 第 3、4 層：`brand`、`item`、`item-action`、`meal`、`transit`、`decor-*`、`spend`、`trash`（行程）；`bubble`（對話） | 只有對應的領域元件 |
 | 展示頁 | `src/app/dev/design/`，正式環境回 404；`/dev/design/mockups` 是行程頁 mockup 的索引：大地色版（用真元件拼）、票券版與章節版（頁面內的候選元件，選定後再轉成正式元件） | 開發時查看、調色 |
