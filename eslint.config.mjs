@@ -12,6 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // uiflow design tooling: copied script and generated output
+    ".claude/**",
+    "scripts/design-lint.js",
+    "screenshots/**",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

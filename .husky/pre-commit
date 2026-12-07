@@ -1,0 +1,11 @@
+# Format and lint staged files, then type-check the whole project.
+npx lint-staged
+npm run typecheck
+
+# Visual regression only when the commit can change what finalized pages look
+# like (src/ includes the token file src/app/globals.css). A failure here means:
+# accidental change → fix it; intended change → show the user the diff images
+# and run `npm run design:baseline` only after they confirm.
+if git diff --cached --name-only | grep -qE '^(src/|tests/visual/|playwright\.config\.ts$)'; then
+  npm run design:regress
+fi

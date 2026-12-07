@@ -1,11 +1,30 @@
 import type { NextConfig } from "next";
 import { buildSecurityHeaders } from "./src/lib/securityHeaders";
 
+const isDev = process.env.NODE_ENV !== "production";
+
 const securityHeaders = buildSecurityHeaders({
-  isDev: process.env.NODE_ENV !== "production",
+  isDev,
   // Flip to enforcing once a stretch of normal use shows no CSP violations
   // in the browser console (plan/security-hardening.md Phase 4).
   enforceCsp: process.env.CSP_ENFORCE === "1",
+});
+
+// Dev only: the uiflow comparison board (/dev/design/rounds) shows each
+// variant in a same-origin iframe, so those pages may frame and be framed by
+// this origin. Production never serves /dev/design (layout 404s).
+const designBoardHeaders = securityHeaders.map((header) => {
+  if (header.key === "X-Frame-Options")
+    return { ...header, value: "SAMEORIGIN" };
+  if (header.key.startsWith("Content-Security-Policy")) {
+    return {
+      ...header,
+      value: header.value
+        .replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+        .replace("frame-src ", "frame-src 'self' "),
+    };
+  }
+  return header;
 });
 
 const nextConfig: NextConfig = {
@@ -15,7 +34,13 @@ const nextConfig: NextConfig = {
   // `next dev`; this repo keeps its own agent notes instead.
   agentRules: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Later rules override earlier ones for the same header key.
+      ...(isDev
+        ? [{ source: "/dev/design/rounds/:path*", headers: designBoardHeaders }]
+        : []),
+    ];
   },
 };
 

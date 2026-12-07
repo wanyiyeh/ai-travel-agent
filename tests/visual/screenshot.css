@@ -1,0 +1,7 @@
+/* Applied only while taking visual-regression screenshots (stylePath in
+   playwright.config.ts). The Next.js dev indicator moves between corners
+   depending on the dev server's saved preference, which is not a design
+   change, so keep it out of the baseline. */
+nextjs-portal {
+  display: none !important;
+}

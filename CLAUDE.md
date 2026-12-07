@@ -15,32 +15,34 @@
 
 ## 2. 文件地圖
 
-| 文件 | 用途 |
-| --- | --- |
-| `docs/STATUS.md` | 交接筆記：現在在哪、下一步、卡點 |
-| `docs/architecture.md` | 系統總覽、資料流、資料模型 |
-| `docs/glossary.md` | 領域詞彙與對應的程式碼識別字 |
-| `docs/features/` | 每個功能「現在怎麼運作」 |
-| `docs/adr/` | 決策紀錄：為什麼選 A 不選 B |
-| `docs/plans/` | 計畫（規格）：做之前寫，完成後封存 |
-| `docs/runbook.md` | 維運步驟：量測花費、排程、成本排查 |
-| `docs/deploy.md` | 第一次部署到 Vercel + Neon 的設定步驟 |
-| `DESIGN.md` | 已定案的 UI 視覺方向（意圖與用法，數值在 `globals.css`） |
-| `docs/design/brief.md` | UI 正在探索的題目、候選版本、還沒決定的事（覆寫式） |
-| `docs/design/preferences.md` | 使用者的 UI 偏好庫：從糾正整理出的規則，分類、可合併 |
-| GitHub Issues | 待辦、優先序、「明確不做」（唯一來源） |
-| `.claude/rules/git.md` | 分支、PR、CI、合併、commit 規範（每次載入） |
-| `.claude/rules/coding.md` | 技術棧細節、資料庫、測試、已知陷阱（動 `src/`、`prisma/`、`scripts/`、`tests/` 時載入） |
-| `.claude/rules/google-places.md` | Google API 成本防護（動 `src/lib/`、`src/app/api/`、`scripts/` 時載入） |
-| `.claude/rules/docs.md` | 文件撰寫規範（動 `docs/` 時載入） |
-| `.claude/rules/ui.md` | UI 規範：設計 token、基礎元件、`/dev/design`（動 `src/app/**/*.tsx`、`src/components/**/*.tsx`、`globals.css` 時載入） |
+| 文件                             | 用途                                                                                                                   |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `docs/STATUS.md`                 | 交接筆記：現在在哪、下一步、卡點                                                                                       |
+| `docs/architecture.md`           | 系統總覽、資料流、資料模型                                                                                             |
+| `docs/glossary.md`               | 領域詞彙與對應的程式碼識別字                                                                                           |
+| `docs/features/`                 | 每個功能「現在怎麼運作」                                                                                               |
+| `docs/adr/`                      | 決策紀錄：為什麼選 A 不選 B                                                                                            |
+| `docs/plans/`                    | 計畫（規格）：做之前寫，完成後封存                                                                                     |
+| `docs/runbook.md`                | 維運步驟：量測花費、排程、成本排查                                                                                     |
+| `docs/deploy.md`                 | 第一次部署到 Vercel + Neon 的設定步驟                                                                                  |
+| `DESIGN.md`                      | 已定案的 UI 視覺方向（意圖與用法，數值在 `globals.css`）                                                               |
+| `docs/design/brief.md`           | UI 正在探索的題目、候選版本、還沒決定的事（覆寫式）                                                                    |
+| `docs/design/preferences.md`     | 使用者的 UI 偏好庫：從糾正整理出的規則，分類、可合併                                                                   |
+| `/dev/design/rounds`             | uiflow 比較頁：各題目、各輪的版本（`src/app/dev/design/rounds/registry.ts`）                                           |
+| GitHub Issues                    | 待辦、優先序、「明確不做」（唯一來源）                                                                                 |
+| `.claude/rules/git.md`           | 分支、PR、CI、合併、commit 規範（每次載入）                                                                            |
+| `.claude/rules/coding.md`        | 技術棧細節、資料庫、測試、已知陷阱（動 `src/`、`prisma/`、`scripts/`、`tests/` 時載入）                                |
+| `.claude/rules/google-places.md` | Google API 成本防護（動 `src/lib/`、`src/app/api/`、`scripts/` 時載入）                                                |
+| `.claude/rules/docs.md`          | 文件撰寫規範（動 `docs/` 時載入）                                                                                      |
+| `.claude/rules/ui.md`            | UI 規範：設計 token、基礎元件、`/dev/design`（動 `src/app/**/*.tsx`、`src/components/**/*.tsx`、`globals.css` 時載入） |
 
 遷移中（ADR-0001）：`plan/*.md` 尚未搬進 `docs/plans/`；`docs/api-overview.md`、`lib.md`、`database.md`、`feature-tech-map.md`、`components.md`、`hooks.md`、`google-apis.md` 是舊的參考文件，內容可能過期，以程式碼為準；`docs/process.md` 已停止新增。
 
 ## 3. 常用指令
 
 - 開發：`npm run dev`（**真實 Google + Claude，會花錢，見 R1**）；`npm run dev:mock`（Google 全部假資料、`travel_mock` 資料庫，Claude 仍是真的；`-- -p 3001` 換 port）；`npm run dev:free`（Google 與 Claude 都是假資料，完全免費）
-- 檢查：`npm run lint`、`npx tsc --noEmit`、`npm run build`
+- 檢查：`npm run lint`（零警告）、`npm run typecheck`、`npm run format:check`（修正用 `npm run format`）、`npm run build`
+- UI：`/uiflow`；比較頁 `/dev/design/rounds`；`npm run dev:design`（port 3110，全假資料）開著時跑 `npm run design:check -- <題目> <輪>`；視覺回歸 `npm run design:regress`
 - 測試：`npm test`（單元，不碰真 DB）；`npx vitest run <檔案>`（單檔）；`npm run test:integration`（真 Postgres `travel_test`、`MOCK_AI=1`，不可平行跑、不可指向開發資料庫）
 - 資料庫：先開 Docker Desktop，`npm run db:up` 啟動本機 Postgres；改 `schema.prisma` 後 `npx prisma migrate dev --name <slug>` 產生 migration
 - 付費腳本（全部要先問，見 R1）：`npm run seed`、`shadow-compare`、`validate-preference-intent`、`batch-test-rule-engine`、`eval-form-fidelity`，以及任何 `tsx scripts/*`
@@ -82,18 +84,18 @@
 
 ## 7. 單一來源原則
 
-| 資訊 | 唯一存放處 |
-| --- | --- |
+| 資訊                   | 唯一存放處                            |
+| ---------------------- | ------------------------------------- |
 | 待辦、優先序、明確不做 | GitHub Issues（不得出現在任何 md 檔） |
-| 做了什麼、何時做的 | git commit 與 PR description |
-| 現在做到哪 | `docs/STATUS.md`（覆蓋式） |
-| 現在怎麼運作 | `docs/features/` |
-| 為什麼這樣決定 | `docs/adr/`（功能頁只放連結） |
-| 權重、門檻、參數 | 程式碼（文件引用路徑） |
-| 專有名詞 | `docs/glossary.md` |
-| UI 視覺方向（已定案） | `DESIGN.md` |
-| UI 偏好 | `docs/design/preferences.md` |
-| 規則與踩雷 | 本檔第 11 節 |
+| 做了什麼、何時做的     | git commit 與 PR description          |
+| 現在做到哪             | `docs/STATUS.md`（覆蓋式）            |
+| 現在怎麼運作           | `docs/features/`                      |
+| 為什麼這樣決定         | `docs/adr/`（功能頁只放連結）         |
+| 權重、門檻、參數       | 程式碼（文件引用路徑）                |
+| 專有名詞               | `docs/glossary.md`                    |
+| UI 視覺方向（已定案）  | `DESIGN.md`                           |
+| UI 偏好                | `docs/design/preferences.md`          |
+| 規則與踩雷             | 本檔第 11 節                          |
 
 ## 8. 計畫（docs/plans/）：自動辨識
 
@@ -106,19 +108,19 @@
 
 ## 9. 完成定義與文件維護觸發表
 
-每次 commit 前：`npm run lint`、`npx tsc --noEmit`、`npm test` 通過；動到 DB 或 API 路由加 `npm run test:integration`；改 schema 加 `npx prisma validate`。push 後 CI 通過。功能完成前另需下表對應文件已更新。
+每次 commit 前由 pre-commit hook 自動檢查（`.husky/pre-commit`：staged 檔案跑 Prettier 與 ESLint、全專案 `npm run typecheck`，staged 含 `src/` 時加跑 `npm run design:regress`），另需 `npm test` 通過；動到 DB 或 API 路由加 `npm run test:integration`；改 schema 加 `npx prisma validate`。push 後 CI 通過。功能完成前另需下表對應文件已更新。
 
-| 發生什麼事 | 必須更新 |
-| --- | --- |
-| 功能完成或行為改變 | `docs/features/` 對應頁（含 `updated`、`source`）、`features/index.md`、glossary 新詞 |
-| 做了「選 A 不選 B」的取捨 | 新增 ADR（更新 `adr/README.md` 索引），功能頁加連結 |
-| 架構、目錄、資料流、資料表變動 | `docs/architecture.md`、本檔第 4 節 |
-| 被使用者糾正或踩雷 | 本檔第 11 節新增編號規則 |
-| 接入新的外部 API 或資料源 | `docs/data-sources.md` |
-| 出現維運步驟（部署、排程、成本排查） | `docs/runbook.md` |
-| 新增或修改 scripts、安裝步驟、環境變數 | `README.md`；環境變數另加 `.env.example` |
-| 發現新工作 | 開 issue（不寫 TODO、不建 md 待辦） |
-| 每次對話結束 | 覆蓋 `docs/STATUS.md` |
+| 發生什麼事                             | 必須更新                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| 功能完成或行為改變                     | `docs/features/` 對應頁（含 `updated`、`source`）、`features/index.md`、glossary 新詞 |
+| 做了「選 A 不選 B」的取捨              | 新增 ADR（更新 `adr/README.md` 索引），功能頁加連結                                   |
+| 架構、目錄、資料流、資料表變動         | `docs/architecture.md`、本檔第 4 節                                                   |
+| 被使用者糾正或踩雷                     | 本檔第 11 節新增編號規則                                                              |
+| 接入新的外部 API 或資料源              | `docs/data-sources.md`                                                                |
+| 出現維運步驟（部署、排程、成本排查）   | `docs/runbook.md`                                                                     |
+| 新增或修改 scripts、安裝步驟、環境變數 | `README.md`；環境變數另加 `.env.example`                                              |
+| 發現新工作                             | 開 issue（不寫 TODO、不建 md 待辦）                                                   |
+| 每次對話結束                           | 覆蓋 `docs/STATUS.md`                                                                 |
 
 ## 10. 文件撰寫規範
 

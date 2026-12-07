@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -89,8 +90,18 @@ function ColorOverridesBar() {
   );
 }
 
-/** Top bar and floating tools shared by every /dev/design page. */
+/**
+ * Top bar and floating tools shared by every /dev/design page, except the
+ * uiflow comparison pages under /dev/design/rounds: their boards and frames
+ * render full-page so each variant sees the real viewport width.
+ */
 export function DesignShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  if (pathname?.startsWith("/dev/design/rounds")) return children;
+  return <CatalogShell>{children}</CatalogShell>;
+}
+
+function CatalogShell({ children }: { children: ReactNode }) {
   useReviewPalette();
   return (
     // The shell fills the window and never scrolls itself: each page lays out
@@ -99,9 +110,14 @@ export function DesignShell({ children }: { children: ReactNode }) {
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground [scrollbar-color:var(--color-border)_transparent]">
       <header className="z-30 shrink-0 border-b border-border bg-background">
         <div className="mx-auto flex h-12 w-full max-w-screen-2xl items-center justify-between px-6 md:px-10">
-          <Link href="/dev/design" className="flex items-baseline gap-2 rounded-sm text-sm font-semibold">
+          <Link
+            href="/dev/design"
+            className="flex items-baseline gap-2 rounded-sm text-sm font-semibold"
+          >
             Design System
-            <span className="text-xs font-normal text-muted-foreground">AI Travel Agent</span>
+            <span className="text-xs font-normal text-muted-foreground">
+              AI Travel Agent
+            </span>
           </Link>
           <div className="flex items-center gap-3">
             <Link
@@ -109,6 +125,12 @@ export function DesignShell({ children }: { children: ReactNode }) {
               className="hidden rounded-sm text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline"
             >
               行程頁 mockup
+            </Link>
+            <Link
+              href="/dev/design/rounds"
+              className="hidden rounded-sm text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline"
+            >
+              比較頁
             </Link>
             <ThemeToggle />
           </div>

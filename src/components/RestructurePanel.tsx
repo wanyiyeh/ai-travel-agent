@@ -1,11 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import {
-  DndContext,
-  closestCenter,
-  type DragEndEvent,
-} from "@dnd-kit/core";
+import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import {
   SortableContext,
   verticalListSortingStrategy,
@@ -14,13 +10,19 @@ import {
 import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
 import TransitRecommendationCard from "@/components/TransitRecommendationCard";
 import type { TransitRecommendation } from "@/types/itinerary";
-import { SUSPICIOUS_DISTANCE_KM as NEAREST_CITY_KM_THRESHOLD, haversineKm } from "@/lib/geo";
+import {
+  SUSPICIOUS_DISTANCE_KM as NEAREST_CITY_KM_THRESHOLD,
+  haversineKm,
+} from "@/lib/geo";
 import { AIRPORTS, iataToCity } from "@/lib/airports";
 import { useAirportOptions } from "@/hooks/useAirportOptions";
 import { MAX_TRIP_DAYS } from "@/lib/inputLimits";
 import { useItinerarySensors } from "@/hooks/useItinerarySensors";
 import { dateOfTripDay } from "@/lib/fixedEvents";
-import { keptSightseeingDayNumber, type LayoutCity } from "@/lib/restructureLayout";
+import {
+  keptSightseeingDayNumber,
+  type LayoutCity,
+} from "@/lib/restructureLayout";
 import { suburbKindFor } from "@/lib/suburbKind";
 import { useSortableItem } from "@/hooks/useSortableItem";
 import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
@@ -66,9 +68,12 @@ export type { CityEntryState, RestructureDayLite };
 function findInsertionIndex(
   cities: { lat?: number; lng?: number }[],
   lat: number,
-  lng: number
+  lng: number,
 ): number {
-  const dist = (a: { lat?: number; lng?: number }, b: { lat?: number; lng?: number }) =>
+  const dist = (
+    a: { lat?: number; lng?: number },
+    b: { lat?: number; lng?: number },
+  ) =>
     a.lat != null && a.lng != null && b.lat != null && b.lng != null
       ? haversineKm(a.lat, a.lng, b.lat, b.lng)
       : null;
@@ -85,7 +90,10 @@ function findInsertionIndex(
 
     let cost: number | null;
     if (prev && next) {
-      cost = toPrev != null && toNext != null && prevToNext != null ? toPrev + toNext - prevToNext : null;
+      cost =
+        toPrev != null && toNext != null && prevToNext != null
+          ? toPrev + toNext - prevToNext
+          : null;
     } else if (prev) {
       cost = toPrev;
     } else {
@@ -169,10 +177,16 @@ export function bookedDateShift(
   cityIdx: number,
   isStructural: (dayId: string) => boolean,
   lastOriginalDayId: string | undefined,
-  departureDate: string | undefined
+  departureDate: string | undefined,
 ): { dayNumber: number; date: string } | undefined {
   if (!day.bookedEventDate || !departureDate) return undefined;
-  const dayNumber = keptSightseeingDayNumber(cities, cityIdx, day.id, isStructural, lastOriginalDayId);
+  const dayNumber = keptSightseeingDayNumber(
+    cities,
+    cityIdx,
+    day.id,
+    isStructural,
+    lastOriginalDayId,
+  );
   if (dayNumber === undefined) return undefined;
   const date = dateOfTripDay(departureDate, dayNumber);
   return date === day.bookedEventDate ? undefined : { dayNumber, date };
@@ -191,7 +205,13 @@ function SortableCityEntry({
   onRemove: () => void;
   onRemoveAttraction: (attractionKey: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging, style: sortableStyle } = useSortableItem(city.key);
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    isDragging,
+    style: sortableStyle,
+  } = useSortableItem(city.key);
 
   const style = { ...sortableStyle, opacity: isDragging ? 0.5 : 1 };
 
@@ -209,16 +229,34 @@ function SortableCityEntry({
             className="shrink-0 text-zinc-300 dark:text-zinc-600 cursor-grab active:cursor-grabbing touch-none"
             aria-label="拖曳排序"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 8h16M4 16h16"
+              />
             </svg>
           </button>
         )}
         {city.name ? (
           <p className="flex-1 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
             {city.name}
-            {!city.isNew && <span className="ml-1.5 text-xs font-normal text-zinc-400">（既有）</span>}
-            {city.isNew && <span className="ml-1.5 text-xs font-normal text-emerald-600 dark:text-emerald-400">（新增）</span>}
+            {!city.isNew && (
+              <span className="ml-1.5 text-xs font-normal text-zinc-400">
+                （既有）
+              </span>
+            )}
+            {city.isNew && (
+              <span className="ml-1.5 text-xs font-normal text-emerald-600 dark:text-emerald-400">
+                （新增）
+              </span>
+            )}
           </p>
         ) : (
           <input
@@ -234,8 +272,18 @@ function SortableCityEntry({
             className="text-zinc-500 dark:text-zinc-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 p-1 rounded transition-colors shrink-0"
             aria-label={`移除 ${city.name}`}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         )}
@@ -243,16 +291,33 @@ function SortableCityEntry({
       {city.lockedAttractions.length > 0 && (
         <div className="mt-2 space-y-1.5">
           {city.lockedAttractions.map((a) => (
-            <div key={a.key} className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+            <div
+              key={a.key}
+              className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300"
+            >
               <span>🔒</span>
-              <PlacePhotoThumb placeId={a.placeId} photoName={a.photoName} size={28} />
+              <PlacePhotoThumb
+                placeId={a.placeId}
+                photoName={a.photoName}
+                size={28}
+              />
               <span className="flex-1">{a.name}</span>
               <button
                 onClick={() => onRemoveAttraction(a.key)}
                 className="flex items-center gap-1 shrink-0 text-zinc-500 dark:text-zinc-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 px-1.5 py-0.5 rounded transition-colors"
               >
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                <svg
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                  />
                 </svg>
                 移除
               </button>
@@ -278,22 +343,30 @@ export default function RestructurePanel({
 }: RestructurePanelProps) {
   const [step, setStep] = useState<1 | 2>(1);
   const [cities, setCities] = useState<CityEntryState[]>(() =>
-    groupExistingDays(days, computeStructuralDayIds(days))
+    groupExistingDays(days, computeStructuralDayIds(days)),
   );
   const [mode, setMode] = useState<"city" | "attraction">("city");
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [pendingAttraction, setPendingAttraction] = useState<LockedAttractionState | null>(null);
-  const hasLockedAttractions = cities.some((c) => c.lockedAttractions.length > 0);
+  const [pendingAttraction, setPendingAttraction] =
+    useState<LockedAttractionState | null>(null);
+  const hasLockedAttractions = cities.some(
+    (c) => c.lockedAttractions.length > 0,
+  );
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [capHint, setCapHint] = useState<{ cityKey: string; text: string } | null>(null);
+  const [capHint, setCapHint] = useState<{
+    cityKey: string;
+    text: string;
+  } | null>(null);
   // Cities whose 「進階：手動選擇要保留哪幾天」 is open. Opened automatically
   // when a change drops one of the city's existing days, and only ever added
   // to that way: closing it is the traveler's own choice.
-  const [expandedKeepKeys, setExpandedKeepKeys] = useState<Set<string>>(new Set());
+  const [expandedKeepKeys, setExpandedKeepKeys] = useState<Set<string>>(
+    new Set(),
+  );
 
   // Resolve coordinates for the trip's starting cities once on mount, purely
   // to seed findInsertionIndex — a newly-added city is only ever positioned
@@ -310,15 +383,23 @@ export default function RestructurePanel({
       body: JSON.stringify({ cityNames: names }),
     })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { centers: Record<string, { lat: number; lng: number } | null> } | null) => {
-        if (cancelled || !data) return;
-        setCities((prev) =>
-          prev.map((c) => {
-            const center = data.centers[c.name];
-            return c.lat == null && center ? { ...c, lat: center.lat, lng: center.lng } : c;
-          })
-        );
-      })
+      .then(
+        (
+          data: {
+            centers: Record<string, { lat: number; lng: number } | null>;
+          } | null,
+        ) => {
+          if (cancelled || !data) return;
+          setCities((prev) =>
+            prev.map((c) => {
+              const center = data.centers[c.name];
+              return c.lat == null && center
+                ? { ...c, lat: center.lat, lng: center.lng }
+                : c;
+            }),
+          );
+        },
+      )
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -329,9 +410,13 @@ export default function RestructurePanel({
   // Suggested nearby/onward cities, fetched once on mount and reused across steps.
   // Trips too short to absorb even one inserted stop skip the fetch entirely.
   const [recState, setRecState] = useState<RecommendationState>(
-    originIata && destinationIata && maxRecommendedInsertions(days.length) > 0 ? "loading" : "empty"
+    originIata && destinationIata && maxRecommendedInsertions(days.length) > 0
+      ? "loading"
+      : "empty",
   );
-  const [recommendations, setRecommendations] = useState<TransitRecommendation[]>([]);
+  const [recommendations, setRecommendations] = useState<
+    TransitRecommendation[]
+  >([]);
   // Server's own message when it has one (e.g. a daily usage limit).
   const [recErrorMessage, setRecErrorMessage] = useState<string | null>(null);
   const [hourFilterIndex, setHourFilterIndex] = useState(0);
@@ -342,14 +427,16 @@ export default function RestructurePanel({
   // so they're dropped entirely rather than shown as an "already added" card. Cities
   // the traveler separately added from a past recommendation still get that card.
   const airports = useAirportOptions({
-    eager: [originIata, destinationIata].some((iata) => iata && !AIRPORTS[iata]),
+    eager: [originIata, destinationIata].some(
+      (iata) => iata && !AIRPORTS[iata],
+    ),
   });
   const baseCityNamesRef = useRef<Set<string>>(
     new Set(
       [originIata, destinationIata]
         .filter((iata): iata is string => Boolean(iata))
-        .map((iata) => iataToCity(iata).toLowerCase())
-    )
+        .map((iata) => iataToCity(iata).toLowerCase()),
+    ),
   );
   // An airport beyond the hand-kept list is named once the full list is in (PLAN-003).
   const { nameOf } = airports;
@@ -357,10 +444,9 @@ export default function RestructurePanel({
     baseCityNamesRef.current = new Set(
       [originIata, destinationIata]
         .filter((iata): iata is string => Boolean(iata))
-        .map((iata) => (nameOf(iata) ?? iataToCity(iata)).toLowerCase())
+        .map((iata) => (nameOf(iata) ?? iataToCity(iata)).toLowerCase()),
     );
   }, [nameOf, originIata, destinationIata]);
-
 
   const daysById = new Map(days.map((d) => [d.id, d]));
   // Where each kept day lands once applied (restructureLayout.ts, as the route does it).
@@ -377,10 +463,15 @@ export default function RestructurePanel({
   // it in sync, rather than capping totalAfter at this value.
   const totalBefore = days.length;
   const maxRecommendedInserts = maxRecommendedInsertions(totalBefore);
-  const recommendedInsertedCount = cities.filter((c) => c.fromRecommendation).length;
+  const recommendedInsertedCount = cities.filter(
+    (c) => c.fromRecommendation,
+  ).length;
   const totalAfter = cities.reduce((sum, c) => sum + totalCityDays(c), 0);
   const dayDelta = totalAfter - totalBefore;
-  const newReturnDate = returnDate && dayDelta !== 0 ? shiftDateString(returnDate, dayDelta) : undefined;
+  const newReturnDate =
+    returnDate && dayDelta !== 0
+      ? shiftDateString(returnDate, dayDelta)
+      : undefined;
 
   const applyRecommendations = useCallback(
     (recs: TransitRecommendation[]) => {
@@ -399,7 +490,8 @@ export default function RestructurePanel({
           !dismissed.has(rec.name) &&
           !baseCityNames.has(rec.name.toLowerCase()) &&
           !matchesExisting(rec.name) &&
-          (!rec.iataCode || !existingLower.includes(rec.iataCode.toLowerCase()))
+          (!rec.iataCode ||
+            !existingLower.includes(rec.iataCode.toLowerCase())),
       );
       if (filtered.length === 0) {
         setRecState("empty");
@@ -408,12 +500,17 @@ export default function RestructurePanel({
         setRecState("ready");
       }
     },
-    [existingStops]
+    [existingStops],
   );
 
   const fetchRecommendations = useCallback(
     (forceRefresh = false) => {
-      if (!originIata || !destinationIata || maxRecommendedInsertions(days.length) === 0) return () => {};
+      if (
+        !originIata ||
+        !destinationIata ||
+        maxRecommendedInsertions(days.length) === 0
+      )
+        return () => {};
 
       setRecState("loading");
       setRecommendations([]);
@@ -422,12 +519,22 @@ export default function RestructurePanel({
       fetch(`/api/v1/itinerary/${itineraryId}/transit-recommendations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ originIata, destinationIata, existingStops, forceRefresh }),
+        body: JSON.stringify({
+          originIata,
+          destinationIata,
+          existingStops,
+          forceRefresh,
+        }),
       })
         .then(async (res) => {
           // A quota 429 carries a user-facing message in `error`.
-          if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "推薦失敗");
-          return res.json() as Promise<{ recommendations: TransitRecommendation[] }>;
+          if (!res.ok)
+            throw new Error(
+              (await res.json().catch(() => null))?.error || "推薦失敗",
+            );
+          return res.json() as Promise<{
+            recommendations: TransitRecommendation[];
+          }>;
         })
         .then((data) => {
           if (cancelled) return;
@@ -435,7 +542,11 @@ export default function RestructurePanel({
         })
         .catch((err) => {
           if (cancelled) return;
-          setRecErrorMessage(err instanceof Error && err.message !== "推薦失敗" ? err.message : null);
+          setRecErrorMessage(
+            err instanceof Error && err.message !== "推薦失敗"
+              ? err.message
+              : null,
+          );
           setRecState("error");
         });
 
@@ -444,7 +555,7 @@ export default function RestructurePanel({
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [itineraryId, originIata, destinationIata, applyRecommendations]
+    [itineraryId, originIata, destinationIata, applyRecommendations],
   );
 
   useEffect(() => {
@@ -458,7 +569,6 @@ export default function RestructurePanel({
       cancelled = true;
       cleanup?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRecommendations]);
 
   useEffect(() => {
@@ -483,7 +593,7 @@ export default function RestructurePanel({
   }, []);
 
   const visibleRecommendations = recommendations.filter((r) =>
-    HOUR_FILTERS[hourFilterIndex].test(r.transitTimeHours)
+    HOUR_FILTERS[hourFilterIndex].test(r.transitTimeHours),
   );
 
   const dragSensors = useItinerarySensors();
@@ -500,12 +610,22 @@ export default function RestructurePanel({
     });
   };
 
-  const updateCity = (key: string, updater: (c: CityEntryState) => CityEntryState) => {
+  const updateCity = (
+    key: string,
+    updater: (c: CityEntryState) => CityEntryState,
+  ) => {
     setDirty(true);
     const before = cities.find((c) => c.key === key);
     const after = before ? updater(before) : undefined;
-    if (before && after && computeCityDiff(after).sightseeingKeptCount < computeCityDiff(before).sightseeingKeptCount) {
-      setExpandedKeepKeys((prev) => (prev.has(key) ? prev : new Set([...prev, key])));
+    if (
+      before &&
+      after &&
+      computeCityDiff(after).sightseeingKeptCount <
+        computeCityDiff(before).sightseeingKeptCount
+    ) {
+      setExpandedKeepKeys((prev) =>
+        prev.has(key) ? prev : new Set([...prev, key]),
+      );
     }
     setCities((prev) => prev.map((c) => (c.key === key ? updater(c) : c)));
   };
@@ -524,7 +644,10 @@ export default function RestructurePanel({
     onClose();
   };
 
-  const addAttractionToCity = (cityKey: string, attraction: LockedAttractionState) => {
+  const addAttractionToCity = (
+    cityKey: string,
+    attraction: LockedAttractionState,
+  ) => {
     updateCity(cityKey, (c) => {
       const lockedAttractions = [...c.lockedAttractions, attraction];
       const targetDays = c.targetDays + 1;
@@ -534,7 +657,9 @@ export default function RestructurePanel({
 
   const removeAttraction = (cityKey: string, attractionKey: string) => {
     updateCity(cityKey, (c) => {
-      const lockedAttractions = c.lockedAttractions.filter((a) => a.key !== attractionKey);
+      const lockedAttractions = c.lockedAttractions.filter(
+        (a) => a.key !== attractionKey,
+      );
       const minDays = minCityDays({ ...c, lockedAttractions });
       const targetDays = Math.max(minDays, c.targetDays - 1);
       return syncKeepDaysForTarget({ ...c, lockedAttractions, targetDays });
@@ -546,7 +671,10 @@ export default function RestructurePanel({
     setCities((prev) => relinkCities(prev.filter((c) => c.key !== key)));
   };
 
-  const addRecommendedCity = (rec: TransitRecommendation, targetDays: number) => {
+  const addRecommendedCity = (
+    rec: TransitRecommendation,
+    targetDays: number,
+  ) => {
     if (cities.some((c) => c.name === rec.name)) return;
     if (recommendedInsertedCount >= maxRecommendedInserts) return;
     setDirty(true);
@@ -589,7 +717,10 @@ export default function RestructurePanel({
 
       if (hintText) {
         setCapHint({ cityKey: key, text: hintText });
-        window.setTimeout(() => setCapHint((h) => (h?.cityKey === key ? null : h)), 2500);
+        window.setTimeout(
+          () => setCapHint((h) => (h?.cityKey === key ? null : h)),
+          2500,
+        );
       }
       return syncKeepDaysForTarget({ ...c, targetDays: clamped });
     });
@@ -610,7 +741,11 @@ export default function RestructurePanel({
   };
 
   const resetKeepToRecommended = (cityKey: string) => {
-    updateCity(cityKey, (c) => ({ ...c, keepDayIds: defaultKeepIds(c), touchedKeep: false }));
+    updateCity(cityKey, (c) => ({
+      ...c,
+      keepDayIds: defaultKeepIds(c),
+      touchedKeep: false,
+    }));
   };
 
   const handleSearch = async () => {
@@ -692,7 +827,10 @@ export default function RestructurePanel({
           photoName: place.photos?.[0]?.name ?? null,
           priceLevel: place.priceLevel ?? null,
         };
-        const nearest = data.nearestCity as { city: string; distanceKm: number } | null;
+        const nearest = data.nearestCity as {
+          city: string;
+          distanceKm: number;
+        } | null;
         if (nearest && nearest.distanceKm <= NEAREST_CITY_KM_THRESHOLD) {
           const target = cities.find((c) => c.name === nearest.city);
           if (target) addAttractionToCity(target.key, attraction);
@@ -760,8 +898,12 @@ export default function RestructurePanel({
     <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/50 bg-indigo-50 dark:bg-indigo-950/20 overflow-hidden">
       <div className="px-4 py-3 border-b border-indigo-200 dark:border-indigo-800/50 flex items-center justify-between">
         <div>
-          <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-100">重新規劃行程</h4>
-          <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5">{step === 1 ? "選城市與景點" : "調整與套用"}</p>
+          <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-100">
+            重新規劃行程
+          </h4>
+          <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5">
+            {step === 1 ? "選城市與景點" : "調整與套用"}
+          </p>
         </div>
         <button
           onClick={handleClose}
@@ -770,8 +912,18 @@ export default function RestructurePanel({
           aria-label="關閉"
           title={applying ? "套用中，請稍候" : undefined}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          <svg
+            className="w-5 h-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12"
+            />
           </svg>
         </button>
       </div>
@@ -801,7 +953,11 @@ export default function RestructurePanel({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                placeholder={mode === "city" ? "輸入城市名稱，例：大阪" : "輸入景點名稱，例：LEGOLAND Japan"}
+                placeholder={
+                  mode === "city"
+                    ? "輸入城市名稱，例：大阪"
+                    : "輸入景點名稱，例：LEGOLAND Japan"
+                }
                 disabled={searching}
                 className="flex-1 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
               />
@@ -813,7 +969,11 @@ export default function RestructurePanel({
                 {searching ? "搜尋中…" : "加入"}
               </button>
             </div>
-            {searchError && <p className="text-xs text-red-600 dark:text-red-400">{searchError}</p>}
+            {searchError && (
+              <p className="text-xs text-red-600 dark:text-red-400">
+                {searchError}
+              </p>
+            )}
 
             {pendingAttraction && (
               <div className="rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/20 p-3 space-y-2">
@@ -821,15 +981,17 @@ export default function RestructurePanel({
                   「{pendingAttraction.name}」不確定屬於哪個城市，請選擇：
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {cities.filter((c) => c.name).map((c) => (
-                    <button
-                      key={c.key}
-                      onClick={() => resolvePendingAttraction(c.key)}
-                      className="text-xs px-2.5 py-1 rounded-full bg-white dark:bg-zinc-800 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-                    >
-                      {c.name}
-                    </button>
-                  ))}
+                  {cities
+                    .filter((c) => c.name)
+                    .map((c) => (
+                      <button
+                        key={c.key}
+                        onClick={() => resolvePendingAttraction(c.key)}
+                        className="text-xs px-2.5 py-1 rounded-full bg-white dark:bg-zinc-800 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                      >
+                        {c.name}
+                      </button>
+                    ))}
                   <button
                     onClick={() => setPendingAttraction(null)}
                     className="text-xs px-2.5 py-1 rounded-full text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
@@ -840,140 +1002,197 @@ export default function RestructurePanel({
               </div>
             )}
 
-            <DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragEnd={handleCityDragEnd}>
-              <SortableContext items={cities.map((c) => c.key)} strategy={verticalListSortingStrategy}>
+            <DndContext
+              sensors={dragSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleCityDragEnd}
+            >
+              <SortableContext
+                items={cities.map((c) => c.key)}
+                strategy={verticalListSortingStrategy}
+              >
                 <div className="space-y-2">
                   {cities.map((city) => (
                     <SortableCityEntry
                       key={city.key}
                       city={city}
                       draggable={city.isNew}
-                      onNameChange={(name) => updateCity(city.key, (c) => ({ ...c, name }))}
+                      onNameChange={(name) =>
+                        updateCity(city.key, (c) => ({ ...c, name }))
+                      }
                       onRemove={() => removeCity(city.key)}
-                      onRemoveAttraction={(attractionKey) => removeAttraction(city.key, attractionKey)}
+                      onRemoveAttraction={(attractionKey) =>
+                        removeAttraction(city.key, attractionKey)
+                      }
                     />
                   ))}
                 </div>
               </SortableContext>
             </DndContext>
             {/* Must-see attractions come from a Google search, shown without a map. */}
-            {(pendingAttraction || hasLockedAttractions) && <GoogleMapsAttribution />}
+            {(pendingAttraction || hasLockedAttractions) && (
+              <GoogleMapsAttribution />
+            )}
 
-            {mode === "city" && originIata && destinationIata && maxRecommendedInserts > 0 && (
-              <div className="rounded-lg border border-violet-200 dark:border-violet-800/50 bg-violet-50 dark:bg-violet-950/20 overflow-hidden">
-                <div className="px-3 py-2.5 flex items-center justify-between border-b border-violet-200 dark:border-violet-800/50">
-                  <div>
-                    <h5 className="text-xs font-bold text-violet-900 dark:text-violet-100">
-                      {isSingleCity ? "周邊推薦" : "順路推薦"}
-                    </h5>
-                    <p className="text-xs text-violet-600 dark:text-violet-400">
-                      {isSingleCity
-                        ? `從 ${originIata} 出發可順遊的周邊城市，加入後可拖曳到清單任意位置`
-                        : `${originIata} → ${destinationIata} 途中值得停留的城市，加入後可拖曳到清單任意位置`}
-                    </p>
-                    <p className="text-xs text-violet-500 dark:text-violet-500 mt-0.5">
-                      原行程 {totalBefore} 天，最多可插入 {maxRecommendedInserts} 個推薦城市（已加入 {recommendedInsertedCount} 個）
-                    </p>
-                  </div>
-                  {recState !== "loading" && (
-                    <button
-                      onClick={() => fetchRecommendations(true)}
-                      className="text-violet-400 hover:text-violet-600 dark:hover:text-violet-300 transition-colors p-1 rounded shrink-0"
-                      aria-label="換一批推薦"
-                      title="換一批"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-
-                <div className="px-3 py-2 border-b border-violet-200 dark:border-violet-800/50 flex items-center gap-2 flex-wrap">
-                  <span className="text-xs text-violet-500 dark:text-violet-400 shrink-0">車程篩選</span>
-                  <div className="flex gap-1.5">
-                    {HOUR_FILTERS.map(({ label }, index) => (
-                      <button
-                        key={label}
-                        onClick={() => setHourFilterIndex(index)}
-                        className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
-                          hourFilterIndex === index
-                            ? "bg-violet-600 text-white dark:bg-violet-500"
-                            : "bg-violet-100 text-violet-600 hover:bg-violet-200 dark:bg-violet-900/40 dark:text-violet-300 dark:hover:bg-violet-900/60"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-3">
-                  {recState === "loading" && (
-                    <div className="flex items-center gap-3 py-2 text-sm text-violet-600 dark:text-violet-400">
-                      <svg className="animate-spin w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                      </svg>
-                      正在分析行程，尋找推薦城市…
-                    </div>
-                  )}
-
-                  {recState === "error" && (
-                    <div className="text-center py-3">
-                      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-2">{recErrorMessage ?? "暫時無法取得推薦，稍後再試看看？"}</p>
-                      <button
-                        onClick={() => fetchRecommendations(true)}
-                        className="text-sm px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 transition-colors"
-                      >
-                        重新整理
-                      </button>
-                    </div>
-                  )}
-
-                  {recState === "empty" && (
-                    <div className="text-center py-2">
-                      <p className="text-sm text-violet-600 dark:text-violet-400 mb-2">已沒有其他推薦城市。</p>
-                      <button
-                        onClick={() => fetchRecommendations(true)}
-                        className="text-sm px-3 py-1.5 rounded-lg bg-violet-100 hover:bg-violet-200 dark:bg-violet-900/40 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 transition-colors"
-                      >
-                        換一批推薦
-                      </button>
-                    </div>
-                  )}
-
-                  {recState === "ready" && visibleRecommendations.length === 0 && (
-                    <div className="text-center py-2">
-                      <p className="text-sm text-violet-600 dark:text-violet-400 mb-2">
-                        目前篩選條件下沒有符合的城市，試試放寬車程上限？
+            {mode === "city" &&
+              originIata &&
+              destinationIata &&
+              maxRecommendedInserts > 0 && (
+                <div className="rounded-lg border border-violet-200 dark:border-violet-800/50 bg-violet-50 dark:bg-violet-950/20 overflow-hidden">
+                  <div className="px-3 py-2.5 flex items-center justify-between border-b border-violet-200 dark:border-violet-800/50">
+                    <div>
+                      <h5 className="text-xs font-bold text-violet-900 dark:text-violet-100">
+                        {isSingleCity ? "周邊推薦" : "順路推薦"}
+                      </h5>
+                      <p className="text-xs text-violet-600 dark:text-violet-400">
+                        {isSingleCity
+                          ? `從 ${originIata} 出發可順遊的周邊城市，加入後可拖曳到清單任意位置`
+                          : `${originIata} → ${destinationIata} 途中值得停留的城市，加入後可拖曳到清單任意位置`}
                       </p>
-                      <button
-                        onClick={() => setHourFilterIndex(0)}
-                        className="text-sm px-3 py-1.5 rounded-lg bg-violet-100 hover:bg-violet-200 dark:bg-violet-900/40 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 transition-colors"
-                      >
-                        顯示全部
-                      </button>
+                      <p className="text-xs text-violet-500 dark:text-violet-500 mt-0.5">
+                        原行程 {totalBefore} 天，最多可插入{" "}
+                        {maxRecommendedInserts} 個推薦城市（已加入{" "}
+                        {recommendedInsertedCount} 個）
+                      </p>
                     </div>
-                  )}
+                    {recState !== "loading" && (
+                      <button
+                        onClick={() => fetchRecommendations(true)}
+                        className="text-violet-400 hover:text-violet-600 dark:hover:text-violet-300 transition-colors p-1 rounded shrink-0"
+                        aria-label="換一批推薦"
+                        title="換一批"
+                      >
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                          />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
 
-                  {recState === "ready" && visibleRecommendations.length > 0 && (
-                    <div className="space-y-3">
-                      {visibleRecommendations.map((rec) => (
-                        <TransitRecommendationCard
-                          key={`${rec.name}-${rec.country}`}
-                          recommendation={rec}
-                          isAdded={cities.some((c) => c.name === rec.name)}
-                          disabled={recommendedInsertedCount >= maxRecommendedInserts}
-                          onAdd={addRecommendedCity}
-                          onRefresh={() => handleIndividualRefresh(rec.name)}
-                        />
+                  <div className="px-3 py-2 border-b border-violet-200 dark:border-violet-800/50 flex items-center gap-2 flex-wrap">
+                    <span className="text-xs text-violet-500 dark:text-violet-400 shrink-0">
+                      車程篩選
+                    </span>
+                    <div className="flex gap-1.5">
+                      {HOUR_FILTERS.map(({ label }, index) => (
+                        <button
+                          key={label}
+                          onClick={() => setHourFilterIndex(index)}
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                            hourFilterIndex === index
+                              ? "bg-violet-600 text-white dark:bg-violet-500"
+                              : "bg-violet-100 text-violet-600 hover:bg-violet-200 dark:bg-violet-900/40 dark:text-violet-300 dark:hover:bg-violet-900/60"
+                          }`}
+                        >
+                          {label}
+                        </button>
                       ))}
                     </div>
-                  )}
+                  </div>
+
+                  <div className="p-3">
+                    {recState === "loading" && (
+                      <div className="flex items-center gap-3 py-2 text-sm text-violet-600 dark:text-violet-400">
+                        <svg
+                          className="animate-spin w-4 h-4 shrink-0"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                          />
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8v8H4z"
+                          />
+                        </svg>
+                        正在分析行程，尋找推薦城市…
+                      </div>
+                    )}
+
+                    {recState === "error" && (
+                      <div className="text-center py-3">
+                        <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-2">
+                          {recErrorMessage ??
+                            "暫時無法取得推薦，稍後再試看看？"}
+                        </p>
+                        <button
+                          onClick={() => fetchRecommendations(true)}
+                          className="text-sm px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 transition-colors"
+                        >
+                          重新整理
+                        </button>
+                      </div>
+                    )}
+
+                    {recState === "empty" && (
+                      <div className="text-center py-2">
+                        <p className="text-sm text-violet-600 dark:text-violet-400 mb-2">
+                          已沒有其他推薦城市。
+                        </p>
+                        <button
+                          onClick={() => fetchRecommendations(true)}
+                          className="text-sm px-3 py-1.5 rounded-lg bg-violet-100 hover:bg-violet-200 dark:bg-violet-900/40 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 transition-colors"
+                        >
+                          換一批推薦
+                        </button>
+                      </div>
+                    )}
+
+                    {recState === "ready" &&
+                      visibleRecommendations.length === 0 && (
+                        <div className="text-center py-2">
+                          <p className="text-sm text-violet-600 dark:text-violet-400 mb-2">
+                            目前篩選條件下沒有符合的城市，試試放寬車程上限？
+                          </p>
+                          <button
+                            onClick={() => setHourFilterIndex(0)}
+                            className="text-sm px-3 py-1.5 rounded-lg bg-violet-100 hover:bg-violet-200 dark:bg-violet-900/40 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 transition-colors"
+                          >
+                            顯示全部
+                          </button>
+                        </div>
+                      )}
+
+                    {recState === "ready" &&
+                      visibleRecommendations.length > 0 && (
+                        <div className="space-y-3">
+                          {visibleRecommendations.map((rec) => (
+                            <TransitRecommendationCard
+                              key={`${rec.name}-${rec.country}`}
+                              recommendation={rec}
+                              isAdded={cities.some((c) => c.name === rec.name)}
+                              disabled={
+                                recommendedInsertedCount >=
+                                maxRecommendedInserts
+                              }
+                              onAdd={addRecommendedCity}
+                              onRefresh={() =>
+                                handleIndividualRefresh(rec.name)
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
           </div>
         )}
 
@@ -981,7 +1200,8 @@ export default function RestructurePanel({
         {step === 2 && (
           <div className="space-y-2">
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              已依你加入的必去景點試算建議天數，可用 +/- 微調每個城市的總天數。移動日、回程日和有固定行程的日子會自動保留。
+              已依你加入的必去景點試算建議天數，可用 +/-
+              微調每個城市的總天數。移動日、回程日和有固定行程的日子會自動保留。
             </p>
             {cities.map((city, cityIdx) => {
               const { removed, keptCount, addedAiDays } = computeCityDiff(city);
@@ -993,21 +1213,33 @@ export default function RestructurePanel({
                   className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-2.5 space-y-1.5"
                 >
                   <div className="flex items-center gap-2">
-                    <p className="flex-1 min-w-0 text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">{city.name}</p>
+                    <p className="flex-1 min-w-0 text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
+                      {city.name}
+                    </p>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
-                        onClick={() => setTargetDays(city.key, city.targetDays - 1)}
+                        onClick={() =>
+                          setTargetDays(city.key, city.targetDays - 1)
+                        }
                         aria-label={`${city.name} 減少一天`}
                         className="w-6 h-6 flex items-center justify-center rounded border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-sm transition-colors"
                       >
                         −
                       </button>
-                      <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 w-6 text-center">{totalCityDays(city)}</span>
+                      <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 w-6 text-center">
+                        {totalCityDays(city)}
+                      </span>
                       <button
-                        onClick={() => setTargetDays(city.key, city.targetDays + 1)}
+                        onClick={() =>
+                          setTargetDays(city.key, city.targetDays + 1)
+                        }
                         disabled={city.targetDays >= MAX_TARGET_DAYS}
                         aria-label={`${city.name} 增加一天`}
-                        title={city.targetDays >= MAX_TARGET_DAYS ? `已達單一城市最多 ${MAX_TARGET_DAYS} 天` : undefined}
+                        title={
+                          city.targetDays >= MAX_TARGET_DAYS
+                            ? `已達單一城市最多 ${MAX_TARGET_DAYS} 天`
+                            : undefined
+                        }
                         className="w-6 h-6 flex items-center justify-center rounded border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                       >
                         +
@@ -1016,14 +1248,25 @@ export default function RestructurePanel({
                     </div>
                   </div>
                   {capHint?.cityKey === city.key && (
-                    <p className="text-xs text-amber-600 dark:text-amber-400 text-right">{capHint.text}</p>
+                    <p className="text-xs text-amber-600 dark:text-amber-400 text-right">
+                      {capHint.text}
+                    </p>
                   )}
                   {keptCount > 0 && (
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400">保留原本 {keptCount} 天</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      保留原本 {keptCount} 天
+                    </p>
                   )}
                   {removed.length > 0 && (
                     <p className="text-xs text-red-500 dark:text-red-400">
-                      移除：{removed.map((id) => daysById.get(id)?.theme || `第 ${daysById.get(id)?.day} 天`).join("、")}
+                      移除：
+                      {removed
+                        .map(
+                          (id) =>
+                            daysById.get(id)?.theme ||
+                            `第 ${daysById.get(id)?.day} 天`,
+                        )
+                        .join("、")}
                     </p>
                   )}
                   {addedAiDays > 0 && (
@@ -1041,18 +1284,24 @@ export default function RestructurePanel({
                         cityIdx,
                         (dayId) => structuralIds.has(dayId),
                         lastOriginalDayId,
-                        departureDate
+                        departureDate,
                       );
                     return day && shift ? (
-                      <p key={id} className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                        🔒 {day.bookedEventLabel} 會變成第 {shift.dayNumber} 天（{monthDay(shift.date)}），跟票上的日期不同，請調整前面的天數
+                      <p
+                        key={id}
+                        className="text-xs font-semibold text-amber-600 dark:text-amber-400"
+                      >
+                        🔒 {day.bookedEventLabel} 會變成第 {shift.dayNumber}{" "}
+                        天（{monthDay(shift.date)}
+                        ），跟票上的日期不同，請調整前面的天數
                       </p>
                     ) : null;
                   })}
-            {hasLockedAttractions && <GoogleMapsAttribution />}
+                  {hasLockedAttractions && <GoogleMapsAttribution />}
                   {city.lockedAttractions.length > 0 && (
                     <p className="text-xs text-purple-600 dark:text-purple-400">
-                      🔒 鎖定景點日：{city.lockedAttractions.map((a) => a.name).join("、")}
+                      🔒 鎖定景點日：
+                      {city.lockedAttractions.map((a) => a.name).join("、")}
                     </p>
                   )}
                   {choosable.length > 0 && (
@@ -1074,7 +1323,9 @@ export default function RestructurePanel({
                               <label
                                 key={id}
                                 className={`flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-700 px-3 py-2 text-sm ${
-                                  booked ? "bg-zinc-50 dark:bg-zinc-800/50" : "cursor-pointer"
+                                  booked
+                                    ? "bg-zinc-50 dark:bg-zinc-800/50"
+                                    : "cursor-pointer"
                                 }`}
                               >
                                 <input
@@ -1085,13 +1336,18 @@ export default function RestructurePanel({
                                   className="rounded border-zinc-300 dark:border-zinc-600 text-indigo-600 focus:ring-indigo-500 disabled:opacity-60"
                                 />
                                 <span className="text-zinc-700 dark:text-zinc-300">
-                                  第 {day.day} 天{day.theme ? `・${day.theme}` : ""}
+                                  第 {day.day} 天
+                                  {day.theme ? `・${day.theme}` : ""}
                                   {day.isLocked && " 🔒"}
                                   {day.bookedEventLabel && (
-                                    <span className="ml-1 text-xs text-purple-600 dark:text-purple-400">🔒 {day.bookedEventLabel}</span>
+                                    <span className="ml-1 text-xs text-purple-600 dark:text-purple-400">
+                                      🔒 {day.bookedEventLabel}
+                                    </span>
                                   )}
                                 </span>
-                                <span className="text-xs text-zinc-400 ml-auto">{day.stopCount} 個景點</span>
+                                <span className="text-xs text-zinc-400 ml-auto">
+                                  {day.stopCount} 個景點
+                                </span>
                               </label>
                             );
                           })}
@@ -1110,8 +1366,12 @@ export default function RestructurePanel({
             })}
             <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/50 p-3">
               <div className="flex items-center justify-between text-xs mb-1">
-                <span className="text-zinc-500 dark:text-zinc-400">原有天數</span>
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">{totalBefore} 天</span>
+                <span className="text-zinc-500 dark:text-zinc-400">
+                  原有天數
+                </span>
+                <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                  {totalBefore} 天
+                </span>
               </div>
               <div
                 className={`flex items-center justify-between text-xs font-bold border-t border-zinc-200 dark:border-zinc-700 pt-1.5 mt-1 ${
@@ -1134,7 +1394,11 @@ export default function RestructurePanel({
                 整趟行程最多 {MAX_TRIP_DAYS} 天，請減少城市或天數。
               </p>
             )}
-            {applyError && <p className="text-xs text-red-600 dark:text-red-400">{applyError}</p>}
+            {applyError && (
+              <p className="text-xs text-red-600 dark:text-red-400">
+                {applyError}
+              </p>
+            )}
           </div>
         )}
 

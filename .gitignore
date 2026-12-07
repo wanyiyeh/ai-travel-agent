@@ -57,3 +57,8 @@ CLAUDE.local.md
 
 # scripts/eval-form-fidelity.ts output (full itineraries, regenerated each run)
 /eval-results/
+
+# uiflow design checks (baseline screenshots in tests/visual/__screenshots__/ are committed)
+/screenshots/
+/test-results/
+/playwright-report/
