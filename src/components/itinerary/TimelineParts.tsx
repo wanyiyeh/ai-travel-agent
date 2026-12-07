@@ -2,7 +2,7 @@ import { cva } from "class-variance-authority";
 import type { ReactNode } from "react";
 
 import { ArrowDown, Equal } from "@/components/ui/icons";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { TIME_OF_DAY_LABELS, type TimeOfDay } from "./format";
 

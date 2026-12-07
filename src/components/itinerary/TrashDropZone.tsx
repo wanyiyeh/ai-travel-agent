@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
 import { Trash } from "@/components/ui/icons";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 export type TrashDropZoneProps = ComponentProps<"div"> & {
   /** Something is being dragged over it: the folder darkens and the papers rise. */

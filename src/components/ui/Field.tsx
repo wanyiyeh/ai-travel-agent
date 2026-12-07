@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 /** Props a control inside `Field` must spread so the label and messages connect. */
 export interface FieldControlProps {

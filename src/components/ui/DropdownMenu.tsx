@@ -4,7 +4,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 // A menu of secondary actions behind a trigger (usually a 「⋯」 icon button),
 // built on Radix like shadcn/ui's DropdownMenu: it handles focus, arrow keys,

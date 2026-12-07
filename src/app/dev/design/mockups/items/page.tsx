@@ -16,7 +16,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Noto_Sans_TC } from "next/font/google";
 import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type SyntheticEvent } from "react";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { NorthStar } from "../_kit/icons";
 import { MoreMenu } from "../_kit/ui";

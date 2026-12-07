@@ -13,7 +13,9 @@ import {
   useOverrides,
 } from "../lib/colorOverrides";
 import { setPalette } from "../lib/palette";
-import { setTheme, useTheme } from "../lib/theme";
+import { useTheme as useThemeSetting } from "next-themes";
+
+import { useTheme } from "../lib/theme";
 
 /**
  * The design pages always show the earth palette under review. Only these
@@ -30,10 +32,11 @@ function useEarthPalette() {
 /** Light/dark switch for the design pages only; the rest of the app follows the OS. */
 function ThemeToggle() {
   const theme = useTheme();
+  const { setTheme } = useThemeSetting();
   const dark = theme === "dark";
 
   // Leaving the design pages hands the theme back to the OS.
-  useEffect(() => () => setTheme(null), []);
+  useEffect(() => () => setTheme("system"), [setTheme]);
 
   return (
     <Button

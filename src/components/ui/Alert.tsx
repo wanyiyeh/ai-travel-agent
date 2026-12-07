@@ -3,7 +3,7 @@ import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from "@/components/ui/icons";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 export const alertVariants = cva("flex gap-3 rounded-lg border px-4 py-3 text-sm", {
   variants: {

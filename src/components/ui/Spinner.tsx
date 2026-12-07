@@ -1,4 +1,4 @@
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 /** Indeterminate progress. Inherits the text color; size it with `size-*`. */
 export function Spinner({ className, label }: { className?: string; label?: string }) {

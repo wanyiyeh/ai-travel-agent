@@ -73,15 +73,16 @@ export function useApplyOverridesOnThemeChange() {
 }
 
 /**
- * Text to paste back to Claude: one line per changed token, per theme. Tokens
- * hold both values in light-dark(), so each line says which half changed.
+ * Text to paste back to Claude: one line per changed token, per theme. Each
+ * token has a light value in :root and a dark one in .dark, so each group
+ * says which block it belongs in.
  */
 export function formatOverrides(value: Overrides) {
   return (["light", "dark"] as const)
     .filter((theme) => Object.keys(value[theme]).length > 0)
     .map(
       (theme) =>
-        `${theme === "light" ? "淺色（light-dark 的第一個值）" : "深色（light-dark 的第二個值）"}\n${Object.entries(
+        `${theme === "light" ? "淺色（:root）" : "深色（.dark）"}\n${Object.entries(
           value[theme],
         )
           .map(([name, hex]) => `  --${name}: ${hex};`)

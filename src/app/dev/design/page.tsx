@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { Eyebrow } from "./_preview/chrome/DocKit";
 import { ContrastCell, RadiusSample, Swatch, TypeSample } from "./_preview/chrome/LiveSamples";

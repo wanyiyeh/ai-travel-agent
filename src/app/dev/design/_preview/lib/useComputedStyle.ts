@@ -29,21 +29,18 @@ export function useComputedStyle<T extends HTMLElement>(properties: readonly str
 
     const frame = requestAnimationFrame(read);
     void document.fonts?.ready.then(read);
-    // The theme toggle and the design pages set data-theme / data-palette on <html>,
-    // color edits set inline custom properties on it, and the OS can switch
-    // light/dark.
+    // next-themes toggles the dark class on <html> (from the toggle or the
+    // OS), the design pages set data-palette, and color edits set inline
+    // custom properties on it.
     const observer = new MutationObserver(() => requestAnimationFrame(read));
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme", "data-palette", "style"],
+      attributeFilter: ["class", "data-palette", "style"],
     });
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    media.addEventListener("change", read);
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
-      media.removeEventListener("change", read);
     };
   }, [properties]);
 

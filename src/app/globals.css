@@ -1,13 +1,26 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 /*
- * Design tokens (docs/design-system.md). Two layers:
+ * Dark mode follows shadcn/ui: a `dark` class on <html>, set by next-themes
+ * (src/components/ThemeProvider.tsx) from the OS preference, so `dark:`
+ * utilities and the `.dark` token block below switch together. :where()
+ * keeps the variant at zero specificity (Tailwind's documented form), so
+ * `disabled:` and `hover:` still win over `dark:` as they did when dark mode
+ * was a media query.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens (docs/design-system.md), laid out the shadcn/ui way: light
+ * values in :root, dark values in .dark. Two layers:
  *
  * 1. Palette: raw colors, named by hue and step. Only the semantic layer
  *    below reads them; components never do.
- * 2. Semantic: what a color is for (surface, text, border, status). Each one
- *    holds its light and dark value in light-dark(), so components need no
- *    dark: variants, and changing a color means editing one line here.
+ * 2. Semantic: what a color is for (surface, text, border, status). Every
+ *    semantic token has a value in both :root and .dark, so components need
+ *    no dark: variants.
  *
  * Values match the Tailwind zinc/blue/red/emerald/amber steps the existing
  * screens use, so moving a screen onto tokens doesn't change how it looks.
@@ -18,8 +31,10 @@
  * before it replaces the default (see .claude/rules/ui.md, 合併節奏).
  */
 :root {
-  /* Light by default, dark when the OS asks for it; data-theme forces one. */
-  color-scheme: light dark;
+  color-scheme: light;
+  /* One knob for every rounded-* step; the multipliers below keep
+     Tailwind's default scale (rounded-lg = 8px). */
+  --radius: 0.5rem;
 
   /* ── 1. Palette ─────────────────────────────────────────────────────── */
   --palette-white: #ffffff;
@@ -156,79 +171,182 @@
 
   /* ── 2. Semantic ────────────────────────────────────────────────────── */
   /* Page */
-  --background: light-dark(#ffffff, #0a0a0a);
-  --foreground: light-dark(#171717, #ededed);
+  --background: #ffffff;
+  --foreground: #171717;
   /* Raised surfaces: cards, panels, menus, dialogs */
-  --card: light-dark(var(--palette-white), var(--palette-neutral-900));
-  --card-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
-  --popover: light-dark(var(--palette-white), var(--palette-neutral-900));
-  --popover-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
+  --card: var(--palette-white);
+  --card-foreground: var(--palette-neutral-900);
+  --popover: var(--palette-white);
+  --popover-foreground: var(--palette-neutral-900);
   /* Quiet fills and secondary text */
-  --muted: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
-  --muted-foreground: light-dark(var(--palette-neutral-500), var(--palette-neutral-400));
+  --muted: var(--palette-neutral-100);
+  --muted-foreground: var(--palette-neutral-500);
   /* Hover and selected fill for ghost-style controls */
-  --accent: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
-  --accent-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
+  --accent: var(--palette-neutral-100);
+  --accent-foreground: var(--palette-neutral-900);
   /* Main action: inverted ink */
-  --primary: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
-  --primary-foreground: light-dark(var(--palette-white), var(--palette-neutral-900));
-  --secondary: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
-  --secondary-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
+  --primary: var(--palette-neutral-900);
+  --primary-foreground: var(--palette-white);
+  --secondary: var(--palette-neutral-100);
+  --secondary-foreground: var(--palette-neutral-900);
   /* Lines and form fields */
-  --border: light-dark(var(--palette-neutral-200), var(--palette-neutral-700));
-  --input: light-dark(var(--palette-neutral-200), var(--palette-neutral-700));
-  --field: light-dark(var(--palette-neutral-50), var(--palette-neutral-800));
-  --ring: light-dark(var(--palette-neutral-900), var(--palette-neutral-100));
+  --border: var(--palette-neutral-200);
+  --input: var(--palette-neutral-200);
+  --field: var(--palette-neutral-50);
+  --ring: var(--palette-neutral-900);
   /* Links and informational notes */
-  --info: light-dark(var(--palette-blue-600), var(--palette-blue-400));
-  --info-subtle: light-dark(var(--palette-blue-50), var(--palette-blue-950));
-  --info-border: light-dark(var(--palette-blue-200), var(--palette-blue-800));
+  --info: var(--palette-blue-600);
+  --info-subtle: var(--palette-blue-50);
+  --info-border: var(--palette-blue-200);
   /* Status */
-  --destructive: light-dark(var(--palette-red-600), var(--palette-red-400));
-  --destructive-subtle: light-dark(var(--palette-red-50), var(--palette-red-950));
-  --destructive-border: light-dark(var(--palette-red-200), var(--palette-red-800));
-  --success: light-dark(var(--palette-emerald-700), var(--palette-emerald-400));
-  --success-subtle: light-dark(var(--palette-emerald-50), var(--palette-emerald-950));
-  --success-border: light-dark(var(--palette-emerald-200), var(--palette-emerald-800));
-  --warning: light-dark(var(--palette-amber-700), var(--palette-amber-400));
-  --warning-subtle: light-dark(var(--palette-amber-50), var(--palette-amber-950));
-  --warning-border: light-dark(var(--palette-amber-200), var(--palette-amber-800));
+  --destructive: var(--palette-red-600);
+  --destructive-subtle: var(--palette-red-50);
+  --destructive-border: var(--palette-red-200);
+  --success: var(--palette-emerald-700);
+  --success-subtle: var(--palette-emerald-50);
+  --success-border: var(--palette-emerald-200);
+  --warning: var(--palette-amber-700);
+  --warning-subtle: var(--palette-amber-50);
+  --warning-border: var(--palette-amber-200);
 
   /* ── 3. Itinerary domain (src/components/itinerary) ─────────────────── */
   /* Trip icon tile next to the itinerary title */
-  --brand: light-dark(var(--palette-neutral-900), var(--palette-neutral-100));
-  --brand-foreground: light-dark(var(--palette-amber-400), var(--palette-amber-700));
+  --brand: var(--palette-neutral-900);
+  --brand-foreground: var(--palette-amber-400);
   /* Round icon buttons inside a stop's action tab */
   /* Itinerary item cards (StopItem, MealItem): the card surface. */
   --item: var(--card);
-  --item-action: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
+  --item-action: var(--palette-neutral-100);
   /* Meals: label color and the round icon behind the emoji */
-  --meal: light-dark(var(--palette-amber-600), var(--palette-amber-400));
-  --meal-subtle: light-dark(var(--palette-amber-50), color-mix(in oklch, var(--palette-amber-950) 40%, transparent));
+  --meal: var(--palette-amber-600);
+  --meal-subtle: var(--palette-amber-50);
   /* A transit day's ride between cities: a dark card with its own action tab */
-  --transit: light-dark(var(--palette-indigo-900), var(--palette-indigo-950));
+  --transit: var(--palette-indigo-900);
   --transit-foreground: var(--palette-indigo-50);
   --transit-muted: var(--palette-indigo-200);
-  --transit-action: light-dark(var(--palette-indigo-200), var(--palette-indigo-800));
+  --transit-action: var(--palette-indigo-200);
   /* Decorative shapes on the transit card */
   --decor-rust: var(--palette-amber-500);
   --decor-slate: var(--palette-blue-400);
   --decor-olive: var(--palette-emerald-400);
   /* Estimated spending card in the sidebar */
-  --spend: light-dark(var(--palette-amber-50), var(--palette-amber-950));
-  --spend-pattern: light-dark(var(--palette-amber-200), var(--palette-amber-800));
-  --spend-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
-  --spend-muted: light-dark(var(--palette-amber-800), var(--palette-amber-200));
+  --spend: var(--palette-amber-50);
+  --spend-pattern: var(--palette-amber-200);
+  --spend-foreground: var(--palette-neutral-900);
+  --spend-muted: var(--palette-amber-800);
   /* Drop zone for deleting a stop by dragging it onto the folder */
-  --trash: light-dark(var(--palette-neutral-700), var(--palette-neutral-800));
-  --trash-active: light-dark(var(--palette-red-600), var(--palette-red-800));
+  --trash: var(--palette-neutral-700);
+  --trash-active: var(--palette-red-600);
   --trash-foreground: var(--palette-neutral-400);
 
   /* ── 4. Conversation domain (src/components/conversation) ──────────────────────────── */
   /* The traveller's own messages */
-  --bubble: light-dark(var(--palette-blue-50), var(--palette-blue-950));
-  --bubble-foreground: light-dark(var(--palette-neutral-900), var(--palette-neutral-50));
-  --bubble-muted: light-dark(var(--palette-neutral-500), var(--palette-neutral-400));
+  --bubble: var(--palette-blue-50);
+  --bubble-foreground: var(--palette-neutral-900);
+  --bubble-muted: var(--palette-neutral-500);
+
+  /* ── 5. shadcn/ui charts and sidebar (registry defaults) ─────────────── */
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* ── 2. Semantic ────────────────────────────────────────────────────── */
+  /* Page */
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  /* Raised surfaces: cards, panels, menus, dialogs */
+  --card: var(--palette-neutral-900);
+  --card-foreground: var(--palette-neutral-50);
+  --popover: var(--palette-neutral-900);
+  --popover-foreground: var(--palette-neutral-50);
+  /* Quiet fills and secondary text */
+  --muted: var(--palette-neutral-800);
+  --muted-foreground: var(--palette-neutral-400);
+  /* Hover and selected fill for ghost-style controls */
+  --accent: var(--palette-neutral-800);
+  --accent-foreground: var(--palette-neutral-50);
+  /* Main action: inverted ink */
+  --primary: var(--palette-neutral-50);
+  --primary-foreground: var(--palette-neutral-900);
+  --secondary: var(--palette-neutral-800);
+  --secondary-foreground: var(--palette-neutral-50);
+  /* Lines and form fields */
+  --border: var(--palette-neutral-700);
+  --input: var(--palette-neutral-700);
+  --field: var(--palette-neutral-800);
+  --ring: var(--palette-neutral-100);
+  /* Links and informational notes */
+  --info: var(--palette-blue-400);
+  --info-subtle: var(--palette-blue-950);
+  --info-border: var(--palette-blue-800);
+  /* Status */
+  --destructive: var(--palette-red-400);
+  --destructive-subtle: var(--palette-red-950);
+  --destructive-border: var(--palette-red-800);
+  --success: var(--palette-emerald-400);
+  --success-subtle: var(--palette-emerald-950);
+  --success-border: var(--palette-emerald-800);
+  --warning: var(--palette-amber-400);
+  --warning-subtle: var(--palette-amber-950);
+  --warning-border: var(--palette-amber-800);
+
+  /* ── 3. Itinerary domain (src/components/itinerary) ─────────────────── */
+  /* Trip icon tile next to the itinerary title */
+  --brand: var(--palette-neutral-100);
+  --brand-foreground: var(--palette-amber-700);
+  /* Round icon buttons inside a stop's action tab */
+  /* Itinerary item cards (StopItem, MealItem): the card surface. */
+  --item-action: var(--palette-neutral-800);
+  /* Meals: label color and the round icon behind the emoji */
+  --meal: var(--palette-amber-400);
+  --meal-subtle: color-mix(in oklch, var(--palette-amber-950) 40%, transparent);
+  /* A transit day's ride between cities: a dark card with its own action tab */
+  --transit: var(--palette-indigo-950);
+  --transit-action: var(--palette-indigo-800);
+  /* Decorative shapes on the transit card */
+  /* Estimated spending card in the sidebar */
+  --spend: var(--palette-amber-950);
+  --spend-pattern: var(--palette-amber-800);
+  --spend-foreground: var(--palette-neutral-50);
+  --spend-muted: var(--palette-amber-200);
+  /* Drop zone for deleting a stop by dragging it onto the folder */
+  --trash: var(--palette-neutral-800);
+  --trash-active: var(--palette-red-800);
+
+  /* ── 4. Conversation domain (src/components/conversation) ──────────────────────────── */
+  /* The traveller's own messages */
+  --bubble: var(--palette-blue-950);
+  --bubble-foreground: var(--palette-neutral-50);
+  --bubble-muted: var(--palette-neutral-400);
+
+  /* ── 5. shadcn/ui charts and sidebar (registry defaults) ─────────────── */
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
 /*
@@ -239,73 +357,124 @@
  * status colors lifted until they reach 4.5:1 on every surface.
  */
 :root[data-palette="earth"] {
-  --background: light-dark(var(--palette-sand-100), var(--palette-night-900));
-  --foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
-  --card: light-dark(var(--palette-sand-300), var(--palette-night-800));
-  --card-foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
+  --background: var(--palette-sand-100);
+  --foreground: var(--palette-ink-950);
+  --card: var(--palette-sand-300);
+  --card-foreground: var(--palette-ink-950);
   /* Light: same as --card for now (menus, tooltips, toasts). */
-  --popover: light-dark(var(--palette-sand-300), var(--palette-night-750));
-  --popover-foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
-  --muted: light-dark(var(--palette-sand-250), var(--palette-night-700));
-  --muted-foreground: light-dark(var(--palette-sand-700), var(--palette-sand-500));
+  --popover: var(--palette-sand-300);
+  --popover-foreground: var(--palette-ink-950);
+  --muted: var(--palette-sand-250);
+  --muted-foreground: var(--palette-sand-700);
   /* Hover fill for quiet buttons and menu items; warm tan rather than grey in light mode. */
-  --accent: light-dark(var(--palette-tan-200), var(--palette-night-500));
-  --accent-foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
-  --primary: light-dark(var(--palette-espresso-900), var(--palette-latte-200));
-  --primary-foreground: light-dark(var(--palette-ink-50), var(--palette-espresso-950));
-  --secondary: light-dark(var(--palette-sand-200), var(--palette-night-700));
-  --secondary-foreground: light-dark(var(--palette-ink-950), var(--palette-ink-50));
-  --border: light-dark(var(--palette-sand-400), var(--palette-night-600));
-  --input: light-dark(var(--palette-sand-400), var(--palette-night-550));
-  --field: light-dark(var(--palette-sand-150), var(--palette-night-850));
-  --ring: light-dark(var(--palette-espresso-900), var(--palette-latte-300));
-  --info: light-dark(var(--palette-teal-800), var(--palette-teal-400));
-  --info-subtle: light-dark(var(--palette-teal-200), var(--palette-teal-950));
-  --info-border: light-dark(var(--palette-teal-300), var(--palette-teal-700));
-  --destructive: light-dark(var(--palette-brick-800), var(--palette-brick-400));
-  --destructive-subtle: light-dark(var(--palette-brick-200), var(--palette-brick-950));
-  --destructive-border: light-dark(var(--palette-brick-300), var(--palette-brick-700));
-  --success: light-dark(var(--palette-moss-800), var(--palette-moss-400));
-  --success-subtle: light-dark(var(--palette-moss-200), var(--palette-moss-950));
-  --success-border: light-dark(var(--palette-moss-300), var(--palette-moss-700));
-  --warning: light-dark(var(--palette-clay-800), var(--palette-clay-400));
-  --warning-subtle: light-dark(var(--palette-clay-200), var(--palette-clay-950));
-  --warning-border: light-dark(var(--palette-clay-300), var(--palette-clay-700));
+  --accent: var(--palette-tan-200);
+  --accent-foreground: var(--palette-ink-950);
+  --primary: var(--palette-espresso-900);
+  --primary-foreground: var(--palette-ink-50);
+  --secondary: var(--palette-sand-200);
+  --secondary-foreground: var(--palette-ink-950);
+  --border: var(--palette-sand-400);
+  --input: var(--palette-sand-400);
+  --field: var(--palette-sand-150);
+  --ring: var(--palette-espresso-900);
+  --info: var(--palette-teal-800);
+  --info-subtle: var(--palette-teal-200);
+  --info-border: var(--palette-teal-300);
+  --destructive: var(--palette-brick-800);
+  --destructive-subtle: var(--palette-brick-200);
+  --destructive-border: var(--palette-brick-300);
+  --success: var(--palette-moss-800);
+  --success-subtle: var(--palette-moss-200);
+  --success-border: var(--palette-moss-300);
+  --warning: var(--palette-clay-800);
+  --warning-subtle: var(--palette-clay-200);
+  --warning-border: var(--palette-clay-300);
 
   --brand: var(--palette-olive-800);
-  --brand-foreground: light-dark(var(--palette-olive-400), var(--palette-olive-300));
+  --brand-foreground: var(--palette-olive-400);
   /* A step lighter than --card in dark mode, so the items stand off the page. */
-  --item: light-dark(var(--palette-sand-300), var(--palette-night-650));
+  --item: var(--palette-sand-300);
   /* Dark: one step above --item so the round buttons still read on it. */
-  --item-action: light-dark(var(--palette-sand-200), var(--palette-night-550));
-  --meal: light-dark(var(--palette-clay-800), var(--palette-clay-400));
-  --meal-subtle: light-dark(var(--palette-clay-200), var(--palette-clay-950));
-  --transit: light-dark(var(--palette-espresso-900), var(--palette-espresso-850));
+  --item-action: var(--palette-sand-200);
+  --meal: var(--palette-clay-800);
+  --meal-subtle: var(--palette-clay-200);
+  --transit: var(--palette-espresso-900);
   --transit-foreground: var(--palette-ink-100);
   --transit-muted: var(--palette-espresso-300);
-  --transit-action: light-dark(var(--palette-tan-400), var(--palette-espresso-600));
-  --decor-rust: light-dark(var(--palette-rust-500), var(--palette-rust-550));
-  --decor-slate: light-dark(var(--palette-slate-500), var(--palette-slate-550));
-  --decor-olive: light-dark(var(--palette-olive-500), var(--palette-olive-550));
-  --spend: light-dark(var(--palette-tan-400), var(--palette-tan-700));
-  --spend-pattern: light-dark(var(--palette-tan-500), var(--palette-tan-750));
-  --spend-foreground: light-dark(var(--palette-ink-950), var(--palette-umber-50));
-  --spend-muted: light-dark(var(--palette-tan-800), var(--palette-umber-200));
-  --trash: light-dark(var(--palette-brown-700), var(--palette-brown-800));
-  --trash-active: light-dark(var(--palette-brown-600), var(--palette-brown-750));
-  --trash-foreground: light-dark(var(--palette-brown-500), var(--palette-brown-650));
+  --transit-action: var(--palette-tan-400);
+  --decor-rust: var(--palette-rust-500);
+  --decor-slate: var(--palette-slate-500);
+  --decor-olive: var(--palette-olive-500);
+  --spend: var(--palette-tan-400);
+  --spend-pattern: var(--palette-tan-500);
+  --spend-foreground: var(--palette-ink-950);
+  --spend-muted: var(--palette-tan-800);
+  --trash: var(--palette-brown-700);
+  --trash-active: var(--palette-brown-600);
+  --trash-foreground: var(--palette-brown-500);
 
-  --bubble: light-dark(var(--palette-tan-300), var(--palette-umber-700));
-  --bubble-foreground: light-dark(var(--palette-ink-950), var(--palette-umber-50));
-  --bubble-muted: light-dark(var(--palette-tan-800), var(--palette-umber-300));
+  --bubble: var(--palette-tan-300);
+  --bubble-foreground: var(--palette-ink-950);
+  --bubble-muted: var(--palette-tan-800);
 }
 
-[data-theme="light"] {
-  color-scheme: light;
-}
+:root[data-palette="earth"].dark {
+  --background: var(--palette-night-900);
+  --foreground: var(--palette-ink-50);
+  --card: var(--palette-night-800);
+  --card-foreground: var(--palette-ink-50);
+  /* Light: same as --card for now (menus, tooltips, toasts). */
+  --popover: var(--palette-night-750);
+  --popover-foreground: var(--palette-ink-50);
+  --muted: var(--palette-night-700);
+  --muted-foreground: var(--palette-sand-500);
+  /* Hover fill for quiet buttons and menu items; warm tan rather than grey in light mode. */
+  --accent: var(--palette-night-500);
+  --accent-foreground: var(--palette-ink-50);
+  --primary: var(--palette-latte-200);
+  --primary-foreground: var(--palette-espresso-950);
+  --secondary: var(--palette-night-700);
+  --secondary-foreground: var(--palette-ink-50);
+  --border: var(--palette-night-600);
+  --input: var(--palette-night-550);
+  --field: var(--palette-night-850);
+  --ring: var(--palette-latte-300);
+  --info: var(--palette-teal-400);
+  --info-subtle: var(--palette-teal-950);
+  --info-border: var(--palette-teal-700);
+  --destructive: var(--palette-brick-400);
+  --destructive-subtle: var(--palette-brick-950);
+  --destructive-border: var(--palette-brick-700);
+  --success: var(--palette-moss-400);
+  --success-subtle: var(--palette-moss-950);
+  --success-border: var(--palette-moss-700);
+  --warning: var(--palette-clay-400);
+  --warning-subtle: var(--palette-clay-950);
+  --warning-border: var(--palette-clay-700);
 
-[data-theme="dark"] {
-  color-scheme: dark;
+  --brand-foreground: var(--palette-olive-300);
+  /* A step lighter than --card in dark mode, so the items stand off the page. */
+  --item: var(--palette-night-650);
+  /* Dark: one step above --item so the round buttons still read on it. */
+  --item-action: var(--palette-night-550);
+  --meal: var(--palette-clay-400);
+  --meal-subtle: var(--palette-clay-950);
+  --transit: var(--palette-espresso-850);
+  --transit-action: var(--palette-espresso-600);
+  --decor-rust: var(--palette-rust-550);
+  --decor-slate: var(--palette-slate-550);
+  --decor-olive: var(--palette-olive-550);
+  --spend: var(--palette-tan-700);
+  --spend-pattern: var(--palette-tan-750);
+  --spend-foreground: var(--palette-umber-50);
+  --spend-muted: var(--palette-umber-200);
+  --trash: var(--palette-brown-800);
+  --trash-active: var(--palette-brown-750);
+  --trash-foreground: var(--palette-brown-650);
+
+  --bubble: var(--palette-umber-700);
+  --bubble-foreground: var(--palette-umber-50);
+  --bubble-muted: var(--palette-umber-300);
 }
 
 /* Expose the semantic layer as Tailwind utilities (bg-card, text-muted-foreground, ...). */
@@ -363,8 +532,31 @@
   --color-bubble: var(--bubble);
   --color-bubble-foreground: var(--bubble-foreground);
   --color-bubble-muted: var(--bubble-muted);
-  --font-sans: var(--font-geist-sans);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* The live site has always rendered Arial (#383 picks the real font);
+     Geist stays loaded for anything that opts into it. */
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-heading: var(--font-sans);
   --font-mono: var(--font-geist-mono);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 3);
+  --radius-4xl: calc(var(--radius) * 4);
   /* Badge and dense metadata; replaces the text-[11px] one-offs. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: calc(1 / 0.6875);
@@ -404,10 +596,16 @@
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }
 
 @keyframes fade-in {

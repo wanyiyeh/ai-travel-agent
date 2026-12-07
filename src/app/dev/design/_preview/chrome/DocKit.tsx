@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 // Building blocks every component doc uses, so all doc pages share one
 // anatomy: 變體 → 狀態 → 組合範例 → 使用規則.

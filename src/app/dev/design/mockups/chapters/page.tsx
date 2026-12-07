@@ -3,7 +3,7 @@
 import { Bricolage_Grotesque, Noto_Sans_TC } from "next/font/google";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 
 import { daySpan, formatCost, formatMinutes, itemLabel, MEAL_LABEL, QUICK_REPLIES, stayGroups, timeOfDay, TRIP, type Day, type Item } from "../_kit/data";
 import { DayList, TripDnd, useDayDrop, useDeleteDock, useDragState, useTripItem } from "../_kit/dnd";
