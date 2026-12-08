@@ -108,47 +108,12 @@ export const PALETTE_EXTRA: ColorGroup[] = [
     ],
   },
   {
-    label: "Itinerary",
-    tokens: [
-      { name: "brand" },
-      { name: "brand-foreground" },
-      { name: "item" },
-      { name: "item-action" },
-      { name: "meal" },
-    ],
-  },
-  {
-    label: "Transit",
-    tokens: [
-      { name: "transit" },
-      { name: "transit-foreground" },
-      { name: "transit-muted" },
-      { name: "transit-action" },
-      { name: "decor-rust" },
-      { name: "decor-slate" },
-      { name: "decor-olive" },
-    ],
-  },
-  {
-    label: "Sidebar",
-    tokens: [
-      { name: "spend" },
-      { name: "spend-pattern" },
-      { name: "spend-foreground" },
-      { name: "spend-muted" },
-      { name: "trash" },
-      { name: "trash-active" },
-      { name: "trash-foreground" },
-    ],
+    label: "Soft button",
+    tokens: [{ name: "item-action", role: "圓形圖示按鈕的底色" }],
   },
   {
     label: "Chat",
-    tokens: [
-      { name: "bubble" },
-      { name: "bubble-foreground" },
-      { name: "bubble-muted" },
-      { name: "notify", role: "新回覆的小點" },
-    ],
+    tokens: [{ name: "notify", role: "新回覆的小點" }],
   },
 ];
 

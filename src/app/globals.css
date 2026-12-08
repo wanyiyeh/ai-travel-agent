@@ -42,14 +42,11 @@
   --palette-neutral-50: oklch(98.5% 0 none);
   --palette-neutral-100: oklch(96.7% 0.001 286.375);
   --palette-neutral-200: oklch(92% 0.004 286.32);
-  --palette-neutral-300: oklch(87.1% 0.006 286.286);
   --palette-neutral-400: oklch(70.5% 0.015 286.067);
   --palette-neutral-500: oklch(55.2% 0.016 285.938);
-  --palette-neutral-600: oklch(44.2% 0.017 285.786);
   --palette-neutral-700: oklch(37% 0.013 285.805);
   --palette-neutral-800: oklch(27.4% 0.006 286.033);
   --palette-neutral-900: oklch(21% 0.006 285.885);
-  --palette-neutral-950: oklch(14.1% 0.005 285.823);
   --palette-blue-50: oklch(97% 0.014 254.604);
   --palette-blue-200: oklch(88.2% 0.059 254.128);
   --palette-blue-400: oklch(70.7% 0.165 254.624);
@@ -74,24 +71,7 @@
   --palette-amber-700: oklch(55.5% 0.163 48.998);
   --palette-amber-800: oklch(47.3% 0.137 46.201);
   --palette-amber-950: oklch(27.9% 0.077 45.635);
-  /* Itinerary domain colors (day header bands, meals, transit legs) */
-  --palette-blue-300: oklch(80.9% 0.105 251.813);
-  --palette-blue-500: oklch(62.3% 0.214 259.815);
-  --palette-amber-500: oklch(76.9% 0.188 70.08);
-  --palette-amber-600: oklch(66.6% 0.179 58.318);
-  --palette-orange-500: oklch(70.5% 0.213 47.604);
-  --palette-purple-500: oklch(62.7% 0.265 303.9);
-  --palette-pink-500: oklch(65.6% 0.241 354.308);
-  --palette-indigo-50: oklch(96.2% 0.018 272.314);
-  --palette-indigo-100: oklch(93% 0.034 272.788);
-  --palette-indigo-200: oklch(87% 0.065 274.039);
-  --palette-indigo-400: oklch(67.3% 0.182 276.935);
-  --palette-indigo-600: oklch(51.1% 0.262 276.966);
-  --palette-indigo-800: oklch(39.8% 0.195 277.366);
-  --palette-indigo-900: oklch(35.9% 0.144 278.697);
-  --palette-indigo-950: oklch(25.7% 0.09 281.288);
   /* Earth palette, taken from the itinerary mock-up (travel-agent-ui.af) */
-  --palette-sand-50: #e9e3d7;
   --palette-sand-100: #e1dacc;
   --palette-sand-150: #d8d1c2;
   --palette-sand-200: #d7d3cc;
@@ -101,28 +81,13 @@
   --palette-sand-500: #a99c89;
   --palette-sand-700: #544a3e;
   --palette-tan-200: #d9caae;
-  --palette-tan-300: #c5a98e;
-  --palette-tan-400: #c1ab8a;
-  --palette-tan-500: #bca581;
-  --palette-tan-700: #5b4a36;
-  --palette-tan-750: #56452f;
-  --palette-tan-800: #4f3c2e;
   --palette-ink-50: #ece3d3;
-  --palette-ink-100: #e6d3b3;
   --palette-ink-950: #140b07;
-  --palette-espresso-300: #b39a82;
-  --palette-espresso-600: #5b4636;
-  --palette-espresso-850: #3a2219;
   --palette-espresso-900: #361f16;
   --palette-espresso-950: #2a1810;
-  --palette-umber-50: #f1e6d4;
-  --palette-umber-200: #d2bea0;
-  --palette-umber-300: #c9b49c;
-  --palette-umber-700: #4a3a2d;
   --palette-night-500: #3a3129;
   --palette-night-600: #3b3229;
   --palette-night-550: #4a3f34;
-  --palette-night-650: #332b23;
   --palette-night-700: #2e2720;
   --palette-night-750: #2b241d;
   --palette-night-800: #262019;
@@ -130,21 +95,6 @@
   --palette-night-900: #1a1512;
   --palette-latte-200: #e3d3b8;
   --palette-latte-300: #d8c4a4;
-  --palette-brown-500: #8a5a46;
-  --palette-brown-600: #7a4733;
-  --palette-brown-650: #7a4e3c;
-  --palette-brown-700: #643a2a;
-  --palette-brown-750: #61382a;
-  --palette-brown-800: #4d2b1f;
-  --palette-olive-300: #a9a974;
-  --palette-olive-400: #9a9a66;
-  --palette-olive-500: #716a42;
-  --palette-olive-550: #625c3a;
-  --palette-olive-800: #3f3f35;
-  --palette-rust-500: #9c6031;
-  --palette-rust-550: #8a5530;
-  --palette-slate-500: #5d6c6d;
-  --palette-slate-550: #4f5d5e;
   --palette-teal-200: #c3cbc4;
   --palette-teal-300: #9fb0ab;
   --palette-teal-400: #8fbcb8;
@@ -239,36 +189,10 @@
   --warning-subtle: var(--palette-amber-50);
   --warning-border: var(--palette-amber-200);
 
-  /* ── 3. Itinerary domain (src/components/itinerary) ─────────────────── */
-  /* Trip icon tile next to the itinerary title */
-  --brand: var(--palette-neutral-900);
-  --brand-foreground: var(--palette-amber-400);
-  /* Round icon buttons inside a stop's action tab */
-  /* Itinerary item cards (StopItem, MealItem): the card surface. */
-  --item: var(--card);
+  /* ── 3. Soft buttons: the round icon button's fill (Button variant="soft") */
   --item-action: var(--palette-neutral-100);
-  /* Meals: label color and the round icon behind the emoji */
-  --meal: var(--palette-amber-600);
-  /* A transit day's ride between cities: a dark card with its own action tab */
-  --transit: var(--palette-indigo-900);
-  --transit-foreground: var(--palette-indigo-50);
-  --transit-muted: var(--palette-indigo-200);
-  --transit-action: var(--palette-indigo-200);
-  /* Decorative shapes on the transit card */
-  --decor-rust: var(--palette-amber-500);
-  --decor-slate: var(--palette-blue-400);
-  --decor-olive: var(--palette-emerald-400);
-  /* Estimated spending card in the sidebar */
-  --spend: var(--palette-amber-50);
-  --spend-pattern: var(--palette-amber-200);
-  --spend-foreground: var(--palette-neutral-900);
-  --spend-muted: var(--palette-amber-800);
-  /* Drop zone for deleting a stop by dragging it onto the folder */
-  --trash: var(--palette-neutral-700);
-  --trash-active: var(--palette-red-600);
-  --trash-foreground: var(--palette-neutral-400);
 
-  /* ── 3b. Tickets (the itinerary redesign under /dev/design) ──────────── */
+  /* ── 4. Tickets (the itinerary redesign, under /dev/design until it ships) ─ */
   /* A day's ticket: paper on the page, its own ink, fill, rule and danger. */
   --ticket: var(--palette-birch-50);
   --ticket-foreground: var(--palette-tint-950);
@@ -281,28 +205,9 @@
   --kind-meal: var(--palette-ochre-800);
   --kind-transit: var(--palette-lake-800);
 
-  /* ── 4. Conversation domain (src/components/conversation) ──────────────────────────── */
-  /* The traveller's own messages */
-  --bubble: var(--palette-blue-50);
-  --bubble-foreground: var(--palette-neutral-900);
-  --bubble-muted: var(--palette-neutral-500);
+  /* ── 5. Chat ── */
   /* A reply is waiting: the dot on the chat's entry. */
   --notify: var(--palette-red-600);
-
-  /* ── 5. shadcn/ui charts and sidebar (registry defaults) ─────────────── */
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
@@ -348,54 +253,16 @@
   --warning-subtle: var(--palette-amber-950);
   --warning-border: var(--palette-amber-800);
 
-  /* ── 3. Itinerary domain (src/components/itinerary) ─────────────────── */
-  /* Trip icon tile next to the itinerary title */
-  --brand: var(--palette-neutral-100);
-  --brand-foreground: var(--palette-amber-700);
-  /* Round icon buttons inside a stop's action tab */
-  /* Itinerary item cards (StopItem, MealItem): the card surface. */
+  /* ── 3. Soft buttons: the round icon button's fill (Button variant="soft") */
   --item-action: var(--palette-neutral-800);
-  /* Meals: label color and the round icon behind the emoji */
-  --meal: var(--palette-amber-400);
-  /* A transit day's ride between cities: a dark card with its own action tab */
-  --transit: var(--palette-indigo-950);
-  --transit-action: var(--palette-indigo-800);
-  /* Decorative shapes on the transit card */
-  /* Estimated spending card in the sidebar */
-  --spend: var(--palette-amber-950);
-  --spend-pattern: var(--palette-amber-800);
-  --spend-foreground: var(--palette-neutral-50);
-  --spend-muted: var(--palette-amber-200);
-  /* Drop zone for deleting a stop by dragging it onto the folder */
-  --trash: var(--palette-neutral-800);
-  --trash-active: var(--palette-red-800);
 
-  /* ── 3b. Tickets: the paper keeps its color on the dark page ────────── */
+  /* ── 4. Tickets: the paper keeps its color on the dark page ── */
   --ticket: var(--palette-birch-500);
   --ticket-muted: var(--palette-birch-600);
   --ticket-border: var(--palette-birch-650);
 
-  /* ── 4. Conversation domain (src/components/conversation) ──────────────────────────── */
-  /* The traveller's own messages */
-  --bubble: var(--palette-blue-950);
-  --bubble-foreground: var(--palette-neutral-50);
-  --bubble-muted: var(--palette-neutral-400);
+  /* ── 5. Chat ── */
   --notify: var(--palette-red-400);
-
-  /* ── 5. shadcn/ui charts and sidebar (registry defaults) ─────────────── */
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
 }
 
 /*
@@ -439,31 +306,8 @@
   --warning-subtle: var(--palette-clay-200);
   --warning-border: var(--palette-clay-300);
 
-  --brand: var(--palette-olive-800);
-  --brand-foreground: var(--palette-olive-400);
-  /* A step lighter than --card in dark mode, so the items stand off the page. */
-  --item: var(--palette-sand-300);
-  /* Dark: one step above --item so the round buttons still read on it. */
+  /* Soft buttons' fill: one step above --card so the round buttons still read on it. */
   --item-action: var(--palette-sand-200);
-  --meal: var(--palette-clay-800);
-  --transit: var(--palette-espresso-900);
-  --transit-foreground: var(--palette-ink-100);
-  --transit-muted: var(--palette-espresso-300);
-  --transit-action: var(--palette-tan-400);
-  --decor-rust: var(--palette-rust-500);
-  --decor-slate: var(--palette-slate-500);
-  --decor-olive: var(--palette-olive-500);
-  --spend: var(--palette-tan-400);
-  --spend-pattern: var(--palette-tan-500);
-  --spend-foreground: var(--palette-ink-950);
-  --spend-muted: var(--palette-tan-800);
-  --trash: var(--palette-brown-700);
-  --trash-active: var(--palette-brown-600);
-  --trash-foreground: var(--palette-brown-500);
-
-  --bubble: var(--palette-tan-300);
-  --bubble-foreground: var(--palette-ink-950);
-  --bubble-muted: var(--palette-tan-800);
 }
 
 :root:is([data-palette="earth"], [data-palette="tickets"]).dark {
@@ -500,28 +344,8 @@
   --warning-subtle: var(--palette-clay-950);
   --warning-border: var(--palette-clay-700);
 
-  --brand-foreground: var(--palette-olive-300);
-  /* A step lighter than --card in dark mode, so the items stand off the page. */
-  --item: var(--palette-night-650);
-  /* Dark: one step above --item so the round buttons still read on it. */
+  /* Soft buttons' fill: one step above --card so the round buttons still read on it. */
   --item-action: var(--palette-night-550);
-  --meal: var(--palette-clay-400);
-  --transit: var(--palette-espresso-850);
-  --transit-action: var(--palette-espresso-600);
-  --decor-rust: var(--palette-rust-550);
-  --decor-slate: var(--palette-slate-550);
-  --decor-olive: var(--palette-olive-550);
-  --spend: var(--palette-tan-700);
-  --spend-pattern: var(--palette-tan-750);
-  --spend-foreground: var(--palette-umber-50);
-  --spend-muted: var(--palette-umber-200);
-  --trash: var(--palette-brown-800);
-  --trash-active: var(--palette-brown-750);
-  --trash-foreground: var(--palette-brown-650);
-
-  --bubble: var(--palette-umber-700);
-  --bubble-foreground: var(--palette-umber-50);
-  --bubble-muted: var(--palette-umber-300);
 }
 
 /*
@@ -553,11 +377,7 @@
   --field: var(--palette-birch-50);
   --ring: var(--palette-rust-700);
   --destructive: var(--palette-rust-700);
-  --item: var(--palette-birch-100);
   --item-action: var(--palette-birch-300);
-  --bubble: var(--palette-birch-300);
-  --bubble-foreground: var(--palette-tint-950);
-  --bubble-muted: var(--palette-birch-800);
 }
 
 :root[data-palette="tickets"].dark {
@@ -580,11 +400,7 @@
   --field: var(--palette-oak-850);
   --ring: var(--palette-birch-500);
   --destructive: var(--palette-rust-300);
-  --item: var(--palette-oak-800);
   --item-action: var(--palette-oak-700);
-  --bubble: var(--palette-birch-500);
-  --bubble-foreground: var(--palette-tint-950);
-  --bubble-muted: var(--palette-oak-600);
 }
 
 /* Expose the semantic layer as Tailwind utilities (bg-card, text-muted-foreground, ...). */
@@ -619,28 +435,7 @@
   --color-warning: var(--warning);
   --color-warning-subtle: var(--warning-subtle);
   --color-warning-border: var(--warning-border);
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
-  --color-item: var(--item);
   --color-item-action: var(--item-action);
-  --color-meal: var(--meal);
-  --color-transit: var(--transit);
-  --color-transit-foreground: var(--transit-foreground);
-  --color-transit-muted: var(--transit-muted);
-  --color-transit-action: var(--transit-action);
-  --color-decor-rust: var(--decor-rust);
-  --color-decor-slate: var(--decor-slate);
-  --color-decor-olive: var(--decor-olive);
-  --color-spend: var(--spend);
-  --color-spend-pattern: var(--spend-pattern);
-  --color-spend-foreground: var(--spend-foreground);
-  --color-spend-muted: var(--spend-muted);
-  --color-trash: var(--trash);
-  --color-trash-active: var(--trash-active);
-  --color-trash-foreground: var(--trash-foreground);
-  --color-bubble: var(--bubble);
-  --color-bubble-foreground: var(--bubble-foreground);
-  --color-bubble-muted: var(--bubble-muted);
   --color-notify: var(--notify);
   --color-ticket: var(--ticket);
   --color-ticket-foreground: var(--ticket-foreground);
@@ -651,19 +446,6 @@
   --color-kind-stop: var(--kind-stop);
   --color-kind-meal: var(--kind-meal);
   --color-kind-transit: var(--kind-transit);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
   /* The live site has always rendered Arial (#383 picks the real font);
      Geist stays loaded for anything that opts into it. */
   --font-sans: Arial, Helvetica, sans-serif;

@@ -13,12 +13,6 @@ const PAGES: Mockup[] = [
     mode: "淺色・深色",
     idea: "收斂後的票券版（比較頁 converge-2 的優化版）：每天一張票券，桌機三欄（目錄、行程、預算加 AI）；手機與平板用頂部日期列、列上常駐 ⋯ 開底部面板、底部膠囊開 AI 對話，預算在標題下一行。顏色讀設計系統的 token。",
   },
-  {
-    slug: "cards",
-    name: "卡片",
-    mode: "淺色・深色",
-    idea: "每天一張卡片，用設計系統現有的行程元件拼成：左邊聊天、中間行程、右邊花費與垃圾桶資料夾。",
-  },
 ];
 
 /** Parts of a page compared on their own, outside any page layout. */

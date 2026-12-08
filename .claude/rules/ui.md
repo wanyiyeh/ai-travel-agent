@@ -11,7 +11,7 @@ paths:
 
 ## 顏色
 
-- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；行程專用的 `brand`、`item`、`meal`、`transit`、`decor-*`、`spend`、`trash` 系列與票券版的 `ticket`、`kind-*` 系列只在 `src/components/itinerary/` 用，對話的 `bubble` 系列與 `notify` 只在 `src/components/conversation/` 用（`item-action` 經由 `Button variant="soft"`）。
+- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；票券版的 `ticket`、`kind-*` 系列只在行程的領域元件用，`notify` 只在對話的領域元件用（目前兩者都只在 `/dev/design` 的設計稿），`item-action` 只經由 `Button variant="soft"`。
 - **不寫** Tailwind 色票（`bg-zinc-800`、`text-blue-600`）、`dark:`、hex 色碼。token 自帶淺色與深色。
 - 需要新顏色：在 `globals.css` 的語意層加一個 token（必要時加色票），淺色值寫在 `:root`、深色值寫在 `.dark`（shadcn 的寫法，ADR-0015），並在 `@theme inline` 對應，同時加進 `src/app/dev/design/_preview/tokens.ts`。不要在元件裡臨時寫。
 
@@ -33,7 +33,7 @@ paths:
 | 層 | 放哪 | 規則 |
 | --- | --- | --- |
 | 基礎元件 | `src/components/ui/` | 與領域無關，用 `cva` 定義 variant |
-| 領域元件 | `src/components/<領域>/`，目前有 `itinerary/` | 只負責畫面：資料、API、store、拖拉邏輯留在頁面，互動透過 props 與 slot（`media`、`details`、`actions`、`handleProps`）傳入 |
+| 領域元件 | `src/components/<領域>/`（目前沒有；票券版定案後建立） | 只負責畫面：資料、API、store、拖拉邏輯留在頁面，互動透過 props 與 slot（`media`、`details`、`actions`、`handleProps`）傳入 |
 | 頁面 | `src/app/` | 組合上面兩層並管資料；不在頁面裡拼新樣式 |
 
 - 同一種畫面在兩個以上地方出現（行程的一天、景點列、候選卡片），就做成領域元件，不在頁面各寫一份。
