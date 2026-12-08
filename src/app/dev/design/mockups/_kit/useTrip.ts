@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   DAYS,
@@ -41,7 +41,12 @@ function retimeAll(days: Day[], items: Items): Items {
 
 const INITIAL = retimeAll(DAYS, INITIAL_ITEMS);
 
-export function useTrip() {
+/**
+ * `replyMs`: how long the assistant "thinks" before its reply lands, so a
+ * page can show that it is working (the phone's chat pill). 0, the default,
+ * answers at once as the older mock-ups expect.
+ */
+export function useTrip({ replyMs = 0 }: { replyMs?: number } = {}) {
   const [days, setDays] = useState<Day[]>(DAYS);
   const [items, setItemsRaw] = useState<Items>(INITIAL);
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
@@ -65,13 +70,33 @@ export function useTrip() {
     [days],
   );
 
-  const send = useCallback((text: string, context?: string) => {
-    setMessages((list) => [
-      ...list.map((message) => ({ ...message, replies: false })),
-      { id: list.length + 1, role: "user", text, context },
-      { id: list.length + 2, role: "assistant", text: MOCK_REPLY },
-    ]);
-  }, []);
+  /** Requests still waiting for their reply. */
+  const [pending, setPending] = useState(0);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const send = useCallback(
+    (text: string, context?: string) => {
+      const reply = () =>
+        setMessages((list) => [
+          ...list,
+          { id: list.length + 1, role: "assistant", text: MOCK_REPLY },
+        ]);
+      setMessages((list) => [
+        ...list.map((message) => ({ ...message, replies: false })),
+        { id: list.length + 1, role: "user", text, context },
+      ]);
+      if (replyMs <= 0) return reply();
+      setPending((count) => count + 1);
+      timers.current.push(
+        setTimeout(() => {
+          reply();
+          setPending((count) => count - 1);
+        }, replyMs),
+      );
+    },
+    [replyMs],
+  );
 
   const openEdit = useCallback(
     (target: EditTarget) =>
@@ -263,6 +288,7 @@ export function useTrip() {
     findItem,
     messages,
     send,
+    thinking: pending > 0,
     editing,
     openEdit,
     closeEdit,

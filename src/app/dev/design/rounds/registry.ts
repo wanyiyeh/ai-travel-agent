@@ -85,6 +85,8 @@ export type Round = {
    * change daily, so only set this once a round is decided.
    */
   baseline?: boolean;
+  /** Only these frame widths (e.g. [375] for a phone-only round); all of WIDTHS when left out. */
+  widths?: number[];
 };
 
 export const WIDTHS = [
@@ -356,7 +358,126 @@ export const rounds: Round[] = [
         id: "refined",
         label: "優化版",
         hypothesis:
-          "手機：訪客提示一行（14px）、拿掉全部天數／單日、⋯ 在標題右邊、票頭是「小字列＋價格」加標題、圖示按鈕縮成 32px 圓、AI 調整用底部面板、預算與 AI 用咖啡色膠囊打開。全部寬度：拿掉停留時間；候選清單列內展開，「描述想找的地方」就地開 AI 輸入框。",
+          "手機：訪客提示一行（14px）、拿掉全部天數／單日、⋯ 在標題右邊、票頭是「小字列＋價格」加標題、圖示按鈕縮成 32px 圓、AI 調整用底部面板、預算與 AI 用咖啡色膠囊打開。全部寬度：拿掉停留時間；候選清單列內展開，「描述想找的地方」就地開 AI 輸入框。第三次意見（手機與平板）：面板蓋在膠囊上、換一個／換一間改成底部面板、送出後膠囊顯示「思考中」、日期列跟著捲動標示目前的天、底部留白縮小、票頭加高。",
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "detail-color",
+    title: "加一點顏色（套在優化版上）",
+    question:
+      "只用頁面已有的三個分類色（景點綠、餐點琥珀、交通藍），哪一種上色方式讓畫面不只咖啡色、又不變亂？前三款的顏色都在傳達資訊，第四款是純裝飾。",
+    variants: [
+      {
+        id: "kinds",
+        label: "類別上色",
+        hypothesis:
+          "類別字變成淡底色小標籤，票頭標題下多一條細細的組成條（景點／用餐／交通各佔多少時間）：一眼看出這天以什麼為主。",
+        prefs: [
+          "顏色少，強調色只用在有意義的地方",
+          "摘要資訊簡約、不靠 badge（刻意試：小標籤只用在類別）",
+        ],
+      },
+      {
+        id: "weather",
+        label: "天氣",
+        hypothesis:
+          "加入新資訊：每天的天氣與氣溫（晴用琥珀、雨用藍），日期列也帶小天氣圖示；下雨又排了戶外景點時，用藍色淡底提示。顏色跟著天氣的意義走。",
+        prefs: ["圖示少而有用，不當裝飾", "裝飾要傳達內容"],
+      },
+      {
+        id: "transit",
+        label: "移動用藍色",
+        hypothesis:
+          "所有「怎麼移動」的資訊都用交通藍：票頭寫當天移動多久、換城市那天標飛機、項目之間的交通文字也是藍色。看得出哪天最趕。",
+        prefs: ["項目之間的附屬資訊 hover 才出現（不變：只改顏色）"],
+      },
+      {
+        id: "stamp",
+        label: "郵戳（純裝飾）",
+        hypothesis:
+          "每張票券右下角蓋一個淡淡的郵戳（巴黎藍、比薩綠，寫城市與日期），像真的票根被蓋過章；不加任何新資訊，只增加溫度。",
+        prefs: ["裝飾要傳達內容（刻意試反例：使用者允許一款純裝飾）"],
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "detail-ticket-head",
+    title: "手機票券上方的排法",
+    widths: [375],
+    question:
+      "第幾天、日期、城市、當天花費、標題都要留著，哪一種排法最清楚、最平衡？（只看手機 375，畫面只有一張票）",
+    variants: [
+      {
+        id: "current",
+        label: "現況（加高）",
+        hypothesis:
+          "優化版目前的排法，只把上下留白加大：小字列行尾放金額，當作對照。",
+      },
+      {
+        id: "total-under",
+        label: "金額移到第三行",
+        hypothesis:
+          "小字列只留第幾天與日期，標題下面多一行「巴黎・預估 NT$」：金額不再擠在第一行，但多了一行高度。",
+      },
+      {
+        id: "title-first",
+        label: "標題在前",
+        hypothesis:
+          "標題放第一行當主角，所有事實排成標題下一行安靜的小字，金額用主要文字色收尾。",
+      },
+      {
+        id: "title-total",
+        label: "金額與標題同列",
+        hypothesis:
+          "金額和標題放在同一行的兩端（像桌機版總額對齊價格欄），⋯ 移到小字列右邊：左右重量平衡。",
+      },
+      {
+        id: "split",
+        label: "上下兩行夾標題",
+        hypothesis:
+          "上面一行是「何時」（第幾天、日期、⋯），下面一行是「哪裡、多少」（城市在左、金額在右），標題夾在中間：每行只做一件事。",
+      },
+      {
+        id: "receipt",
+        label: "金額收到票尾",
+        hypothesis:
+          "票頭只留何時、哪裡與標題；當天花費像收據合計放在票券最下面、項目之後：在加總的位置看總數。",
+      },
+    ],
+  },
+  {
+    topic: "itinerary",
+    round: "detail-budget",
+    title: "手機與平板的預算放哪裡（套在優化版上）",
+    question:
+      "預算不放在聊天室後（膠囊只開 AI 對話），放在哪裡最直覺、又不打擾看行程？請用 375 與 768 看；桌機維持右欄不變。",
+    variants: [
+      {
+        id: "title-line",
+        label: "標題下一行",
+        hypothesis:
+          "行程標題下面多一行「預估每人 NT$ ⌄」，點了就地展開每天明細與「請 AI 調整預算」：跟日期、人數這些整趟資訊放在一起。",
+      },
+      {
+        id: "header-chip",
+        label: "頁首右上的金額",
+        hypothesis:
+          "每人金額放在頁首右上、⋯ 旁邊（兩行小字：金額、每人預估），點了從底部打開預算面板：一進頁面就看到總數，明細要時才出現。",
+      },
+      {
+        id: "strip-end",
+        label: "日期列最後一格",
+        hypothesis:
+          "預算是黏在上方的日期列最後一格（外框樣式，跟天數分開），捲到哪裡都點得到，點了開預算面板。",
+      },
+      {
+        id: "receipt",
+        label: "行程最後的結算",
+        hypothesis:
+          "最後一張票之後放一張「整趟預估花費」結算單（每天一行、每人與總計）；標題下一行「預估每人・看明細」可直接跳過去。",
       },
     ],
   },
@@ -395,6 +516,11 @@ export const rounds: Round[] = [
     ],
   },
 ];
+
+/** The frame widths a round is shown and checked at. */
+export function widthsOf(round: Pick<Round, "widths">) {
+  return WIDTHS.filter((w) => !round.widths || round.widths.includes(w.width));
+}
 
 export function findRound(topic: string, round: string) {
   return rounds.find((r) => r.topic === topic && r.round === round);

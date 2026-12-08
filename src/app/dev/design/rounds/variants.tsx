@@ -32,6 +32,26 @@ import {
   PhoneChatPill,
   PhoneChatTabs,
 } from "./itinerary/converge/phoneChat";
+import {
+  BudgetHeaderChip,
+  BudgetReceipt,
+  BudgetStripEnd,
+  BudgetTitleLine,
+} from "./itinerary/detail-budget/variants";
+import {
+  ColorKinds,
+  ColorStamp,
+  ColorTransit,
+  ColorWeather,
+} from "./itinerary/detail-color/variants";
+import {
+  HeadCurrent,
+  HeadReceipt,
+  HeadSplit,
+  HeadTitleFirst,
+  HeadTitleTotal,
+  HeadTotalUnder,
+} from "./itinerary/detail-ticket-head/variants";
 import { GuestBelowTitle } from "./itinerary/detail-guest/below-title";
 import { GuestPanelStatus } from "./itinerary/detail-guest/panel-status";
 import { GuestTopBar } from "./itinerary/detail-guest/top-bar";
@@ -64,6 +84,20 @@ export const variants: Record<string, ComponentType> = {
   "itinerary/converge-2/previous": ConvergeMerged,
   "itinerary/converge-2/refined": ConvergeRefined,
   "itinerary/converge/merged": ConvergeMerged,
+  "itinerary/detail-color/kinds": ColorKinds,
+  "itinerary/detail-color/weather": ColorWeather,
+  "itinerary/detail-color/transit": ColorTransit,
+  "itinerary/detail-color/stamp": ColorStamp,
+  "itinerary/detail-ticket-head/current": HeadCurrent,
+  "itinerary/detail-ticket-head/total-under": HeadTotalUnder,
+  "itinerary/detail-ticket-head/title-first": HeadTitleFirst,
+  "itinerary/detail-ticket-head/title-total": HeadTitleTotal,
+  "itinerary/detail-ticket-head/split": HeadSplit,
+  "itinerary/detail-ticket-head/receipt": HeadReceipt,
+  "itinerary/detail-budget/title-line": BudgetTitleLine,
+  "itinerary/detail-budget/header-chip": BudgetHeaderChip,
+  "itinerary/detail-budget/strip-end": BudgetStripEnd,
+  "itinerary/detail-budget/receipt": BudgetReceipt,
   "itinerary/detail-guest/below-title": GuestBelowTitle,
   "itinerary/detail-guest/top-bar": GuestTopBar,
   "itinerary/detail-guest/panel-status": GuestPanelStatus,

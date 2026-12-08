@@ -257,12 +257,17 @@ function rwdCheck() {
   return found;
 }
 
+// A round may list only some widths (a phone-only round: [375]).
+const widths = round.widths
+  ? manifest.widths.filter((w) => round.widths.includes(w.width))
+  : manifest.widths;
+
 const browser = await chromium.launch();
 const results = [];
 const variants = round.variants.filter((v) => !only || v.id === only);
 
 for (const v of variants) {
-  for (const w of manifest.widths) {
+  for (const w of widths) {
     const context = await browser.newContext({
       viewport: { width: w.width, height: w.height },
       deviceScaleFactor: 1,
@@ -360,11 +365,11 @@ td:nth-child(2) img{width:420px}td:nth-child(3) img{width:260px}td:nth-child(4) 
 .ok{color:#16794b}.bad{color:#b4231a;font-weight:600}ul{margin:4px 0;padding-left:18px;max-width:420px;color:#555}</style>
 <h1>${esc(round.title)}</h1><p>${esc(round.question)}</p>
 ${sync.length ? `<p class="bad">走查任務和 brief.md 不一致：${sync.length} 個</p><ul>${sync.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-<table><tr><th></th>${manifest.widths.map((w) => `<th>${esc(w.label)}</th>`).join("")}</tr>
+<table><tr><th></th>${widths.map((w) => `<th>${esc(w.label)}</th>`).join("")}</tr>
 ${variants
   .map(
     (v) =>
-      `<tr><th>${esc(v.id.toUpperCase())}・${esc(v.label)}<br><small>${esc(v.hypothesis)}</small></th>${manifest.widths
+      `<tr><th>${esc(v.id.toUpperCase())}・${esc(v.label)}<br><small>${esc(v.hypothesis)}</small></th>${widths
         .map((w) =>
           cell(results.find((r) => r.variant === v.id && r.width === w.width)),
         )

@@ -12,6 +12,7 @@ import {
 } from "../../../mockups/_kit/data";
 import type { MenuStyle } from "../../../mockups/_kit/ui";
 import type { EditTarget, Trip } from "../../../mockups/_kit/useTrip";
+import { InLayer } from "../converge/layer";
 
 // Shared pieces for the detail-mobile-actions round: how a variant tells a
 // phone from a desktop, the sheet every variant opens, the day picker and a
@@ -34,6 +35,24 @@ export function usePhone() {
     },
     () => window.matchMedia(PHONE_QUERY).matches,
     // The server has no screen: render the desktop pattern, which adds nothing.
+    () => false,
+  );
+}
+
+/**
+ * Below lg the page has no right-hand panel and no room beside a row: panels
+ * that open from a row (the candidate lists) become bottom sheets there.
+ */
+const COMPACT_QUERY = "(max-width: 1023px), (pointer: coarse)";
+
+export function useCompact() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(COMPACT_QUERY);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(COMPACT_QUERY).matches,
     () => false,
   );
 }
@@ -167,25 +186,27 @@ export function Sheet({
   }, [step]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-(--table)/70"
-      // The layer sits inside a ticket in the React tree: keep its click from reaching the ticket, which would fold it.
-      onClick={(event) => {
-        event.stopPropagation();
-        onClose();
-      }}
-    >
+    <InLayer>
       <div
-        ref={panel}
-        role="dialog"
-        aria-modal
-        aria-label={label}
-        onClick={(event) => event.stopPropagation()}
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl bg-(--paper) px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-(--ink) shadow-2xl ring-1 ring-(--paper-3) transition-transform duration-200 motion-reduce:transition-none starting:translate-y-full"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-(--table)/70"
+        // The layer sits inside a ticket in the React tree: keep its click from reaching the ticket, which would fold it.
+        onClick={(event) => {
+          event.stopPropagation();
+          onClose();
+        }}
       >
-        {children}
+        <div
+          ref={panel}
+          role="dialog"
+          aria-modal
+          aria-label={label}
+          onClick={(event) => event.stopPropagation()}
+          className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl bg-(--paper) px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-(--ink) shadow-2xl ring-1 ring-(--paper-3) transition-transform duration-200 motion-reduce:transition-none starting:translate-y-full"
+        >
+          {children}
+        </div>
       </div>
-    </div>
+    </InLayer>
   );
 }
 

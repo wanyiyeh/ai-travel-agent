@@ -11,6 +11,7 @@ import { NorthStar } from "../../../mockups/_kit/icons";
 import type { Day, Item } from "../../../mockups/_kit/data";
 import type { CandidateSlots } from "./_shared";
 import type { Trip } from "../../../mockups/_kit/useTrip";
+import { Sheet, useCompact } from "../detail-mobile-actions/_shared";
 import {
   aiTarget,
   Away,
@@ -48,10 +49,16 @@ function Strip({
   target,
   onClose,
   askInline = false,
+  sheet = false,
 }: {
   trip: Trip;
   target: SwapTarget;
   onClose: () => void;
+  /**
+   * Converge-2, below lg: the same panel inside a bottom sheet, the
+   * candidates stacked as a list (a sideways strip ran off a narrow screen).
+   */
+  sheet?: boolean;
   /**
    * Converge-2: the AI entry asks for a different kind of place and opens the
    * AI input right under the cards, keeping them open (instead of closing the
@@ -98,9 +105,11 @@ function Strip({
       aria-label={`「${name}」的候選${NOUN[target.kind]}`}
       // Rows: indented to the name column on wider screens, so the strip reads as belonging to its row.
       className={cn(
-        stay
-          ? "rounded-2xl bg-(--paper) p-4 text-(--ink) sm:p-5"
-          : "pt-1 pb-4 sm:pl-16",
+        sheet
+          ? "px-3 pt-2 pb-2"
+          : stay
+            ? "rounded-2xl bg-(--paper) p-4 text-(--ink) sm:p-5"
+            : "pt-1 pb-4 sm:pl-16",
       )}
     >
       <PanelHeader
@@ -128,6 +137,41 @@ function Strip({
         >
           {batches.emptyText}
         </p>
+      ) : sheet ? (
+        <ul aria-label="候選" className="-mx-2 mt-3 flex flex-col">
+          {batches.shown.map((candidate, index) => (
+            <li key={candidate.id}>
+              <button
+                type="button"
+                data-autofocus={index === 0 || undefined}
+                onClick={() => pick(candidate)}
+                className="flex w-full items-start gap-3 rounded-xl p-2 text-left transition-colors hover:bg-(--paper-2) focus-visible:outline-2 focus-visible:outline-(--rust)"
+              >
+                <Photo className="size-16" />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className={cn(TYPE.body, "truncate font-medium")}>
+                    <span className="sr-only">換成</span>
+                    {candidate.name}
+                  </span>
+                  <Facts
+                    candidate={candidate}
+                    kind={target.kind}
+                    className="text-(--ink-2)"
+                  />
+                  <Away
+                    candidate={candidate}
+                    around={around}
+                    strong="text-(--ink)"
+                    className="text-(--ink-2)"
+                  />
+                  <span className={cn(TYPE.meta, "text-(--ink-2)")}>
+                    {candidate.why}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : (
         // Its own horizontal scroll: the page never scrolls sideways.
         <ul
@@ -213,6 +257,31 @@ function Strip({
 function useInline({ askInline = false }: { askInline?: boolean } = {}) {
   const [target, setTarget] = useState<SwapTarget>();
   const close = useCallback(() => setTarget(undefined), []);
+  // Converge-2 below lg: the panel opens as a bottom sheet instead of inside the ticket.
+  const compact = useCompact() && askInline;
+  const render = (trip: Trip, swapTarget: SwapTarget) => {
+    const strip = (
+      <Strip
+        key={swapTarget.key}
+        trip={trip}
+        target={swapTarget}
+        onClose={close}
+        askInline={askInline}
+        sheet={compact}
+      />
+    );
+    if (!compact) return strip;
+    const asking = trip.editing?.key === `swap-${swapTarget.key}`;
+    return (
+      <Sheet
+        label={`換掉「${targetName(swapTarget)}」`}
+        // Esc or the backdrop: close the AI input first when it is open, then the sheet.
+        onClose={() => (asking ? trip.closeEdit() : close())}
+      >
+        {strip}
+      </Sheet>
+    );
+  };
   const toggle = (next: SwapTarget | undefined) =>
     setTarget((current) => (current?.key === next?.key ? undefined : next));
 
@@ -220,29 +289,17 @@ function useInline({ askInline = false }: { askInline?: boolean } = {}) {
     toggle(itemTarget(item, day, button));
   const slots: CandidateSlots = {
     rowBelow: ({ item, trip }) =>
-      target && target.kind !== "stay" && target.item.id === item.id ? (
-        <Strip
-          key={target.key}
-          trip={trip}
-          target={target}
-          onClose={close}
-          askInline={askInline}
-        />
-      ) : null,
+      target && target.kind !== "stay" && target.item.id === item.id
+        ? render(trip, target)
+        : null,
     stayMenu: ({ lodging, days, items }) =>
       withStaySwap(items, () =>
         setTarget(stayTarget(lodging, days, stayMenuTrigger(lodging))),
       ),
     stayBelow: ({ lodging, trip }) =>
-      target?.kind === "stay" && target.lodging === lodging ? (
-        <Strip
-          key={target.key}
-          trip={trip}
-          target={target}
-          onClose={close}
-          askInline={askInline}
-        />
-      ) : null,
+      target?.kind === "stay" && target.lodging === lodging
+        ? render(trip, target)
+        : null,
   };
   return { target, open, slots };
 }

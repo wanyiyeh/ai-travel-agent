@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { NorthStar, X } from "../../../mockups/_kit/icons";
 import type { Trip } from "../../../mockups/_kit/useTrip";
 import { ConvergeRefined } from "./merged";
-import { Assistant } from "./TicketsMerged";
+import { InLayer } from "./layer";
+import { Assistant, ThinkingStyles, ThinkingWord } from "./TicketsMerged";
 
 // Round detail-phone-chat: where the budget and chat live on phones (below
 // lg, where the right-hand panel used to stack under every ticket). All four
@@ -24,15 +25,20 @@ export const BAR = "max-lg:[--phone-bar:4.5rem]";
  * The panel in a bottom sheet: Esc, ✕ or the backdrop close it, and its
  * composer takes focus so the keyboard comes up with it.
  */
-function ChatSheet({
+export function ChatSheet({
   trip,
   height,
   onClose,
+  title = "預算與 AI 助理",
+  children,
 }: {
   trip: Trip;
   /** e.g. "h-[92dvh]". */
   height: string;
   onClose: () => void;
+  title?: string;
+  /** In place of the budget and chat panel (another round's content in the same sheet). */
+  children?: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -44,38 +50,42 @@ function ChatSheet({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end bg-(--table)/70 lg:hidden"
-      onClick={onClose}
-    >
+    <InLayer>
       <div
-        ref={panel}
-        role="dialog"
-        aria-modal
-        aria-label="預估花費與 AI 助理"
-        onClick={(event) => event.stopPropagation()}
-        className={cn(
-          "flex w-full flex-col overflow-hidden rounded-t-2xl bg-(--table-2) shadow-2xl ring-1 ring-(--table-3) transition-transform duration-200 motion-reduce:transition-none starting:translate-y-full",
-          height,
-        )}
+        className="fixed inset-0 z-50 flex items-end bg-(--table)/70 lg:hidden"
+        onClick={onClose}
       >
-        <div className="flex items-center justify-between py-1 pr-2 pl-6 text-(--on-table)">
-          <p className="text-sm font-medium">預算與 AI 助理</p>
-          <button
-            type="button"
-            aria-label="關閉"
-            onClick={onClose}
-            className="inline-flex size-11 items-center justify-center rounded-full text-(--on-table-2) hover:text-(--on-table) focus-visible:outline-2 focus-visible:outline-(--paper) [&_svg]:size-4"
-          >
-            <X />
-          </button>
+        <div
+          ref={panel}
+          role="dialog"
+          aria-modal
+          aria-label={title}
+          onClick={(event) => event.stopPropagation()}
+          className={cn(
+            "flex w-full flex-col overflow-hidden rounded-t-2xl bg-(--table-2) shadow-2xl ring-1 ring-(--table-3) transition-transform duration-200 motion-reduce:transition-none starting:translate-y-full",
+            height,
+          )}
+        >
+          <div className="flex items-center justify-between py-1 pr-2 pl-6 text-(--on-table)">
+            <p className="text-sm font-medium">{title}</p>
+            <button
+              type="button"
+              aria-label="關閉"
+              onClick={onClose}
+              className="inline-flex size-11 items-center justify-center rounded-full text-(--on-table-2) hover:text-(--on-table) focus-visible:outline-2 focus-visible:outline-(--paper) [&_svg]:size-4"
+            >
+              <X />
+            </button>
+          </div>
+          {children ?? (
+            <Assistant
+              trip={trip}
+              className="min-h-0 flex-1 border-t border-(--table-3)"
+            />
+          )}
         </div>
-        <Assistant
-          trip={trip}
-          className="min-h-0 flex-1 border-t border-(--table-3)"
-        />
       </div>
-    </div>
+    </InLayer>
   );
 }
 
@@ -130,26 +140,95 @@ export function PhoneChatBar() {
  * 2. A small pill at the bottom centre (the Gemini test); it opens a
  * half-height sheet over the tickets. Picked: the table's brown with a thin
  * rim, so it reads as part of the table rather than another paper ticket.
+ * While the assistant works on a request sent from elsewhere (a row's AI
+ * sheet), the pill says so: its words slide out, the mark turns, 思考中 comes
+ * in. A dot afterwards says a reply is waiting.
  */
-export function PillEntry({ trip }: { trip: Trip }) {
+export function PillEntry({
+  trip,
+  budget = true,
+}: {
+  trip: Trip;
+  /** Off: the sheet holds the chat alone (the budget round moved the budget elsewhere). */
+  budget?: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [seen, setSeen] = useState(trip.messages.length);
+  const thinking = trip.thinking;
+  const unread = !open && !thinking && trip.messages.length > seen;
+  const words =
+    "col-start-1 row-start-1 transition-[opacity,translate,filter] duration-300 ease-out motion-reduce:transition-none";
   return (
     <>
+      <ThinkingStyles />
       <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center lg:hidden">
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          aria-label={
+            thinking
+              ? "AI 助理思考中"
+              : unread
+                ? "問 AI 助理（有新回覆）"
+                : "問 AI 助理"
+          }
+          onClick={() => {
+            setOpen(true);
+            setSeen(trip.messages.length);
+          }}
           className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-(--on-table-2)/45 bg-(--table-3) px-5 text-sm font-medium text-(--on-table) shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--paper) [&_svg]:size-4"
         >
-          <NorthStar aria-hidden />問 AI 助理
+          <NorthStar
+            aria-hidden
+            className={cn("shrink-0", thinking && "ai-think-spin")}
+          />
+          <span aria-hidden className="inline-grid">
+            <span
+              className={cn(
+                words,
+                thinking && "-translate-y-2 opacity-0 blur-[2px]",
+              )}
+            >
+              問 AI 助理
+            </span>
+            <span
+              className={cn(
+                words,
+                "text-(--on-table-2)",
+                !thinking && "translate-y-2 opacity-0 blur-[2px]",
+              )}
+            >
+              <ThinkingWord />
+            </span>
+          </span>
+          {unread && (
+            <span
+              aria-hidden
+              className="-mr-1 size-1.5 shrink-0 rounded-full bg-(--on-table)"
+            />
+          )}
         </button>
+        <span role="status" className="sr-only">
+          {thinking ? "AI 助理思考中" : unread ? "AI 助理已回覆" : ""}
+        </span>
       </div>
       {open && (
         <ChatSheet
           trip={trip}
           height="h-[62dvh]"
-          onClose={() => setOpen(false)}
-        />
+          title={budget ? "預算與 AI 助理" : "AI 助理"}
+          onClose={() => {
+            setOpen(false);
+            setSeen(trip.messages.length);
+          }}
+        >
+          {budget ? undefined : (
+            <Assistant
+              trip={trip}
+              budget={false}
+              className="min-h-0 flex-1 border-t border-(--table-3)"
+            />
+          )}
+        </ChatSheet>
       )}
     </>
   );
