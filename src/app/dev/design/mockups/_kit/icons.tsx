@@ -27,6 +27,7 @@ export {
   Sun,
   Ticket,
   Trash2,
+  TriangleAlert,
   Undo2,
   Upload,
   Utensils,

@@ -120,7 +120,7 @@ const FOCUSABLE =
   "button:not([disabled]), [href], textarea, input, [tabindex]:not([tabindex='-1'])";
 
 /**
- * A bottom sheet over the page. Esc and the backdrop close it; Tab stays
+ * A bottom sheet over the page, the full width of phones and tablets. Esc and the backdrop close it; Tab stays
  * inside; focus goes to its first button whenever `step` changes and back to
  * what had it when it closes. The backdrop closes on click, not on press: a
  * press would unmount it and let the click land on the row underneath.
@@ -201,7 +201,7 @@ export function Sheet({
           aria-modal
           aria-label={label}
           onClick={(event) => event.stopPropagation()}
-          className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl bg-(--paper) px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-(--ink) shadow-2xl ring-1 ring-(--paper-3) transition-transform duration-200 motion-reduce:transition-none starting:translate-y-full"
+          className="max-h-[85dvh] w-full overflow-y-auto lg:max-w-md overscroll-contain rounded-t-2xl bg-(--paper) px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-(--ink) shadow-2xl ring-1 ring-(--paper-3) transition-transform duration-200 motion-reduce:transition-none starting:translate-y-full"
         >
           {children}
         </div>

@@ -5,13 +5,18 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { TicketsFrame } from "../../../mockups/tickets/TicketsMockup";
-import { X } from "../../../mockups/_kit/icons";
+import { TriangleAlert, X } from "../../../mockups/_kit/icons";
 import { useInlineCandidateSlots } from "../detail-candidates/inline";
 import { guestPageMenu, useGuestTime } from "../detail-guest/_shared";
 import { GuestBar, GuestChip } from "../detail-guest/top-bar";
 import { useAddStopSlots } from "./addStop";
+import { BudgetLine } from "./budget";
 import { BAR, PillEntry } from "./phoneChat";
-import { TicketsMergedFrame, type MergedSlots } from "./TicketsMerged";
+import {
+  TicketsMergedFrame,
+  TicketsMergedMockup,
+  type MergedSlots,
+} from "./TicketsMerged";
 
 // The two variants of the converge round: the tickets mock-up as it was
 // (base), and the converged page (merged) with the warnings fixed and the
@@ -78,10 +83,40 @@ function GuestLine({
   );
 }
 
-/** The guest notice: a bar over the page that folds into a chip under the title. */
+/**
+ * The folded notice on the refined page: no chip under the title, only a
+ * small warning mark right after it; pressing it brings the bar back.
+ */
+function GuestMark({
+  left,
+  urgent,
+  onExpand,
+}: {
+  left: string;
+  urgent: boolean;
+  onExpand: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={false}
+      aria-label={`訪客行程，${urgent ? `剩不到 ${left}` : `${left}後刪除`}：顯示提醒`}
+      title="訪客行程：登入保存"
+      onClick={onExpand}
+      className={cn(
+        "-my-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-(--table-2) focus-visible:outline-2 focus-visible:outline-(--paper) sm:size-9 [&_svg]:size-4",
+        urgent ? "text-destructive" : "text-warning",
+      )}
+    >
+      <TriangleAlert aria-hidden />
+    </button>
+  );
+}
+
+/** The guest notice: a bar over the page that folds into a chip under the title (a mark beside it on the refined page). */
 function useGuestSlots({ compact = false }: { compact?: boolean } = {}): Pick<
   MergedSlots,
-  "pageTop" | "belowTitle" | "pageMenu"
+  "pageTop" | "belowTitle" | "titleAfter" | "pageMenu"
 > {
   const [collapsed, setCollapsed] = useState(false);
   const { left, urgent } = useGuestTime();
@@ -109,8 +144,16 @@ function useGuestSlots({ compact = false }: { compact?: boolean } = {}): Pick<
           onCollapse={() => setCollapsed(true)}
         />
       ),
+    titleAfter: () =>
+      collapsed && compact ? (
+        <GuestMark
+          left={left}
+          urgent={urgent}
+          onExpand={() => setCollapsed(false)}
+        />
+      ) : null,
     belowTitle: () =>
-      collapsed ? (
+      collapsed && !compact ? (
         <GuestChip
           left={left}
           urgent={urgent}
@@ -134,17 +177,29 @@ export function ConvergeMerged({ extra }: { extra?: MergedSlots }) {
  * stub, AI inputs as bottom sheets, no durations), the inline candidate
  * lists, whose AI entry opens inside the strip, and the chat pill on phones.
  */
-export function ConvergeRefined({ extra }: { extra?: MergedSlots }) {
+export function ConvergeRefined({
+  extra,
+  inShell = false,
+}: {
+  extra?: MergedSlots;
+  /** Fill the design pages' shell (under its top bar) instead of the whole window. */
+  inShell?: boolean;
+}) {
   const guest = useGuestSlots({ compact: true });
   const addStop = useAddStopSlots();
   const candidates = useInlineCandidateSlots();
   // Phones reach the budget and chat through the pill picked in detail-phone-chat (a round's `extra` may swap it).
+  const Page = inShell ? TicketsMergedMockup : TicketsMergedFrame;
   return (
     <div className={cn("contents", BAR)}>
-      <TicketsMergedFrame
+      <Page
         slots={{
           refined: true,
-          phoneAssistant: ({ trip }) => <PillEntry trip={trip} />,
+          // Below lg the budget has its own line under the title (detail-budget), so the pill opens the chat alone.
+          phoneAssistant: ({ trip }) => (
+            <PillEntry trip={trip} budget={false} />
+          ),
+          titleExtra: ({ trip }) => <BudgetLine trip={trip} />,
           ...guest,
           ...addStop,
           ...candidates,

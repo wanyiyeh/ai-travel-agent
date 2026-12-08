@@ -190,6 +190,14 @@
   --palette-tint-950: #2a1a12;
   --palette-rust-700: #9c4322;
   --palette-rust-300: #e08a66;
+  /* Tickets paper: its hover fill's border step, its secondary ink, the danger ink on it. */
+  --palette-birch-650: #b4a891;
+  --palette-birch-850: #584736;
+  --palette-rust-800: #81371c;
+  /* The three kinds of an itinerary item on the ticket paper (AA at 12px on birch-500 and -600). */
+  --palette-fern-800: #455222;
+  --palette-ochre-800: #753f00;
+  --palette-lake-800: #235361;
 
   /* ── 2. Semantic ────────────────────────────────────────────────────── */
   /* Page */
@@ -241,7 +249,6 @@
   --item-action: var(--palette-neutral-100);
   /* Meals: label color and the round icon behind the emoji */
   --meal: var(--palette-amber-600);
-  --meal-subtle: var(--palette-amber-50);
   /* A transit day's ride between cities: a dark card with its own action tab */
   --transit: var(--palette-indigo-900);
   --transit-foreground: var(--palette-indigo-50);
@@ -261,11 +268,26 @@
   --trash-active: var(--palette-red-600);
   --trash-foreground: var(--palette-neutral-400);
 
+  /* ── 3b. Tickets (the itinerary redesign under /dev/design) ──────────── */
+  /* A day's ticket: paper on the page, its own ink, fill, rule and danger. */
+  --ticket: var(--palette-birch-50);
+  --ticket-foreground: var(--palette-tint-950);
+  --ticket-muted: var(--palette-birch-300);
+  --ticket-muted-foreground: var(--palette-birch-850);
+  --ticket-border: var(--palette-birch-400);
+  --ticket-destructive: var(--palette-rust-800);
+  /* An item's kind (sight, meal, ride): its label, on the ticket only. */
+  --kind-stop: var(--palette-fern-800);
+  --kind-meal: var(--palette-ochre-800);
+  --kind-transit: var(--palette-lake-800);
+
   /* ── 4. Conversation domain (src/components/conversation) ──────────────────────────── */
   /* The traveller's own messages */
   --bubble: var(--palette-blue-50);
   --bubble-foreground: var(--palette-neutral-900);
   --bubble-muted: var(--palette-neutral-500);
+  /* A reply is waiting: the dot on the chat's entry. */
+  --notify: var(--palette-red-600);
 
   /* ── 5. shadcn/ui charts and sidebar (registry defaults) ─────────────── */
   --chart-1: oklch(0.87 0 0);
@@ -335,7 +357,6 @@
   --item-action: var(--palette-neutral-800);
   /* Meals: label color and the round icon behind the emoji */
   --meal: var(--palette-amber-400);
-  --meal-subtle: color-mix(in oklch, var(--palette-amber-950) 40%, transparent);
   /* A transit day's ride between cities: a dark card with its own action tab */
   --transit: var(--palette-indigo-950);
   --transit-action: var(--palette-indigo-800);
@@ -349,11 +370,17 @@
   --trash: var(--palette-neutral-800);
   --trash-active: var(--palette-red-800);
 
+  /* ── 3b. Tickets: the paper keeps its color on the dark page ────────── */
+  --ticket: var(--palette-birch-500);
+  --ticket-muted: var(--palette-birch-600);
+  --ticket-border: var(--palette-birch-650);
+
   /* ── 4. Conversation domain (src/components/conversation) ──────────────────────────── */
   /* The traveller's own messages */
   --bubble: var(--palette-blue-950);
   --bubble-foreground: var(--palette-neutral-50);
   --bubble-muted: var(--palette-neutral-400);
+  --notify: var(--palette-red-400);
 
   /* ── 5. shadcn/ui charts and sidebar (registry defaults) ─────────────── */
   --chart-1: oklch(0.87 0 0);
@@ -419,7 +446,6 @@
   /* Dark: one step above --item so the round buttons still read on it. */
   --item-action: var(--palette-sand-200);
   --meal: var(--palette-clay-800);
-  --meal-subtle: var(--palette-clay-200);
   --transit: var(--palette-espresso-900);
   --transit-foreground: var(--palette-ink-100);
   --transit-muted: var(--palette-espresso-300);
@@ -480,7 +506,6 @@
   /* Dark: one step above --item so the round buttons still read on it. */
   --item-action: var(--palette-night-550);
   --meal: var(--palette-clay-400);
-  --meal-subtle: var(--palette-clay-950);
   --transit: var(--palette-espresso-850);
   --transit-action: var(--palette-espresso-600);
   --decor-rust: var(--palette-rust-550);
@@ -599,7 +624,6 @@
   --color-item: var(--item);
   --color-item-action: var(--item-action);
   --color-meal: var(--meal);
-  --color-meal-subtle: var(--meal-subtle);
   --color-transit: var(--transit);
   --color-transit-foreground: var(--transit-foreground);
   --color-transit-muted: var(--transit-muted);
@@ -617,6 +641,16 @@
   --color-bubble: var(--bubble);
   --color-bubble-foreground: var(--bubble-foreground);
   --color-bubble-muted: var(--bubble-muted);
+  --color-notify: var(--notify);
+  --color-ticket: var(--ticket);
+  --color-ticket-foreground: var(--ticket-foreground);
+  --color-ticket-muted: var(--ticket-muted);
+  --color-ticket-muted-foreground: var(--ticket-muted-foreground);
+  --color-ticket-border: var(--ticket-border);
+  --color-ticket-destructive: var(--ticket-destructive);
+  --color-kind-stop: var(--kind-stop);
+  --color-kind-meal: var(--kind-meal);
+  --color-kind-transit: var(--kind-transit);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

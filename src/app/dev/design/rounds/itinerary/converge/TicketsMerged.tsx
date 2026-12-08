@@ -69,7 +69,7 @@ import {
   Sheet,
   SHEET_ITEM,
   SheetHeader,
-  usePhone,
+  useCompact,
 } from "../detail-mobile-actions/_shared";
 import { InLayer, LayerContext } from "./layer";
 
@@ -131,6 +131,25 @@ export const OAK_PALETTE: TicketsPalette = {
 };
 
 /**
+ * The same colors read from the design system's tokens (globals.css: the
+ * tickets palette for the table, the Tickets group for the paper). The
+ * default: a token change shows here at once, and light mode works too.
+ */
+export const TOKEN_PALETTE: TicketsPalette = {
+  "--table": "var(--background)",
+  "--table-2": "var(--card)",
+  "--table-3": "var(--accent)",
+  "--paper": "var(--ticket)",
+  "--paper-2": "var(--ticket-muted)",
+  "--paper-3": "var(--ticket-border)",
+  "--ink": "var(--ticket-foreground)",
+  "--ink-2": "var(--ticket-muted-foreground)",
+  "--on-table": "var(--foreground)",
+  "--on-table-2": "var(--muted-foreground)",
+  "--rust": "var(--ticket-destructive)",
+};
+
+/**
  * The type scale. Nothing else sets a font size. Three weights at most
  * (preferences.md, 字型); the budget total shares the day title's 18px.
  */
@@ -148,6 +167,9 @@ export const TYPE = {
 // circle never spills out of its row.
 const PHONE_CIRCLE =
   "relative isolate max-sm:size-11 max-sm:bg-transparent max-sm:hover:bg-transparent max-sm:before:absolute max-sm:before:inset-1.5 max-sm:before:-z-10 max-sm:before:rounded-full max-sm:before:transition-colors max-sm:before:content-['']";
+// The same 44px box with a 32px circle, below lg: the refined page's row ⋯ on tablets too (no hover there).
+const TOUCH_CIRCLE =
+  "relative isolate max-lg:size-11 max-lg:bg-transparent max-lg:hover:bg-transparent max-lg:before:absolute max-lg:before:inset-1.5 max-lg:before:-z-10 max-lg:before:rounded-full max-lg:before:transition-colors max-lg:before:content-[''] max-lg:hover:before:bg-(--paper-2) max-lg:active:before:bg-(--paper-2)";
 const ON_PAPER_BTN = cn(
   "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-(--ink-2) transition-colors hover:bg-(--paper-2) hover:text-(--ink) focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--rust) [&_svg]:size-4",
   PHONE_CIRCLE,
@@ -251,6 +273,8 @@ export type MergedSlots = {
   ticketDecor?: (ctx: { day: Day; trip: Trip }) => ReactNode;
   /** The color round: the text color of the way between two rows. */
   legTone?: string;
+  /** Right after the trip's title, on its line (the folded guest notice). */
+  titleAfter?: (ctx: { trip: Trip }) => ReactNode;
   /** The budget round: under the trip's title and facts (after belowTitle). */
   titleExtra?: (ctx: { trip: Trip }) => ReactNode;
   /** The budget round: in the page header, before its ⋯. */
@@ -271,11 +295,11 @@ export function kindLabel(item: Item) {
   return "景點";
 }
 
-/** Three tones on paper (sights, meals, rides), dark enough for 12px text (AA on --paper and --paper-2). */
+/** Three tones on paper (sights, meals, rides): the design system's kind tokens, AA at 12px on --paper and --paper-2. */
 export const KIND_TONE: Record<Item["kind"], string> = {
-  stop: "#475130",
-  meal: "#6E4313",
-  transit: "#35515A",
+  stop: "var(--kind-stop)",
+  meal: "var(--kind-meal)",
+  transit: "var(--kind-transit)",
 };
 
 /**
@@ -555,9 +579,10 @@ export function FloatingComposer({
   inline?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const phone = usePhone();
+  const compact = useCompact();
   const { refined } = useSlots();
-  const sheet = refined && phone && !inline;
+  // Refined: a bottom sheet below lg, where rows reach the AI through their ⋯ sheet.
+  const sheet = refined && compact && !inline;
   useDismiss(box, trip.closeEdit, Boolean(trip.editing) && !inline);
   useEffect(() => {
     if (!inline || !trip.editing) return;
@@ -847,6 +872,7 @@ function Row({
               aria-hidden
               className={cn(
                 "absolute top-1/2 -left-7 flex size-5 -translate-y-1/2 items-center justify-center text-(--ink-2) max-sm:hidden [&_svg]:size-4",
+                slots.refined && "max-lg:hidden",
                 REVEAL,
               )}
             >
@@ -881,10 +907,10 @@ function Row({
                 onKeyDown={stop}
                 onClick={stop}
               >
-                {/* Wider screens: icons on hover or focus. */}
+                {/* Wider screens: icons on hover or focus. The refined page keeps them for lg up: tablets have no hover either. */}
                 <span
                   className={cn(
-                    "hidden sm:flex",
+                    slots.refined ? "hidden lg:flex" : "hidden sm:flex",
                     editing ? "opacity-100" : REVEAL,
                   )}
                 >
@@ -920,7 +946,10 @@ function Row({
                   aria-label={`「${itemLabel(item)}」的動作`}
                   aria-haspopup="dialog"
                   onClick={() => setSheet(true)}
-                  className={cn(ON_PAPER_BTN, "sm:hidden")}
+                  className={cn(
+                    ON_PAPER_BTN,
+                    slots.refined ? cn(TOUCH_CIRCLE, "lg:hidden") : "sm:hidden",
+                  )}
                 >
                   <Ellipsis />
                 </button>
@@ -1157,14 +1186,7 @@ function Ticket({
         )}
       >
         <div className="min-w-0 flex-1">
-          <p
-            className={cn(
-              TYPE.meta,
-              "text-(--ink-2)",
-              slots.refined &&
-                "max-sm:flex max-sm:justify-between max-sm:gap-3",
-            )}
-          >
+          <p className={cn(TYPE.meta, "text-(--ink-2)")}>
             <span className="min-w-0 truncate">
               第 {day.day} 天
               {slots.refined && (
@@ -1174,11 +1196,6 @@ function Ticket({
               )}
               　{day.city}
             </span>
-            {slots.refined && (
-              <span className="shrink-0 font-medium text-(--ink) sm:hidden">
-                {formatCost(trip.costOf(day.day))}
-              </span>
-            )}
           </p>
           <h2 className={cn(TYPE.day, "mt-0.5")}>
             {onToggle ? (
@@ -1217,13 +1234,18 @@ function Ticket({
         >
           {formatCost(trip.costOf(day.day))}
         </span>
-        <div className={cn("flex justify-end sm:pt-3.5")}>
+        <div
+          className={cn(
+            "flex justify-end sm:pt-3.5",
+            slots.refined && "sm:pt-2 lg:pt-3.5",
+          )}
+        >
           <MoreMenu
             trigger={
               <button
                 type="button"
                 aria-label={`第 ${day.day} 天的更多動作`}
-                className={ON_PAPER_BTN}
+                className={cn(ON_PAPER_BTN, slots.refined && TOUCH_CIRCLE)}
               >
                 <Ellipsis />
               </button>
@@ -1307,17 +1329,42 @@ function Ticket({
                   </p>
                 ))}
               {slots.dayFooter?.({ day, trip, detailed })}
+              {/* Refined phones: the day's total as a receipt's sum, under the rows it adds up; the rule runs edge to edge. */}
+              {slots.refined && (
+                <p
+                  className={cn(
+                    TYPE.meta,
+                    "-mx-4 mt-3 flex items-baseline justify-between gap-3 border-t border-dashed border-(--paper-3) px-4 pt-4 text-(--ink-2) sm:hidden",
+                  )}
+                >
+                  當天預估花費
+                  <span className={cn(TYPE.body, "font-medium text-(--ink)")}>
+                    {formatCost(trip.costOf(day.day))}
+                  </span>
+                </p>
+              )}
             </div>
           </div>
         )}
         {summaryMounted && (
           <div ref={summaryRef}>
+            {/* Refined phones, folded: the total closes the summary line, so it stays in view without a receipt. */}
             <p
-              className={cn(TYPE.body, "truncate pt-3 text-(--ink-2) sm:pt-2")}
+              className={cn(
+                TYPE.body,
+                "flex gap-3 pt-3 text-(--ink-2) sm:pt-2",
+              )}
             >
-              {list.length > 0
-                ? list.map((item) => item.name).join("　›　")
-                : "還沒有安排"}
+              <span className="min-w-0 flex-1 truncate">
+                {list.length > 0
+                  ? list.map((item) => item.name).join("　›　")
+                  : "還沒有安排"}
+              </span>
+              {slots.refined && (
+                <span className="shrink-0 font-medium text-(--ink) sm:hidden">
+                  {formatCost(trip.costOf(day.day))}
+                </span>
+              )}
             </p>
           </div>
         )}
@@ -2037,7 +2084,7 @@ function StripDay({
           TYPE.body,
           "inline-flex items-center rounded-full px-3 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-(--paper) max-sm:min-h-11",
           active
-            ? "bg-(--paper) text-(--ink)"
+            ? "bg-primary text-primary-foreground"
             : "bg-(--table-2) text-(--on-table-2) hover:text-(--on-table)",
           isOver && "ring-2 ring-(--paper)",
         )}
@@ -2090,7 +2137,10 @@ function DateStrip({
         className,
       )}
     >
-      <ol ref={list} className="relative flex gap-1.5 overflow-x-auto">
+      <ol
+        ref={list}
+        className="relative flex [scrollbar-width:none] gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
+      >
         {days.map((day) => (
           <StripDay
             key={day.id}
@@ -2125,16 +2175,13 @@ function DayPicker({
       className={cn(
         "group flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 transition-colors max-sm:min-h-11",
         active
-          ? "bg-(--paper) text-(--ink)"
+          ? "bg-primary text-primary-foreground"
           : "bg-(--table-2) text-(--on-table-2) hover:text-(--on-table)",
         isOver && "ring-2 ring-(--paper)",
       )}
     >
       <span className={TYPE.body}>
-        第 {day.day} 天
-        <span className="ml-1.5 text-(--ink-2) group-aria-[selected=false]:text-(--on-table-2)">
-          {day.date}
-        </span>
+        第 {day.day} 天<span className="ml-1.5 opacity-70">{day.date}</span>
       </span>
     </button>
   );
@@ -2526,7 +2573,7 @@ function ViewSwitch({
           className={cn(
             "rounded-full px-4 py-1.5 text-sm transition-colors max-sm:min-h-11",
             view === value
-              ? "bg-(--paper) text-(--ink)"
+              ? "bg-primary text-primary-foreground"
               : "text-(--on-table-2) hover:text-(--on-table)",
           )}
         >
@@ -2828,7 +2875,10 @@ function Desk({
               )}
             >
               <div className="min-w-0">
-                <h1 className={TYPE.page}>{TRIP.title}</h1>
+                <div className="flex items-center gap-1">
+                  <h1 className={TYPE.page}>{TRIP.title}</h1>
+                  {slots.titleAfter?.({ trip })}
+                </div>
                 <p className={cn(TYPE.body, "mt-1 text-(--on-table-2)")}>
                   {TRIP.range}　{TRIP.party}　{TRIP.length}
                 </p>
@@ -2959,11 +3009,30 @@ function Desk({
   );
 }
 
+/**
+ * TOKEN_PALETTE reads the tickets palette's values, which only apply under
+ * <html data-palette="tickets">. The design pages' shell sets it, but the
+ * round frames render without the shell: the page sets it itself and puts
+ * back whatever was there when it leaves.
+ */
+function useTicketsPalette() {
+  // Before paint, so the page never shows a frame in the default colors.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const before = root.dataset.palette;
+    root.dataset.palette = "tickets";
+    return () => {
+      if (before) root.dataset.palette = before;
+      else delete root.dataset.palette;
+    };
+  }, []);
+}
+
 /** How long the mock assistant thinks before replying on the refined page. */
 const THINK_MS = 2400;
 
 export function TicketsMergedMockup({
-  palette = OAK_PALETTE,
+  palette = TOKEN_PALETTE,
   slots = {},
 }: {
   palette?: TicketsPalette;
@@ -2973,6 +3042,7 @@ export function TicketsMergedMockup({
   const trip = useTrip({ replyMs: slots.refined ? THINK_MS : 0 });
   const area = useRef<HTMLElement>(null);
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
+  useTicketsPalette();
   return (
     <div
       style={
@@ -2986,7 +3056,13 @@ export function TicketsMergedMockup({
         "flex min-h-0 flex-1 flex-col bg-(--table) text-(--on-table) tabular-nums",
         // The rows' action column (see ROW_GRID): the phone's 44px ⋯, one or two hover icons wider.
         "[--act:2.75rem]",
-        slots.onSwap ? "sm:[--act:4.25rem]" : "sm:[--act:2rem]",
+        slots.refined
+          ? slots.onSwap
+            ? "lg:[--act:4.25rem]"
+            : "lg:[--act:2rem]"
+          : slots.onSwap
+            ? "sm:[--act:4.25rem]"
+            : "sm:[--act:2rem]",
       )}
     >
       <SlotsContext value={slots}>

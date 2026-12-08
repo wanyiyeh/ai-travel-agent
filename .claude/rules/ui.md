@@ -11,7 +11,7 @@ paths:
 
 ## 顏色
 
-- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；行程專用的 `brand`、`item`、`meal`、`transit`、`decor-*`、`spend`、`trash` 系列只在 `src/components/itinerary/` 用，對話的 `bubble` 系列只在 `src/components/conversation/` 用（`item-action` 經由 `Button variant="soft"`）。
+- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；行程專用的 `brand`、`item`、`meal`、`transit`、`decor-*`、`spend`、`trash` 系列與票券版的 `ticket`、`kind-*` 系列只在 `src/components/itinerary/` 用，對話的 `bubble` 系列與 `notify` 只在 `src/components/conversation/` 用（`item-action` 經由 `Button variant="soft"`）。
 - **不寫** Tailwind 色票（`bg-zinc-800`、`text-blue-600`）、`dark:`、hex 色碼。token 自帶淺色與深色。
 - 需要新顏色：在 `globals.css` 的語意層加一個 token（必要時加色票），淺色值寫在 `:root`、深色值寫在 `.dark`（shadcn 的寫法，ADR-0015），並在 `@theme inline` 對應，同時加進 `src/app/dev/design/_preview/tokens.ts`。不要在元件裡臨時寫。
 

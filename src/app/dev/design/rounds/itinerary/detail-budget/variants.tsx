@@ -8,9 +8,9 @@ import { formatCost, TRIP } from "../../../mockups/_kit/data";
 import { ChevronDown, NorthStar } from "../../../mockups/_kit/icons";
 import type { Trip } from "../../../mockups/_kit/useTrip";
 import { ConvergeRefined } from "../converge/merged";
-import { ChatSheet, PillEntry } from "../converge/phoneChat";
+import { BudgetSheet, perPerson } from "../converge/budget";
+import { PillEntry } from "../converge/phoneChat";
 import {
-  Budget,
   FloatingComposer,
   TYPE,
   type MergedSlots,
@@ -23,14 +23,14 @@ import {
 // keep the right-hand panel). Each variant still offers the daily breakdown
 // and 請 AI 調整預算.
 
-const perPerson = (cost: number) => Math.round(cost / TRIP.partySize);
-
 /** The refined page, the pill without the budget, plus this variant's own place for it. */
 function Variant({ slots }: { slots: MergedSlots }) {
   return (
     <ConvergeRefined
       extra={{
         phoneAssistant: ({ trip }) => <PillEntry trip={trip} budget={false} />,
+        // The refined page now has the picked line under the title; each variant brings its own place instead.
+        titleExtra: () => null,
         ...slots,
       }}
     />
@@ -91,25 +91,6 @@ function AskBudget({ trip }: { trip: Trip }) {
         />
       )}
     </div>
-  );
-}
-
-/** The budget in a sheet of its own, the chat's surface: the panel's block with its breakdown already open. */
-function BudgetSheet({ trip, onClose }: { trip: Trip; onClose: () => void }) {
-  return (
-    <ChatSheet
-      trip={trip}
-      title="預估花費"
-      height="max-h-[80dvh]"
-      onClose={onClose}
-    >
-      <Budget
-        trip={trip}
-        defaultOpen
-        showAi
-        className="border-t border-b-0 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-      />
-    </ChatSheet>
   );
 }
 

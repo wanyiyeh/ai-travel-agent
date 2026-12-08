@@ -99,7 +99,13 @@ function PhoneChat({
 }) {
   return (
     <div className={cn("contents", bar && BAR)}>
-      <ConvergeRefined extra={{ phoneAssistant: ({ trip }) => render(trip) }} />
+      {/* As the round compared them: the budget still inside each chat sheet, no line under the title. */}
+      <ConvergeRefined
+        extra={{
+          phoneAssistant: ({ trip }) => render(trip),
+          titleExtra: () => null,
+        }}
+      />
     </div>
   );
 }
@@ -156,8 +162,25 @@ export function PillEntry({
   const [seen, setSeen] = useState(trip.messages.length);
   const thinking = trip.thinking;
   const unread = !open && !thinking && trip.messages.length > seen;
-  const words =
-    "col-start-1 row-start-1 transition-[opacity,translate,filter] duration-300 ease-out motion-reduce:transition-none";
+  // Thinking and a waiting reply share one width (the words plus the dot), so the pill doesn't
+  // change size between them; from idle the width eases over instead of jumping.
+  const idleSizer = useRef<HTMLSpanElement>(null);
+  const busySizer = useRef<HTMLSpanElement>(null);
+  const [widths, setWidths] = useState<{ idle: number; busy: number }>();
+  useEffect(() => {
+    const idle = idleSizer.current;
+    const busy = busySizer.current;
+    if (!idle || !busy) return;
+    // Fires once on observe and again when the font loads.
+    const resize = new ResizeObserver(() =>
+      setWidths({ idle: idle.offsetWidth, busy: busy.offsetWidth }),
+    );
+    resize.observe(busy);
+    return () => resize.disconnect();
+  }, []);
+  const layer =
+    "col-start-1 row-start-1 flex items-center transition-[opacity,translate,filter] duration-300 ease-out motion-reduce:transition-none";
+  const dot = "size-1.5 shrink-0 rounded-full bg-(--notify)";
   return (
     <>
       <ThinkingStyles />
@@ -175,24 +198,52 @@ export function PillEntry({
             setOpen(true);
             setSeen(trip.messages.length);
           }}
-          className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-(--on-table-2)/45 bg-(--table-3) px-5 text-sm font-medium text-(--on-table) shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--paper) [&_svg]:size-4"
+          className="pointer-events-auto relative inline-flex min-h-11 items-center gap-2 rounded-full border border-(--on-table-2)/45 bg-(--table-3) px-5 text-sm font-medium whitespace-nowrap text-(--on-table) shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--paper) [&_svg]:size-4"
         >
           <NorthStar
             aria-hidden
             className={cn("shrink-0", thinking && "ai-think-spin")}
           />
-          <span aria-hidden className="inline-grid">
+          {/* Measuring copies, never seen: the idle words, and the words with the dot. */}
+          <span aria-hidden className="pointer-events-none invisible absolute">
+            <span ref={idleSizer}>問 AI 助理</span>
+          </span>
+          <span
+            aria-hidden
+            className="pointer-events-none invisible absolute flex items-center gap-2"
+            ref={busySizer}
+          >
+            問 AI 助理
+            <span className={dot} />
+          </span>
+          <span
+            aria-hidden
+            className="inline-grid overflow-hidden transition-[width] duration-300 ease-out motion-reduce:transition-none"
+            style={
+              widths && {
+                width: thinking || unread ? widths.busy : widths.idle,
+              }
+            }
+          >
             <span
               className={cn(
-                words,
+                layer,
+                "gap-2",
                 thinking && "-translate-y-2 opacity-0 blur-[2px]",
               )}
             >
               問 AI 助理
+              <span
+                className={cn(
+                  dot,
+                  "transition-[opacity,scale] duration-300",
+                  !unread && "scale-0 opacity-0",
+                )}
+              />
             </span>
             <span
               className={cn(
-                words,
+                layer,
                 "text-(--on-table-2)",
                 !thinking && "translate-y-2 opacity-0 blur-[2px]",
               )}
@@ -200,12 +251,6 @@ export function PillEntry({
               <ThinkingWord />
             </span>
           </span>
-          {unread && (
-            <span
-              aria-hidden
-              className="-mr-1 size-1.5 shrink-0 rounded-full bg-(--on-table)"
-            />
-          )}
         </button>
         <span role="status" className="sr-only">
           {thinking ? "AI 助理思考中" : unread ? "AI 助理已回覆" : ""}
