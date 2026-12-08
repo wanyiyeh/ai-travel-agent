@@ -35,17 +35,17 @@ flowchart LR
 
 ## 規則 / 狀態
 
-| 層                 | 放在哪                                                                                                                                                                             | 誰可以用         |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| 色票 `--palette-*` | `src/app/globals.css` 第 1 層                                                                                                                                                      | 只有語意 token   |
-| 語意 token         | `src/app/globals.css` 第 2 層，`@theme inline` 對應成 utility                                                                                                                      | 所有元件         |
-| 基礎元件           | `src/components/ui/`：shadcn/ui 元件（Radix 底層、小寫檔名），保留專案的尺寸、配色與自訂 variant；圖示一律經過 `ui/icons.tsx`（PulsoIcon）                                         | 所有頁面         |
-| 領域元件           | `src/components/<領域>/`：目前沒有。舊卡片版的行程與對話元件已移除（正式頁從沒用過）；票券版在 `/dev/design/rounds` 定案後才建立。只負責畫面，互動由 props 與 slot 傳入            | 行程相關頁面     |
-| 領域 token         | `globals.css` 第 3～5 層：`item-action`（`Button variant="soft"` 的底色）；`ticket*`、`kind-stop`、`kind-meal`、`kind-transit`（票券版，目前只在 `/dev/design`）；`notify`（對話） | 只有對應的元件   |
-| 展示頁             | `src/app/dev/design/`，正式環境回 404；`/dev/design/mockups` 是行程頁 mockup 的索引：大地色版（用真元件拼）、票券版與章節版（頁面內的候選元件，選定後再轉成正式元件）              | 開發時查看、調色 |
+| 層                 | 放在哪                                                                                                                                                                                                                                                    | 誰可以用         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| 色票 `--palette-*` | `src/app/globals.css` 第 1 層                                                                                                                                                                                                                             | 只有語意 token   |
+| 語意 token         | `src/app/globals.css` 第 2 層，`@theme inline` 對應成 utility                                                                                                                                                                                             | 所有元件         |
+| 基礎元件           | `src/components/ui/`：shadcn/ui 元件（Radix 底層、小寫檔名），保留專案的尺寸、配色與自訂 variant；圖示一律經過 `ui/icons.tsx`（PulsoIcon）                                                                                                                | 所有頁面         |
+| 領域元件           | `src/components/<領域>/`：目前沒有。舊卡片版的行程與對話元件已移除（正式頁從沒用過）；票券版在 `/dev/design/rounds` 定案後才建立。只負責畫面，互動由 props 與 slot 傳入                                                                                   | 行程相關頁面     |
+| 領域 token         | `globals.css` 第 3 層：`primary-muted`、`primary-muted-foreground`、`primary-border`、`primary-destructive`（票券紙面就是 `primary`，這幾個是紙上的填色、次要文字、線、刪除）；`kind-stop`、`kind-meal`、`kind-transit`（分類色，目前只在 `/dev/design`） | 只有對應的元件   |
+| 展示頁             | `src/app/dev/design/`，正式環境回 404；`/dev/design/mockups` 是行程頁 mockup 的索引：大地色版（用真元件拼）、票券版與章節版（頁面內的候選元件，選定後再轉成正式元件）                                                                                     | 開發時查看、調色 |
 
 - **配色開關**：`globals.css` 有兩組語意 token 數值。`:root` 是現行配色；`:root[data-palette="earth"]` 是大地色（來自設計稿 `travel-agent-ui.af` 的行程頁），同樣的 token 名稱、不同的數值，元件不用改。正式站沒有設定 `data-palette`，所以仍是現行配色；`/dev/design` 進入時一律設成大地色，不提供切換。大地色的深色值由淺色推導：深咖啡底、沙色字，狀態色調亮到在每個表面上對比都至少 4.5。
-- **深色模式**：照 shadcn/ui 的做法，每個語意 token 的淺色值寫在 `:root`、深色值寫在 `.dark`（大地色是 `:root[data-palette="earth"]` 與 `:root[data-palette="earth"].dark`），元件不寫 `dark:`。next-themes（`src/components/ThemeProvider.tsx`）依系統設定在 `<html>` 加上 `dark` class；`/dev/design` 的切換鈕用 next-themes 強制淺色或深色，離開時恢復跟隨系統。決策見 [ADR-0015](../adr/0015-shadcn-ui-as-component-standard.md)。
+- **深色模式**：照 shadcn/ui 的做法，每個語意 token 的淺色值寫在 `:root`、深色值寫在 `.dark`（大地色是 `:root[data-palette="earth"]` 與 `:root[data-palette="earth"].dark`），元件不寫 `dark:`。next-themes（`src/components/ThemeProvider.tsx`）依系統設定在 `<html>` 加上 `dark` class；`/dev/design` 的切換鈕用 next-themes 強制淺色或深色，離開時恢復跟隨系統。票券色（`/dev/design` 用的配色）只有一種樣子，切換鈕對它沒有作用。決策見 [ADR-0015](../adr/0015-shadcn-ui-as-component-standard.md)。
 - **shadcn/ui**：`components.json` 是 shadcn CLI 的設定（Radix 底層、Nova 預設），`cn` 在 `src/lib/utils.ts`；`.mcp.json` 有 shadcn MCP。圓角用 `--radius` 推算，倍率與 Tailwind 預設相同。
 - **互動狀態**：`globals.css` 覆寫了 `hover`、`focus-visible`、`active` 三個 variant，額外接受 `data-force-state`，展示頁才能把各狀態並排固定顯示；真實操作行為不變。
 - **展示頁結構**：`/dev/design` 是基礎總覽（色彩、對比、卡片邊界、字型、字級、圓角、元件索引）；`/dev/design/<slug>` 每個元件一頁，固定四段：變體、狀態、組合範例、使用規則。

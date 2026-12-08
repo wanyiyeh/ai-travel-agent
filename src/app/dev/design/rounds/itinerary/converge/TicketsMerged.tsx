@@ -132,21 +132,22 @@ export const OAK_PALETTE: TicketsPalette = {
 
 /**
  * The same colors read from the design system's tokens (globals.css: the
- * tickets palette for the table, the Tickets group for the paper). The
+ * tickets palette; the paper is --primary and its family). The
  * default: a token change shows here at once, and light mode works too.
  */
 export const TOKEN_PALETTE: TicketsPalette = {
   "--table": "var(--background)",
   "--table-2": "var(--card)",
   "--table-3": "var(--accent)",
-  "--paper": "var(--ticket)",
-  "--paper-2": "var(--ticket-muted)",
-  "--paper-3": "var(--ticket-border)",
-  "--ink": "var(--ticket-foreground)",
-  "--ink-2": "var(--ticket-muted-foreground)",
+  // The paper is the primary color; what sits on it is the primary family.
+  "--paper": "var(--primary)",
+  "--paper-2": "var(--primary-muted)",
+  "--paper-3": "var(--primary-border)",
+  "--ink": "var(--primary-foreground)",
+  "--ink-2": "var(--primary-muted-foreground)",
   "--on-table": "var(--foreground)",
   "--on-table-2": "var(--muted-foreground)",
-  "--rust": "var(--ticket-destructive)",
+  "--rust": "var(--primary-destructive)",
 };
 
 /**

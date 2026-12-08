@@ -144,6 +144,9 @@
   --palette-birch-650: #b4a891;
   --palette-birch-850: #584736;
   --palette-rust-800: #81371c;
+  /* Danger on the oak surfaces: its text color and its quiet fill. */
+  --palette-rust-350: #ce8469;
+  --palette-rust-950: #401d17;
   /* The three kinds of an itinerary item on the ticket paper (AA at 12px on birch-500 and -600). */
   --palette-fern-800: #455222;
   --palette-ochre-800: #753f00;
@@ -189,25 +192,17 @@
   --warning-subtle: var(--palette-amber-50);
   --warning-border: var(--palette-amber-200);
 
-  /* ── 3. Soft buttons: the round icon button's fill (Button variant="soft") */
-  --item-action: var(--palette-neutral-100);
-
-  /* ── 4. Tickets (the itinerary redesign, under /dev/design until it ships) ─ */
-  /* A day's ticket: paper on the page, its own ink, fill, rule and danger. */
-  --ticket: var(--palette-birch-50);
-  --ticket-foreground: var(--palette-tint-950);
-  --ticket-muted: var(--palette-birch-300);
-  --ticket-muted-foreground: var(--palette-birch-850);
-  --ticket-border: var(--palette-birch-400);
-  --ticket-destructive: var(--palette-rust-800);
-  /* An item's kind (sight, meal, ride): its label, on the ticket only. */
+  /* ── 3. On the primary color: the tickets redesign draws its paper in --primary,
+     so what sits on that paper (hover fill, secondary text, rules) is part of it. */
+  --primary-muted: var(--palette-birch-300);
+  --primary-muted-foreground: var(--palette-birch-850);
+  --primary-border: var(--palette-birch-400);
+  /* Danger on the paper (menus, sheets, the delete dock): --destructive is tuned for the oak surfaces. */
+  --primary-destructive: var(--palette-rust-800);
+  /* An item's kind (sight, meal, ride): its label, on the ticket paper only. */
   --kind-stop: var(--palette-fern-800);
   --kind-meal: var(--palette-ochre-800);
   --kind-transit: var(--palette-lake-800);
-
-  /* ── 5. Chat ── */
-  /* A reply is waiting: the dot on the chat's entry. */
-  --notify: var(--palette-red-600);
 }
 
 .dark {
@@ -253,16 +248,9 @@
   --warning-subtle: var(--palette-amber-950);
   --warning-border: var(--palette-amber-800);
 
-  /* ── 3. Soft buttons: the round icon button's fill (Button variant="soft") */
-  --item-action: var(--palette-neutral-800);
-
-  /* ── 4. Tickets: the paper keeps its color on the dark page ── */
-  --ticket: var(--palette-birch-500);
-  --ticket-muted: var(--palette-birch-600);
-  --ticket-border: var(--palette-birch-650);
-
-  /* ── 5. Chat ── */
-  --notify: var(--palette-red-400);
+  /* ── 3. On the primary color (the ticket paper) ── */
+  --primary-muted: var(--palette-birch-600);
+  --primary-border: var(--palette-birch-650);
 }
 
 /*
@@ -305,12 +293,10 @@
   --warning: var(--palette-clay-800);
   --warning-subtle: var(--palette-clay-200);
   --warning-border: var(--palette-clay-300);
-
-  /* Soft buttons' fill: one step above --card so the round buttons still read on it. */
-  --item-action: var(--palette-sand-200);
 }
 
-:root:is([data-palette="earth"], [data-palette="tickets"]).dark {
+/* Earth's dark values, and the base of the tickets palette in either mode. */
+:root:is([data-palette="earth"].dark, [data-palette="tickets"]) {
   --background: var(--palette-night-900);
   --foreground: var(--palette-ink-50);
   --card: var(--palette-night-800);
@@ -343,44 +329,18 @@
   --warning: var(--palette-clay-400);
   --warning-subtle: var(--palette-clay-950);
   --warning-border: var(--palette-clay-700);
-
-  /* Soft buttons' fill: one step above --card so the round buttons still read on it. */
-  --item-action: var(--palette-night-550);
 }
 
 /*
  * Tickets palette: the tickets mock-up's oak table and birch paper, on top of
  * the earth palette (status, itinerary and chat tokens come from there; the
- * :is() selectors above share them). Only surfaces, text, lines and focus
- * change. Light is birch paper on a pale birch desk with oak ink; dark is the
- * mock-up itself: oak surfaces, birch text, the paper as the primary color.
- * Every token set in the light block is set again in the dark block, so the
- * earth dark values (higher specificity) never leak through.
+ * :is() selector above shares the earth palette's dark values with it).
+ * One look only, whatever the light/dark setting: oak surfaces, birch text,
+ * the paper as the primary color. The :is() lists the .dark form too, so this
+ * block's specificity matches the shared dark block and, coming later, wins.
  */
-:root[data-palette="tickets"] {
-  --background: var(--palette-birch-200);
-  --foreground: var(--palette-tint-950);
-  --card: var(--palette-birch-100);
-  --card-foreground: var(--palette-tint-950);
-  --popover: var(--palette-birch-100);
-  --popover-foreground: var(--palette-tint-950);
-  --muted: var(--palette-birch-300);
-  --muted-foreground: var(--palette-birch-800);
-  --accent: var(--palette-birch-300);
-  --accent-foreground: var(--palette-tint-950);
-  --primary: var(--palette-oak-950);
-  --primary-foreground: var(--palette-birch-900);
-  --secondary: var(--palette-birch-300);
-  --secondary-foreground: var(--palette-tint-950);
-  --border: var(--palette-birch-400);
-  --input: var(--palette-birch-600);
-  --field: var(--palette-birch-50);
-  --ring: var(--palette-rust-700);
-  --destructive: var(--palette-rust-700);
-  --item-action: var(--palette-birch-300);
-}
-
-:root[data-palette="tickets"].dark {
+:root:is([data-palette="tickets"], [data-palette="tickets"].dark) {
+  color-scheme: dark;
   --background: var(--palette-oak-950);
   --foreground: var(--palette-birch-900);
   --card: var(--palette-oak-900);
@@ -399,8 +359,10 @@
   --input: var(--palette-oak-600);
   --field: var(--palette-oak-850);
   --ring: var(--palette-birch-500);
-  --destructive: var(--palette-rust-300);
-  --item-action: var(--palette-oak-700);
+  --destructive: var(--palette-rust-350);
+  --destructive-subtle: var(--palette-rust-950);
+  --primary-muted: var(--palette-birch-600);
+  --primary-border: var(--palette-birch-650);
 }
 
 /* Expose the semantic layer as Tailwind utilities (bg-card, text-muted-foreground, ...). */
@@ -435,14 +397,10 @@
   --color-warning: var(--warning);
   --color-warning-subtle: var(--warning-subtle);
   --color-warning-border: var(--warning-border);
-  --color-item-action: var(--item-action);
-  --color-notify: var(--notify);
-  --color-ticket: var(--ticket);
-  --color-ticket-foreground: var(--ticket-foreground);
-  --color-ticket-muted: var(--ticket-muted);
-  --color-ticket-muted-foreground: var(--ticket-muted-foreground);
-  --color-ticket-border: var(--ticket-border);
-  --color-ticket-destructive: var(--ticket-destructive);
+  --color-primary-muted: var(--primary-muted);
+  --color-primary-muted-foreground: var(--primary-muted-foreground);
+  --color-primary-border: var(--primary-border);
+  --color-primary-destructive: var(--primary-destructive);
   --color-kind-stop: var(--kind-stop);
   --color-kind-meal: var(--kind-meal);
   --color-kind-transit: var(--kind-transit);

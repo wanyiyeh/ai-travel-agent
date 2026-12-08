@@ -44,9 +44,15 @@ export const PALETTE_MAIN: PaletteColumn[] = [
   },
   {
     name: "primary",
-    role: "主要動作",
+    role: "主要動作、票券紙面",
     flex: 1,
-    sub: [{ name: "primary-foreground", role: "主要動作上的字" }],
+    sub: [
+      { name: "primary-foreground", role: "主要動作上的字、票券上的字" },
+      { name: "primary-muted", role: "票券上的 hover 填色" },
+      { name: "primary-muted-foreground", role: "票券上的次要文字" },
+      { name: "primary-border", role: "票券上的線" },
+      { name: "primary-destructive", role: "票券上的刪除" },
+    ],
   },
 ];
 
@@ -94,26 +100,12 @@ export const PALETTE_EXTRA: ColorGroup[] = [
     tokens: [{ name: "input" }, { name: "ring" }],
   },
   {
-    label: "Tickets",
+    label: "Kinds",
     tokens: [
-      { name: "ticket", role: "票券紙面" },
-      { name: "ticket-foreground", role: "票券上的字" },
-      { name: "ticket-muted", role: "票券上的 hover 填色" },
-      { name: "ticket-muted-foreground", role: "票券上的次要文字" },
-      { name: "ticket-border", role: "票券上的線" },
-      { name: "ticket-destructive", role: "票券上的刪除" },
       { name: "kind-stop", role: "景點" },
       { name: "kind-meal", role: "餐點" },
       { name: "kind-transit", role: "交通" },
     ],
-  },
-  {
-    label: "Soft button",
-    tokens: [{ name: "item-action", role: "圓形圖示按鈕的底色" }],
-  },
-  {
-    label: "Chat",
-    tokens: [{ name: "notify", role: "新回覆的小點" }],
   },
 ];
 

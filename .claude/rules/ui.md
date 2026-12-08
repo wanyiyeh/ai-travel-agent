@@ -11,7 +11,7 @@ paths:
 
 ## 顏色
 
-- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；票券版的 `ticket`、`kind-*` 系列只在行程的領域元件用，`notify` 只在對話的領域元件用（目前兩者都只在 `/dev/design` 的設計稿），`item-action` 只經由 `Button variant="soft"`。
+- 只用語意 token 的 utility：`bg-background`、`bg-card`、`bg-muted`、`bg-field`、`text-foreground`、`text-muted-foreground`、`border-border`、`border-input`、`ring-ring`、`bg-primary`/`text-primary-foreground`、狀態色 `info`、`success`、`warning`、`destructive` 與它們的 `-subtle`、`-border`；票券紙面就是 `primary`，紙上的東西用 `primary-foreground`、`primary-muted`、`primary-muted-foreground`、`primary-border`，紙上的刪除用 `primary-destructive`（`destructive` 是給深色表面的）；分類色 `kind-*` 只在行程的領域元件用（目前只在 `/dev/design` 的設計稿）。
 - **不寫** Tailwind 色票（`bg-zinc-800`、`text-blue-600`）、`dark:`、hex 色碼。token 自帶淺色與深色。
 - 需要新顏色：在 `globals.css` 的語意層加一個 token（必要時加色票），淺色值寫在 `:root`、深色值寫在 `.dark`（shadcn 的寫法，ADR-0015），並在 `@theme inline` 對應，同時加進 `src/app/dev/design/_preview/tokens.ts`。不要在元件裡臨時寫。
 
@@ -59,7 +59,7 @@ paths:
 | 畫面不變的遷移 | 把某區塊換成 token 與元件，外觀相同 | 每遷完一個區塊就合併 |
 | 看得見的改版 | 換配色、改版行程卡片 | 必須藏在開關後面，預設關閉，照樣小步合併；全部確認後才打開開關 |
 
-- 新配色做成「另一組 token 數值」，由開關決定套用哪一組，不在元件裡寫兩套樣式。目前的開關是 `<html data-palette="…">`：大地色寫在 `globals.css` 的 `:root[data-palette="earth"]`，票券色以大地色為底、只改表面、文字、線條與焦點，寫在 `:root[data-palette="tickets"]`（兩者都有 `.dark`）。只有 `/dev/design` 會設這個屬性，目前設成 `tickets`（`_preview/lib/palette.ts`），正式站維持現行配色。新增或修改語意 token 時，每一組都要給數值。使用者確認後，才把數值搬到 `:root`（或讓正式站設定屬性），另開 PR。
+- 新配色做成「另一組 token 數值」，由開關決定套用哪一組，不在元件裡寫兩套樣式。目前的開關是 `<html data-palette="…">`：大地色寫在 `globals.css` 的 `:root[data-palette="earth"]`，票券色以大地色的深色值為底、只改表面、文字、線條與焦點，寫在 `:root:is([data-palette="tickets"], …)`；票券色只有一種樣子，不分淺色與深色（使用者決定只做這個模式，2026-12）。只有 `/dev/design` 會設這個屬性，目前設成 `tickets`（`_preview/lib/palette.ts`），正式站維持現行配色。新增或修改語意 token 時，每一組都要給數值。使用者確認後，才把數值搬到 `:root`（或讓正式站設定屬性），另開 PR。
 - 每個 PR 都有 Vercel Preview 網址；畫面類的改動在 PR description 附上要看的頁面，用 Preview 審畫面，不用等合併。
 - 分支越久沒合併，越容易和其他人改同一批檔案（例如 `EditableItineraryCard.tsx`）衝突；一個 PR 只做一個區塊或一個元件。
 

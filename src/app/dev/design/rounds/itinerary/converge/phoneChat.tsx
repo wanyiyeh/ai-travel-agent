@@ -180,7 +180,7 @@ export function PillEntry({
   }, []);
   const layer =
     "col-start-1 row-start-1 flex items-center transition-[opacity,translate,filter] duration-300 ease-out motion-reduce:transition-none";
-  const dot = "size-1.5 shrink-0 rounded-full bg-(--notify)";
+  const dot = "size-1.5 shrink-0 rounded-full bg-destructive";
   return (
     <>
       <ThinkingStyles />
