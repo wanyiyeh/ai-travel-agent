@@ -22,13 +22,19 @@ import { chatTools } from "@/lib/chat/tools";
 import { proposalProblem } from "@/lib/chat/proposalRules";
 import { planRestructure } from "@/lib/chat/restructureProposal";
 import {
+  buildChangePlan,
+  isDirectAction,
+  resolveAction,
+  stopAt,
+  type ChangePlanParams,
+} from "@/lib/chat/changePlan";
+import {
   ChatClassificationSchema,
   EditReplySchema,
   ItineraryQuestionReplySchema,
   PlaceFactReplySchema,
   RestructureReplySchema,
   type ChatCategory,
-  type EditAction,
 } from "@/lib/chat/schemas";
 import type { MealType } from "@/types/itinerary";
 
@@ -107,7 +113,8 @@ export type ChatProposalDraft =
   | {
       action: "restructure";
       params: { cities: { name: string; days: number; isNew: boolean }[] };
-    };
+    }
+  | { action: "change_plan"; params: ChangePlanParams };
 
 export interface StopRef {
   dayId: string;
@@ -160,7 +167,8 @@ const REPLY_SYSTEM: Record<
 旅客要求整趟或好幾天一起調整（例如「整趟都放慢一點」）時，說明目前不支援，建議改成一天一天說要怎麼調整，例如「第2天少排一個景點」（停留時間目前不能用聊天修改）。`,
   edit: `${REPLY_BASE}
 ${FULL_SUMMARY_FORMAT}
-把旅客的要求轉成 actions，每個修改一個 action；旅客確認後才會套用，回覆要說明「確認後才會修改」。
+把旅客的要求轉成 actions，每個修改一個 action，依套用的順序排列；旅客確認後整份一起套用，回覆要說明「確認後才會修改」。
+- 後面的 action 的站序以前面的 action 套用後的行程計算（例如先刪第2天第2站，原本的第3站就變成第2站）
 - 移動日的城市間交通、旅客預訂的固定行程、整天鎖定的天不能修改，遇到時說明原因，不產生 action
 - move_stop 只能在同一天內調整順序，toPosition 是移動後的站序；旅客要把景點移到另一天時不產生 action，說明可以按景點右邊的「移到別天」；說明移動後的位置時用「最前面」「最後面」「第K個」，不要寫成「第N天第K站」（「第N天第K站」只指那個位置上現在的景點）
 - replace_meal 與 suggest_stops 的 request 放旅客描述的條件（例如「拉麵」「室內」），沒有就填 null
@@ -225,78 +233,6 @@ export async function classifyChatMessage(
     mock: () => mockChatClassification(input.message),
   });
   return confident ? category : "itinerary_question";
-}
-
-type Rec = Record<string, unknown>;
-const records = (value: unknown): Rec[] =>
-  Array.isArray(value)
-    ? value.filter((v): v is Rec => Boolean(v) && typeof v === "object")
-    : [];
-
-function dayAt(days: unknown, dayNumber: number): Rec | undefined {
-  const day = records(days)[dayNumber - 1];
-  return typeof day?.id === "string" ? day : undefined;
-}
-
-function stopAt(
-  days: unknown,
-  dayNumber: number,
-  stopNumber: number,
-): StopRef | undefined {
-  const day = dayAt(days, dayNumber);
-  const stop = day && records(day.stops)[stopNumber - 1];
-  return day && typeof stop?.id === "string"
-    ? { dayId: day.id as string, stopId: stop.id }
-    : undefined;
-}
-
-// Position → IDs. A position the trip doesn't have is dropped, not guessed.
-function resolveAction(
-  days: unknown,
-  a: EditAction,
-): ChatProposalDraft | undefined {
-  const day = dayAt(days, a.dayNumber);
-  if (!day) return undefined;
-  const dayId = day.id as string;
-  switch (a.action) {
-    // `at` keeps where the stop was when proposed (our own positions, not a
-    // Google name), so an applied card still reads right once the stop is gone.
-    case "remove_stop":
-    case "replace_stop": {
-      const stop = stopAt(days, a.dayNumber, a.stopNumber);
-      return (
-        stop && {
-          action: a.action,
-          params: { ...stop, at: `第${a.dayNumber}天第${a.stopNumber}站` },
-        }
-      );
-    }
-    case "move_stop": {
-      const stop = stopAt(days, a.dayNumber, a.stopNumber);
-      const count = records(day.stops).length;
-      if (!stop || a.toPosition > count) return undefined;
-      return {
-        action: "move_stop",
-        params: {
-          ...stop,
-          toIndex: a.toPosition - 1,
-          at: `第${a.dayNumber}天第${a.stopNumber}站`,
-        },
-      };
-    }
-    case "suggest_stops":
-      return { action: "suggest_stops", params: { dayId, request: a.request } };
-    case "replace_meal":
-      return {
-        action: "replace_meal",
-        params: { dayId, mealType: a.mealType, request: a.request },
-      };
-    case "remove_meal":
-    case "restore_meal":
-      return { action: a.action, params: { dayId, mealType: a.mealType } };
-    case "replace_accommodation":
-      return { action: "replace_accommodation", params: { dayId } };
-  }
 }
 
 function resolveStops(
@@ -405,15 +341,30 @@ export async function answerChatMessage(raw: ChatInput): Promise<ChatAnswer> {
       }
       case "edit": {
         const r = await reply(input, category, EditReplySchema, message);
-        const proposals = r.actions
-          .flatMap((a) => resolveAction(input.days, a) ?? [])
-          .filter((p) => !proposalProblem(input.days, p));
-        return {
-          ...fixed(
+        if (!r.actions.length) return fixed(category, r.reply);
+        // Edits that need a pick still come as one card each until #414.
+        if (!r.actions.every(isDirectAction)) {
+          const proposals = r.actions
+            .flatMap((a) => resolveAction(input.days, a) ?? [])
+            .filter((p) => !proposalProblem(input.days, p));
+          return {
+            ...fixed(
+              category,
+              r.reply + droppedNote(r.actions.length - proposals.length),
+            ),
+            proposals,
+          };
+        }
+        // One plan or none: a step that doesn't fit is explained, not dropped.
+        const plan = buildChangePlan(input.days, r.actions);
+        if (!plan.ok)
+          return fixed(
             category,
-            r.reply + droppedNote(r.actions.length - proposals.length),
-          ),
-          proposals,
+            `沒辦法照這個要求修改：${plan.problem}。可以換個說法再試一次。`,
+          );
+        return {
+          ...fixed(category, r.reply),
+          proposals: [{ action: "change_plan", params: plan.params }],
         };
       }
       case "restructure": {

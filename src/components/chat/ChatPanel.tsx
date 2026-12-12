@@ -2,14 +2,35 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Day } from "@/types/itinerary";
-import type { ChatMessageView, ChatProposalView } from "@/lib/chat/conversation";
+import type {
+  ChatMessageView,
+  ChatProposalView,
+} from "@/lib/chat/conversation";
 import type { PickerRequest } from "@/lib/chat/proposals";
-import type { CityPreview, RestructureRequest } from "@/lib/chat/restructureProposal";
-import { CHAT_MESSAGE_MAX_LENGTH, SUGGESTED_QUESTIONS } from "@/lib/chat/constants";
-import { describeProposal, hasZhuyin, isInputMethodKey, placeIdOf, shownNamesOf, stepSentHistory, stopLabel, transportCard, withStopNames } from "@/lib/chat/display";
+import type {
+  CityPreview,
+  RestructureRequest,
+} from "@/lib/chat/restructureProposal";
+import {
+  CHAT_MESSAGE_MAX_LENGTH,
+  SUGGESTED_QUESTIONS,
+} from "@/lib/chat/constants";
+import {
+  describePlanStep,
+  describeProposal,
+  hasZhuyin,
+  isInputMethodKey,
+  placeIdOf,
+  shownNamesOf,
+  stepSentHistory,
+  stopLabel,
+  transportCard,
+  withStopNames,
+} from "@/lib/chat/display";
 import type { useItineraryChat } from "@/hooks/useItineraryChat";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import { Button } from "@/components/ui/button";
 
 // The itinerary chat assistant's panel (PLAN-004). It only shows and sends:
 // changes are proposals the owner confirms here (ADR-0013); picks happen in
@@ -30,7 +51,11 @@ interface ChatPanelProps {
   onTripChanged: (recalculateDayId?: string | null) => Promise<void>;
 }
 
-const STATUS_LABELS: Record<string, string> = { applied: "已套用", cancelled: "已取消", stale: "已失效，請重新問一次" };
+const STATUS_LABELS: Record<string, string> = {
+  applied: "已套用",
+  cancelled: "已取消",
+  stale: "已失效，請重新問一次",
+};
 
 function RestructureConfirm({
   itineraryId,
@@ -60,7 +85,9 @@ function RestructureConfirm({
         body: JSON.stringify(request),
       });
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        const body = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
         throw new Error(body?.error ?? "重新規劃失敗，請稍後再試");
       }
       await onDone();
@@ -76,13 +103,19 @@ function RestructureConfirm({
         {preview.map((c) => (
           <li key={c.name}>
             {c.name}
-            {c.isNew ? "（新）" : ""}：{c.isNew ? `${c.daysAfter} 天` : `${c.daysBefore} → ${c.daysAfter} 天`}
+            {c.isNew ? "（新）" : ""}：
+            {c.isNew
+              ? `${c.daysAfter} 天`
+              : `${c.daysBefore} → ${c.daysAfter} 天`}
           </li>
         ))}
       </ul>
       <p>
         {fresh > 0 ? `會重新產生 ${fresh} 天` : "不會產生新的天"}
-        {removed.length > 0 ? `；第 ${removed.join("、")} 天的內容會進垃圾桶` : ""}。這會查詢地點，跟「重新規劃行程」一樣計入額度。
+        {removed.length > 0
+          ? `；第 ${removed.join("、")} 天的內容會進垃圾桶`
+          : ""}
+        。這會查詢地點，跟「重新規劃行程」一樣計入額度。
       </p>
       {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
@@ -94,11 +127,45 @@ function RestructureConfirm({
         >
           {busy ? "重新規劃中…" : "確定重新規劃"}
         </button>
-        <button type="button" onClick={onBack} disabled={busy} className="px-3 py-1 rounded-md text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={busy}
+          className="px-3 py-1 rounded-md text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        >
           先不要
         </button>
       </div>
     </div>
+  );
+}
+
+type PlanRow = { before: string; after: string };
+
+function planRows(proposal: ChatProposalView, days: Day[]): PlanRow[] {
+  const steps = ((proposal.params as { steps?: unknown[] } | null)?.steps ??
+    []) as ChatProposalView[];
+  return steps.map((step) => describePlanStep(step, days));
+}
+
+// A change plan's preview (ADR-0016): every step as "now → after", one
+// confirm for all of them. A basic layout on the shared components; the
+// design pass comes later.
+function PlanPreview({ rows }: { rows: PlanRow[] }) {
+  return (
+    <ol className="mt-1.5 space-y-1 text-xs">
+      {rows.map((row, i) => (
+        <li key={i} className="flex gap-1.5">
+          <span className="text-muted-foreground tabular-nums">{i + 1}.</span>
+          <span className="text-foreground">
+            {row.before}
+            {row.after && (
+              <span className="text-muted-foreground"> → {row.after}</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -119,21 +186,42 @@ function ProposalCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [restructure, setRestructure] = useState<{ request: RestructureRequest; preview: CityPreview[] } | null>(null);
+  const [restructure, setRestructure] = useState<{
+    request: RestructureRequest;
+    preview: CityPreview[];
+  } | null>(null);
+  const isPlan = proposal.action === "change_plan";
 
   const confirm = async () => {
     setBusy(true);
     setError(null);
     // Before the change: afterwards the card's place may be gone.
-    chat.rememberLabel(proposal.id, describeProposal(proposal, days));
+    chat.rememberLabel(
+      proposal.id,
+      isPlan
+        ? JSON.stringify(planRows(proposal, days))
+        : describeProposal(proposal, days),
+    );
     const result = await chat.decide(proposal.id, "confirm");
     // Applied here: stay busy until the trip on the page shows the change.
-    if (result.status === "applied") await onTripChanged(result.recalculateDayId);
+    if (result.status === "applied") {
+      // A change plan may touch several days: each one's transport is
+      // recalculated, as after a drag. The first reload shows the change.
+      const dayIds =
+        result.recalculateDayIds ??
+        (result.recalculateDayId ? [result.recalculateDayId] : []);
+      if (dayIds.length === 0) await onTripChanged();
+      for (const dayId of dayIds) await onTripChanged(dayId);
+    }
     setBusy(false);
     if (result.error) return setError(result.error);
     // A restored meal comes back as an empty slot: its picker follows, with
     // nothing left to report to the card.
-    if (result.picker) return onOpenPicker(result.picker, result.status === "applied" ? null : proposal.id);
+    if (result.picker)
+      return onOpenPicker(
+        result.picker,
+        result.status === "applied" ? null : proposal.id,
+      );
     if (result.restructure) return setRestructure(result.restructure);
   };
 
@@ -145,13 +233,29 @@ function ProposalCard({
   };
 
   const pending = proposal.status === "pending";
+  const remembered = !pending ? chat.confirmedLabels[proposal.id] : undefined;
   return (
     <div className="mt-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-2.5">
       <p className="text-sm text-zinc-800 dark:text-zinc-100">
-        {(!pending && chat.confirmedLabels[proposal.id]) || describeProposal(proposal, days)}
+        {(!isPlan && remembered) || describeProposal(proposal, days)}
       </p>
-      {!pending && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{STATUS_LABELS[proposal.status] ?? proposal.status}</p>}
-      {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {isPlan && (
+        <PlanPreview
+          rows={
+            remembered
+              ? (JSON.parse(remembered) as PlanRow[])
+              : planRows(proposal, days)
+          }
+        />
+      )}
+      {!pending && (
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          {STATUS_LABELS[proposal.status] ?? proposal.status}
+        </p>
+      )}
+      {error && (
+        <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
+      )}
       {pending && restructure ? (
         <RestructureConfirm
           itineraryId={itineraryId}
@@ -165,9 +269,21 @@ function ProposalCard({
           }}
         />
       ) : pending && chat.readOnly ? (
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">等待確認（行程的主人按「確認」才會套用）</p>
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          等待確認（行程的主人按「確認」才會套用）
+        </p>
       ) : (
-        pending && (
+        pending &&
+        (isPlan ? (
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" onClick={confirm} disabled={busy}>
+              {busy ? "套用中…" : "全部確認"}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={cancel} disabled={busy}>
+              取消
+            </Button>
+          </div>
+        ) : (
           <div className="mt-2 flex gap-2">
             <button
               type="button"
@@ -186,7 +302,7 @@ function ProposalCard({
               取消
             </button>
           </div>
-        )
+        ))
       )}
     </div>
   );
@@ -196,11 +312,20 @@ function AssistantMessage({
   message,
   current,
   ...rest
-}: { message: ChatMessageView; current: boolean } & Omit<Parameters<typeof ProposalCard>[0], "proposal">) {
+}: { message: ChatMessageView; current: boolean } & Omit<
+  Parameters<typeof ProposalCard>[0],
+  "proposal"
+>) {
   const { days } = rest;
   // 「第N天第K站」 means a position, and positions move once the trip changes:
   // names go only on the latest reply, until one of its changes is applied.
-  const named = current && !message.proposals.some((p) => p.status === "applied");
+  // A change plan's later steps count positions after the earlier ones, so
+  // its reply isn't named by today's positions; the preview names each step.
+  const named =
+    current &&
+    !message.proposals.some(
+      (p) => p.status === "applied" || p.action === "change_plan",
+    );
   return (
     <div className="max-w-[92%]">
       <div className="rounded-lg rounded-tl-sm bg-zinc-100 dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-800 dark:text-zinc-100 whitespace-pre-wrap">
@@ -209,14 +334,20 @@ function AssistantMessage({
       {message.cards.transport.map((ref) => {
         const card = transportCard(days, ref);
         return card ? (
-          <div key={`t-${ref.stopId}`} className="mt-2 rounded-md bg-sky-50 dark:bg-sky-950/30 px-2.5 py-2 text-xs text-zinc-700 dark:text-zinc-200">
+          <div
+            key={`t-${ref.stopId}`}
+            className="mt-2 rounded-md bg-sky-50 dark:bg-sky-950/30 px-2.5 py-2 text-xs text-zinc-700 dark:text-zinc-200"
+          >
             <p className="font-medium">{card.title}</p>
             <p>{card.text}</p>
           </div>
         ) : null;
       })}
       {message.cards.places.map((ref) => (
-        <div key={`p-${ref.stopId}`} className="mt-2 flex items-center justify-between gap-2 rounded-md bg-sky-50 dark:bg-sky-950/30 px-2.5 py-2 text-xs text-zinc-700 dark:text-zinc-200">
+        <div
+          key={`p-${ref.stopId}`}
+          className="mt-2 flex items-center justify-between gap-2 rounded-md bg-sky-50 dark:bg-sky-950/30 px-2.5 py-2 text-xs text-zinc-700 dark:text-zinc-200"
+        >
           <span>{stopLabel(days, ref)}</span>
           <PlaceDetailsButton placeId={placeIdOf(days, ref)} />
         </div>
@@ -228,7 +359,14 @@ function AssistantMessage({
   );
 }
 
-export default function ChatPanel({ itineraryId, chat, days, onClose, onOpenPicker, onTripChanged }: ChatPanelProps) {
+export default function ChatPanel({
+  itineraryId,
+  chat,
+  days,
+  onClose,
+  onOpenPicker,
+  onTripChanged,
+}: ChatPanelProps) {
   const [draft, setDraft] = useState("");
   // Which sent message ↑/↓ put in the box; null once the owner types.
   const [recallAt, setRecallAt] = useState<number | null>(null);
@@ -236,7 +374,15 @@ export default function ChatPanel({ itineraryId, chat, days, onClose, onOpenPick
   const [zhuyinHint, setZhuyinHint] = useState(false);
   const compositionEndedAt = useRef(-Infinity);
   const listRef = useRef<HTMLDivElement>(null);
-  const { messages, allowance, loaded, sending, error, signInRequired, readOnly } = chat;
+  const {
+    messages,
+    allowance,
+    loaded,
+    sending,
+    error,
+    signInRequired,
+    readOnly,
+  } = chat;
 
   useEffect(() => {
     if (!chat.loaded) void chat.load();
@@ -244,12 +390,20 @@ export default function ChatPanel({ itineraryId, chat, days, onClose, onOpenPick
   }, []);
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+    listRef.current?.scrollTo({
+      top: listRef.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [messages.length, sending]);
 
   const blocked = allowance?.blocked?.message ?? null;
   const unpicked = hasZhuyin(draft);
-  const canSend = !sending && !blocked && !signInRequired && draft.trim().length > 0 && !unpicked;
+  const canSend =
+    !sending &&
+    !blocked &&
+    !signInRequired &&
+    draft.trim().length > 0 &&
+    !unpicked;
 
   const submit = async (text = draft) => {
     const message = text.trim();
@@ -263,7 +417,10 @@ export default function ChatPanel({ itineraryId, chat, days, onClose, onOpenPick
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // Keys while picking characters in an input method belong to it, not the box.
-    const ime = { composing: composing.current, msSinceCompositionEnd: e.timeStamp - compositionEndedAt.current };
+    const ime = {
+      composing: composing.current,
+      msSinceCompositionEnd: e.timeStamp - compositionEndedAt.current,
+    };
     if (isInputMethodKey(e.nativeEvent, ime)) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -282,7 +439,9 @@ export default function ChatPanel({ itineraryId, chat, days, onClose, onOpenPick
       ? !box.value.slice(0, box.selectionStart).includes("\n")
       : !box.value.slice(box.selectionEnd).includes("\n");
     if (!onEdgeLine) return;
-    const sent = messages.filter((m) => m.role === "user").map((m) => m.content);
+    const sent = messages
+      .filter((m) => m.role === "user")
+      .map((m) => m.content);
     const step = stepSentHistory(sent, recallAt, up ? "up" : "down");
     if (!step) return;
     e.preventDefault();
@@ -292,32 +451,67 @@ export default function ChatPanel({ itineraryId, chat, days, onClose, onOpenPick
 
   const cardProps = { days, itineraryId, chat, onOpenPicker, onTripChanged };
   const lastAssistantId = messages.findLast((m) => m.role === "assistant")?.id;
-  const showSuggestions = !sending && !blocked && !signInRequired && (messages.length === 0 || messages.at(-1)?.role === "assistant");
+  const showSuggestions =
+    !sending &&
+    !blocked &&
+    !signInRequired &&
+    (messages.length === 0 || messages.at(-1)?.role === "assistant");
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-zinc-900" data-print-hidden>
+    <div
+      className="flex h-full flex-col bg-white dark:bg-zinc-900"
+      data-print-hidden
+    >
       <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-700 px-4 py-3">
         <div>
-          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">行程助理</p>
-          {readOnly && <p className="text-xs text-zinc-500 dark:text-zinc-400">示範對話（唯讀）</p>}
+          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+            行程助理
+          </p>
+          {readOnly && (
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              示範對話（唯讀）
+            </p>
+          )}
           {allowance?.remaining != null && (
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">今天還可以問 {allowance.remaining} 則</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              今天還可以問 {allowance.remaining} 則
+            </p>
           )}
         </div>
-        <button type="button" onClick={onClose} aria-label="關閉行程助理" className="p-1 rounded text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="關閉行程助理"
+          className="p-1 rounded text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <svg
+            className="w-5 h-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12"
+            />
           </svg>
         </button>
       </div>
 
       <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {signInRequired ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-300">登入後就可以問行程助理問題，或請它幫你調整行程。</p>
+          <p className="text-sm text-zinc-600 dark:text-zinc-300">
+            登入後就可以問行程助理問題，或請它幫你調整行程。
+          </p>
         ) : !loaded ? (
           <p className="text-sm text-zinc-500">載入中…</p>
         ) : messages.length === 0 && readOnly ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-300">這份範例沒有示範對話。</p>
+          <p className="text-sm text-zinc-600 dark:text-zinc-300">
+            這份範例沒有示範對話。
+          </p>
         ) : messages.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-300">
             可以問這趟行程的安排，或請我幫你調整，例如「第二天少排一個景點」「第三天晚餐想吃拉麵」。修改都要你確認後才會套用。
@@ -326,10 +520,17 @@ export default function ChatPanel({ itineraryId, chat, days, onClose, onOpenPick
         {messages.map((m) =>
           m.role === "user" ? (
             <div key={m.id} className="flex justify-end">
-              <div className="max-w-[85%] rounded-lg rounded-tr-sm bg-blue-600 px-3 py-2 text-sm text-white whitespace-pre-wrap">{m.content}</div>
+              <div className="max-w-[85%] rounded-lg rounded-tr-sm bg-blue-600 px-3 py-2 text-sm text-white whitespace-pre-wrap">
+                {m.content}
+              </div>
             </div>
           ) : (
-            <AssistantMessage key={m.id} message={m} current={m.id === lastAssistantId} {...cardProps} />
+            <AssistantMessage
+              key={m.id}
+              message={m}
+              current={m.id === lastAssistantId}
+              {...cardProps}
+            />
           ),
         )}
         {sending && <p className="text-sm text-zinc-500">助理正在想…</p>}
@@ -357,9 +558,15 @@ export default function ChatPanel({ itineraryId, chat, days, onClose, onOpenPick
               ))}
             </div>
           )}
-          {(blocked || error) && <p className="text-xs text-red-600 dark:text-red-400">{blocked ?? error}</p>}
+          {(blocked || error) && (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              {blocked ?? error}
+            </p>
+          )}
           {zhuyinHint && unpicked && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">還有沒選完的注音，選好字再送出。</p>
+            <p className="text-xs text-amber-700 dark:text-amber-400">
+              還有沒選完的注音，選好字再送出。
+            </p>
           )}
           {!signInRequired && (
             <div className="flex items-end gap-2">

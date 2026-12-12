@@ -11,7 +11,9 @@ import type { ChatProposalDraft } from "@/lib/chat/assistant";
 type Rec = Record<string, unknown>;
 
 const records = (value: unknown): Rec[] =>
-  Array.isArray(value) ? value.filter((v): v is Rec => Boolean(v) && typeof v === "object") : [];
+  Array.isArray(value)
+    ? value.filter((v): v is Rec => Boolean(v) && typeof v === "object")
+    : [];
 
 function dayById(days: unknown, dayId: string): Rec | undefined {
   return records(days).find((day) => day.id === dayId);
@@ -32,8 +34,12 @@ function stopProblem(day: Rec, stopId: string): string | null {
 }
 
 /** Why the proposal can't be applied to these days, or null when it can. */
-export function proposalProblem(days: unknown, proposal: ChatProposalDraft): string | null {
+export function proposalProblem(
+  days: unknown,
+  proposal: ChatProposalDraft,
+): string | null {
   if (proposal.action === "restructure") return null; // checked by the restructure route (#372)
+  if (proposal.action === "change_plan") return null; // each step is checked in src/lib/chat/changePlan.ts
   const day = dayById(days, proposal.params.dayId);
   if (!day) return "這一天已經不在行程裡";
 
@@ -45,16 +51,21 @@ export function proposalProblem(days: unknown, proposal: ChatProposalDraft): str
       const problem = stopProblem(day, proposal.params.stopId);
       if (problem) return problem;
       const stops = records(day.stops);
-      if (proposal.params.toIndex >= stops.length) return "移動後的位置超出這一天的景點數";
+      if (proposal.params.toIndex >= stops.length)
+        return "移動後的位置超出這一天的景點數";
       const transitAt = transitStopIndex(stops as { kind?: unknown }[], day);
       const from = stops.findIndex((s) => s.id === proposal.params.stopId);
-      const crosses = transitAt >= 0 && (from < transitAt) !== (proposal.params.toIndex < transitAt);
+      const crosses =
+        transitAt >= 0 &&
+        from < transitAt !== proposal.params.toIndex < transitAt;
       return crosses ? "景點不能移到城市間交通的另一邊" : null;
     }
     case "suggest_stops":
       return day.isLocked === true ? "這一天整天鎖定，不能修改" : null;
     case "replace_meal":
-      return mealOf(day, proposal.params.mealType)?.fixedEvent ? "訂好位的餐廳不能更換" : null;
+      return mealOf(day, proposal.params.mealType)?.fixedEvent
+        ? "訂好位的餐廳不能更換"
+        : null;
     case "remove_meal": {
       const meal = mealOf(day, proposal.params.mealType);
       if (!meal) return "這一餐已經不在行程裡";
@@ -62,9 +73,13 @@ export function proposalProblem(days: unknown, proposal: ChatProposalDraft): str
     }
     case "restore_meal": {
       const skipped = Array.isArray(day.skippedMeals) ? day.skippedMeals : [];
-      return skipped.includes(proposal.params.mealType) ? null : "這一餐沒有被刪除";
+      return skipped.includes(proposal.params.mealType)
+        ? null
+        : "這一餐沒有被刪除";
     }
     case "replace_accommodation":
-      return day.accommodation && typeof day.accommodation === "object" ? null : "這一天沒有住宿可以更換";
+      return day.accommodation && typeof day.accommodation === "object"
+        ? null
+        : "這一天沒有住宿可以更換";
   }
 }
