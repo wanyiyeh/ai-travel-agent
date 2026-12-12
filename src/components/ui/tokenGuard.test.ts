@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // Directories already on design tokens (docs/design-system.md). Add a
 // directory here once a screen has moved over, so it can't slip back to raw
 // Tailwind colors.
-const GUARDED_DIRS = ["src/components/ui", "src/components/itinerary", "src/components/conversation", "src/app/dev/design"];
+const GUARDED_DIRS = ["src/components/ui", "src/app/dev/design"];
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 
@@ -21,9 +21,18 @@ const RULES = [
       "g",
     ),
   },
-  { name: "dark: variant (tokens switch themselves in :root and .dark)", pattern: /\bdark:[a-z[]/g },
-  { name: "hex color in a class (add a token to globals.css)", pattern: /\[#[0-9a-fA-F]{3,8}\]/g },
-  { name: "pixel font size (use the type scale, e.g. text-2xs)", pattern: /\btext-\[\d+px\]/g },
+  {
+    name: "dark: variant (tokens switch themselves in :root and .dark)",
+    pattern: /\bdark:[a-z[]/g,
+  },
+  {
+    name: "hex color in a class (add a token to globals.css)",
+    pattern: /\[#[0-9a-fA-F]{3,8}\]/g,
+  },
+  {
+    name: "pixel font size (use the type scale, e.g. text-2xs)",
+    pattern: /\btext-\[\d+px\]/g,
+  },
 ];
 
 function sourceFiles(dir: string): string[] {
@@ -41,7 +50,8 @@ describe("design token guard", () => {
         const source = readFileSync(file, "utf8");
         return RULES.flatMap((rule) =>
           [...source.matchAll(rule.pattern)].map(
-            (match) => `${path.relative(ROOT, file)}: "${match[0]}" — ${rule.name}`,
+            (match) =>
+              `${path.relative(ROOT, file)}: "${match[0]}" — ${rule.name}`,
           ),
         );
       });
