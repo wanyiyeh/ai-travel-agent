@@ -358,3 +358,132 @@ describe("planRestructure removing and reordering cities", () => {
     ).toMatchObject({ ok: true });
   });
 });
+
+describe("planRestructure with a city visited twice", () => {
+  const at = (name: string, n: number, firstDay: number) => ({
+    name,
+    days: n,
+    isNew: false,
+    firstDay,
+  });
+
+  it("adds a new stay in a city the trip already has", () => {
+    // 東京, 大阪, then back to 東京 before 京都 (which holds the flight home).
+    const trip = [
+      ...threeCities.slice(0, 2),
+      { id: "t3", day: 3, waypointCity: "京都", stops: [] },
+      { id: "t4", day: 4, waypointCity: "京都", stops: [] },
+    ];
+    const plan = ok(
+      planRestructure(trip, config, [
+        at("東京", 2, 1),
+        city("大阪", 2, true),
+        city("東京", 2, true),
+        at("京都", 2, 3),
+      ]),
+    );
+    expect(plan.request.cities.map((c) => [c.name, c.isNew])).toEqual([
+      ["東京", false],
+      ["大阪", true],
+      ["東京", true],
+      ["京都", false],
+    ]);
+  });
+
+  it("refuses two stays in the same city side by side", () => {
+    expect(
+      planRestructure(threeCities, config, [
+        city("東京", 2),
+        city("東京", 2, true),
+        city("京都", 2),
+        city("大阪", 2),
+      ]),
+    ).toMatchObject({
+      ok: false,
+      problem: "「東京」不能連續排兩段，請合併成一段再調整天數",
+    });
+  });
+
+  describe("on a trip that already comes back to 東京", () => {
+    // 東京 r1–r2 (r2 to 京都), 京都 r3–r4 (r4 back to 東京), 東京 r5–r6 (r6 flies home).
+    const revisit = [
+      { id: "r1", day: 1, waypointCity: "東京", stops: [] },
+      {
+        id: "r2",
+        day: 2,
+        waypointCity: "東京",
+        isTransitDay: true,
+        transitTo: "京都",
+        stops: [],
+      },
+      { id: "r3", day: 3, waypointCity: "京都", stops: [] },
+      {
+        id: "r4",
+        day: 4,
+        waypointCity: "京都",
+        isTransitDay: true,
+        transitTo: "東京",
+        stops: [],
+      },
+      { id: "r5", day: 5, waypointCity: "東京", stops: [] },
+      { id: "r6", day: 6, waypointCity: "東京", stops: [] },
+    ];
+
+    it("changes one stay, found by its first day", () => {
+      const plan = ok(
+        planRestructure(revisit, config, [
+          at("東京", 2, 1),
+          at("京都", 2, 3),
+          at("東京", 3, 5),
+        ]),
+      );
+      expect(
+        plan.request.cities.map((c) => [c.name, c.targetDays, c.keepDayIds]),
+      ).toEqual([
+        ["東京", 2, ["r1", "r2"]],
+        ["京都", 2, ["r3", "r4"]],
+        ["東京", 3, ["r5", "r6"]],
+      ]);
+    });
+
+    it("asks which stay when the name alone could be either", () => {
+      expect(
+        planRestructure(revisit, config, [
+          city("東京", 2),
+          city("京都", 2),
+          city("東京", 3),
+        ]),
+      ).toMatchObject({
+        ok: false,
+        problem: "「東京」在行程裡有 2 段，要說是從第幾天開始的那一段",
+      });
+      expect(
+        planRestructure(revisit, config, [
+          at("東京", 2, 1),
+          at("京都", 2, 3),
+          at("東京", 3, 4),
+        ]),
+      ).toMatchObject({
+        ok: false,
+        problem: "「東京」沒有從第 4 天開始的那一段",
+      });
+      expect(
+        planRestructure(revisit, config, [
+          at("東京", 2, 5),
+          at("京都", 2, 3),
+          at("東京", 3, 5),
+        ]),
+      ).toMatchObject({ ok: false });
+    });
+
+    it("drops the first stay", () => {
+      const plan = ok(
+        planRestructure(revisit, config, [at("京都", 2, 3), at("東京", 2, 5)]),
+      );
+      expect(plan.preview.find((c) => c.removed)).toMatchObject({
+        name: "東京",
+        removedDayNumbers: [1, 2],
+      });
+    });
+  });
+});

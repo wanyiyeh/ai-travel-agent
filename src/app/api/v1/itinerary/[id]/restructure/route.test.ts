@@ -590,3 +590,75 @@ describe("restructure with existing cities removed or reordered", () => {
     ]);
   });
 });
+
+describe("restructure with a city visited twice", () => {
+  beforeEach(() => {
+    chargeMock.mockReset();
+    updateMock.mockReset();
+    trashMock.mockReset();
+    stayDaysMock.mockReset();
+    stayDaysMock.mockImplementation(
+      async (input: { cityName: string; count: number }) => ({
+        days: Array.from({ length: input.count }, () => ({
+          id: crypto.randomUUID(),
+          theme: `AI ${input.cityName}`,
+          stops: [],
+        })),
+        themedDays: input.count,
+      }),
+    );
+    const transit = (id: string, day: number, from: string, to: string) => ({
+      id,
+      day,
+      theme: `移動日：前往${to}`,
+      isTransitDay: true,
+      transitTo: to,
+      waypointCity: from,
+      stops: [],
+    });
+    // 東京 d1 + d2 to 京都; 京都 d3 + d4 back to 東京; 東京 d5 and the last day d6.
+    findFirst.mockResolvedValue({
+      id: "itin-1",
+      userId: "u1",
+      config: {
+        currency: "JPY",
+        flightInfo: {
+          departureDate: "2026-11-11",
+          returnDate: "2026-11-16",
+          arrivalCity: "NRT",
+        },
+      },
+      days: [
+        { id: "d1", day: 1, theme: "東京1", waypointCity: "東京", stops: [] },
+        transit("d2", 2, "東京", "京都"),
+        { id: "d3", day: 3, theme: "京都3", waypointCity: "京都", stops: [] },
+        transit("d4", 4, "京都", "東京"),
+        { id: "d5", day: 5, theme: "東京5", waypointCity: "東京", stops: [] },
+        { id: "d6", day: 6, theme: "返程日", waypointCity: "東京", stops: [] },
+      ],
+    });
+  });
+
+  const themes = () =>
+    updateMock.mock.calls[0][0].data.days.map(
+      (d: { theme: string }) => d.theme,
+    );
+
+  it("keeps both stays apart when one of them grows", async () => {
+    await restructure([
+      { name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d2"] },
+      { name: "京都", isNew: false, targetDays: 2, keepDayIds: ["d3", "d4"] },
+      { name: "東京", isNew: false, targetDays: 3, keepDayIds: ["d5", "d6"] },
+    ]);
+    expect(themes()).toEqual([
+      "東京1",
+      "移動日：前往京都",
+      "京都3",
+      "移動日：前往東京",
+      "東京5",
+      "AI 東京",
+      "返程日",
+    ]);
+    expect(trashMock).not.toHaveBeenCalled();
+  });
+});
