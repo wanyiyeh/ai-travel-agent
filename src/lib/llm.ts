@@ -210,6 +210,8 @@ export interface LlmToolRequest<S extends z.ZodType> extends LlmRequest<S> {
   maxToolRounds: number;
   /** Under MOCK_AI: the tool calls each round makes before `mock` replies. */
   mockToolRounds?: () => { name: string; input: unknown }[][];
+  /** Each round's tool calls, as they're made: for progress on screen. */
+  onToolRound?: (calls: { name: string; input: unknown }[]) => void;
 }
 
 function toolParam(tool: LlmTool): Anthropic.Tool {
@@ -257,6 +259,7 @@ async function mockToolReply<S extends z.ZodType>(
     req.maxToolRounds,
   )) {
     recordUsage(null);
+    req.onToolRound?.(round);
     for (const call of round) runTool(req.tools, call.name, call.input);
   }
   return mockReply(req);
@@ -296,23 +299,21 @@ export async function generateObjectWithTools<S extends z.ZodType>(
     recordUsage(message.usage);
     // The whole turn goes back unchanged, thinking blocks included.
     messages.push({ role: "assistant", content: message.content });
-    const results = message.content
-      .filter(
-        (block): block is Anthropic.ToolUseBlock => block.type === "tool_use",
-      )
-      .map((block): Anthropic.ToolResultBlockParam => {
-        const { content, isError } = runTool(
-          req.tools,
-          block.name,
-          block.input,
-        );
-        return {
-          type: "tool_result",
-          tool_use_id: block.id,
-          content,
-          ...(isError && { is_error: true }),
-        };
-      });
+    const calls = message.content.filter(
+      (block): block is Anthropic.ToolUseBlock => block.type === "tool_use",
+    );
+    req.onToolRound?.(
+      calls.map((block) => ({ name: block.name, input: block.input })),
+    );
+    const results = calls.map((block): Anthropic.ToolResultBlockParam => {
+      const { content, isError } = runTool(req.tools, block.name, block.input);
+      return {
+        type: "tool_result",
+        tool_use_id: block.id,
+        content,
+        ...(isError && { is_error: true }),
+      };
+    });
     // All of a round's results in one message, so parallel calls stay parallel.
     messages.push({ role: "user", content: results });
   }

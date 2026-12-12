@@ -57,6 +57,8 @@ flowchart TD
 
 LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段、停留時間、移動日交通），看不到 Google 的地點名稱、地址或交通時間（ADR-0008）。航班（`flightSummary`：機場代碼與所在城市、日期、時間）放在 user 訊息裡。行程相關的回覆只拿到總覽（`tripOverview`），細節透過唯讀工具 `get_day`、`compare_days`（`src/lib/chat/tools.ts`）查；工具迴圈在 `src/lib/llm.ts` 的 `generateObjectWithTools`，每一輪都計入每日上限與用量（ADR-0016）。回覆用「第2天第3站」這類說法，畫面上最新一則回覆再補上名稱。
 
+助理回答時，聊天面板顯示進度（「看一下行程…」、「查第 N 天…」、「整理修改計畫…」，文字在 `src/lib/chat/assistant.ts` 的 `CHAT_PROGRESS`）。工具迴圈每一輪透過 `onToolRound` 回報要查哪些天；面板送出時帶 `Accept: application/x-ndjson`，`src/lib/chat/conversation.ts` 就用串流回應，一行一個事件：進度、最後的結果（訊息與額度），或錯誤（附 requestId，什麼都不存、不計次）。額度與離題鎖的檢查在串流前，仍回一般 JSON 錯誤；沒帶這個 header 的請求照舊回整份 JSON。
+
 ## 規則 / 狀態
 
 **訊息分類**（`CHAT_CATEGORIES`）

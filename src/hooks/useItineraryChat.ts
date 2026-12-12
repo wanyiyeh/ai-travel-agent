@@ -29,6 +29,39 @@ export interface DecisionResult {
   error?: string;
 }
 
+// The server streams a reply as one JSON object per line (#408); see
+// ChatStreamEvent in src/lib/chat/conversation.ts.
+const STREAM_TYPE = "application/x-ndjson";
+const UNAVAILABLE = "助理暫時無法回覆，請稍後再試。";
+
+type SendResult = { messages: ChatMessageView[]; allowance: ChatAllowance };
+
+/** Reads a streamed reply, handing each progress line on; resolves to its result. */
+async function readStream(
+  res: Response,
+  onProgress: (text: string) => void,
+): Promise<SendResult> {
+  const reader = res.body?.getReader();
+  if (!reader) throw new Error(UNAVAILABLE);
+  const decoder = new TextDecoder();
+  let buffered = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffered += decoder.decode(value, { stream: !done });
+    const lines = buffered.split("\n");
+    buffered = done ? "" : (lines.pop() ?? "");
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line) as
+        { progress: string } | { result: SendResult } | { error: string };
+      if ("progress" in event) onProgress(event.progress);
+      else if ("result" in event) return event.result;
+      else throw new Error(event.error || UNAVAILABLE);
+    }
+    if (done) throw new Error(UNAVAILABLE);
+  }
+}
+
 async function errorOf(res: Response, fallback: string): Promise<string> {
   const body = (await res.json().catch(() => null)) as {
     error?: string;
@@ -41,6 +74,8 @@ export function useItineraryChat(itineraryId: string) {
   const [allowance, setAllowance] = useState<ChatAllowance | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState(false);
+  // What the assistant is doing while it answers, e.g. 「查第 2 天…」.
+  const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signInRequired, setSignInRequired] = useState(false);
   // A public example's conversation, shown to someone other than its owner.
@@ -83,11 +118,12 @@ export function useItineraryChat(itineraryId: string) {
   const send = useCallback(
     async (message: string, shownNames: ShownName[]): Promise<boolean> => {
       setSending(true);
+      setProgress(null);
       setError(null);
       try {
         const res = await fetch(`/api/v1/itinerary/${itineraryId}/chat`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Accept: STREAM_TYPE },
           body: JSON.stringify({ message, shownNames }),
         });
         if (res.status === 429) {
@@ -96,22 +132,19 @@ export function useItineraryChat(itineraryId: string) {
           void load();
           return false;
         }
-        if (!res.ok)
-          throw new Error(await errorOf(res, "助理暫時無法回覆，請稍後再試。"));
-        const body = (await res.json()) as {
-          messages: ChatMessageView[];
-          allowance: ChatAllowance;
-        };
+        if (!res.ok) throw new Error(await errorOf(res, UNAVAILABLE));
+        const body = res.headers.get("content-type")?.includes(STREAM_TYPE)
+          ? await readStream(res, setProgress)
+          : ((await res.json()) as SendResult);
         setMessages((prev) => [...prev, ...body.messages]);
         setAllowance(body.allowance);
         return true;
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "助理暫時無法回覆，請稍後再試。",
-        );
+        setError(err instanceof Error ? err.message : UNAVAILABLE);
         return false;
       } finally {
         setSending(false);
+        setProgress(null);
       }
     },
     [itineraryId, load],
@@ -167,6 +200,7 @@ export function useItineraryChat(itineraryId: string) {
     allowance,
     loaded,
     sending,
+    progress,
     error,
     signInRequired,
     readOnly,
