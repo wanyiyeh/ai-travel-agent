@@ -10,13 +10,19 @@ import { MEAL_TYPES, type MealType } from "@/types/itinerary";
 
 type Rec = Record<string, unknown>;
 
-const TIME_OF_DAY_LABELS: Record<string, string> = { morning: "上午", afternoon: "下午", evening: "晚上" };
+const TIME_OF_DAY_LABELS: Record<string, string> = {
+  morning: "上午",
+  afternoon: "下午",
+  evening: "晚上",
+};
 
 // Names shorter than this match too much ordinary text to be worth replacing.
 export const MIN_MATCHED_NAME_LENGTH = 2;
 
 function asRecords(value: unknown): Rec[] {
-  return Array.isArray(value) ? value.filter((v): v is Rec => Boolean(v) && typeof v === "object") : [];
+  return Array.isArray(value)
+    ? value.filter((v): v is Rec => Boolean(v) && typeof v === "object")
+    : [];
 }
 
 // Days carry no date of their own: day N is departureDate + N - 1.
@@ -29,47 +35,128 @@ function dayDate(departureDate: string, index: number): string {
 
 function stopLine(stop: Rec, day: Rec, number: number): string {
   const parts = [`第${number}站`];
-  const time = typeof stop.time_of_day === "string" ? TIME_OF_DAY_LABELS[stop.time_of_day] : undefined;
+  const time =
+    typeof stop.time_of_day === "string"
+      ? TIME_OF_DAY_LABELS[stop.time_of_day]
+      : undefined;
   if (time) parts.push(time);
-  if (typeof stop.duration_minutes === "number") parts.push(`停留約 ${stop.duration_minutes} 分鐘`);
-  const ownName = keepsName(stop) && typeof stop.name === "string" ? stop.name : "";
-  if (isTransitStop(stop, day)) parts.push(`城市間交通${ownName ? `：${ownName}` : ""}`);
-  else if (stop.fixedEvent) parts.push(`旅客預訂的固定行程${ownName ? `：${ownName}` : ""}`);
+  if (typeof stop.duration_minutes === "number")
+    parts.push(`停留約 ${stop.duration_minutes} 分鐘`);
+  const ownName =
+    keepsName(stop) && typeof stop.name === "string" ? stop.name : "";
+  if (isTransitStop(stop, day))
+    parts.push(`城市間交通${ownName ? `：${ownName}` : ""}`);
+  else if (stop.fixedEvent)
+    parts.push(`旅客預訂的固定行程${ownName ? `：${ownName}` : ""}`);
   return parts.join("，");
 }
 
 function mealsLine(day: Rec): string {
-  const meals = (day.meals && typeof day.meals === "object" ? day.meals : {}) as Partial<Record<MealType, unknown>>;
-  const skipped = new Set(Array.isArray(day.skippedMeals) ? day.skippedMeals : []);
-  const planned = MEAL_TYPES.filter((type) => meals[type]).map((type) => MEAL_LABELS[type]);
-  const removed = MEAL_TYPES.filter((type) => skipped.has(type)).map((type) => MEAL_LABELS[type]);
+  const meals = (
+    day.meals && typeof day.meals === "object" ? day.meals : {}
+  ) as Partial<Record<MealType, unknown>>;
+  const skipped = new Set(
+    Array.isArray(day.skippedMeals) ? day.skippedMeals : [],
+  );
+  const planned = MEAL_TYPES.filter((type) => meals[type]).map(
+    (type) => MEAL_LABELS[type],
+  );
+  const removed = MEAL_TYPES.filter((type) => skipped.has(type)).map(
+    (type) => MEAL_LABELS[type],
+  );
   return [
     planned.length ? `已排餐點：${planned.join("、")}` : "沒有排餐點",
     ...(removed.length ? [`旅客刪掉的餐點：${removed.join("、")}`] : []),
   ].join("；");
 }
 
+// 「第N天（date，city，移動日…，鎖定）」: the line each day starts with.
+function dayHeading(day: Rec, index: number, departureDate: string): string {
+  const flags = [
+    dayDate(departureDate, index),
+    getCityHintForDay(day),
+    day.isTransitDay === true && typeof day.transitTo === "string"
+      ? `移動日，前往${day.transitTo}`
+      : "",
+    day.isLocked === true ? "整天鎖定，不能修改" : "",
+  ].filter(Boolean);
+  return `第${index + 1}天（${flags.join("，")}）`;
+}
+
+function daySection(day: Rec, index: number, departureDate: string): string {
+  const stops = asRecords(day.stops).map(
+    (stop, i) => `  ${stopLine(stop, day, i + 1)}`,
+  );
+  const lodging = day.accommodation ? "有住宿" : "沒有住宿";
+  const weather =
+    typeof day.weatherNote === "string" ? [`  天氣：${day.weatherNote}`] : [];
+  return [
+    dayHeading(day, index, departureDate),
+    ...stops,
+    `  ${mealsLine(day)}；${lodging}`,
+    ...weather,
+  ].join("\n");
+}
+
 /** The trip as the model sees it: dates, cities, times and stays, no Google content. */
 export function tripSummary(days: unknown, departureDate: string): string {
   return asRecords(days)
-    .map((day, index) => {
-      const flags = [
-        dayDate(departureDate, index),
-        getCityHintForDay(day),
-        day.isTransitDay === true && typeof day.transitTo === "string" ? `移動日，前往${day.transitTo}` : "",
-        day.isLocked === true ? "整天鎖定，不能修改" : "",
-      ].filter(Boolean);
-      const stops = asRecords(day.stops).map((stop, i) => `  ${stopLine(stop, day, i + 1)}`);
-      const lodging = day.accommodation ? "有住宿" : "沒有住宿";
-      const weather = typeof day.weatherNote === "string" ? [`  天氣：${day.weatherNote}`] : [];
-      return [`第${index + 1}天（${flags.join("，")}）`, ...stops, `  ${mealsLine(day)}；${lodging}`, ...weather].join("\n");
-    })
+    .map((day, index) => daySection(day, index, departureDate))
     .join("\n");
+}
+
+/** Only each day's date, city, travel and lock: the details are looked up with the chat tools. */
+export function tripOverview(days: unknown, departureDate: string): string {
+  return asRecords(days)
+    .map((day, index) => dayHeading(day, index, departureDate))
+    .join("\n");
+}
+
+/** One day as tripSummary shows it (dayNumber is 1-based); null for a day the trip doesn't have. */
+export function daySummary(
+  days: unknown,
+  departureDate: string,
+  dayNumber: number,
+): string | null {
+  const day = asRecords(days)[dayNumber - 1];
+  return day ? daySection(day, dayNumber - 1, departureDate) : null;
+}
+
+export interface DayLoad {
+  dayNumber: number;
+  heading: string;
+  /** Stops other than the city-to-city ride. */
+  stops: number;
+  /** Their stay, in minutes. */
+  stayMinutes: number;
+}
+
+/** How full each day is, counted here so the model doesn't have to add it up. */
+export function dayLoads(days: unknown, departureDate: string): DayLoad[] {
+  return asRecords(days).map((day, index) => {
+    const stops = asRecords(day.stops).filter(
+      (stop) => !isTransitStop(stop, day),
+    );
+    return {
+      dayNumber: index + 1,
+      heading: dayHeading(day, index, departureDate),
+      stops: stops.length,
+      stayMinutes: stops.reduce(
+        (sum, s) =>
+          sum +
+          (typeof s.duration_minutes === "number" ? s.duration_minutes : 0),
+        0,
+      ),
+    };
+  });
 }
 
 /** Every city on the route, in order, without repeats. */
 export function tripCities(days: unknown): string[] {
-  const cities = asRecords(days).flatMap((day) => [getCityHintForDay(day), typeof day.transitTo === "string" ? day.transitTo : ""]);
+  const cities = asRecords(days).flatMap((day) => [
+    getCityHintForDay(day),
+    typeof day.transitTo === "string" ? day.transitTo : "",
+  ]);
   return [...new Set(cities.filter(Boolean))];
 }
 
@@ -91,23 +178,31 @@ export function labelOf(days: unknown, ref: NameRef): string | null {
   const list = asRecords(days);
   if (ref.kind === "stop") {
     for (const [d, day] of list.entries()) {
-      const s = asRecords(day.stops).findIndex((stop) => stop.id === ref.stopId);
+      const s = asRecords(day.stops).findIndex(
+        (stop) => stop.id === ref.stopId,
+      );
       if (s >= 0) return `第${d + 1}天第${s + 1}站`;
     }
     return null;
   }
   const d = list.findIndex((day) => day.id === ref.dayId);
   if (d < 0) return null;
-  if (ref.kind === "accommodation") return list[d].accommodation ? `第${d + 1}天的住宿` : null;
+  if (ref.kind === "accommodation")
+    return list[d].accommodation ? `第${d + 1}天的住宿` : null;
   const meals = (list[d].meals ?? {}) as Partial<Record<MealType, unknown>>;
-  return meals[ref.mealType] ? `第${d + 1}天的${MEAL_LABELS[ref.mealType]}` : null;
+  return meals[ref.mealType]
+    ? `第${d + 1}天的${MEAL_LABELS[ref.mealType]}`
+    : null;
 }
 
 const normalize = (text: string) => text.normalize("NFKC").toLowerCase();
 
 // The message folded for matching (full-width, case), with where each folded
 // character came from, so a match can be cut out of the message as typed.
-function foldWithOrigins(message: string): { folded: string; origins: number[] } {
+function foldWithOrigins(message: string): {
+  folded: string;
+  origins: number[];
+} {
   let folded = "";
   const origins: number[] = [];
   let offset = 0;
@@ -127,7 +222,11 @@ function foldWithOrigins(message: string): { folded: string; origins: number[] }
  * Google name. A name on several days becomes 「第2天第3站或第4天第1站」 and
  * the model asks which one. Longer names go first, so 「淺草寺」 wins over 「淺草」.
  */
-export function replaceShownNames(message: string, days: unknown, shown: ShownName[]): string {
+export function replaceShownNames(
+  message: string,
+  days: unknown,
+  shown: ShownName[],
+): string {
   const labelsByName = new Map<string, Set<string>>();
   for (const { ref, name } of shown) {
     const key = normalize(name).trim();
@@ -140,7 +239,11 @@ export function replaceShownNames(message: string, days: unknown, shown: ShownNa
   const names = [...labelsByName.keys()].sort((a, b) => b.length - a.length);
   for (const name of names) {
     const label = [...labelsByName.get(name)!].join("或");
-    for (let at = folded.indexOf(name); at >= 0; at = folded.indexOf(name, at + name.length)) {
+    for (
+      let at = folded.indexOf(name);
+      at >= 0;
+      at = folded.indexOf(name, at + name.length)
+    ) {
       const start = origins[at];
       const end = origins[at + name.length];
       if (taken.some((t) => start < t.end && t.start < end)) continue;
