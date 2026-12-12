@@ -2,10 +2,8 @@
 npx lint-staged
 npm run typecheck
 
-# Visual regression only when the commit can change what finalized pages look
-# like (src/ includes the token file src/app/globals.css). A failure here means:
-# accidental change → fix it; intended change → show the user the diff images
-# and run `npm run design:baseline` only after they confirm.
-if git diff --cached --name-only | grep -qE '^(src/|tests/visual/|playwright\.config\.ts$)'; then
-  npm run design:regress
+# Optional machine-local checks (e.g. macOS visual regression baselines),
+# kept out of git so OS font-rendering differences do not block other machines.
+if [ -f .husky/pre-commit.local ]; then
+  sh .husky/pre-commit.local
 fi

@@ -78,4 +78,4 @@ paths:
 - 數字、名次、時間加 `tabular-nums` 並且不換行。
 - 比較頁的探索版本可以在元件內定義自己的 CSS 變數，定案後才搬進 `globals.css`。
 - 改完新版面或大改：`npm run dev:design`（port 3110，Google 與 Claude 都是假資料）開著，跑 `npm run design:check -- <題目> <輪>`，處理所有警告（含無障礙）；小改只跑型別檢查與 lint。
-- 視覺回歸由 pre-commit hook 在改到 `src/` 時自動跑。被擋下時照 `/uiflow regress`：意外就修；預期的改動就把差異圖傳給使用者，確認後才 `npm run design:baseline` 更新基準。不用 `--no-verify` 跳過。
+- 視覺回歸基準截圖綁定 macOS 字型渲染，由 UI 開發者本機的 `.husky/pre-commit.local`（不進 git）在改到畫面相關檔案時自動跑 `npm run design:regress`。被擋下時照 `/uiflow regress`：意外就修；預期的改動就把差異圖傳給使用者，確認後才 `npm run design:baseline` 更新基準。不用 `--no-verify` 跳過。
