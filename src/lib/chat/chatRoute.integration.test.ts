@@ -93,7 +93,7 @@ describe("chat route", () => {
       "assistant",
     ]);
     expect(body.messages[1]).toMatchObject({
-      category: "edit",
+      category: "trip",
       // A direct edit comes as one change plan (PLAN-007).
       proposals: [
         {

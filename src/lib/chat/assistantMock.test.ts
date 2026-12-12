@@ -29,10 +29,10 @@ afterAll(() => vi.unstubAllEnvs());
 
 describe("chat assistant under MOCK_AI", () => {
   it.each([
-    ["第一天做什麼", "itinerary_question"],
-    ["刪掉第一站", "edit"],
-    ["京都多待一天", "restructure"],
-    ["幾點開", "place_fact"],
+    ["第一天做什麼", "trip"],
+    ["刪掉第一站", "trip"],
+    ["京都多待一天", "trip"],
+    ["幾點開", "trip"],
     ["要給小費嗎", "travel_knowledge"],
     ["幫我寫程式", "off_topic"],
   ])("%s → %s", async (message, category) => {
@@ -133,7 +133,7 @@ describe("chat assistant under MOCK_AI", () => {
       history: [],
       shownNames: [],
     });
-    expect(answer.category).toBe("edit");
+    expect(answer.category).toBe("trip");
     expect(answer.proposals).toEqual([]);
     expect(answer.reply).toContain("可以說得更具體");
   });

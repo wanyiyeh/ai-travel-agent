@@ -289,23 +289,19 @@ export function mockMealsAndLodgingReply(cityName: string, stayDays: number) {
   };
 }
 
-// The chat assistant (src/lib/chat/assistant.ts). Classification goes by
-// keyword so dev:free can reach every class; replies point at day 1.
-type ChatMockCategory =
-  | "itinerary_question"
-  | "edit"
-  | "restructure"
-  | "place_fact"
-  | "travel_knowledge"
-  | "off_topic";
+// The chat assistant (src/lib/chat/assistant.ts). Classification and the
+// kind of reply go by keyword so dev:free can reach every output; replies
+// point at day 1.
+type ChatMockCategory = "trip" | "travel_knowledge" | "off_topic";
 
 const CHAT_MOCK_KEYWORDS: [ChatMockCategory, RegExp][] = [
   ["off_topic", /程式|code|作業|股票/i],
   ["travel_knowledge", /小費|簽證|習俗|插座/],
-  ["place_fact", /幾點開|營業|地址|評價|門票/],
-  ["restructure", /多待|少待|天數|加一個城市|城市/],
-  ["edit", /刪|換|移到|加一個|加回|不要|想吃/],
 ];
+
+const PLACE_FACT_WORDS = /幾點開|營業|地址|評價|門票/;
+const ROUTE_WORDS = /多待|少待|天數|加一個城市|城市/;
+const EDIT_WORDS = /刪|換|移到|加一個|加回|不要|想吃/;
 
 const MOCK_MEAL_WORDS: [string, string][] = [
   ["早餐", "breakfast"],
@@ -387,7 +383,7 @@ function mockEditReply(message: string, days: unknown) {
 
 export function mockChatClassification(message: string) {
   const hit = CHAT_MOCK_KEYWORDS.find(([, pattern]) => pattern.test(message));
-  return { category: hit ? hit[0] : "itinerary_question", confident: true };
+  return { category: hit ? hit[0] : "trip", confident: true };
 }
 
 /** An itinerary question's tool calls under MOCK_AI: one round looking at day 1 and comparing the days. */
@@ -403,53 +399,48 @@ export function mockChatToolRounds(
   ];
 }
 
-export function mockChatReply(
-  category: string,
-  days: unknown,
-  cities: string[],
-  message = "",
-) {
+// Each city's current days (a travel day counts for the city it leaves, as
+// its waypointCity says), with the first city one day longer, or shorter for
+// 少待.
+function mockRoute(days: unknown, cities: string[], message: string) {
+  const counted = Array.isArray(days)
+    ? (days as { waypointCity?: string }[])
+    : [];
+  const current = (name: string) =>
+    counted.filter((d) => d.waypointCity === name).length || 1;
+  const shorter = /少待/.test(message);
+  const firstDays = (name: string) =>
+    Math.max(1, current(name) + (shorter ? -1 : 1));
+  return {
+    reply: `第一個城市${shorter ? "少" : "多"}待一天，確認後被調整的天會重新產生。${MOCK_NOTE}`,
+    cities: cities.length
+      ? cities.map((name, i) => ({
+          name,
+          days: i === 0 ? firstDays(name) : current(name),
+          isNew: false,
+          firstDay:
+            counted.findIndex((d) => d.waypointCity === name) + 1 || null,
+        }))
+      : null,
+  };
+}
+
+/** A reply about the trip under MOCK_AI, in TripReplySchema's shape. */
+export function mockChatReply(days: unknown, cities: string[], message = "") {
   const firstDay = Array.isArray(days)
     ? (days[0] as { stops?: unknown[] } | undefined)
     : undefined;
   const hasStop = Array.isArray(firstDay?.stops) && firstDay.stops.length > 0;
-  switch (category) {
-    case "edit":
-      return mockEditReply(message, days);
-    case "restructure": {
-      // Each city's current days (a travel day counts for the city it leaves,
-      // as its waypointCity says), with the first city one day longer, or
-      // shorter for 少待.
-      const counted = Array.isArray(days)
-        ? (days as { waypointCity?: string }[])
-        : [];
-      const current = (name: string) =>
-        counted.filter((d) => d.waypointCity === name).length || 1;
-      const shorter = /少待/.test(message);
-      const firstDays = (name: string) =>
-        Math.max(1, current(name) + (shorter ? -1 : 1));
-      return {
-        reply: `第一個城市${shorter ? "少" : "多"}待一天，確認後被調整的天會重新產生。${MOCK_NOTE}`,
-        cities: cities.length
-          ? cities.map((name, i) => ({
-              name,
-              days: i === 0 ? firstDays(name) : current(name),
-              isNew: false,
-              firstDay:
-                counted.findIndex((d) => d.waypointCity === name) + 1 || null,
-            }))
-          : null,
-      };
-    }
-    case "place_fact":
-      return {
-        reply: `請點「照片與詳情」查看。${MOCK_NOTE}`,
-        places: hasStop ? [{ dayNumber: 1, stopNumber: 1 }] : [],
-      };
-    default:
-      return {
-        reply: `第1天的安排如行程所列。${MOCK_NOTE}`,
-        transportCards: [],
-      };
-  }
+  const empty = { transportCards: [], places: [], actions: [], cities: null };
+  if (PLACE_FACT_WORDS.test(message))
+    return {
+      ...empty,
+      reply: `請點「照片與詳情」查看。${MOCK_NOTE}`,
+      places: hasStop ? [{ dayNumber: 1, stopNumber: 1 }] : [],
+    };
+  if (ROUTE_WORDS.test(message))
+    return { ...empty, ...mockRoute(days, cities, message) };
+  if (EDIT_WORDS.test(message))
+    return { ...empty, ...mockEditReply(message, days) };
+  return { ...empty, reply: `第1天的安排如行程所列。${MOCK_NOTE}` };
 }

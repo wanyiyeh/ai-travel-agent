@@ -1,16 +1,13 @@
 import { z } from "zod";
 import { MEAL_TYPES } from "@/types/itinerary";
 
-// The chat assistant's reply shapes (PLAN-004, ADR-0013). The server first
-// classifies a message, then asks for the reply with the one schema that
-// class is allowed: a question can't come back with an edit, and nothing the
-// model writes is applied before the owner confirms it.
+// The chat assistant's reply shapes (PLAN-004, ADR-0016). The server first
+// classifies a message; one about the trip gets a single reply that may
+// answer, point at stops and offer one change plan. Nothing the model writes
+// is applied before the owner confirms it.
 
 export const CHAT_CATEGORIES = [
-  "itinerary_question",
-  "edit",
-  "restructure",
-  "place_fact",
+  "trip",
   "travel_knowledge",
   "off_topic",
 ] as const;
@@ -18,8 +15,8 @@ export type ChatCategory = (typeof CHAT_CATEGORIES)[number];
 
 export const ChatClassificationSchema = z.object({
   category: z.enum(CHAT_CATEGORIES),
-  // An unsure call is treated as itinerary_question, the class that can't
-  // change anything (ADR-0013).
+  // An unsure call is treated as trip: everything it proposes waits for the
+  // owner's confirm (ADR-0016).
   confident: z.boolean(),
 });
 
@@ -27,15 +24,6 @@ export const ChatClassificationSchema = z.object({
 // summary: day N, stop K (1-based). The server turns these into IDs.
 const DayNumber = z.number().int().min(1);
 const StopNumber = z.number().int().min(1);
-
-export const ItineraryQuestionReplySchema = z.object({
-  reply: z.string(),
-  // "How long from stop 1 to stop 2": the screen shows the stored transport
-  // line for that stop; the model never sees it (ADR-0013).
-  transportCards: z.array(
-    z.object({ dayNumber: DayNumber, stopNumber: StopNumber }),
-  ),
-});
 
 const MealType = z.enum(MEAL_TYPES);
 
@@ -87,33 +75,32 @@ export const EditActionSchema = z.discriminatedUnion("action", [
 export type EditAction = z.infer<typeof EditActionSchema>;
 export type EditActionName = EditAction["action"];
 
-export const EditReplySchema = z.object({
-  reply: z.string(),
-  // Empty when the model has to ask which place was meant.
-  actions: z.array(EditActionSchema),
+const StopPosition = z.object({ dayNumber: DayNumber, stopNumber: StopNumber });
+
+// The route after a change of cities, in order (#372, #407). Which days to
+// keep and what to regenerate is the server's.
+const RouteCity = z.object({
+  name: z.string(),
+  days: z.number().int().min(1),
+  isNew: z.boolean(),
+  // An existing city's stay, by its first day now: tells two stays in the
+  // same city apart. Null for a new city.
+  firstDay: z.number().int().min(1).nullable(),
 });
 
-export const RestructureReplySchema = z.object({
+/** A reply about the trip: an answer, cards, and at most one change plan. */
+export const TripReplySchema = z.object({
   reply: z.string(),
-  // The whole route after the change, in order; null when the model has to
-  // ask. Which days to keep and what to regenerate is the server's (#372).
-  cities: z
-    .array(
-      z.object({
-        name: z.string(),
-        days: z.number().int().min(1),
-        isNew: z.boolean(),
-        // An existing city's stay, by its first day now: tells two stays in
-        // the same city apart (#407). Null for a new city.
-        firstDay: z.number().int().min(1).nullable(),
-      }),
-    )
-    .nullable(),
-});
-
-export const PlaceFactReplySchema = z.object({
-  reply: z.string(),
+  // "How long from stop 1 to stop 2": the screen shows the stored transport
+  // line for that stop; the model never sees it (ADR-0013).
+  transportCards: z.array(StopPosition),
   // Places whose 「照片與詳情」 to offer; the facts themselves come from
   // Google on screen, not from the model (v1.5 is #363).
-  places: z.array(z.object({ dayNumber: DayNumber, stopNumber: StopNumber })),
+  places: z.array(StopPosition),
+  // The change plan's day steps, in order; empty when nothing changes or the
+  // model asks first.
+  actions: z.array(EditActionSchema),
+  // The whole route when the cities or their days change, else null.
+  cities: z.array(RouteCity).nullable(),
 });
+export type TripReply = z.infer<typeof TripReplySchema>;
