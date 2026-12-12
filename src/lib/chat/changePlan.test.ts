@@ -3,6 +3,7 @@ import {
   applyChangePlan,
   buildChangePlan,
   mergePlanDays,
+  paidEditCount,
   pickCount,
   type Picker,
 } from "@/lib/chat/changePlan";
@@ -309,5 +310,123 @@ describe("mergePlanDays", () => {
     const fresh = days();
     fresh[0].stops.pop();
     expect(mergePlanDays(fresh, days(), params())).toBeNull();
+  });
+});
+
+describe("buildChangePlan with a route change", () => {
+  // 東京 c1–c2 (c2 to 京都), 京都 c3–c4 (c4 to 大阪), 大阪 c5–c6 (c6 flies home).
+  const trip = () => [
+    {
+      id: "c1",
+      day: 1,
+      waypointCity: "東京",
+      stops: [
+        { id: "t1", duration_minutes: 60 },
+        { id: "t2", duration_minutes: 60 },
+      ],
+    },
+    {
+      id: "c2",
+      day: 2,
+      waypointCity: "東京",
+      isTransitDay: true,
+      transitTo: "京都",
+      stops: [{ id: "ride", duration_minutes: 60 }],
+    },
+    {
+      id: "c3",
+      day: 3,
+      waypointCity: "京都",
+      stops: [{ id: "k1", duration_minutes: 60 }],
+    },
+    {
+      id: "c4",
+      day: 4,
+      waypointCity: "京都",
+      isTransitDay: true,
+      transitTo: "大阪",
+      stops: [],
+    },
+    {
+      id: "c5",
+      day: 5,
+      waypointCity: "大阪",
+      stops: [
+        { id: "o1", duration_minutes: 60 },
+        { id: "o2", duration_minutes: 60 },
+      ],
+    },
+    { id: "c6", day: 6, waypointCity: "大阪", stops: [] },
+  ];
+  const dropKyoto = {
+    cities: [
+      { name: "東京", days: 2, isNew: false, firstDay: 1 },
+      { name: "大阪", days: 2, isNew: false, firstDay: 5 },
+    ],
+    config: {},
+  };
+
+  it("joins day steps on days the rebuild keeps as they are, with the route and every day's baseline", () => {
+    const plan = buildChangePlan(
+      trip(),
+      [{ action: "remove_stop", dayNumber: 5, stopNumber: 1 }],
+      dropKyoto,
+    );
+    if (!plan.ok) throw new Error(plan.problem);
+    expect(plan.params.steps).toMatchObject([
+      { action: "remove_stop", params: { dayId: "c5", stopId: "o1" } },
+    ]);
+    expect(plan.params.cities).toEqual(dropKyoto.cities);
+    expect(plan.params.cityPreview?.find((c) => c.removed)).toMatchObject({
+      name: "京都",
+      removedDayNumbers: [3, 4],
+    });
+    expect(Object.keys(plan.params.baseline)).toEqual([
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6",
+    ]);
+    expect(paidEditCount(plan.params)).toBe(1);
+  });
+
+  it("refuses a day step on a day the route change removes or re-plans", () => {
+    // Day 3 is 京都's, which goes; day 2 is the ride, re-planned towards 大阪.
+    for (const dayNumber of [3, 2]) {
+      const plan = buildChangePlan(
+        trip(),
+        [{ action: "remove_stop", dayNumber, stopNumber: 1 }],
+        dropKyoto,
+      );
+      expect(plan).toMatchObject({ ok: false });
+      expect(!plan.ok && plan.problem).toContain(
+        "會因為城市的修改重新產生或移除",
+      );
+    }
+  });
+
+  it("refuses the whole plan when the route can't be built, saying so", () => {
+    const plan = buildChangePlan(trip(), [], {
+      cities: [
+        { name: "大阪", days: 2, isNew: false, firstDay: 5 },
+        { name: "東京", days: 2, isNew: false, firstDay: 1 },
+      ],
+      config: {},
+    });
+    expect(plan).toMatchObject({ ok: false });
+    expect(!plan.ok && plan.problem).toMatch(/^城市的修改：/);
+  });
+
+  it("counts a pick and the route change as paid edits", () => {
+    const plan = buildChangePlan(
+      trip(),
+      [{ action: "replace_stop", dayNumber: 1, stopNumber: 1 }],
+      dropKyoto,
+    );
+    if (!plan.ok) throw new Error(plan.problem);
+    expect(pickCount(plan.params)).toBe(1);
+    expect(paidEditCount(plan.params)).toBe(2);
   });
 });

@@ -16,6 +16,7 @@ import {
   SUGGESTED_QUESTIONS,
 } from "@/lib/chat/constants";
 import {
+  describePlanCities,
   describePlanStep,
   describeProposal,
   hasZhuyin,
@@ -146,10 +147,25 @@ function RestructureConfirm({
 
 type PlanRow = { before: string; after: string };
 
+type PlanParams = {
+  steps?: unknown[];
+  cityPreview?: CityPreview[];
+} | null;
+
+// The route change first: the day steps only edit days it keeps as they are.
 function planRows(proposal: ChatProposalView, days: Day[]): PlanRow[] {
-  const steps = ((proposal.params as { steps?: unknown[] } | null)?.steps ??
-    []) as ChatProposalView[];
-  return steps.map((step) => describePlanStep(step, days));
+  const params = proposal.params as PlanParams;
+  const steps = (params?.steps ?? []) as ChatProposalView[];
+  const cities = params?.cityPreview
+    ? [describePlanCities(params.cityPreview)]
+    : [];
+  return [...cities, ...steps.map((step) => describePlanStep(step, days))];
+}
+
+/** What a plan's route change will regenerate and trash, under its preview. */
+function planCityNote(proposal: ChatProposalView): string | null {
+  const preview = (proposal.params as PlanParams)?.cityPreview;
+  return preview ? describePlanCities(preview).note : null;
 }
 
 const PICKED_ON_CONFIRM = new Set([
@@ -265,6 +281,12 @@ function ProposalCard({
               : planRows(proposal, days)
           }
         />
+      )}
+      {isPlan && pending && planCityNote(proposal) && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          {planCityNote(proposal)}
+          。改城市會查詢地點、需要一點時間，計入一次 AI 編輯額度。
+        </p>
       )}
       {isPlan && pending && planPicks(proposal) > 0 && (
         <p className="mt-1.5 text-xs text-muted-foreground">

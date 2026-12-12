@@ -3,6 +3,11 @@ import { proposalProblem } from "@/lib/chat/proposalRules";
 import type { ChatProposalDraft, StopRef } from "@/lib/chat/assistant";
 import type { EditAction } from "@/lib/chat/schemas";
 import type { MealType } from "@/types/itinerary";
+import {
+  planRestructure,
+  type CityPreview,
+  type ProposedCity,
+} from "@/lib/chat/restructureProposal";
 
 // A change plan (ADR-0016): the edits of one reply as an ordered list,
 // applied in memory one after another and offered only when every step is
@@ -12,6 +17,12 @@ import type { MealType } from "@/types/itinerary";
 // stops, another restaurant or hotel) is picked on confirm by the Picker the
 // caller passes in (src/lib/chat/autoPick.ts), so nothing here searches
 // Google or touches the database.
+//
+// A plan can also change the route (#407): its cities, as a restructure
+// proposal has them. Its day steps may only edit days the rebuild carries
+// over as they are, and they keep today's day numbers; on confirm they are
+// applied first, then the route is rebuilt from the result, and everything
+// is written at once (src/lib/chat/proposals.ts).
 
 type Rec = Record<string, unknown>;
 type Days = Rec[];
@@ -74,8 +85,15 @@ export type Picker = (step: PickStep, days: Days) => Promise<PickResult>;
 
 export interface ChangePlanParams {
   steps: ChangePlanStep[];
-  /** What each touched day looked like when proposed; a different day makes the plan stale. */
+  /**
+   * What each touched day looked like when proposed; a different day makes
+   * the plan stale. Every day when the plan changes the route.
+   */
   baseline: Record<string, string>;
+  /** The route after the change, when the plan changes it. */
+  cities?: ProposedCity[];
+  /** What the route change does to each city, for the preview. */
+  cityPreview?: CityPreview[];
 }
 
 function dayAt(days: unknown, dayNumber: number): Rec | undefined {
@@ -322,8 +340,12 @@ function dayShape(day: Rec): string {
 function baselineOf(
   days: Days,
   steps: ChangePlanStep[],
+  wholeTrip = false,
 ): Record<string, string> {
   const baseline: Record<string, string> = {};
+  // A rebuilt route reads every day.
+  if (wholeTrip)
+    for (const day of days) baseline[String(day.id)] = dayShape(day);
   for (const step of steps) {
     const day = days.find((d) => d.id === step.params.dayId);
     if (day && !(step.params.dayId in baseline))
@@ -354,8 +376,15 @@ export type BuiltPlan =
 export function buildChangePlan(
   days: unknown,
   actions: EditAction[],
+  route?: { cities: ProposedCity[]; config: unknown },
 ): BuiltPlan {
   const original = records(days);
+  const restructure = route
+    ? planRestructure(original, route.config, route.cities)
+    : undefined;
+  if (restructure && !restructure.ok)
+    return { ok: false, problem: `城市的修改：${restructure.problem}` };
+  const keptAsIs = restructure?.ok && new Set(restructure.keptAsIsDayIds);
   let current: Days = original;
   const steps: ChangePlanStep[] = [];
   for (const [index, action] of actions.entries()) {
@@ -373,12 +402,23 @@ export function buildChangePlan(
         ok: false,
         problem: `${stepLabel(index, action)}對不上目前的行程`,
       };
+    if (keptAsIs && !keptAsIs.has(step.params.dayId))
+      return {
+        ok: false,
+        problem: `${stepLabel(index, action)}那一天會因為城市的修改重新產生或移除，請等城市改好後再調整`,
+      };
     steps.push(step);
     current = applyDirect(current, step)?.days ?? current;
   }
   return {
     ok: true,
-    params: { steps, baseline: baselineOf(original, steps) },
+    params: {
+      steps,
+      baseline: baselineOf(original, steps, Boolean(route)),
+      ...(route && restructure?.ok
+        ? { cities: route.cities, cityPreview: restructure.preview }
+        : {}),
+    },
     days: current,
   };
 }
@@ -396,6 +436,11 @@ export type AppliedPlan =
 /** How many steps of a plan pick a candidate on confirm, each a paid edit. */
 export function pickCount(params: ChangePlanParams): number {
   return params.steps.filter(isPickStep).length;
+}
+
+/** A plan's paid edits: each pick, and the route change (one, as in the wizard). */
+export function paidEditCount(params: ChangePlanParams): number {
+  return pickCount(params) + (params.cities?.length ? 1 : 0);
 }
 
 /**

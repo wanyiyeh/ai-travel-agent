@@ -200,7 +200,7 @@ describe("answerChatMessage", () => {
     expect(answer.reply).not.toContain("確認後");
   });
 
-  it("proposes the whole route for a restructure, or nothing when the model asks", async () => {
+  it("proposes the whole route as a change plan, or nothing when the model asks", async () => {
     const cities = [
       { name: "東京", days: 1, isNew: false, firstDay: 1 },
       { name: "京都", days: 2, isNew: false, firstDay: 2 },
@@ -208,9 +208,23 @@ describe("answerChatMessage", () => {
     generateObject
       .mockImplementationOnce(classify("restructure"))
       .mockImplementationOnce(replyWith({ reply: "r", cities }));
-    expect((await answerChatMessage(input("京都多待一天"))).proposals).toEqual([
-      { action: "restructure", params: { cities } },
-    ]);
+    const [proposal] = (await answerChatMessage(input("京都多待一天")))
+      .proposals;
+    expect(proposal).toMatchObject({
+      action: "change_plan",
+      params: {
+        steps: [],
+        cities,
+        cityPreview: [
+          { name: "東京", daysBefore: 1, daysAfter: 1 },
+          { name: "京都", daysBefore: 1, daysAfter: 2, newDays: 1 },
+        ],
+      },
+    });
+    // Rebuilding the route reads every day.
+    expect(
+      Object.keys((proposal.params as { baseline: object }).baseline),
+    ).toEqual(["d1", "d2"]);
 
     generateObject
       .mockImplementationOnce(classify("restructure"))
