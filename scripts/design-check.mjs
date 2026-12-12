@@ -6,7 +6,7 @@
 //   screenshots/<topic>/<round>/report.json
 //   screenshots/<topic>/<round>/index.html   (contact sheet: variants × widths)
 //
-// Usage: npm run design:check -- <topic> <round> [--base http://localhost:3000] [--only <variantId>]
+// Usage: npm run design:check -- <topic> <round> [--base http://localhost:3110] [--only <variantId>]
 // The dev server must already be running.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -25,7 +25,7 @@ const flag = (name, fallback) => {
 const [topic, roundId] = args.filter(
   (a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"),
 );
-const base = flag("base", process.env.DESIGN_BASE ?? "http://localhost:3000");
+const base = flag("base", process.env.DESIGN_BASE ?? "http://localhost:3110");
 const only = flag("only");
 
 if (!topic || !roundId) {
