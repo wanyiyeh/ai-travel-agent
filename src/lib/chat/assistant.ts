@@ -12,6 +12,7 @@ import {
   mockChatToolRounds,
 } from "@/lib/mockAi";
 import {
+  flightSummary,
   replaceShownNames,
   tripCities,
   tripOverview,
@@ -147,7 +148,8 @@ const REPLY_BASE = `你是旅遊行程助理，只談使用者訊息裡的這一
 
 地點沒有名稱，只用「第N天第K站」稱呼，回覆也這樣稱呼，畫面會補上名稱。旅客訊息裡的「第N天第K站」是系統替旅客換上的位置。
 不要自己編造地點名稱、營業時間、價格或交通時間。
-你不會記住要求、也不會之後再處理，不要說「先記下」「之後幫你」。`;
+你不會記住要求、也不會之後再處理，不要說「先記下」「之後幫你」。
+使用者訊息裡的「航班」是去程與回程：機場代碼與它所在的城市、日期、時間。`;
 
 // The categories that still get the whole trip in the user message.
 const FULL_SUMMARY_FORMAT =
@@ -175,7 +177,10 @@ ${FULL_SUMMARY_FORMAT}
 ${FULL_SUMMARY_FORMAT}
 旅客想改城市或天數。在 cities 依順序列出修改後的完整路線：每個城市的名稱、天數、是否是新加入的城市；城市名稱沿用行程裡的寫法。
 - 天數是這個城市在行程裡佔幾天，跟行程資料的算法一樣：移動日算在出發的城市。新城市的天數要包含抵達它的那個移動日
-- 既有的城市全部要列出、順序不能調換；新城市可以插在任何位置
+- 既有城市可以刪掉（不列出）或調換順序；新城市可以插在任何位置。同一個既有城市只列一次
+- 行程目前的最後一個城市（回程那天所在）要留著，排在其他既有城市之後
+- 路線要接得上航班：行程現在從去程降落的城市開始，就要繼續從它或一個新城市開始；行程現在在回程起飛的城市結束，就要繼續在它結束
+- 有固定行程的城市不能刪
 回覆只說明城市與天數的前後差異，以及確認後被調整的天會重新產生、原本的內容會進垃圾桶。確認前畫面會列出確切的變動，不要自己推測哪幾天、哪幾站會被移除或保留；新城市的天數會自動排好景點、三餐與住宿。
 要求不清楚時，cities 填 null 並反問。`,
   place_fact: `${REPLY_BASE}
@@ -208,7 +213,9 @@ function replyUser(
   message: string,
   trip = tripSummary(input.days, input.departureDate),
 ): string {
+  const flights = flightSummary(input.config);
   return [
+    ...(flights ? [`航班：\n${wrapUntrusted(flights)}`] : []),
     `行程：\n${wrapUntrusted(trip)}`,
     ...(input.history.length
       ? [`最近的對話：\n${wrapUntrusted(historyText(input.history))}`]

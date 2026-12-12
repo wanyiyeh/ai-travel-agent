@@ -1,4 +1,5 @@
 import { keepsName } from "@/lib/placeStorage";
+import { iataToCity } from "@/lib/iataCity";
 import { getCityHintForDay } from "@/lib/itineraryDays";
 import { isTransitStop } from "@/lib/transitStop";
 import { MEAL_LABELS } from "@/lib/mealRepeats";
@@ -120,6 +121,37 @@ export function daySummary(
 ): string | null {
   const day = asRecords(days)[dayNumber - 1];
   return day ? daySection(day, dayNumber - 1, departureDate) : null;
+}
+
+/**
+ * The flights the trip hangs on (PLAN-007): airport codes, the cities our
+ * airport table gives them, dates and times. Empty when the trip has none.
+ * It comes from the stored request, so it goes in the user message.
+ */
+export function flightSummary(config: unknown): string {
+  const fi = (config as { flightInfo?: unknown } | null)?.flightInfo;
+  if (!fi || typeof fi !== "object") return "";
+  const f = fi as Rec;
+  const text = (key: string) =>
+    typeof f[key] === "string" ? (f[key] as string) : "";
+  const place = (code: string) => {
+    const city = code ? iataToCity(code) : "";
+    return city && city !== code ? `${code}（${city}）` : code;
+  };
+  const timed = (key: string, label: string) =>
+    text(key) ? `${text(key)} ${label}` : "";
+  const leg = (from: string, to: string, date: string, time: string) =>
+    [`${place(from)} → ${place(to)}`, date, time].filter(Boolean).join("，");
+  // The way home lands where the trip started unless it says otherwise.
+  const home = text("returnArrivalCity") || text("departureCity");
+  const domestic = text("tripType") === "domestic";
+  return [
+    `去程：${leg(text("departureCity"), text("arrivalCity"), text("departureDate"), domestic ? timed("homeDepartureTime", "從家裡出發") : timed("arrivalTime", "抵達"))}`,
+    `回程：${leg(text("returnDepartureCity"), home, text("returnDate"), domestic ? timed("homeArrivalTime", "回到家") : timed("returnDepartureTime", "起飛"))}`,
+    ...(domestic
+      ? ["國內行程：去程與回程的地點是出發地與目的地，不是機場"]
+      : []),
+  ].join("\n");
 }
 
 export interface DayLoad {

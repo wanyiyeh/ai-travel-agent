@@ -106,9 +106,11 @@ function RestructureConfirm({
           <li key={c.name}>
             {c.name}
             {c.isNew ? "（新）" : ""}：
-            {c.isNew
-              ? `${c.daysAfter} 天`
-              : `${c.daysBefore} → ${c.daysAfter} 天`}
+            {c.removed
+              ? `刪除（${c.daysBefore} 天）`
+              : c.isNew
+                ? `${c.daysAfter} 天`
+                : `${c.daysBefore} → ${c.daysAfter} 天`}
           </li>
         ))}
       </ul>

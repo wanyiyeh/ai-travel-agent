@@ -6,6 +6,7 @@ import {
 import {
   dayLoads,
   daySummary,
+  flightSummary,
   labelOf,
   replaceShownNames,
   tripCities,
@@ -212,5 +213,48 @@ describe("replaceShownNames", () => {
       { ref: { kind: "stop" as const, stopId: "s1" }, name: "寺" },
     ];
     expect(replaceShownNames("清水寺的寺", days, odd)).toBe("清水寺的寺");
+  });
+});
+
+describe("flightSummary", () => {
+  it("names both legs with codes, cities, dates and times", () => {
+    const config = {
+      flightInfo: {
+        departureCity: "TPE",
+        arrivalCity: "NRT",
+        returnDepartureCity: "KIX",
+        returnArrivalCity: "TPE",
+        departureDate: "2026-12-01",
+        returnDate: "2026-12-06",
+        arrivalTime: "14:30",
+        returnDepartureTime: "18:05",
+      },
+    };
+    expect(flightSummary(config)).toBe(
+      "去程：TPE（台北） → NRT（東京），2026-12-01，14:30 抵達\n回程：KIX（大阪） → TPE（台北），2026-12-06，18:05 起飛",
+    );
+  });
+
+  it("is empty for a trip without flights", () => {
+    expect(flightSummary({})).toBe("");
+    expect(flightSummary(null)).toBe("");
+  });
+
+  it("gives a domestic trip's times from home", () => {
+    const summary = flightSummary({
+      flightInfo: {
+        tripType: "domestic",
+        departureCity: "TW-TPE",
+        arrivalCity: "TW-HUN",
+        returnDepartureCity: "TW-HUN",
+        departureDate: "2026-12-01",
+        returnDate: "2026-12-03",
+        homeDepartureTime: "08:00",
+        homeArrivalTime: "20:00",
+      },
+    });
+    expect(summary).toContain("08:00 從家裡出發");
+    expect(summary).toContain("20:00 回到家");
+    expect(summary).toContain("國內行程");
   });
 });
