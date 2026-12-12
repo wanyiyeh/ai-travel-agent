@@ -25,11 +25,11 @@
     "audit-google-content": "tsx scripts/audit-google-content.ts",
     "cleanup-google-content": "tsx scripts/cleanup-google-content.ts",
     "copy-sqlite-to-postgres": "tsx scripts/copy-sqlite-to-postgres.ts",
-    "dev:design": "MOCK_PLACES=1 MOCK_AI=1 DATABASE_URL=${MOCK_DATABASE_URL:-postgresql://travel:travel@localhost:5432/travel_mock} next dev -p 3110",
+    "dev:design": "node scripts/dev-mock.mjs --mock-ai --no-migrate -p 3110",
     "typecheck": "next typegen && tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "design:check": "DESIGN_BASE=http://localhost:3110 node scripts/design-check.mjs",
+    "design:check": "node scripts/design-check.mjs",
     "design:regress": "playwright test",
     "design:baseline": "playwright test --update-snapshots",
     "prepare": "husky"

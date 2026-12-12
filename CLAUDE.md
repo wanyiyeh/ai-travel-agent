@@ -108,7 +108,7 @@
 
 ## 9. 完成定義與文件維護觸發表
 
-每次 commit 前由 pre-commit hook 自動檢查（`.husky/pre-commit`：staged 檔案跑 Prettier 與 ESLint、全專案 `npm run typecheck`，staged 含 `src/` 時加跑 `npm run design:regress`），另需 `npm test` 通過；動到 DB 或 API 路由加 `npm run test:integration`；改 schema 加 `npx prisma validate`。push 後 CI 通過。功能完成前另需下表對應文件已更新。
+每次 commit 前由 pre-commit hook 自動檢查（`.husky/pre-commit`：staged 檔案跑 Prettier 與 ESLint、全專案 `npm run typecheck`，並執行選填的本機 `.husky/pre-commit.local`），另需 `npm test` 通過；動到 DB 或 API 路由加 `npm run test:integration`；改 schema 加 `npx prisma validate`。push 後 CI 通過。功能完成前另需下表對應文件已更新。
 
 | 發生什麼事                             | 必須更新                                                                              |
 | -------------------------------------- | ------------------------------------------------------------------------------------- |
