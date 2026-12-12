@@ -32,6 +32,8 @@ export interface StopCandidatesInput {
   context?: string;
   title: string;
   googleApiKey: string | undefined;
+  /** Ask the model for text suggestions when Google has none; off for the chat's auto-pick, which can't use them. */
+  textFallback?: boolean;
 }
 
 export type StopCandidates = {
@@ -48,6 +50,7 @@ export async function findStopCandidates({
   context,
   title,
   googleApiKey,
+  textFallback = true,
 }: StopCandidatesInput): Promise<StopCandidates | CandidateFailure> {
   const dayIndex = findDayIndex(days, dayId);
   if (dayIndex === -1) {
@@ -233,6 +236,7 @@ export async function findStopCandidates({
   }
 
   if (realCandidates.length === 0) {
+    if (!textFallback) return { ok: true, candidates: [], isFallback: true };
     const candidates = await suggestFallbackText(
       model,
       tripContext,

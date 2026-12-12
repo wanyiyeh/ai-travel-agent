@@ -79,7 +79,7 @@ describe("answerChatMessage", () => {
     });
   });
 
-  it("turns edit positions into our IDs and drops ones the trip doesn't have", async () => {
+  it("offers no plan when a step points at a position the trip doesn't have", async () => {
     generateObject
       .mockImplementationOnce(classify("edit"))
       .mockImplementationOnce(
@@ -87,6 +87,7 @@ describe("answerChatMessage", () => {
           reply: "確認後才會修改。",
           actions: [
             { action: "remove_stop", dayNumber: 1, stopNumber: 2 },
+            // Day 1 has one stop left: there is no position 2 to move to.
             { action: "move_stop", dayNumber: 1, stopNumber: 1, toPosition: 2 },
             {
               action: "replace_meal",
@@ -94,27 +95,49 @@ describe("answerChatMessage", () => {
               mealType: "dinner",
               request: "拉麵",
             },
-            { action: "remove_stop", dayNumber: 2, stopNumber: 5 },
-            { action: "move_stop", dayNumber: 2, stopNumber: 1, toPosition: 3 },
           ],
         }),
       );
     const answer = await answerChatMessage(input("刪掉第一天第二站"));
-    expect(answer.proposals).toEqual([
+    expect(answer.proposals).toEqual([]);
+    expect(answer.reply).toContain("第2項（第1天第1站）對不上目前的行程");
+  });
+
+  it("puts steps that need a pick into the same plan", async () => {
+    generateObject
+      .mockImplementationOnce(classify("edit"))
+      .mockImplementationOnce(
+        replyWith({
+          reply: "確認後才會修改。",
+          actions: [
+            { action: "replace_stop", dayNumber: 1, stopNumber: 2 },
+            {
+              action: "replace_meal",
+              dayNumber: 2,
+              mealType: "dinner",
+              request: "拉麵",
+            },
+            { action: "remove_stop", dayNumber: 1, stopNumber: 1 },
+          ],
+        }),
+      );
+    const [plan] = (
+      await answerChatMessage(input("換掉第一天第二站，晚餐吃拉麵"))
+    ).proposals;
+    expect(plan.action === "change_plan" && plan.params.steps).toEqual([
       {
-        action: "remove_stop",
+        action: "replace_stop",
         params: { dayId: "d1", stopId: "s2", at: "第1天第2站" },
-      },
-      {
-        action: "move_stop",
-        params: { dayId: "d1", stopId: "s1", toIndex: 1, at: "第1天第1站" },
       },
       {
         action: "replace_meal",
         params: { dayId: "d2", mealType: "dinner", request: "拉麵" },
       },
+      {
+        action: "remove_stop",
+        params: { dayId: "d1", stopId: "s1", at: "第1天第1站" },
+      },
     ]);
-    expect(answer.reply).toContain("有 2 項對不上目前的行程");
   });
 
   it("offers one change plan for direct edits, reading positions step by step", async () => {

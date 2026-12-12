@@ -19,12 +19,9 @@ import {
   type ShownName,
 } from "@/lib/chat/context";
 import { chatTools } from "@/lib/chat/tools";
-import { proposalProblem } from "@/lib/chat/proposalRules";
 import { planRestructure } from "@/lib/chat/restructureProposal";
 import {
   buildChangePlan,
-  isDirectAction,
-  resolveAction,
   stopAt,
   type ChangePlanParams,
 } from "@/lib/chat/changePlan";
@@ -242,12 +239,6 @@ function resolveStops(
   return refs.flatMap((r) => stopAt(days, r.dayNumber, r.stopNumber) ?? []);
 }
 
-function droppedNote(dropped: number): string {
-  return dropped > 0
-    ? `\n（有 ${dropped} 項對不上目前的行程或不能修改，沒有列出。）`
-    : "";
-}
-
 async function reply<S extends z.ZodType>(
   input: ChatInput,
   category: keyof typeof REPLY_SYSTEM,
@@ -342,19 +333,6 @@ export async function answerChatMessage(raw: ChatInput): Promise<ChatAnswer> {
       case "edit": {
         const r = await reply(input, category, EditReplySchema, message);
         if (!r.actions.length) return fixed(category, r.reply);
-        // Edits that need a pick still come as one card each until #414.
-        if (!r.actions.every(isDirectAction)) {
-          const proposals = r.actions
-            .flatMap((a) => resolveAction(input.days, a) ?? [])
-            .filter((p) => !proposalProblem(input.days, p));
-          return {
-            ...fixed(
-              category,
-              r.reply + droppedNote(r.actions.length - proposals.length),
-            ),
-            proposals,
-          };
-        }
         // One plan or none: a step that doesn't fit is explained, not dropped.
         const plan = buildChangePlan(input.days, r.actions);
         if (!plan.ok)

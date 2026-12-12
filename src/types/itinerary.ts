@@ -5,6 +5,8 @@ import type { EnrichFailure } from "@/lib/enrichFailure";
 import type { MealPositions } from "@/lib/dayTimeline";
 
 export type Stop = {
+  /** Picked by a chat change plan on confirm; the page offers a swap (ADR-0016). */
+  autoPicked?: boolean;
   id?: string;
   name: string;
   district?: string;
@@ -34,6 +36,8 @@ export type Stop = {
 };
 
 export type Accommodation = {
+  /** Picked by a chat change plan on confirm; the page offers a swap (ADR-0016). */
+  autoPicked?: boolean;
   // Only set once a real candidate is picked — freshly-generated accommodation
   // only has area + reason (see AccommodationSchema in schemas.ts).
   name?: string;
@@ -67,6 +71,8 @@ export type AccommodationCandidate = Omit<Accommodation, "name"> & {
 };
 
 export type Meal = {
+  /** Picked by a chat change plan on confirm; the page offers a swap (ADR-0016). */
+  autoPicked?: boolean;
   name: string;
   description?: string;
   estimated_cost?: number;
@@ -102,7 +108,13 @@ export type MealCandidate = Meal & {
   plannedElsewhere?: string;
 };
 
-export const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack", "nightcap"] as const;
+export const MEAL_TYPES = [
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "nightcap",
+] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
 
 export function isMealType(value: string): value is MealType {

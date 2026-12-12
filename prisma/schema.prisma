@@ -77,7 +77,8 @@ model ChatProposal {
   message    ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
   action     String      // a whitelisted action name
   params     String      // JSON-encoded
-  // "pending" | "applied" | "cancelled" | "stale". Moving off "pending" is a
+  // "pending" | "applying" | "applied" | "cancelled" | "stale" | "failed".
+  // "applying": a change plan being picked and written. Moving off "pending" is a
   // conditional update, so a double confirm applies the change only once.
   status     String      @default("pending")
   createdAt  DateTime    @default(now()) @map("created_at")
