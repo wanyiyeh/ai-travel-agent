@@ -61,25 +61,37 @@ export interface CityEntryState {
 // A transit day or the trip's very last day doesn't represent a day actually
 // spent sightseeing in its assigned city — mirrors isStructuralDay in the
 // restructure API route.
-export function computeStructuralDayIds(days: RestructureDayLite[]): Set<string> {
+export function computeStructuralDayIds(
+  days: RestructureDayLite[],
+): Set<string> {
   const ids = new Set(days.filter((d) => d.isTransitDay).map((d) => d.id));
   const last = days[days.length - 1];
   if (last) ids.add(last.id);
   return ids;
 }
 
-export function groupExistingDays(days: RestructureDayLite[], structuralIds: Set<string>): CityEntryState[] {
-  const buckets = new Map<string, RestructureDayLite[]>();
+// One block per run of consecutive days in the same city, so a trip that
+// comes back to a city (東京 → 京都 → 東京) keeps both stays apart (#407).
+// A transit day is tagged with the city it leaves, so it closes that run.
+export function groupExistingDays(
+  days: RestructureDayLite[],
+  structuralIds: Set<string>,
+): CityEntryState[] {
+  const buckets: [string, RestructureDayLite[]][] = [];
   for (const day of days) {
     const key = day.waypointCity || PRIMARY_CITY_KEY;
-    const list = buckets.get(key) ?? [];
-    list.push(day);
-    buckets.set(key, list);
+    const last = buckets[buckets.length - 1];
+    if (last && last[0] === key) last[1].push(day);
+    else buckets.push([key, [day]]);
   }
-  return Array.from(buckets.entries()).map(([key, bucketDays]) => {
+  return buckets.map(([key, bucketDays]) => {
     const ids = bucketDays.map((d) => d.id);
-    const cityStructuralIds = new Set(ids.filter((id) => structuralIds.has(id)));
-    const bookedIds = bucketDays.filter((d) => d.bookedEventLabel && !structuralIds.has(d.id)).map((d) => d.id);
+    const cityStructuralIds = new Set(
+      ids.filter((id) => structuralIds.has(id)),
+    );
+    const bookedIds = bucketDays
+      .filter((d) => d.bookedEventLabel && !structuralIds.has(d.id))
+      .map((d) => d.id);
     const hasOutboundTransit = bucketDays.some((d) => d.isTransitDay);
     return {
       key: crypto.randomUUID(),
@@ -112,11 +124,26 @@ export function relinkCities(cities: CityEntryState[]): CityEntryState[] {
   return cities.map((c, idx) => {
     if (c.isNew) return c;
     const leadingTransit = idx > 0 && cities[idx - 1].isNew;
-    const outboundReplaced = c.hasOutboundTransit && idx < cities.length - 1 && cities[idx + 1].isNew;
-    const delta = (Number(leadingTransit) - Number(c.leadingTransit)) - (Number(outboundReplaced) - Number(c.outboundReplaced));
-    if (delta === 0 && leadingTransit === c.leadingTransit && outboundReplaced === c.outboundReplaced) return c;
+    const outboundReplaced =
+      c.hasOutboundTransit && idx < cities.length - 1 && cities[idx + 1].isNew;
+    const delta =
+      Number(leadingTransit) -
+      Number(c.leadingTransit) -
+      (Number(outboundReplaced) - Number(c.outboundReplaced));
+    if (
+      delta === 0 &&
+      leadingTransit === c.leadingTransit &&
+      outboundReplaced === c.outboundReplaced
+    )
+      return c;
     const relinked = { ...c, leadingTransit, outboundReplaced };
-    return syncKeepDaysForTarget({ ...relinked, targetDays: Math.max(minCityDays(relinked), Math.min(MAX_TARGET_DAYS, c.targetDays + delta)) });
+    return syncKeepDaysForTarget({
+      ...relinked,
+      targetDays: Math.max(
+        minCityDays(relinked),
+        Math.min(MAX_TARGET_DAYS, c.targetDays + delta),
+      ),
+    });
   });
 }
 
@@ -127,7 +154,11 @@ export function relinkCities(cities: CityEntryState[]): CityEntryState[] {
 // after it replaces (relinkCities).
 function structuralCount(city: CityEntryState): number {
   if (city.isNew) return 1;
-  return city.structuralDayIds.size + (city.leadingTransit ? 1 : 0) - (city.outboundReplaced ? 1 : 0);
+  return (
+    city.structuralDayIds.size +
+    (city.leadingTransit ? 1 : 0) -
+    (city.outboundReplaced ? 1 : 0)
+  );
 }
 
 // Total days actually spent on this city block. `targetDays` is the total
@@ -140,22 +171,39 @@ export function totalCityDays(city: CityEntryState): number {
 // The fewest days a city can have: its structural days, its locked
 // attractions and its booked-event days, none of which can be dropped.
 export function minCityDays(city: CityEntryState): number {
-  return Math.max(1, city.lockedAttractions.length + structuralCount(city) + city.bookedDayIds.size);
+  return Math.max(
+    1,
+    city.lockedAttractions.length +
+      structuralCount(city) +
+      city.bookedDayIds.size,
+  );
 }
 
 // How many existing sightseeing days fit in the city's new total.
 function keepCap(city: CityEntryState): number {
-  return Math.max(0, city.targetDays - structuralCount(city) - city.lockedAttractions.length);
+  return Math.max(
+    0,
+    city.targetDays - structuralCount(city) - city.lockedAttractions.length,
+  );
 }
 
 // Booked-event days first: they're kept whatever else has to go.
 function bookedFirst(city: CityEntryState, ids: string[]): string[] {
-  return [...ids.filter((id) => city.bookedDayIds.has(id)), ...ids.filter((id) => !city.bookedDayIds.has(id))];
+  return [
+    ...ids.filter((id) => city.bookedDayIds.has(id)),
+    ...ids.filter((id) => !city.bookedDayIds.has(id)),
+  ];
 }
 
 export function defaultKeepIds(city: CityEntryState): Set<string> {
-  const sightseeingIds = bookedFirst(city, city.existingDayIds.filter((id) => !city.structuralDayIds.has(id)));
-  return new Set([...sightseeingIds.slice(0, keepCap(city)), ...city.structuralDayIds]);
+  const sightseeingIds = bookedFirst(
+    city,
+    city.existingDayIds.filter((id) => !city.structuralDayIds.has(id)),
+  );
+  return new Set([
+    ...sightseeingIds.slice(0, keepCap(city)),
+    ...city.structuralDayIds,
+  ]);
 }
 
 // Reconciles keepDayIds against `city`'s (already-updated) targetDays and
@@ -171,13 +219,18 @@ export function syncKeepDaysForTarget(city: CityEntryState): CityEntryState {
   if (!city.touchedKeep) return { ...city, keepDayIds: defaultKeepIds(city) };
   const sightseeingKeepOrder = bookedFirst(
     city,
-    city.existingDayIds.filter((id) => !city.structuralDayIds.has(id) && city.keepDayIds.has(id))
+    city.existingDayIds.filter(
+      (id) => !city.structuralDayIds.has(id) && city.keepDayIds.has(id),
+    ),
   );
   const cap = keepCap(city);
   if (sightseeingKeepOrder.length <= cap) return city;
   return {
     ...city,
-    keepDayIds: new Set([...sightseeingKeepOrder.slice(0, cap), ...city.structuralDayIds]),
+    keepDayIds: new Set([
+      ...sightseeingKeepOrder.slice(0, cap),
+      ...city.structuralDayIds,
+    ]),
   };
 }
 
@@ -186,13 +239,19 @@ export function syncKeepDaysForTarget(city: CityEntryState): CityEntryState {
 export function computeCityDiff(city: CityEntryState) {
   const removed = city.existingDayIds.filter((id) => !city.keepDayIds.has(id));
   // The outbound day a new city's own transit day replaces isn't kept either.
-  const keptCount = city.existingDayIds.length - removed.length - (city.outboundReplaced ? 1 : 0);
+  const keptCount =
+    city.existingDayIds.length -
+    removed.length -
+    (city.outboundReplaced ? 1 : 0);
   const sightseeingKeptCount = city.existingDayIds.filter(
-    (id) => city.keepDayIds.has(id) && !city.structuralDayIds.has(id)
+    (id) => city.keepDayIds.has(id) && !city.structuralDayIds.has(id),
   ).length;
   const addedAiDays = Math.max(
     0,
-    city.targetDays - structuralCount(city) - sightseeingKeptCount - city.lockedAttractions.length
+    city.targetDays -
+      structuralCount(city) -
+      sightseeingKeptCount -
+      city.lockedAttractions.length,
   );
   return { removed, keptCount, sightseeingKeptCount, addedAiDays };
 }
@@ -200,6 +259,7 @@ export function computeCityDiff(city: CityEntryState) {
 // Existing sightseeing days the traveler could choose between — the cities
 // that get the 「進階：手動選擇要保留哪幾天」 section.
 export function choosableDayIds(city: CityEntryState): string[] {
-  return city.isNew ? [] : city.existingDayIds.filter((id) => !city.structuralDayIds.has(id));
+  return city.isNew
+    ? []
+    : city.existingDayIds.filter((id) => !city.structuralDayIds.has(id));
 }
-

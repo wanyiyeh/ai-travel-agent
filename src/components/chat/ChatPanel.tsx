@@ -102,8 +102,8 @@ function RestructureConfirm({
   return (
     <div className="mt-2 space-y-2 rounded-md bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs text-zinc-700 dark:text-zinc-200">
       <ul className="space-y-0.5">
-        {preview.map((c) => (
-          <li key={c.name}>
+        {preview.map((c, i) => (
+          <li key={i}>
             {c.name}
             {c.isNew ? "（新）" : ""}：
             {c.removed

@@ -202,8 +202,8 @@ describe("answerChatMessage", () => {
 
   it("proposes the whole route for a restructure, or nothing when the model asks", async () => {
     const cities = [
-      { name: "東京", days: 1, isNew: false },
-      { name: "京都", days: 2, isNew: false },
+      { name: "東京", days: 1, isNew: false, firstDay: 1 },
+      { name: "京都", days: 2, isNew: false, firstDay: 2 },
     ];
     generateObject
       .mockImplementationOnce(classify("restructure"))
@@ -222,8 +222,8 @@ describe("answerChatMessage", () => {
 
   it("offers no restructure the wizard's rules can't build, and says why", async () => {
     const swapped = [
-      { name: "京都", days: 1, isNew: false },
-      { name: "東京", days: 1, isNew: false },
+      { name: "京都", days: 1, isNew: false, firstDay: 2 },
+      { name: "東京", days: 1, isNew: false, firstDay: 1 },
     ];
     generateObject
       .mockImplementationOnce(classify("restructure"))

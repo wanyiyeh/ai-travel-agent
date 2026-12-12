@@ -435,6 +435,8 @@ export function mockChatReply(
               name,
               days: i === 0 ? firstDays(name) : current(name),
               isNew: false,
+              firstDay:
+                counted.findIndex((d) => d.waypointCity === name) + 1 || null,
             }))
           : null,
       };

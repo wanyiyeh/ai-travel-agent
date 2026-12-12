@@ -28,11 +28,19 @@ import {
 // - A route that starts at the outbound flight's arrival city, or ends at the
 //   return flight's departure city, still does. A new first city is fine: its
 //   arrival day starts from the airport.
+//
+// A trip can come back to a city: each stay is its own block
+// (groupExistingDays), named by its first day when the name alone is
+// ambiguous, and a new stay in a city the trip already has is a new city.
+// Two stays in the same city can't sit next to each other: the next
+// restructure would read them as one.
 
 export interface ProposedCity {
   name: string;
   days: number;
   isNew: boolean;
+  /** An existing stay's first day now; absent on cards from before #407. */
+  firstDay?: number | null;
 }
 
 /** restructure/route.ts's request body. */
@@ -139,25 +147,44 @@ export function planRestructure(
     return fail("這份行程沒有城市資訊，請改用「重新規劃行程」");
   if (proposed.length === 0) return fail("沒有收到修改後的城市");
 
-  const byName = new Map(existing.map((c) => [c.name, c]));
-  const proposedExisting = proposed.filter((p) => !p.isNew).map((p) => p.name);
-  for (const name of proposedExisting) {
-    if (!byName.has(name)) return fail(`行程裡沒有「${name}」`);
+  // Each existing entry's block: by its first day, or by a name only one
+  // block has.
+  const dayNumberOf = new Map(lites.map((d) => [d.id, d.day]));
+  const blockOf = new Map<ProposedCity, CityEntryState>();
+  for (const p of proposed.filter((c) => !c.isNew)) {
+    const named = existing.filter((c) => c.name === p.name);
+    if (named.length === 0) return fail(`行程裡沒有「${p.name}」`);
+    const block = p.firstDay
+      ? named.find((c) => dayNumberOf.get(c.existingDayIds[0]) === p.firstDay)
+      : named.length === 1
+        ? named[0]
+        : undefined;
+    if (!block) {
+      return fail(
+        p.firstDay
+          ? `「${p.name}」沒有從第 ${p.firstDay} 天開始的那一段`
+          : `「${p.name}」在行程裡有 ${named.length} 段，要說是從第幾天開始的那一段`,
+      );
+    }
+    if ([...blockOf.values()].includes(block))
+      return fail(`「${p.name}」的同一段只能列出一次`);
+    blockOf.set(p, block);
   }
-  if (new Set(proposedExisting).size !== proposedExisting.length)
-    return fail("同一個既有城市只能出現一次");
+  if (proposed.some((p) => p.isNew && !p.name.trim()))
+    return fail("新城市的名稱不能空白");
+  const names = proposed.map((p) => p.name.trim());
+  const twice = names.find((name, i) => i > 0 && names[i - 1] === name);
+  if (twice) return fail(`「${twice}」不能連續排兩段，請合併成一段再調整天數`);
+  const keptBlocks = [...blockOf.values()];
   const added = proposed.filter((p) => p.isNew);
-  if (added.some((p) => !p.name.trim() || byName.has(p.name.trim())))
-    return fail("新城市的名稱不能空白，也不能跟既有城市重複");
 
   const lastCity = existing[existing.length - 1];
-  if (proposedExisting[proposedExisting.length - 1] !== lastCity.name) {
+  if (keptBlocks[keptBlocks.length - 1] !== lastCity) {
     return fail(
       `「${lastCity.name}」是行程的最後一個城市（回程那天在這裡），要留著、排在其他既有城市之後`,
     );
   }
-  const keptNames = new Set(proposedExisting);
-  const dropped = existing.filter((c) => !keptNames.has(c.name));
+  const dropped = existing.filter((c) => !keptBlocks.includes(c));
   const liteById = new Map(lites.map((d) => [d.id, d]));
   for (const city of dropped) {
     const booked = city.existingDayIds
@@ -193,11 +220,11 @@ export function planRestructure(
   }
 
   const sameRoute =
-    proposedExisting.join("\n") === existing.map((c) => c.name).join("\n");
+    dropped.length === 0 && keptBlocks.every((c, i) => c === existing[i]);
   if (
     added.length === 0 &&
     sameRoute &&
-    proposed.every((p) => p.days === byName.get(p.name)!.existingDayIds.length)
+    proposed.every((p) => p.days === blockOf.get(p)!.existingDayIds.length)
   ) {
     return fail("跟現在的行程一樣，沒有需要修改的地方");
   }
@@ -210,9 +237,7 @@ export function planRestructure(
   // A reordered city takes its leaving day along; the route points it at the
   // city that now follows.
   const linked = relinkCities(
-    proposed.map((p) =>
-      p.isNew ? newCity(p.name.trim()) : byName.get(p.name)!,
-    ),
+    proposed.map((p) => (p.isNew ? newCity(p.name.trim()) : blockOf.get(p)!)),
   );
   const planned: CityEntryState[] = [];
   for (const [i, city] of linked.entries()) {
@@ -229,7 +254,6 @@ export function planRestructure(
   const total = planned.reduce((sum, c) => sum + c.targetDays, 0);
   if (total > MAX_TRIP_DAYS) return fail(`整趟行程最多 ${MAX_TRIP_DAYS} 天`);
 
-  const dayNumberOf = new Map(lites.map((d) => [d.id, d.day]));
   const preview = planned.map((city, i): CityPreview => {
     const diff = computeCityDiff(city);
     return {
