@@ -4,66 +4,69 @@
 
 ## 行程結構
 
-| 詞 | 程式碼 | 定義 |
-| --- | --- | --- |
-| 行程 | `Itinerary` | 一趟旅行的完整內容，`days` 存成 JSON |
-| 天 | `Day` | 行程中的一天，包含景點、三餐、住宿 |
-| 景點 | `Stop` | 一天中要去的地方，有時段與停留時間 |
-| 時段 | `time_of_day` | `morning`、`afternoon`、`evening` |
-| 住宿 | `Accommodation` | 當晚住的地方 |
-| 三餐 | `DayMeals` / `Meal` | 早、午、晚餐，加上點心（`snack`）與睡前小酌（`nightcap`） |
-| 餐點位置 | `mealPositions` | 使用者拖過的午餐、點心、晚餐前面有幾站（ADR-0010） |
-| 刪除的餐點 | `skippedMeals` | 使用者刪掉的餐，畫面上不留空位（ADR-0010） |
-| 移動日 | `isTransitDay` / `transitTo` | 從一個城市移動到下一個城市的那天 |
-| 交通站 | `kind: "transit"` / `isTransitStop` | 移動日裡代表城市之間交通的那一站，不是地點，不能拖拉或替換（ADR-0009） |
-| 中途城市 | `waypointCity` | 去程與回程之間插入的城市 |
-| 回程日 | （沒有欄位，`days` 的最後一天） | 搭回程班機的那一天 |
-| 鎖定 | `isLocked` | 使用者鎖住、重新規劃時不會被改動的天 |
-| 主題日 | `theme` | 依興趣主題安排的一天（美食、購物等），見 `src/lib/dayThemes.ts` |
-| 固定行程 | `fixedEvent` / `FixedEventInfo` | 使用者已預訂、有固定時間的景點或餐點，不可被替換 |
+| 詞         | 程式碼                              | 定義                                                                   |
+| ---------- | ----------------------------------- | ---------------------------------------------------------------------- |
+| 行程       | `Itinerary`                         | 一趟旅行的完整內容，`days` 存成 JSON                                   |
+| 天         | `Day`                               | 行程中的一天，包含景點、三餐、住宿                                     |
+| 景點       | `Stop`                              | 一天中要去的地方，有時段與停留時間                                     |
+| 時段       | `time_of_day`                       | `morning`、`afternoon`、`evening`                                      |
+| 住宿       | `Accommodation`                     | 當晚住的地方                                                           |
+| 三餐       | `DayMeals` / `Meal`                 | 早、午、晚餐，加上點心（`snack`）與睡前小酌（`nightcap`）              |
+| 餐點位置   | `mealPositions`                     | 使用者拖過的午餐、點心、晚餐前面有幾站（ADR-0010）                     |
+| 刪除的餐點 | `skippedMeals`                      | 使用者刪掉的餐，畫面上不留空位（ADR-0010）                             |
+| 移動日     | `isTransitDay` / `transitTo`        | 從一個城市移動到下一個城市的那天                                       |
+| 交通站     | `kind: "transit"` / `isTransitStop` | 移動日裡代表城市之間交通的那一站，不是地點，不能拖拉或替換（ADR-0009） |
+| 中途城市   | `waypointCity`                      | 去程與回程之間插入的城市                                               |
+| 回程日     | （沒有欄位，`days` 的最後一天）     | 搭回程班機的那一天                                                     |
+| 鎖定       | `isLocked`                          | 使用者鎖住、重新規劃時不會被改動的天                                   |
+| 主題日     | `theme`                             | 依興趣主題安排的一天（美食、購物等），見 `src/lib/dayThemes.ts`        |
+| 固定行程   | `fixedEvent` / `FixedEventInfo`     | 使用者已預訂、有固定時間的景點或餐點，不可被替換                       |
 
 ## 生成流程
 
-| 詞 | 程式碼 | 定義 |
-| --- | --- | --- |
-| 行程規劃 | `planTrip()` / `TripPlan` | 決定城市順序與各城市天數的那一步 |
-| 偏好意圖 | `PreferenceIntent` | 從使用者自由文字解析出的結構化偏好 |
-| 步調 | `Pace` | `relaxed`、`moderate`、`intensive` |
-| 預算等級 | `BudgetLevel` | `budget`、`moderate`、`luxury` |
-| 規則引擎 | `src/lib/scheduler/` | 不靠 LLM、決定景點分配、順序與時段的純函式 |
-| 骨架 | `buildDaySkeleton()` | 規則引擎排出的一天：有哪些景點、順序、時段 |
-| 候選池 | `StopCandidate` 等 | 從 Google 取得、可以排進行程的真實地點 |
-| 種子 | seed（`partitionCandidatesByDay`） | 一天從哪個地點開始排，其他景點圍繞它 |
-| 重新規劃 | restructure | 以城市為單位重建 `days`；入口是「重新規劃行程」精靈，或聊天助理的重新規劃提案（ADR-0014） |
+| 詞       | 程式碼                             | 定義                                                                                      |
+| -------- | ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| 行程規劃 | `planTrip()` / `TripPlan`          | 決定城市順序與各城市天數的那一步                                                          |
+| 偏好意圖 | `PreferenceIntent`                 | 從使用者自由文字解析出的結構化偏好                                                        |
+| 步調     | `Pace`                             | `relaxed`、`moderate`、`intensive`                                                        |
+| 預算等級 | `BudgetLevel`                      | `budget`、`moderate`、`luxury`                                                            |
+| 規則引擎 | `src/lib/scheduler/`               | 不靠 LLM、決定景點分配、順序與時段的純函式                                                |
+| 骨架     | `buildDaySkeleton()`               | 規則引擎排出的一天：有哪些景點、順序、時段                                                |
+| 候選池   | `StopCandidate` 等                 | 從 Google 取得、可以排進行程的真實地點                                                    |
+| 種子     | seed（`partitionCandidatesByDay`） | 一天從哪個地點開始排，其他景點圍繞它                                                      |
+| 重新規劃 | restructure                        | 以城市為單位重建 `days`；入口是「重新規劃行程」精靈，或聊天助理的重新規劃提案（ADR-0014） |
 
 ## 地點資料
 
-| 詞 | 程式碼 | 定義 |
-| --- | --- | --- |
-| 補資料 | enrich | 用 Google 為景點補座標、地址、評分、照片 |
-| 補資料失敗 | `enrichFailure` | 記在項目上的查詢失敗，一段時間內不重查 |
-| 可疑地點 | `suspicious` | 離預期城市太遠，可能比對到別處的同名地點 |
-| 地點快取 | `Place` / `PlaceQuery` | 查詢字串到 Google 地點的快取 |
-| 機場查詢模組 | `airportIndex`（`lookupAirport`） | 依 IATA 代碼查城市、座標、國家、貨幣；人工清單 `AIRPORTS` 優先，生成資料補上（ADR-0011） |
-| 生成的機場資料 | `airports.generated.json` / `countries.generated.json` | `npm run build-airports` 從開放資料產生的機場與國家資料 |
-| 物價水準 | `priceLevel` | 一國物價相對美國的比例，由世界銀行的購買力平價換算係數除以匯率；用來粗估物價表沒有的貨幣 |
+| 詞             | 程式碼                                                 | 定義                                                                                     |
+| -------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| 補資料         | enrich                                                 | 用 Google 為景點補座標、地址、評分、照片                                                 |
+| 補資料失敗     | `enrichFailure`                                        | 記在項目上的查詢失敗，一段時間內不重查                                                   |
+| 可疑地點       | `suspicious`                                           | 離預期城市太遠，可能比對到別處的同名地點                                                 |
+| 地點快取       | `Place` / `PlaceQuery`                                 | 查詢字串到 Google 地點的快取                                                             |
+| 機場查詢模組   | `airportIndex`（`lookupAirport`）                      | 依 IATA 代碼查城市、座標、國家、貨幣；人工清單 `AIRPORTS` 優先，生成資料補上（ADR-0011） |
+| 生成的機場資料 | `airports.generated.json` / `countries.generated.json` | `npm run build-airports` 從開放資料產生的機場與國家資料                                  |
+| 物價水準       | `priceLevel`                                           | 一國物價相對美國的比例，由世界銀行的購買力平價換算係數除以匯率；用來粗估物價表沒有的貨幣 |
 
 ## 使用者
 
-| 詞 | 程式碼 | 定義 |
-| --- | --- | --- |
-| 訪客 | `isGuest` | 未登入、以簽章 cookie 識別的使用者，行程會過期 |
-| 額度 | quota（`src/lib/quota.ts`） | 每個使用者、IP、裝置可生成的次數上限 |
+| 詞   | 程式碼                      | 定義                                           |
+| ---- | --------------------------- | ---------------------------------------------- |
+| 訪客 | `isGuest`                   | 未登入、以簽章 cookie 識別的使用者，行程會過期 |
+| 額度 | quota（`src/lib/quota.ts`） | 每個使用者、IP、裝置可生成的次數上限           |
 
 ## 聊天助理
 
-| 詞 | 程式碼 | 定義 |
-| --- | --- | --- |
-| 聊天助理 | itinerary chat（`src/lib/chat/`） | 行程頁的「問助理」：回答這趟行程的問題，修改都先變成提案（PLAN-004） |
-| 對話紀錄 | `ChatMessage` | 一則旅客訊息或助理回覆，屬於某趟行程 |
-| 訊息分類 | `ChatCategory` | 伺服器先分類訊息，類別決定助理能輸出什麼（ADR-0013） |
-| 提案 | `ChatProposal` | 助理提出的一個修改，旅客按「確認」才套用；狀態 `pending`、`applied`、`cancelled`、`stale` |
-| 提案卡 | `ProposalCard` | 聊天面板上顯示一個提案、確認與取消按鈕的卡片 |
-| 已失效 | `stale` | 確認時行程已經變了，提案對不上，請旅客重問 |
-| 離題鎖 | `QUOTAS.chat` 的離題上限 | 同一天離題訊息達上限後，當天聊天鎖住 |
-| 示範對話 | `readOnly` | 公開範例上，其他人唯讀看到的擁有者對話 |
+| 詞         | 程式碼                                                            | 定義                                                                                      |
+| ---------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 聊天助理   | itinerary chat（`src/lib/chat/`）                                 | 行程頁的「問助理」：回答這趟行程的問題，修改都先變成提案（PLAN-004）                      |
+| 對話紀錄   | `ChatMessage`                                                     | 一則旅客訊息或助理回覆，屬於某趟行程                                                      |
+| 訊息分類   | `ChatCategory`                                                    | 伺服器先分類訊息，類別決定助理能輸出什麼（ADR-0013）                                      |
+| 提案       | `ChatProposal`                                                    | 助理提出的一個修改，旅客按「確認」才套用；狀態 `pending`、`applied`、`cancelled`、`stale` |
+| 提案卡     | `ProposalCard`                                                    | 聊天面板上顯示一個提案、確認與取消按鈕的卡片                                              |
+| 修改計畫   | `change_plan`（`ChangePlanParams`，`src/lib/chat/changePlan.ts`） | 一則回覆的所有修改，有順序、可跨天，整份預覽、確認一次、一次寫入（ADR-0016）              |
+| 計畫預覽卡 | `PlanPreview`                                                     | 提案卡裡逐項列出修改計畫「現在 → 確認後」的清單                                           |
+| 工具迴圈   | `generateObjectWithTools`                                         | 助理回答前先呼叫唯讀工具（`get_day`、`compare_days`）查行程，每一輪都計入上限與用量       |
+| 已失效     | `stale`                                                           | 確認時行程已經變了，提案對不上，請旅客重問                                                |
+| 離題鎖     | `QUOTAS.chat` 的離題上限                                          | 同一天離題訊息達上限後，當天聊天鎖住                                                      |
+| 示範對話   | `readOnly`                                                        | 公開範例上，其他人唯讀看到的擁有者對話                                                    |

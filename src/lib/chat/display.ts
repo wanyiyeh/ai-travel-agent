@@ -21,12 +21,19 @@ function dayIndexOf(days: Day[], dayId: string): number {
   return days.findIndex((d) => d.id === dayId);
 }
 
-function locate(days: Day[], ref: StopRef): { dayNumber: number; stopNumber: number; name?: string } | null {
+function locate(
+  days: Day[],
+  ref: StopRef,
+): { dayNumber: number; stopNumber: number; name?: string } | null {
   const d = dayIndexOf(days, ref.dayId);
   if (d < 0) return null;
   const s = days[d].stops.findIndex((stop) => stop.id === ref.stopId);
   if (s < 0) return null;
-  return { dayNumber: d + 1, stopNumber: s + 1, name: days[d].stops[s].name || undefined };
+  return {
+    dayNumber: d + 1,
+    stopNumber: s + 1,
+    name: days[d].stops[s].name || undefined,
+  };
 }
 
 /**
@@ -54,13 +61,22 @@ export function shownNamesOf(days: Day[]): ShownName[] {
   for (const day of days) {
     if (!day.id) continue;
     for (const stop of day.stops) {
-      if (stop.id && stop.name) names.push({ ref: { kind: "stop", stopId: stop.id }, name: stop.name });
+      if (stop.id && stop.name)
+        names.push({ ref: { kind: "stop", stopId: stop.id }, name: stop.name });
     }
     for (const mealType of MEAL_TYPES) {
       const meal = day.meals?.[mealType];
-      if (meal?.name) names.push({ ref: { kind: "meal", dayId: day.id, mealType }, name: meal.name });
+      if (meal?.name)
+        names.push({
+          ref: { kind: "meal", dayId: day.id, mealType },
+          name: meal.name,
+        });
     }
-    if (day.accommodation?.name) names.push({ ref: { kind: "accommodation", dayId: day.id }, name: day.accommodation.name });
+    if (day.accommodation?.name)
+      names.push({
+        ref: { kind: "accommodation", dayId: day.id },
+        name: day.accommodation.name,
+      });
   }
   return names;
 }
@@ -75,7 +91,13 @@ function dayLabel(days: Day[], dayId: string): string {
   return `第${dayIndexOf(days, dayId) + 1}天`;
 }
 
-type Params = Record<string, unknown> & { dayId: string; stopId: string; at?: string; mealType: MealType; request: string | null };
+type Params = Record<string, unknown> & {
+  dayId: string;
+  stopId: string;
+  at?: string;
+  mealType: MealType;
+  request: string | null;
+};
 
 /** One line saying what confirming the card will do. */
 export function describeProposal(proposal: ProposalLike, days: Day[]): string {
@@ -98,8 +120,16 @@ export function describeProposal(proposal: ProposalLike, days: Day[]): string {
       return `加回${dayLabel(days, p.dayId)}的${MEAL_LABELS[p.mealType]}`;
     case "replace_accommodation":
       return `換掉${dayLabel(days, p.dayId)}的住宿（從候選清單挑）`;
+    case "change_plan": {
+      const steps = (p.steps ?? []) as ProposalLike[];
+      return `修改計畫（${steps.length} 項，一次套用）`;
+    }
     case "restructure": {
-      const cities = (p.cities ?? []) as { name: string; days: number; isNew: boolean }[];
+      const cities = (p.cities ?? []) as {
+        name: string;
+        days: number;
+        isNew: boolean;
+      }[];
       return `調整城市：${cities.map((c) => `${c.name} ${c.days} 天${c.isNew ? "（新）" : ""}`).join(" → ")}`;
     }
     default:
@@ -107,8 +137,40 @@ export function describeProposal(proposal: ProposalLike, days: Day[]): string {
   }
 }
 
+/** One row of a change plan's preview: what's there now, and what confirming makes of it. */
+export function describePlanStep(
+  step: ProposalLike,
+  days: Day[],
+): { before: string; after: string } {
+  const p = (step.params ?? {}) as Params;
+  switch (step.action) {
+    case "remove_stop":
+      return { before: stopLabel(days, p), after: "刪除（進垃圾桶）" };
+    case "move_stop":
+      return {
+        before: stopLabel(days, p),
+        after: `移到這一天的第 ${Number(p.toIndex) + 1} 個`,
+      };
+    case "remove_meal":
+      return {
+        before: mealLabel(days, p.dayId, p.mealType),
+        after: "不排這一餐",
+      };
+    case "restore_meal":
+      return {
+        before: `${dayLabel(days, p.dayId)}的${MEAL_LABELS[p.mealType]}（已刪除）`,
+        after: "加回，之後挑餐廳",
+      };
+    default:
+      return { before: describeProposal(step, days), after: "" };
+  }
+}
+
 /** A transport card: from which stop to which, and the stored line (a Routes time, never the model's). */
-export function transportCard(days: Day[], ref: StopRef): { title: string; text: string } | null {
+export function transportCard(
+  days: Day[],
+  ref: StopRef,
+): { title: string; text: string } | null {
   const at = locate(days, ref);
   if (!at || at.stopNumber < 2) return null;
   const day = days[at.dayNumber - 1];
@@ -117,14 +179,17 @@ export function transportCard(days: Day[], ref: StopRef): { title: string; text:
   const toLabel = `第${at.stopNumber}站${at.name ? `「${at.name}」` : ""}`;
   return {
     title: `第${at.dayNumber}天：${fromLabel} → ${toLabel}`,
-    text: day.stops[at.stopNumber - 1].transport_from_prev ?? "交通方式還沒算好",
+    text:
+      day.stops[at.stopNumber - 1].transport_from_prev ?? "交通方式還沒算好",
   };
 }
 
 /** The place ID behind a stop, for its 「照片與詳情」. */
 export function placeIdOf(days: Day[], ref: StopRef): string | undefined {
   const at = locate(days, ref);
-  return at ? days[at.dayNumber - 1].stops[at.stopNumber - 1].placeId : undefined;
+  return at
+    ? days[at.dayNumber - 1].stops[at.stopNumber - 1].placeId
+    : undefined;
 }
 
 /**
@@ -145,7 +210,9 @@ export function stepSentHistory(
   }
   if (at === null) return null;
   const next = at + 1;
-  return next >= sent.length ? { at: null, text: "" } : { at: next, text: sent[next] };
+  return next >= sent.length
+    ? { at: null, text: "" }
+    : { at: next, text: sent[next] };
 }
 
 /** The keyCode browsers give a key that an open input method is handling. */

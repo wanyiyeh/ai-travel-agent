@@ -117,7 +117,42 @@ describe("answerChatMessage", () => {
     expect(answer.reply).toContain("有 2 項對不上目前的行程");
   });
 
-  it("drops a proposal the buttons wouldn't allow, such as removing a transit ride", async () => {
+  it("offers one change plan for direct edits, reading positions step by step", async () => {
+    generateObject
+      .mockImplementationOnce(classify("edit"))
+      .mockImplementationOnce(
+        replyWith({
+          reply: "確認後才會修改。",
+          actions: [
+            { action: "remove_stop", dayNumber: 1, stopNumber: 1 },
+            // After the first step, day 1's stop 1 is what was stop 2.
+            { action: "remove_stop", dayNumber: 1, stopNumber: 1 },
+            { action: "remove_stop", dayNumber: 2, stopNumber: 1 },
+          ],
+        }),
+      );
+    const answer = await answerChatMessage(input("第一天和第二天的景點都刪掉"));
+    expect(answer.reply).toBe("確認後才會修改。");
+    expect(answer.proposals).toHaveLength(1);
+    const [plan] = answer.proposals;
+    expect(plan.action).toBe("change_plan");
+    expect(plan.action === "change_plan" && plan.params.steps).toEqual([
+      {
+        action: "remove_stop",
+        params: { dayId: "d1", stopId: "s1", at: "第1天第1站" },
+      },
+      {
+        action: "remove_stop",
+        params: { dayId: "d1", stopId: "s2", at: "第1天第1站" },
+      },
+      {
+        action: "remove_stop",
+        params: { dayId: "d2", stopId: "s3", at: "第2天第1站" },
+      },
+    ]);
+  });
+
+  it("offers no plan when a step can't be applied, such as removing a transit ride, and says why", async () => {
     const transitDays = [
       {
         id: "d1",
@@ -138,7 +173,8 @@ describe("answerChatMessage", () => {
       days: transitDays,
     });
     expect(answer.proposals).toEqual([]);
-    expect(answer.reply).toContain("有 1 項");
+    expect(answer.reply).toContain("第1項（第1天第1站）城市間的交通不能修改");
+    expect(answer.reply).not.toContain("確認後");
   });
 
   it("proposes the whole route for a restructure, or nothing when the model asks", async () => {
