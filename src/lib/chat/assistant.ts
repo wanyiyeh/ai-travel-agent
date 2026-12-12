@@ -229,7 +229,11 @@ function resolveStops(
 
 // One reply for a message about the trip: the overview, the flights and the
 // read-only tools to look the rest up (PLAN-007).
-async function tripReply(input: ChatInput, message: string) {
+async function tripReply(
+  input: ChatInput,
+  message: string,
+  onProgress: (text: string) => void,
+) {
   return generateObjectWithTools({
     system: REPLY_SYSTEM + UNTRUSTED_INPUT_RULE,
     user: replyUser(input, message),
@@ -240,8 +244,30 @@ async function tripReply(input: ChatInput, message: string) {
     maxTokens: REPLY_MAX_TOKENS,
     signal: input.signal,
     mockToolRounds: () => mockChatToolRounds(input.days),
+    onToolRound: (calls) => {
+      // Several lookups in one round read as one line.
+      const lines = [...new Set(calls.map(toolProgress))];
+      if (lines.length) onProgress(lines.join(" "));
+    },
     mock: () => mockChatReply(input.days, tripCities(input.days), message),
   });
+}
+
+/** What the owner sees while the reply is on its way (#408). */
+export const CHAT_PROGRESS = {
+  reading: "看一下行程…",
+  comparing: "比較每一天…",
+  planning: "整理修改計畫…",
+  day: (dayNumber: number) => `查第 ${dayNumber} 天…`,
+} as const;
+
+/** A tool call as the owner reads it: which day is being looked up. */
+function toolProgress(call: { name: string; input: unknown }): string {
+  const dayNumber = (call.input as { dayNumber?: unknown } | null)?.dayNumber;
+  if (call.name === "get_day" && typeof dayNumber === "number")
+    return CHAT_PROGRESS.day(dayNumber);
+  if (call.name === "compare_days") return CHAT_PROGRESS.comparing;
+  return CHAT_PROGRESS.reading;
 }
 
 const fixed = (category: ChatCategory, text: string): ChatAnswer => ({
@@ -255,9 +281,12 @@ const fixed = (category: ChatCategory, text: string): ChatAnswer => ({
 /**
  * Classifies the message and answers it. A reply that doesn't fit the shape
  * becomes CHAT_FAILURE_REPLY with no proposals; a failed request throws, so
- * the caller can let it be retried.
+ * the caller can let it be retried. `onProgress` hears what it's doing.
  */
-export async function answerChatMessage(raw: ChatInput): Promise<ChatAnswer> {
+export async function answerChatMessage(
+  raw: ChatInput,
+  onProgress: (text: string) => void = () => {},
+): Promise<ChatAnswer> {
   // Names the owner typed, now and earlier, become 「第N天第K站」 before
   // anything reaches the model, so no prompt carries a Google name.
   const named = (text: string) =>
@@ -275,9 +304,10 @@ export async function answerChatMessage(raw: ChatInput): Promise<ChatAnswer> {
   if (category === "travel_knowledge")
     return fixed(category, TRAVEL_KNOWLEDGE_REPLY);
 
+  onProgress(CHAT_PROGRESS.reading);
   let r;
   try {
-    r = await tripReply(input, input.message);
+    r = await tripReply(input, input.message, onProgress);
   } catch (error) {
     if (error instanceof LlmOutputError && error.reason === "invalid_output")
       return fixed(category, CHAT_FAILURE_REPLY);
@@ -290,6 +320,7 @@ export async function answerChatMessage(raw: ChatInput): Promise<ChatAnswer> {
   };
   const cities = r.cities?.length ? r.cities : null;
   if (!r.actions.length && !cities) return answer;
+  onProgress(CHAT_PROGRESS.planning);
   // One plan or none: a step that doesn't fit is explained, not dropped.
   const plan = buildChangePlan(
     input.days,

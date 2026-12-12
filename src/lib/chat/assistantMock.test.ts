@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // replies, checked against the same schemas: every class must get through.
 vi.mock("@/lib/db", () => ({ prisma: {}, j: (v: unknown) => v }));
 
-const { answerChatMessage } = await import("@/lib/chat/assistant");
+const { answerChatMessage, CHAT_PROGRESS } =
+  await import("@/lib/chat/assistant");
 type Answer = Awaited<ReturnType<typeof answerChatMessage>>;
 
 // A direct edit comes as one change plan (PLAN-007); its steps are the old cards.
@@ -136,5 +137,40 @@ describe("chat assistant under MOCK_AI", () => {
     expect(answer.category).toBe("trip");
     expect(answer.proposals).toEqual([]);
     expect(answer.reply).toContain("可以說得更具體");
+  });
+
+  // #408: what the owner sees while waiting, in order.
+  it("reports its progress: reading, each lookup, then the plan", async () => {
+    const seen: string[] = [];
+    await answerChatMessage(
+      {
+        message: "刪掉第一站",
+        days,
+        departureDate: "",
+        history: [],
+        shownNames: [],
+      },
+      (text) => seen.push(text),
+    );
+    expect(seen).toEqual([
+      CHAT_PROGRESS.reading,
+      `${CHAT_PROGRESS.day(1)} ${CHAT_PROGRESS.comparing}`,
+      CHAT_PROGRESS.planning,
+    ]);
+  });
+
+  it("reports nothing for a fixed reply", async () => {
+    const seen: string[] = [];
+    await answerChatMessage(
+      {
+        message: "幫我寫程式",
+        days,
+        departureDate: "",
+        history: [],
+        shownNames: [],
+      },
+      (text) => seen.push(text),
+    );
+    expect(seen).toEqual([]);
   });
 });

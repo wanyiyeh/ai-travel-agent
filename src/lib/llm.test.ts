@@ -327,6 +327,30 @@ describe("generateObjectWithTools", () => {
     expect(sentBody(2).tool_choice).toEqual({ type: "none" });
   });
 
+  it("tells onToolRound each round's calls as they're made", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(
+          toolTurn(
+            toolUse("t1", "get_day", { day: 1 }),
+            toolUse("t2", "get_day", { day: 2 }),
+          ),
+        ),
+      )
+      .mockResolvedValueOnce(jsonResponse(message('{"cities":[]}')));
+    const rounds: unknown[] = [];
+    await generateObjectWithTools({
+      ...toolRequest,
+      onToolRound: (calls) => rounds.push(calls),
+    });
+    expect(rounds).toEqual([
+      [
+        { name: "get_day", input: { day: 1 } },
+        { name: "get_day", input: { day: 2 } },
+      ],
+    ]);
+  });
+
   it("fails rather than loop when the last round still calls a tool", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(toolTurn(toolUse("t1", "get_day", { day: 1 }))),
@@ -379,6 +403,7 @@ describe("generateObjectWithTools", () => {
 
   it("under MOCK_AI runs the scripted calls through the tools and counts each round", async () => {
     vi.stubEnv("MOCK_AI", "1");
+    const rounds: number[] = [];
     const tally = await runMetered("test", async () => {
       const reply = await generateObjectWithTools({
         ...toolRequest,
@@ -388,12 +413,14 @@ describe("generateObjectWithTools", () => {
           [{ name: "get_day", input: { day: 1 } }],
         ],
         mock: () => ({ cities: ["Mock"] }),
+        onToolRound: (calls) => rounds.push(calls.length),
       });
       expect(reply).toEqual({ cities: ["Mock"] });
       return currentTally();
     });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(runDay).toHaveBeenCalledTimes(2); // capped at maxToolRounds
+    expect(rounds).toEqual([1, 1]);
     expect(tally?.llm.calls).toBe(3);
   });
 });

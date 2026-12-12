@@ -11,7 +11,8 @@ import { prisma, j } from "@/lib/db";
 import { setTestCookie, signInAs } from "@tests/setup/mockAuth";
 import { GUEST_COOKIE, signGuestId } from "@/lib/auth/guest";
 import { QUOTAS } from "@/lib/quota";
-import { OFF_TOPIC_REPLY } from "@/lib/chat/assistant";
+import { CHAT_PROGRESS, OFF_TOPIC_REPLY } from "@/lib/chat/assistant";
+import { CHAT_STREAM_TYPE } from "@/lib/chat/conversation";
 import * as chatRoute from "@/app/api/v1/itinerary/[id]/chat/route";
 
 // Story: an owner asks the chat assistant about their trip (MOCK_AI, so the
@@ -36,6 +37,22 @@ const send = (body: unknown) =>
     new Request("http://test", { method: "POST", body: JSON.stringify(body) }),
     ctx,
   );
+// The chat panel asks for progress lines (NDJSON) and reads them as they come.
+async function sendStreamed(body: unknown) {
+  const res = await chatRoute.POST(
+    new Request("http://test", {
+      method: "POST",
+      headers: { accept: CHAT_STREAM_TYPE },
+      body: JSON.stringify(body),
+    }),
+    ctx,
+  );
+  const lines = (await res.text())
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  return { res, lines };
+}
 const load = () => chatRoute.GET(new Request("http://test"), ctx);
 
 async function resetChat() {
@@ -173,6 +190,47 @@ describe("chat route", () => {
     } finally {
       vi.stubEnv("MOCK_AI", "1");
     }
+    expect(await prisma.chatMessage.count({ where: { itineraryId } })).toBe(0);
+    expect(await prisma.usageEvent.count({ where: { userId: owner.id } })).toBe(
+      0,
+    );
+  });
+
+  it("streams progress, then the stored answer, when asked to", async () => {
+    const { res, lines } = await sendStreamed({ message: "刪掉第一站" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain(CHAT_STREAM_TYPE);
+    const progress = lines
+      .filter((l) => "progress" in l)
+      .map((l) => l.progress);
+    expect(progress[0]).toBe(CHAT_PROGRESS.reading);
+    expect(progress.at(-1)).toBe(CHAT_PROGRESS.planning);
+    const last = lines.at(-1);
+    expect(last.result.messages.map((m: { role: string }) => m.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+    expect(last.result.allowance).toMatchObject({
+      remaining: QUOTAS.chat.userPerDay - 1,
+    });
+    expect((await (await load()).json()).messages).toEqual(
+      last.result.messages,
+    );
+  });
+
+  it("streams an error line and stores and charges nothing when the reply fails", async () => {
+    vi.stubEnv("MOCK_AI", "error");
+    let lines: { error?: string; requestId?: string; result?: unknown }[];
+    try {
+      ({ lines } = await sendStreamed({ message: "第一天做什麼" }));
+    } finally {
+      vi.stubEnv("MOCK_AI", "1");
+    }
+    expect(lines.some((l) => "result" in l)).toBe(false);
+    expect(lines.at(-1)).toMatchObject({
+      error: expect.any(String),
+      requestId: expect.any(String),
+    });
     expect(await prisma.chatMessage.count({ where: { itineraryId } })).toBe(0);
     expect(await prisma.usageEvent.count({ where: { userId: owner.id } })).toBe(
       0,

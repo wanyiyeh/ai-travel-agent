@@ -425,6 +425,7 @@ export default function ChatPanel({
     allowance,
     loaded,
     sending,
+    progress,
     error,
     signInRequired,
     readOnly,
@@ -579,7 +580,11 @@ export default function ChatPanel({
             />
           ),
         )}
-        {sending && <p className="text-sm text-zinc-500">助理正在想…</p>}
+        {sending && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {progress ?? "助理正在想…"}
+          </p>
+        )}
         {/* Place names on cards and replies are Google's, shown without a map. */}
         {messages.length > 0 && <GoogleMapsAttribution className="px-0" />}
       </div>
