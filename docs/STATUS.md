@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-[PLAN-007](plans/PLAN-007-chat-change-plan.md)（`in-progress`，父 issue #404，子 issue #405～#409，每個階段從 `origin/main` 開新分支）：實作 [ADR-0016](adr/0016-chat-change-plan.md)（2026-12-08 `Accepted`）。聊天助理先用唯讀工具查行程，把要求組成一份修改計畫，一次預覽、一次確認、整份套用；ADR-0013 的「依類別授權輸出」被取代，其餘維持。子 issue 各一個 PR 依序合併：#405 唯讀工具與工具迴圈（只接「問行程」，不動畫面）→ #406 天內修改計畫與預覽卡 → #414 自動挑選 → #407 城市動作、航班、混合計畫 → #408 分類縮成三類、單一助理呼叫 → #409 真實 Claude 驗收與文件。計畫沿用 `ChatProposal`（`action: "change_plan"`），不改 schema。#405 已合併（PR #410）。第 2 階段拆成兩個子 issue：#406 直接動作的修改計畫與預覽卡已合併（PR #415，純函式在 `src/lib/chat/changePlan.ts`）；下一個是 #414 自動挑選與「可以換」標記（要先把三支候選路由的邏輯搬到 `src/lib/`）。
+[PLAN-007](plans/PLAN-007-chat-change-plan.md)（`in-progress`，父 issue #404，子 issue #405～#409，每個階段從 `origin/main` 開新分支）：實作 [ADR-0016](adr/0016-chat-change-plan.md)（2026-12-08 `Accepted`）。聊天助理先用唯讀工具查行程，把要求組成一份修改計畫，一次預覽、一次確認、整份套用；ADR-0013 的「依類別授權輸出」被取代，其餘維持。子 issue 各一個 PR 依序合併：#405 唯讀工具與工具迴圈（只接「問行程」，不動畫面）→ #406 天內修改計畫與預覽卡 → #414 自動挑選 → #407 城市動作、航班、混合計畫 → #408 分類縮成三類、單一助理呼叫 → #409 真實 Claude 驗收與文件。計畫沿用 `ChatProposal`（`action: "change_plan"`），不改 schema。#405 已合併（PR #410）。第 2 階段拆成兩個子 issue：#406 直接動作的修改計畫與預覽卡已合併（PR #415，純函式在 `src/lib/chat/changePlan.ts`）；#414 自動挑選與「可以換」標記進行中：三支候選路由的邏輯已搬到 `src/lib/mealCandidates.ts`、`lodgingCandidates.ts`、`stopCandidates.ts`（行為由 `src/lib/pickerCandidates.integration.test.ts` 的快照鎖住），接下來接上確認後的自動挑選。
 
 朋友 Pierce 在做 UI：設計系統改用 shadcn/ui（[ADR-0015](adr/0015-shadcn-ui-as-component-standard.md)，`src/components/ui/` 檔名改小寫、`cn` 改從 `@/lib/utils` 匯入）、`/dev/design` 的行程頁 mockup（含聊天的設計，PR #403）。聊天面板（`src/components/chat/ChatPanel.tsx`）由我們先改，Pierce 之後再調；新 UI 先用 shadcn 元件做堪用版，視覺之後由他調。
 
@@ -14,7 +14,7 @@
 
 ## 下一步
 
-1. #414：從 `origin/main` 開新分支；先替三支候選路由（餐、住宿、景點建議）補測試鎖住行為，再把邏輯搬到 `src/lib/`。正式頁面還沒換成 Pierce 的新元件（只有 `/dev/design` 在用），使用者決定先把聊天助理做好。真實 Claude 驗收（`dev:mock`）留到 #409，跑之前先問（R1）。
+1. #414 剩下的部分：從 `origin/main` 開新分支，修改計畫加入四種需要挑選的動作，確認後用上面三個函式自動挑、一次寫入，額度先整份檢查；行程頁加「自動挑選，可以換」標記（`autoPicked` 欄位要加進 `src/lib/placeStorage.ts` 白名單，會動到 `EditableItineraryCard.tsx`）。真實 Claude 驗收（`dev:mock`）留到 #409，跑之前先問（R1）。
 2. PLAN-004：使用者在正式網站錄示範對話（先問）→ 關 #374、#367。
 3. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
