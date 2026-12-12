@@ -12,6 +12,7 @@ import { signInAs } from "@tests/setup/mockAuth";
 import * as proposalRoute from "@/app/api/v1/itinerary/[id]/chat/proposals/[proposalId]/route";
 import * as mealRegenerateRoute from "@/app/api/v1/days/[dayId]/meals/[mealType]/regenerate/route";
 import { buildChangePlan } from "@/lib/chat/changePlan";
+import { QUOTAS } from "@/lib/quota";
 
 // Story: the owner confirms or cancels the chat's proposal cards. A one-step
 // change is applied once however often it's confirmed; a change that needs a
@@ -118,6 +119,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  await prisma.usageEvent.deleteMany({ where: { userId: owner.id } });
   await prisma.chatMessage.deleteMany({ where: { itineraryId } });
   await prisma.deletedStop.deleteMany({ where: { itineraryId } });
   await prisma.itinerary.update({
@@ -330,6 +332,109 @@ describe("chat proposal decisions", () => {
     expect(await statusOf(id)).toBe("stale");
     expect((await tripDays())[0].stops.map((s) => s.id)).toEqual(["s2", "s1"]);
     expect(await prisma.deletedStop.count({ where: { itineraryId } })).toBe(0);
+  });
+
+  it("auto-picks on confirm and writes the whole plan once, counting each pick as a paid edit", async () => {
+    // MOCK_AI: the picks come from the pickers' fixtures, nothing is searched.
+    const built = buildChangePlan(startDays(), [
+      {
+        action: "replace_meal",
+        dayNumber: 1,
+        mealType: "dinner",
+        request: null,
+      },
+      { action: "suggest_stops", dayNumber: 1, request: null },
+      { action: "remove_stop", dayNumber: 1, stopNumber: 1 },
+    ]);
+    if (!built.ok) throw new Error(built.problem);
+    const id = await proposal("change_plan", built.params);
+    const results = await Promise.all([
+      decide(id, "confirm"),
+      decide(id, "confirm"),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const [day] = (await tripDays()) as unknown as {
+      stops: { id: string; placeId?: string; autoPicked?: boolean }[];
+      meals: Record<string, { placeId?: string; autoPicked?: boolean }>;
+    }[];
+    expect(day.meals.dinner).toMatchObject({
+      placeId: "mock-meal-a",
+      autoPicked: true,
+    });
+    expect(day.stops.map((s) => s.id).slice(0, 1)).toEqual(["s2"]);
+    expect(day.stops[1]).toMatchObject({
+      placeId: "mock-place-a",
+      autoPicked: true,
+    });
+    expect(await statusOf(id)).toBe("applied");
+    // Two picks, charged once: the second confirm found the card taken.
+    expect(
+      await prisma.usageEvent.count({
+        where: { userId: owner.id, kind: "paid_edit" },
+      }),
+    ).toBe(2);
+  });
+
+  it("marks the plan failed and writes nothing when a pick finds nothing", async () => {
+    const built = buildChangePlan(startDays(), [
+      { action: "remove_stop", dayNumber: 1, stopNumber: 1 },
+      {
+        action: "replace_meal",
+        dayNumber: 1,
+        mealType: "dinner",
+        request: null,
+      },
+    ]);
+    if (!built.ok) throw new Error(built.problem);
+    const id = await proposal("change_plan", built.params);
+    vi.stubEnv("MOCK_AI", "error");
+    try {
+      const res = await decide(id, "confirm");
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        status: "failed",
+        code: "proposal_failed",
+      });
+    } finally {
+      vi.stubEnv("MOCK_AI", "1");
+    }
+    expect(await statusOf(id)).toBe("failed");
+    expect((await tripDays())[0].stops.map((s) => s.id)).toEqual(["s1", "s2"]);
+    expect(await prisma.deletedStop.count({ where: { itineraryId } })).toBe(0);
+  });
+
+  it("keeps the plan pending, picking nothing, when today's quota can't cover its picks", async () => {
+    // One edit left today; this plan needs two.
+    const usedToday = QUOTAS.paid_edit.userPerDay - 1;
+    await prisma.usageEvent.createMany({
+      data: Array.from({ length: usedToday }, () => ({
+        kind: "paid_edit",
+        userId: owner.id,
+        isGuest: false,
+        ipHash: "earlier-edits",
+      })),
+    });
+    const built = buildChangePlan(startDays(), [
+      {
+        action: "replace_meal",
+        dayNumber: 1,
+        mealType: "dinner",
+        request: null,
+      },
+      { action: "replace_stop", dayNumber: 1, stopNumber: 1 },
+    ]);
+    if (!built.ok) throw new Error(built.problem);
+    const id = await proposal("change_plan", built.params);
+    const res = await decide(id, "confirm");
+    expect(res.status).not.toBe(200);
+    expect(await res.json()).toMatchObject({ code: "quota_exceeded" });
+    expect(await statusOf(id)).toBe("pending");
+    expect((await tripDays())[0].stops.map((s) => s.id)).toEqual(["s1", "s2"]);
+    expect(
+      await prisma.usageEvent.count({
+        where: { userId: owner.id, kind: "paid_edit" },
+      }),
+    ).toBe(usedToday);
   });
 
   it("won't take a pick for a change plan", async () => {

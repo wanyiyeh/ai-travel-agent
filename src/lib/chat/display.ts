@@ -137,6 +137,9 @@ export function describeProposal(proposal: ProposalLike, days: Day[]): string {
   }
 }
 
+const wanted = (p: { request: string | null }) =>
+  p.request ? `，找「${p.request}」` : "";
+
 /** One row of a change plan's preview: what's there now, and what confirming makes of it. */
 export function describePlanStep(
   step: ProposalLike,
@@ -160,6 +163,27 @@ export function describePlanStep(
       return {
         before: `${dayLabel(days, p.dayId)}的${MEAL_LABELS[p.mealType]}（已刪除）`,
         after: "加回，之後挑餐廳",
+      };
+    // Picked on confirm (ADR-0016): the preview says what, not which place.
+    case "replace_stop":
+      return {
+        before: stopLabel(days, p),
+        after: "換成附近的其他景點（確認後挑選）",
+      };
+    case "suggest_stops":
+      return {
+        before: dayLabel(days, p.dayId),
+        after: `加一個附近的景點${wanted(p)}（確認後挑選）`,
+      };
+    case "replace_meal":
+      return {
+        before: mealLabel(days, p.dayId, p.mealType),
+        after: `換一家${wanted(p)}（確認後挑選）`,
+      };
+    case "replace_accommodation":
+      return {
+        before: `${dayLabel(days, p.dayId)}的住宿`,
+        after: "換一家（確認後挑選）",
       };
     default:
       return { before: describeProposal(step, days), after: "" };

@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyChangePlan,
   buildChangePlan,
-  isDirectAction,
+  mergePlanDays,
+  pickCount,
+  type Picker,
 } from "@/lib/chat/changePlan";
 import type { EditAction } from "@/lib/chat/schemas";
 
@@ -102,22 +104,37 @@ describe("buildChangePlan", () => {
     expect(booked.ok).toBe(false);
   });
 
-  it("knows which actions need a pick", () => {
-    expect(
-      isDirectAction({
-        action: "remove_meal",
+  it("keeps steps that need a pick, checked now and picked on confirm", () => {
+    const plan = built([
+      { action: "replace_stop", dayNumber: 1, stopNumber: 1 },
+      { action: "suggest_stops", dayNumber: 2, request: "室內" },
+      {
+        action: "replace_meal",
         dayNumber: 1,
         mealType: "lunch",
-      }),
-    ).toBe(true);
+        request: "拉麵",
+      },
+      { action: "remove_stop", dayNumber: 1, stopNumber: 3 },
+    ]);
+    expect(plan.params.steps.map((s) => s.action)).toEqual([
+      "replace_stop",
+      "suggest_stops",
+      "replace_meal",
+      "remove_stop",
+    ]);
+    expect(pickCount(plan.params)).toBe(3);
+    // A booked stop can't be swapped, here as with the button.
     expect(
-      isDirectAction({ action: "replace_stop", dayNumber: 1, stopNumber: 1 }),
-    ).toBe(false);
-    expect(
-      isDirectAction({ action: "suggest_stops", dayNumber: 1, request: null }),
+      buildChangePlan(days(), [
+        { action: "replace_stop", dayNumber: 2, stopNumber: 2 },
+      ]).ok,
     ).toBe(false);
   });
 });
+
+const noPicks: Picker = async () => {
+  throw new Error("this plan has nothing to pick");
+};
 
 describe("applyChangePlan", () => {
   const plan = () =>
@@ -128,8 +145,8 @@ describe("applyChangePlan", () => {
       { action: "move_stop", dayNumber: 2, stopNumber: 1, toPosition: 2 },
     ]).params;
 
-  it("applies every step, keeps the removed stops for the trash and lists days to recalculate", () => {
-    const applied = applyChangePlan(days(), plan());
+  it("applies every step, keeps the removed stops for the trash and lists days to recalculate", async () => {
+    const applied = await applyChangePlan(days(), plan(), noPicks);
     if (!applied.ok) throw new Error(applied.problem);
     expect(ids(applied.days[0])).toEqual(["a", "c"]);
     expect(applied.days[0].skippedMeals).toEqual(["dinner"]);
@@ -152,31 +169,145 @@ describe("applyChangePlan", () => {
     });
   });
 
-  it("is stale when a touched day changed since the proposal", () => {
+  it("is stale when a touched day changed since the proposal", async () => {
     const changed = days();
     changed[0].stops.reverse();
-    expect(applyChangePlan(changed, plan())).toEqual({
+    expect(await applyChangePlan(changed, plan(), noPicks)).toEqual({
       ok: false,
       problem: "行程在提案之後改過了",
+      stale: true,
     });
-    expect(applyChangePlan(days().slice(0, 1), plan())).toEqual({
+    expect(await applyChangePlan(days().slice(0, 1), plan(), noPicks)).toEqual({
       ok: false,
       problem: "這一天已經不在行程裡",
+      stale: true,
     });
   });
 
-  it("ignores what the page rewrites in the background, such as transport lines", () => {
+  it("ignores what the page rewrites in the background, such as transport lines", async () => {
     const enriched = days();
     Object.assign(enriched[0].stops[0], {
       transport: { mode: "walk", minutes: 5 },
       lat: 35.6,
     });
-    expect(applyChangePlan(enriched, plan()).ok).toBe(true);
+    expect((await applyChangePlan(enriched, plan(), noPicks)).ok).toBe(true);
   });
 
-  it("leaves the trip it was given untouched", () => {
+  it("leaves the trip it was given untouched", async () => {
     const original = days();
-    applyChangePlan(original, plan());
+    await applyChangePlan(original, plan(), noPicks);
     expect(original).toEqual(days());
+  });
+});
+
+describe("applyChangePlan with picks", () => {
+  const plan = () =>
+    built([
+      { action: "replace_stop", dayNumber: 1, stopNumber: 1 },
+      { action: "suggest_stops", dayNumber: 1, request: null },
+      {
+        action: "replace_meal",
+        dayNumber: 2,
+        mealType: "dinner",
+        request: "拉麵",
+      },
+      { action: "remove_stop", dayNumber: 1, stopNumber: 2 },
+    ]).params;
+  const place = (name: string) => ({
+    name,
+    description: "d",
+    duration_minutes: 45,
+    placeId: `p-${name}`,
+    lat: 35,
+    lng: 139,
+    address: "addr",
+    rating: 4.2,
+    photoName: "photo",
+    isCurrent: false,
+    plannedElsewhere: "第3天午餐",
+  });
+
+  it("picks each step against the trip the steps before it left, and marks what it picked", async () => {
+    const seen: string[][] = [];
+    const pick: Picker = vi.fn(async (step, now) => {
+      seen.push(
+        ids(
+          now.find((d: Record<string, unknown>) => d.id === step.params.dayId)!,
+        ),
+      );
+      return { ok: true as const, item: place(step.action) };
+    });
+    const applied = await applyChangePlan(days(), plan(), pick);
+    if (!applied.ok) throw new Error(applied.problem);
+    expect(pick).toHaveBeenCalledTimes(3);
+    // The suggestion sees the swap before it; the meal its own day.
+    expect(seen).toEqual([
+      ["a", "b", "c"],
+      ["a", "b", "c"],
+      ["x", "y"],
+    ]);
+
+    const stops = applied.days[0].stops as Record<string, unknown>[];
+    expect(stops).toHaveLength(3);
+    const [first, second, added] = stops;
+    expect(first).toMatchObject({
+      id: "a",
+      placeId: "p-replace_stop",
+      autoPicked: true,
+      duration_minutes: 45,
+    });
+    // Positions count without the added stop: 「第2站」 was b, so c stays.
+    expect(second.id).toBe("c");
+    expect(added).toMatchObject({
+      placeId: "p-suggest_stops",
+      autoPicked: true,
+      orderIndex: 3,
+    });
+    const dinner = (
+      applied.days[1].meals as Record<string, Record<string, unknown>>
+    ).dinner;
+    expect(dinner).toMatchObject({
+      placeId: "p-replace_meal",
+      autoPicked: true,
+    });
+    // The picker's list labels aren't the place's.
+    expect(dinner).not.toHaveProperty("isCurrent");
+    expect(dinner).not.toHaveProperty("plannedElsewhere");
+    // Day 2 had skipped its dinner: picking one brings it back.
+    expect(applied.days[1].skippedMeals).toEqual([]);
+    expect(applied.recalculateDayIds).toEqual(["d1"]);
+  });
+
+  it("fails, not stale, when a pick finds nothing", async () => {
+    const pick: Picker = async () => ({
+      ok: false,
+      problem: "第1天附近找不到可以換的景點",
+    });
+    expect(await applyChangePlan(days(), plan(), pick)).toEqual({
+      ok: false,
+      problem: "第1天附近找不到可以換的景點",
+      stale: false,
+    });
+  });
+});
+
+describe("mergePlanDays", () => {
+  const params = () =>
+    built([{ action: "remove_stop", dayNumber: 1, stopNumber: 1 }]).params;
+
+  it("keeps what other days became while picking, and puts in the touched ones", () => {
+    const planned = days();
+    planned[0].stops.shift();
+    const fresh = days();
+    Object.assign(fresh[1], { theme: "enriched meanwhile" });
+    const merged = mergePlanDays(fresh, planned, params())!;
+    expect(ids(merged[0])).toEqual(["b", "c"]);
+    expect(merged[1]).toMatchObject({ theme: "enriched meanwhile" });
+  });
+
+  it("refuses when a touched day changed while picking", () => {
+    const fresh = days();
+    fresh[0].stops.pop();
+    expect(mergePlanDays(fresh, days(), params())).toBeNull();
   });
 });

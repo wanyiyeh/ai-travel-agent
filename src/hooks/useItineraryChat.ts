@@ -13,7 +13,8 @@ import type {
 // The chat panel's calls (PLAN-004): load the conversation, send a message,
 // and confirm, cancel or report the pick for a proposal card.
 
-export type ProposalStatus = "pending" | "applied" | "cancelled" | "stale";
+export type ProposalStatus =
+  "pending" | "applying" | "applied" | "cancelled" | "stale" | "failed";
 
 export interface DecisionResult {
   status?: ProposalStatus;

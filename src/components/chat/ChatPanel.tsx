@@ -55,6 +55,8 @@ const STATUS_LABELS: Record<string, string> = {
   applied: "已套用",
   cancelled: "已取消",
   stale: "已失效，請重新問一次",
+  failed: "沒有套用：挑選時找不到合適的地點，請重新問一次",
+  applying: "套用中…",
 };
 
 function RestructureConfirm({
@@ -146,6 +148,20 @@ function planRows(proposal: ChatProposalView, days: Day[]): PlanRow[] {
   const steps = ((proposal.params as { steps?: unknown[] } | null)?.steps ??
     []) as ChatProposalView[];
   return steps.map((step) => describePlanStep(step, days));
+}
+
+const PICKED_ON_CONFIRM = new Set([
+  "replace_stop",
+  "suggest_stops",
+  "replace_meal",
+  "replace_accommodation",
+]);
+
+/** Steps a plan picks on confirm, each a paid edit. */
+function planPicks(proposal: ChatProposalView): number {
+  const steps =
+    (proposal.params as { steps?: { action: string }[] } | null)?.steps ?? [];
+  return steps.filter((s) => PICKED_ON_CONFIRM.has(s.action)).length;
 }
 
 // A change plan's preview (ADR-0016): every step as "now → after", one
@@ -247,6 +263,12 @@ function ProposalCard({
               : planRows(proposal, days)
           }
         />
+      )}
+      {isPlan && pending && planPicks(proposal) > 0 && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          確認後會自動挑選 {planPicks(proposal)} 項，每項計入一次 AI
+          編輯額度；挑好的地點之後可以在行程上按「換一個」「換一家」再換。
+        </p>
       )}
       {!pending && (
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">

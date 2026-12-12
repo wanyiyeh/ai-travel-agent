@@ -8,7 +8,10 @@ import type { MealType } from "@/types/itinerary";
 // applied in memory one after another and offered only when every step is
 // valid. Each step's positions are read against the trip as the steps
 // before it left it, so "remove stop 2, then move the old stop 3 up" points
-// where the owner meant. Pure: nothing here touches the database.
+// where the owner meant. A step that needs a pick (another stop, more
+// stops, another restaurant or hotel) is picked on confirm by the Picker the
+// caller passes in (src/lib/chat/autoPick.ts), so nothing here searches
+// Google or touches the database.
 
 type Rec = Record<string, unknown>;
 type Days = Rec[];
@@ -18,8 +21,8 @@ const records = (value: unknown): Rec[] =>
     ? value.filter((v): v is Rec => Boolean(v) && typeof v === "object")
     : [];
 
-/** A step that applies without a pick; the picks come with #414. */
-export type ChangePlanStep =
+/** A step that applies without a pick. */
+export type DirectStep =
   | {
       action: "remove_stop";
       params: { dayId: string; stopId: string; at?: string };
@@ -33,21 +36,46 @@ export type ChangePlanStep =
       params: { dayId: string; mealType: MealType };
     };
 
-export const DIRECT_ACTIONS = [
-  "remove_stop",
-  "move_stop",
-  "remove_meal",
-  "restore_meal",
-] as const;
+/** A step picked on confirm, from the same candidates the picker shows (ADR-0016). */
+export type PickStep =
+  | {
+      action: "replace_stop";
+      params: { dayId: string; stopId: string; at?: string };
+    }
+  | {
+      action: "suggest_stops";
+      params: { dayId: string; request: string | null };
+    }
+  | {
+      action: "replace_meal";
+      params: { dayId: string; mealType: MealType; request: string | null };
+    }
+  | { action: "replace_accommodation"; params: { dayId: string } };
+
+export type ChangePlanStep = DirectStep | PickStep;
+
+const PICK_ACTIONS: readonly string[] = [
+  "replace_stop",
+  "suggest_stops",
+  "replace_meal",
+  "replace_accommodation",
+];
+
+export function isPickStep(step: ChangePlanStep): step is PickStep {
+  return PICK_ACTIONS.includes(step.action);
+}
+
+/** What the picker chose for a step: the candidate as the picker lists it. */
+export type PickResult =
+  { ok: true; item: Rec } | { ok: false; problem: string };
+
+/** Finds and chooses a candidate for a step, against the trip as the steps before it left it. */
+export type Picker = (step: PickStep, days: Days) => Promise<PickResult>;
 
 export interface ChangePlanParams {
   steps: ChangePlanStep[];
   /** What each touched day looked like when proposed; a different day makes the plan stale. */
   baseline: Record<string, string>;
-}
-
-export function isDirectAction(action: EditAction): boolean {
-  return (DIRECT_ACTIONS as readonly string[]).includes(action.action);
 }
 
 function dayAt(days: unknown, dayNumber: number): Rec | undefined {
@@ -184,6 +212,95 @@ export function applyDirect(
   }
 }
 
+// Candidate fields that describe the list, not the place.
+const LIST_ONLY_FIELDS = [
+  "isCurrent",
+  "plannedElsewhere",
+  "suspicious",
+  "suspiciousReason",
+];
+
+function placeFields(item: Rec): Rec {
+  const fields = { ...item };
+  for (const key of LIST_ONLY_FIELDS) delete fields[key];
+  return fields;
+}
+
+/**
+ * Writes a picked candidate the way the picker's own save does (PATCH
+ * /stops/[stopId], POST /days/[dayId]/stops, the meal and lodging select
+ * routes), marked autoPicked so the page can say it may be swapped.
+ */
+export function applyPick(
+  days: Days,
+  step: PickStep,
+  item: Rec,
+): Applied | null {
+  const next = structuredClone(days);
+  const dayIndex = next.findIndex((d) => d.id === step.params.dayId);
+  const day = next[dayIndex];
+  if (!day) return null;
+  switch (step.action) {
+    case "replace_stop": {
+      const stops = day.stops as Rec[];
+      const index = stops.findIndex((s) => s.id === step.params.stopId);
+      if (index < 0) return null;
+      const swapped: Rec = {
+        ...stops[index],
+        name: item.name,
+        description: item.description,
+        duration_minutes: item.duration_minutes,
+        placeId: item.placeId,
+        lat: item.lat,
+        lng: item.lng,
+        address: item.address,
+        rating: item.rating ?? null,
+        photoName: item.photoName ?? null,
+        autoPicked: true,
+      };
+      // The picker clears a hand-entered cost and the old place's flags.
+      delete swapped.estimated_cost;
+      delete swapped.suspicious;
+      delete swapped.suspiciousReason;
+      stops[index] = swapped;
+      return { days: next, recalculateDayId: step.params.dayId };
+    }
+    case "suggest_stops": {
+      const stops = (day.stops as Rec[] | undefined) ?? [];
+      stops.push({
+        id: crypto.randomUUID(),
+        name: item.name,
+        description: item.description,
+        duration_minutes: item.duration_minutes,
+        orderIndex: stops.length,
+        placeId: item.placeId,
+        lat: item.lat,
+        lng: item.lng,
+        address: item.address,
+        rating: item.rating ?? null,
+        autoPicked: true,
+      });
+      day.stops = stops;
+      return { days: next, recalculateDayId: step.params.dayId };
+    }
+    case "replace_meal": {
+      const meals = {
+        ...(day.meals as Rec | undefined),
+        [step.params.mealType]: { ...placeFields(item), autoPicked: true },
+      };
+      // Picking a place for a meal the traveler had deleted brings it back (ADR-0010).
+      next[dayIndex] = unskipMeal({ ...day, meals }, step.params.mealType);
+      return { days: next };
+    }
+    case "replace_accommodation":
+      next[dayIndex] = {
+        ...day,
+        accommodation: { ...placeFields(item), autoPicked: true },
+      };
+      return { days: next };
+  }
+}
+
 // What a step's validity depends on: the stops and their order, the meals
 // there and skipped, and the lock. Transport lines, coordinates and
 // enrichment are rewritten in the background and don't count.
@@ -229,9 +346,10 @@ export type BuiltPlan =
   | { ok: false; problem: string };
 
 /**
- * Resolves and applies the model's direct actions in order. Every step is
- * checked against the trip the steps before it left; the first one that
- * doesn't fit fails the whole plan with its reason.
+ * Resolves and applies the model's actions in order. Every step is checked
+ * against the trip the steps before it left; the first one that doesn't fit
+ * fails the whole plan with its reason. Steps that need a pick are only
+ * checked here: what they pick is found on confirm.
  */
 export function buildChangePlan(
   days: unknown,
@@ -250,14 +368,13 @@ export function buildChangePlan(
     const problem = proposalProblem(current, step);
     if (problem)
       return { ok: false, problem: `${stepLabel(index, action)}${problem}` };
-    const applied = applyDirect(current, step);
-    if (!applied)
+    if (step.action === "restructure" || step.action === "change_plan")
       return {
         ok: false,
-        problem: `${stepLabel(index, action)}需要挑選，不能放進修改計畫`,
+        problem: `${stepLabel(index, action)}對不上目前的行程`,
       };
-    steps.push(step as ChangePlanStep);
-    current = applied.days;
+    steps.push(step);
+    current = applyDirect(current, step)?.days ?? current;
   }
   return {
     ok: true,
@@ -274,28 +391,50 @@ export type AppliedPlan =
       recalculateDayIds: string[];
       then?: Applied["then"];
     }
-  | { ok: false; problem: string };
+  | { ok: false; problem: string; stale: boolean };
 
-/** Applies a stored plan to the trip as it is now; fails when a touched day changed since. */
-export function applyChangePlan(
+/** How many steps of a plan pick a candidate on confirm, each a paid edit. */
+export function pickCount(params: ChangePlanParams): number {
+  return params.steps.filter(isPickStep).length;
+}
+
+/**
+ * Applies a stored plan to the trip as it is now, picking where a step
+ * needs it. Stale when a touched day changed since; failed (not stale)
+ * when a pick finds nothing.
+ */
+export async function applyChangePlan(
   days: unknown,
   params: ChangePlanParams,
-): AppliedPlan {
+  pick: Picker,
+): Promise<AppliedPlan> {
   let current: Days = records(days);
+  const stale = (problem: string) => ({
+    ok: false as const,
+    problem,
+    stale: true,
+  });
   for (const [dayId, shape] of Object.entries(params.baseline)) {
     const day = current.find((d) => d.id === dayId);
-    if (!day) return { ok: false, problem: "這一天已經不在行程裡" };
-    if (dayShape(day) !== shape)
-      return { ok: false, problem: "行程在提案之後改過了" };
+    if (!day) return stale("這一天已經不在行程裡");
+    if (dayShape(day) !== shape) return stale("行程在提案之後改過了");
   }
   const trashed: NonNullable<Applied["trashed"]>[] = [];
   const recalculate = new Set<string>();
   let then: Applied["then"];
   for (const step of params.steps) {
     const problem = proposalProblem(current, step);
-    if (problem) return { ok: false, problem };
-    const applied = applyDirect(current, step);
-    if (!applied) return { ok: false, problem: "這個修改需要挑選" };
+    if (problem) return stale(problem);
+    let applied: Applied | null;
+    if (isPickStep(step)) {
+      const picked = await pick(step, current);
+      if (!picked.ok)
+        return { ok: false, problem: picked.problem, stale: false };
+      applied = applyPick(current, step, picked.item);
+    } else {
+      applied = applyDirect(current, step);
+    }
+    if (!applied) return stale("這個修改對不上目前的行程");
     current = applied.days;
     if (applied.trashed) trashed.push(applied.trashed);
     if (applied.recalculateDayId) recalculate.add(applied.recalculateDayId);
@@ -308,4 +447,25 @@ export function applyChangePlan(
     recalculateDayIds: [...recalculate],
     then,
   };
+}
+
+/**
+ * The trip as it is at write time, with the plan's touched days put in:
+ * picking takes a few seconds, and the other days may have moved on
+ * meanwhile (enrichment, another tab). Null when a touched day changed.
+ */
+export function mergePlanDays(
+  fresh: unknown,
+  planned: Days,
+  params: ChangePlanParams,
+): Days | null {
+  const freshDays = records(fresh);
+  for (const [dayId, shape] of Object.entries(params.baseline)) {
+    const day = freshDays.find((d) => d.id === dayId);
+    if (!day || dayShape(day) !== shape) return null;
+  }
+  const touched = new Set(Object.keys(params.baseline));
+  return freshDays.map((d) =>
+    touched.has(d.id as string) ? (planned.find((p) => p.id === d.id) ?? d) : d,
+  );
 }

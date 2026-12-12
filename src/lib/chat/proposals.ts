@@ -7,8 +7,13 @@ import { planRestructure } from "@/lib/chat/restructureProposal";
 import {
   applyChangePlan,
   applyDirect,
+  mergePlanDays,
+  pickCount,
   type ChangePlanParams,
 } from "@/lib/chat/changePlan";
+import { autoPicker } from "@/lib/chat/autoPick";
+import { chargePaidEdits } from "@/lib/quota";
+import type { Actor } from "@/lib/auth/actor";
 import type { ChatProposalDraft } from "@/lib/chat/assistant";
 import type { MealType } from "@/types/itinerary";
 
@@ -86,11 +91,16 @@ function conflict(body: Rec) {
 /** Moves a pending proposal to `status`; false when it had already left "pending". */
 async function claim(
   proposalId: string,
-  status: "applied" | "cancelled" | "stale",
+  status: "pending" | "applied" | "cancelled" | "stale" | "failed" | "applying",
+  from: "pending" | "applying" = "pending",
 ): Promise<boolean> {
   const { count } = await prisma.chatProposal.updateMany({
-    where: { id: proposalId, status: "pending" },
-    data: { status, resolvedAt: new Date() },
+    where: { id: proposalId, status: from },
+    data: {
+      status,
+      resolvedAt:
+        status === "pending" || status === "applying" ? null : new Date(),
+    },
   });
   return count === 1;
 }
@@ -136,29 +146,84 @@ async function writeApplied(
   }
 }
 
+class TripMovedOn extends Error {}
+
+/**
+ * Confirms a change plan (ADR-0016). The card leaves "pending" first, so a
+ * second confirm can't pick (and pay) again; the picks are charged at once,
+ * all or none; then every step is applied in memory and written in one go.
+ * A pick that finds nothing marks the card failed and writes nothing.
+ */
 async function confirmChangePlan(
   itinerary: OwnedItinerary,
   proposalId: string,
   params: ChangePlanParams,
+  context: DecisionContext,
 ): Promise<Response> {
-  const applied = applyChangePlan(itinerary.days, params);
-  if (!applied.ok) {
-    await claim(proposalId, "stale");
-    return conflict({
-      status: "stale",
-      error: `${applied.problem}，請重新問一次。`,
-      code: "proposal_stale",
-    });
-  }
-  if (
-    !(await writeApplied(
+  if (!(await claim(proposalId, "applying"))) return alreadyResolved();
+  const picks = pickCount(params);
+  if (picks > 0) {
+    const charged = await chargePaidEdits(
+      context.request,
+      context.actor,
       itinerary.id,
-      proposalId,
-      applied.days,
-      applied.trashed,
-    ))
-  )
-    return alreadyResolved();
+      picks,
+    );
+    if (charged) {
+      // Not enough quota today: nothing was picked, so the card stays to confirm later.
+      await claim(proposalId, "pending", "applying");
+      return charged;
+    }
+  }
+
+  const giveUp = async (status: "stale" | "failed", problem: string) => {
+    await claim(proposalId, status, "applying");
+    return conflict({
+      status,
+      error: `${problem}，請重新問一次。`,
+      code: status === "stale" ? "proposal_stale" : "proposal_failed",
+    });
+  };
+
+  const applied = await applyChangePlan(
+    itinerary.days,
+    params,
+    autoPicker(itinerary),
+  );
+  if (!applied.ok)
+    return giveUp(applied.stale ? "stale" : "failed", applied.problem);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.chatProposal.updateMany({
+        where: { id: proposalId, status: "applying" },
+        data: { status: "applied", resolvedAt: new Date() },
+      });
+      if (count !== 1) throw new AlreadyResolved();
+      const fresh = await tx.itinerary.findUniqueOrThrow({
+        where: { id: itinerary.id },
+        select: { days: true },
+      });
+      const freshDays =
+        typeof fresh.days === "string" ? JSON.parse(fresh.days) : fresh.days;
+      const days = mergePlanDays(freshDays, applied.days, params);
+      if (!days) throw new TripMovedOn();
+      await tx.itinerary.update({
+        where: { id: itinerary.id },
+        data: { days: j(days) },
+      });
+      for (const t of applied.trashed) {
+        await tx.deletedStop.create({
+          data: { itineraryId: itinerary.id, ...t, stop: j(t.stop) },
+        });
+      }
+    });
+  } catch (error) {
+    if (error instanceof AlreadyResolved) return alreadyResolved();
+    if (error instanceof TripMovedOn)
+      return giveUp("stale", "行程在套用途中改過了");
+    throw error;
+  }
   return Response.json({
     status: "applied",
     recalculateDayIds: applied.recalculateDayIds,
@@ -166,10 +231,17 @@ async function confirmChangePlan(
   });
 }
 
+/** Who is confirming, for the paid edits a change plan's picks charge. */
+export interface DecisionContext {
+  request: Request;
+  actor: Actor;
+}
+
 export async function decideProposal(
   itinerary: OwnedItinerary,
   proposalId: string,
   decision: ProposalDecision,
+  context: DecisionContext,
 ): Promise<Response> {
   const stored = await prisma.chatProposal.findFirst({
     where: { id: proposalId, message: { itineraryId: itinerary.id } },
@@ -202,7 +274,7 @@ export async function decideProposal(
       : alreadyResolved();
   }
   if (proposal.action === "change_plan") {
-    return confirmChangePlan(itinerary, proposalId, proposal.params);
+    return confirmChangePlan(itinerary, proposalId, proposal.params, context);
   }
   if (proposal.action === "restructure") {
     // Like a picker: the screen shows the preview, then sends the request to

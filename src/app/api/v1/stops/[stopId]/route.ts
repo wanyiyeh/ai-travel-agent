@@ -15,7 +15,12 @@ const PatchSchema = z.object({
   name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
   description: z.string().max(MAX_TEXT_LENGTH).nullable().optional(),
   // A cleared number input serializes as null (JSON has no NaN).
-  duration_minutes: z.number().min(0).max(24 * 60).nullable().optional(),
+  duration_minutes: z
+    .number()
+    .min(0)
+    .max(24 * 60)
+    .nullable()
+    .optional(),
   estimated_cost: z.number().min(0).max(1e9).nullable().optional(),
   placeId: id.nullable().optional(),
   lat: z.number().min(-90).max(90).nullable().optional(),
@@ -29,16 +34,20 @@ const DeleteSchema = z.object({ itineraryId: id });
 
 export async function PATCH(
   request: Request,
-  { params }: { params: Promise<{ stopId: string }> }
+  { params }: { params: Promise<{ stopId: string }> },
 ) {
   try {
     const { stopId } = await params;
     const body = await request.json().catch(() => null);
     const parsed = PatchSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid request", details: parsed.error.flatten() },
+        { status: 400 },
+      );
     }
-    const { name, description, duration_minutes, estimated_cost, itineraryId } = parsed.data;
+    const { name, description, duration_minutes, estimated_cost, itineraryId } =
+      parsed.data;
     // A full place swap (via the "換一個" picker) sends `placeId` alongside the
     // fields above — distinct from a plain text edit, which never includes it.
     const isPlaceSwap = "placeId" in body;
@@ -63,8 +72,15 @@ export async function PATCH(
     // A booked event (固定行程) is somewhere the traveler has a ticket for: its
     // text can be edited, but it isn't swapped for another place. The picker
     // hides 換一個 for it; this holds for any caller.
-    if (isPlaceSwap && stops[stopIdx].fixedEvent && placeId !== stops[stopIdx].placeId) {
-      return NextResponse.json({ error: "固定行程不能換成別的地點" }, { status: 400 });
+    if (
+      isPlaceSwap &&
+      stops[stopIdx].fixedEvent &&
+      placeId !== stops[stopIdx].placeId
+    ) {
+      return NextResponse.json(
+        { error: "固定行程不能換成別的地點" },
+        { status: 400 },
+      );
     }
     const updatedStop: Record<string, unknown> = {
       ...stops[stopIdx],
@@ -100,6 +116,8 @@ export async function PATCH(
       }
       delete updatedStop.suspicious;
       delete updatedStop.suspiciousReason;
+      // The traveler chose this one: no longer the chat's auto-pick.
+      delete updatedStop.autoPicked;
     }
     stops[stopIdx] = updatedStop;
 
@@ -120,13 +138,18 @@ export async function PATCH(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: Promise<{ stopId: string }> }
+  { params }: { params: Promise<{ stopId: string }> },
 ) {
   try {
     const { stopId } = await params;
-    const parsed = DeleteSchema.safeParse(await request.json().catch(() => null));
+    const parsed = DeleteSchema.safeParse(
+      await request.json().catch(() => null),
+    );
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid request", details: parsed.error.flatten() },
+        { status: 400 },
+      );
     }
     const { itineraryId } = parsed.data;
 
@@ -162,7 +185,10 @@ export async function DELETE(
       }),
     ]);
 
-    return NextResponse.json({ success: true, deletedStopId: createdDeletedStop.id });
+    return NextResponse.json({
+      success: true,
+      deletedStopId: createdDeletedStop.id,
+    });
   } catch (error) {
     console.error("[Stop DELETE Error]", error);
     return NextResponse.json({ error: "Failed to delete" }, { status: 500 });
