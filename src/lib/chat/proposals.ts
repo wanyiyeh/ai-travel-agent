@@ -219,7 +219,7 @@ async function confirmChangePlan(
         itinerary.id,
       );
     } catch (error) {
-      console.error(`[Chat] restructure failed for ${itinerary.id}:`, error);
+      console.error("[Chat] restructure failed:", itinerary.id, error);
       return giveUp("failed", "城市的修改沒有完成");
     }
   }

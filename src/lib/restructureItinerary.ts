@@ -223,7 +223,9 @@ async function newStayDays(
     stay,
   ).catch((err) => {
     console.error(
-      `[Restructure] buildStayDays failed for ${cityName} (${count} days):`,
+      "[Restructure] buildStayDays failed for",
+      cityName,
+      `(${count} days):`,
       err,
     );
     const fallback: Array<Record<string, unknown>> = Array.from(
@@ -504,7 +506,10 @@ async function buildCityBlock(
       preferenceIntent,
     ).catch((err) => {
       console.error(
-        `[Restructure] generateTransitDayStops failed for ${fromCityName} -> ${city.name}:`,
+        "[Restructure] generateTransitDayStops failed:",
+        fromCityName,
+        "->",
+        city.name,
         err,
       );
       return [];
@@ -832,10 +837,7 @@ export async function restructureItinerary(
     }
   }
   if (warnings.length > 0) {
-    console.warn(
-      `[Restructure] itinerary ${logId} saved with issues:`,
-      warnings,
-    );
+    console.warn("[Restructure] saved with issues:", logId, warnings);
   }
 
   return {
