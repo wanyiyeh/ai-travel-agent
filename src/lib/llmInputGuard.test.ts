@@ -66,8 +66,16 @@ describe("LLM input carries no Google Maps content (ADR-0008)", () => {
   // the Routes times all stay out; a typed name becomes 「第N天第K站」.
   it("chat assistant", async () => {
     generateObject
-      .mockImplementationOnce(replyWith({ category: "edit", confident: true }))
-      .mockImplementationOnce(replyWith({ reply: "r", actions: [] }));
+      .mockImplementationOnce(replyWith({ category: "trip", confident: true }))
+      .mockImplementationOnce(
+        replyWith({
+          reply: "r",
+          transportCards: [],
+          places: [],
+          actions: [],
+          cities: null,
+        }),
+      );
     const days = [
       {
         id: "d1",
