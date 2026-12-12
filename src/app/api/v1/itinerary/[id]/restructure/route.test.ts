@@ -6,15 +6,24 @@ const findFirst = vi.fn();
 // Only the validation paths are exercised here, which return before any
 // LLM work or quota charge.
 const chargeMock = vi.fn();
-vi.mock("@/lib/quota", () => ({ chargePaidEdit: (...args: unknown[]) => chargeMock(...args) }));
+vi.mock("@/lib/quota", () => ({
+  chargePaidEdit: (...args: unknown[]) => chargeMock(...args),
+}));
 const updateMock = vi.fn();
 const trashMock = vi.fn();
 vi.mock("@/lib/db", () => ({
   prisma: {
-    itinerary: { findFirst: (...args: unknown[]) => findFirst(...args), update: (...args: unknown[]) => updateMock(...args) },
+    itinerary: {
+      findFirst: (...args: unknown[]) => findFirst(...args),
+      update: (...args: unknown[]) => updateMock(...args),
+    },
     deletedDay: { createMany: (...args: unknown[]) => trashMock(...args) },
     // getActor checks the signed-in user still exists (#225).
-    user: { findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id }) },
+    user: {
+      findUnique: async ({ where }: { where: { id: string } }) => ({
+        id: where.id,
+      }),
+    },
     $transaction: async () => [],
   },
   j: (v: unknown) => v,
@@ -30,36 +39,59 @@ const mealCalls: { city: string; options?: MealOptions }[] = [];
 vi.mock("@/lib/itineraryCityGen", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/itineraryCityGen")>()),
   generateTransitDayStops: async () => [],
-  generateMealsAndAccommodation: async (city: string, nights: number, _c: unknown, _b: unknown, _p: unknown, options?: MealOptions) => {
+  generateMealsAndAccommodation: async (
+    city: string,
+    nights: number,
+    _c: unknown,
+    _b: unknown,
+    _p: unknown,
+    options?: MealOptions,
+  ) => {
     mealCalls.push({ city, options });
     return {
       accommodation: { name: "Hotel" },
       mealsByDay: Array.from({ length: nights }, () => ({})),
       ...(options?.extraDays
         ? {
-            extraMealsByDay: Array.from({ length: options.extraDays }, (_, i) => ({
-              breakfast: { name: `${city} breakfast${i || ""}` },
-              lunch: { name: `${city} lunch${i || ""}` },
-            })),
+            extraMealsByDay: Array.from(
+              { length: options.extraDays },
+              (_, i) => ({
+                breakfast: { name: `${city} breakfast${i || ""}` },
+                lunch: { name: `${city} lunch${i || ""}` },
+              }),
+            ),
           }
         : {}),
     };
   },
 }));
 vi.mock("@/lib/preferenceIntent", () => ({
-  parsePreferenceIntent: async () => ({ pace: null, startTimePreference: null, interestBoost: [], dietaryRestrictions: [], avoid: [] }),
+  parsePreferenceIntent: async () => ({
+    pace: null,
+    startTimePreference: null,
+    interestBoost: [],
+    dietaryRestrictions: [],
+    avoid: [],
+  }),
 }));
 
 const { POST } = await import("./route");
 
 function restructure(cities: unknown[]) {
   return POST(
-    new Request("http://test/api", { method: "POST", body: JSON.stringify({ cities }) }),
+    new Request("http://test/api", {
+      method: "POST",
+      body: JSON.stringify({ cities }),
+    }),
     { params: Promise.resolve({ id: "itin-1" }) },
   );
 }
 
-const city = (targetDays: number) => ({ name: "京都", isNew: true, targetDays });
+const city = (targetDays: number) => ({
+  name: "京都",
+  isNew: true,
+  targetDays,
+});
 
 beforeEach(() => {
   findFirst.mockReset();
@@ -94,10 +126,20 @@ describe("restructure input limits", () => {
 });
 
 describe("restructure keeps a booked event's day", () => {
-  const concert = { type: "concert", date: "2026-11-12", startTime: "18:00", venueName: "東京巨蛋" };
+  const concert = {
+    type: "concert",
+    date: "2026-11-12",
+    startTime: "18:00",
+    venueName: "東京巨蛋",
+  };
   const concertStop = {
     name: "東京巨蛋",
-    fixedEvent: { type: "concert", startTime: "18:00", endTime: "21:00", arriveBy: "17:00" },
+    fixedEvent: {
+      type: "concert",
+      startTime: "18:00",
+      endTime: "21:00",
+      arriveBy: "17:00",
+    },
   };
 
   beforeEach(() => {
@@ -108,43 +150,75 @@ describe("restructure keeps a booked event's day", () => {
       config: { preferences: { fixedEvents: [concert] } },
       days: [
         { id: "d1", day: 1, waypointCity: "東京", stops: [{ name: "淺草寺" }] },
-        { id: "d2", day: 2, waypointCity: "東京", stops: [{ name: "上野公園" }, concertStop] },
+        {
+          id: "d2",
+          day: 2,
+          waypointCity: "東京",
+          stops: [{ name: "上野公園" }, concertStop],
+        },
         { id: "d3", day: 3, waypointCity: "東京", stops: [] },
       ],
     });
   });
 
   it("refuses to drop it, without charging the edit", async () => {
-    const res = await restructure([{ name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d3"] }]);
+    const res = await restructure([
+      { name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d3"] },
+    ]);
 
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("第 2 天有固定行程（演唱會 11/12），不能移除");
+    expect((await res.json()).error).toBe(
+      "第 2 天有固定行程（演唱會 11/12），不能移除",
+    );
     expect(chargeMock).not.toHaveBeenCalled();
   });
 });
 
 describe("restructure plans new days like a fresh trip", () => {
-  const concert = { type: "concert", date: "2026-11-12", startTime: "18:00", venueName: "東京巨蛋" };
-  const concertStop = { name: "東京巨蛋", fixedEvent: { type: "concert", startTime: "18:00", endTime: "21:00" } };
+  const concert = {
+    type: "concert",
+    date: "2026-11-12",
+    startTime: "18:00",
+    venueName: "東京巨蛋",
+  };
+  const concertStop = {
+    name: "東京巨蛋",
+    fixedEvent: { type: "concert", startTime: "18:00", endTime: "21:00" },
+  };
 
   beforeEach(() => {
     chargeMock.mockReset();
     stayDaysMock.mockReset();
-    stayDaysMock.mockImplementation(async (input: { cityName: string; count: number }) => ({
-      days: Array.from({ length: input.count }, () => ({ id: crypto.randomUUID(), theme: `${input.cityName} 文化巡禮`, stops: [] })),
-      themedDays: input.count,
-    }));
+    stayDaysMock.mockImplementation(
+      async (input: { cityName: string; count: number }) => ({
+        days: Array.from({ length: input.count }, () => ({
+          id: crypto.randomUUID(),
+          theme: `${input.cityName} 文化巡禮`,
+          stops: [],
+        })),
+        themedDays: input.count,
+      }),
+    );
     // 東京 11/11-11/13: day 2 has the concert, day 3 is the last.
     findFirst.mockResolvedValue({
       id: "itin-1",
       userId: "u1",
       config: {
         currency: "JPY",
-        flightInfo: { departureDate: "2026-11-11", returnDate: "2026-11-13", arrivalCity: "NRT" },
+        flightInfo: {
+          departureDate: "2026-11-11",
+          returnDate: "2026-11-13",
+          arrivalCity: "NRT",
+        },
         preferences: { fixedEvents: [concert], interests: ["culture"] },
       },
       days: [
-        { id: "d1", day: 1, waypointCity: "東京", stops: [{ name: "淺草寺", placeId: "p-asakusa" }] },
+        {
+          id: "d1",
+          day: 1,
+          waypointCity: "東京",
+          stops: [{ name: "淺草寺", placeId: "p-asakusa" }],
+        },
         { id: "d2", day: 2, waypointCity: "東京", stops: [concertStop] },
         { id: "d3", day: 3, waypointCity: "東京", stops: [] },
       ],
@@ -153,7 +227,12 @@ describe("restructure plans new days like a fresh trip", () => {
 
   it("dates each new day by where it lands, and doesn't book the kept concert twice", async () => {
     const res = await restructure([
-      { name: "東京", isNew: false, targetDays: 4, keepDayIds: ["d1", "d2", "d3"] },
+      {
+        name: "東京",
+        isNew: false,
+        targetDays: 4,
+        keepDayIds: ["d1", "d2", "d3"],
+      },
       { name: "大阪", isNew: true, targetDays: 2 },
     ]);
     expect(res.status).toBe(200);
@@ -167,7 +246,9 @@ describe("restructure plans new days like a fresh trip", () => {
     expect([...tokyo.usedPlaceIds]).toContain("p-asakusa");
     expect(osaka).toMatchObject({ count: 1, firstDayNumber: 5 });
 
-    const saved = updateMock.mock.calls.length ? updateMock.mock.calls[0][0].data.days : undefined;
+    const saved = updateMock.mock.calls.length
+      ? updateMock.mock.calls[0][0].data.days
+      : undefined;
     expect(saved?.map((d: { theme?: string }) => d.theme)).toEqual([
       undefined, // d1, kept as it was
       undefined, // d2, the concert
@@ -187,10 +268,32 @@ describe("restructure plans new days like a fresh trip", () => {
     findFirst.mockResolvedValue({
       id: "itin-1",
       userId: "u1",
-      config: { currency: "JPY", flightInfo: { departureDate: "2026-11-11", returnDate: "2026-11-13", arrivalCity: "NRT" } },
+      config: {
+        currency: "JPY",
+        flightInfo: {
+          departureDate: "2026-11-11",
+          returnDate: "2026-11-13",
+          arrivalCity: "NRT",
+        },
+      },
       days: [
-        { id: "d1", day: 1, waypointCity: "東京", stops: [], meals: { lunch: { name: "A", placeId: "p-lunch" }, dinner: { name: "B", placeId: "p-dinner" } } },
-        { id: "d2", day: 2, waypointCity: "東京", stops: [], meals: { breakfast: { name: "C", placeId: "p-cafe" }, snack: null } },
+        {
+          id: "d1",
+          day: 1,
+          waypointCity: "東京",
+          stops: [],
+          meals: {
+            lunch: { name: "A", placeId: "p-lunch" },
+            dinner: { name: "B", placeId: "p-dinner" },
+          },
+        },
+        {
+          id: "d2",
+          day: 2,
+          waypointCity: "東京",
+          stops: [],
+          meals: { breakfast: { name: "C", placeId: "p-cafe" }, snack: null },
+        },
         { id: "d3", day: 3, waypointCity: "東京", stops: [] },
       ],
     });
@@ -202,20 +305,36 @@ describe("restructure plans new days like a fresh trip", () => {
       { name: "東京", isNew: true, targetDays: 2 },
     ]);
 
-    const used = (i: number) => [...(mealCalls.filter((c) => c.city === "東京")[i]?.options?.usedPlaceIds ?? [])];
+    const used = (i: number) => [
+      ...(mealCalls.filter((c) => c.city === "東京")[i]?.options
+        ?.usedPlaceIds ?? []),
+    ];
     // d2 was dropped, so its café is free to pick again
     expect(used(0).sort()).toEqual(["p-dinner", "p-lunch"]);
     expect(used(1).sort()).toEqual(["p-dinner", "p-lunch"]);
-    expect([...(mealCalls.find((c) => c.city === "大阪")?.options?.usedPlaceIds ?? [])]).toEqual([]);
+    expect([
+      ...(mealCalls.find((c) => c.city === "大阪")?.options?.usedPlaceIds ??
+        []),
+    ]).toEqual([]);
   });
 
   // #325: the return day moved to 大阪 still had 東京's places and restaurants.
   it("empties the return day it moves to the new last city, keeping only what the traveler booked", async () => {
-    const booked = { name: "東京巨蛋", fixedEvent: { type: "concert", startTime: "10:00", endTime: "12:00" } };
+    const booked = {
+      name: "東京巨蛋",
+      fixedEvent: { type: "concert", startTime: "10:00", endTime: "12:00" },
+    };
     findFirst.mockResolvedValue({
       id: "itin-1",
       userId: "u1",
-      config: { currency: "JPY", flightInfo: { departureDate: "2026-11-11", returnDate: "2026-11-12", arrivalCity: "NRT" } },
+      config: {
+        currency: "JPY",
+        flightInfo: {
+          departureDate: "2026-11-11",
+          returnDate: "2026-11-12",
+          arrivalCity: "NRT",
+        },
+      },
       days: [
         { id: "d1", day: 1, waypointCity: "東京", stops: [] },
         {
@@ -224,7 +343,10 @@ describe("restructure plans new days like a fresh trip", () => {
           theme: "返程日",
           waypointCity: "東京",
           stops: [{ placeId: "p-museum", lat: 35.7, lng: 139.7 }, booked],
-          meals: { breakfast: { placeId: "p-cafe" }, lunch: { placeId: "p-ramen" } },
+          meals: {
+            breakfast: { placeId: "p-cafe" },
+            lunch: { placeId: "p-ramen" },
+          },
           mealPositions: { lunch: 1 },
           skippedMeals: ["dinner"],
           weatherNote: "日落約 16:40",
@@ -238,7 +360,10 @@ describe("restructure plans new days like a fresh trip", () => {
       { name: "大阪", isNew: true, targetDays: 2 },
     ]);
 
-    const saved = updateMock.mock.calls[0][0].data.days as Record<string, unknown>[];
+    const saved = updateMock.mock.calls[0][0].data.days as Record<
+      string,
+      unknown
+    >[];
     expect(saved.at(-1)).toEqual({
       id: "d2",
       day: saved.length,
@@ -256,15 +381,28 @@ describe("restructure with a new city before an existing one", () => {
     updateMock.mockReset();
     trashMock.mockReset();
     stayDaysMock.mockReset();
-    stayDaysMock.mockImplementation(async (input: { cityName: string; count: number }) => ({
-      days: Array.from({ length: input.count }, () => ({ id: crypto.randomUUID(), theme: `AI ${input.cityName}`, stops: [] })),
-      themedDays: input.count,
-    }));
+    stayDaysMock.mockImplementation(
+      async (input: { cityName: string; count: number }) => ({
+        days: Array.from({ length: input.count }, () => ({
+          id: crypto.randomUUID(),
+          theme: `AI ${input.cityName}`,
+          stops: [],
+        })),
+        themedDays: input.count,
+      }),
+    );
     // 東京 d1 + its day to 京都 (d2); 京都 d3, d4 and the trip's last day d5.
     findFirst.mockResolvedValue({
       id: "itin-1",
       userId: "u1",
-      config: { currency: "JPY", flightInfo: { departureDate: "2026-11-11", returnDate: "2026-11-15", arrivalCity: "NRT" } },
+      config: {
+        currency: "JPY",
+        flightInfo: {
+          departureDate: "2026-11-11",
+          returnDate: "2026-11-15",
+          arrivalCity: "NRT",
+        },
+      },
       days: [
         { id: "d1", day: 1, theme: "東京1", waypointCity: "東京", stops: [] },
         {
@@ -275,7 +413,11 @@ describe("restructure with a new city before an existing one", () => {
           transitTo: "京都",
           waypointCity: "東京",
           stops: [],
-          meals: { breakfast: { name: "東京早餐" }, lunch: { name: "京都午餐" }, dinner: { name: "京都晚餐" } },
+          meals: {
+            breakfast: { name: "東京早餐" },
+            lunch: { name: "京都午餐" },
+            dinner: { name: "京都晚餐" },
+          },
         },
         { id: "d3", day: 3, theme: "京都3", waypointCity: "京都", stops: [] },
         { id: "d4", day: 4, theme: "京都4", waypointCity: "京都", stops: [] },
@@ -284,15 +426,31 @@ describe("restructure with a new city before an existing one", () => {
     });
   });
 
-  const themes = () => updateMock.mock.calls[0][0].data.days.map((d: { theme: string }) => d.theme);
+  const themes = () =>
+    updateMock.mock.calls[0][0].data.days.map(
+      (d: { theme: string }) => d.theme,
+    );
 
   it("keeps every existing day with the day counts the wizard now sends", async () => {
     await restructure([
       { name: "東京", isNew: false, targetDays: 1, keepDayIds: ["d1", "d2"] },
       { name: "名古屋", isNew: true, targetDays: 2 },
-      { name: "京都", isNew: false, targetDays: 4, keepDayIds: ["d3", "d4", "d5"] },
+      {
+        name: "京都",
+        isNew: false,
+        targetDays: 4,
+        keepDayIds: ["d3", "d4", "d5"],
+      },
     ]);
-    expect(themes()).toEqual(["東京1", "移動日：前往名古屋", "AI 名古屋", "移動日：前往京都", "京都3", "京都4", "返程日"]);
+    expect(themes()).toEqual([
+      "東京1",
+      "移動日：前往名古屋",
+      "AI 名古屋",
+      "移動日：前往京都",
+      "京都3",
+      "京都4",
+      "返程日",
+    ]);
     expect(trashMock).not.toHaveBeenCalled();
   });
 
@@ -302,12 +460,23 @@ describe("restructure with a new city before an existing one", () => {
     await restructure([
       { name: "東京", isNew: false, targetDays: 1, keepDayIds: ["d1", "d2"] },
       { name: "名古屋", isNew: true, targetDays: 2 },
-      { name: "京都", isNew: false, targetDays: 4, keepDayIds: ["d3", "d4", "d5"] },
+      {
+        name: "京都",
+        isNew: false,
+        targetDays: 4,
+        keepDayIds: ["d3", "d4", "d5"],
+      },
     ]);
-    const days = updateMock.mock.calls[0][0].data.days as { theme: string; meals?: Record<string, unknown> }[];
+    const days = updateMock.mock.calls[0][0].data.days as {
+      theme: string;
+      meals?: Record<string, unknown>;
+    }[];
     const meals = (theme: string) => days.find((d) => d.theme === theme)?.meals;
     // breakfast still in 東京, from the replaced day; lunch from 名古屋's candidates
-    expect(meals("移動日：前往名古屋")).toEqual({ breakfast: { name: "東京早餐" }, lunch: { name: "名古屋 lunch" } });
+    expect(meals("移動日：前往名古屋")).toEqual({
+      breakfast: { name: "東京早餐" },
+      lunch: { name: "名古屋 lunch" },
+    });
     // breakfast from 名古屋's candidates, searched anyway; the rest in 京都, from the replaced day
     expect(meals("移動日：前往京都")).toEqual({
       breakfast: { name: "名古屋 breakfast1" },
@@ -321,9 +490,103 @@ describe("restructure with a new city before an existing one", () => {
     await restructure([
       { name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d2"] },
       { name: "名古屋", isNew: true, targetDays: 2 },
-      { name: "京都", isNew: false, targetDays: 3, keepDayIds: ["d3", "d4", "d5"] },
+      {
+        name: "京都",
+        isNew: false,
+        targetDays: 3,
+        keepDayIds: ["d3", "d4", "d5"],
+      },
     ]);
-    const trashed = trashMock.mock.calls[0][0].data.map((row: { day: { id: string } }) => row.day.id);
+    const trashed = trashMock.mock.calls[0][0].data.map(
+      (row: { day: { id: string } }) => row.day.id,
+    );
     expect(trashed).toEqual(["d4"]); // not d2: a new day to 京都 replaces it
+  });
+});
+
+describe("restructure with existing cities removed or reordered", () => {
+  beforeEach(() => {
+    chargeMock.mockReset();
+    updateMock.mockReset();
+    trashMock.mockReset();
+    stayDaysMock.mockReset();
+    stayDaysMock.mockImplementation(
+      async (input: { cityName: string; count: number }) => ({
+        days: Array.from({ length: input.count }, () => ({
+          id: crypto.randomUUID(),
+          theme: `AI ${input.cityName}`,
+          stops: [],
+        })),
+        themedDays: input.count,
+      }),
+    );
+    // 東京 d1 + d2 to 京都; 京都 d3 + d4 to 大阪; 大阪 d5 and the trip's last day d6.
+    const transit = (id: string, day: number, from: string, to: string) => ({
+      id,
+      day,
+      theme: `移動日：前往${to}`,
+      isTransitDay: true,
+      transitTo: to,
+      waypointCity: from,
+      stops: [],
+    });
+    findFirst.mockResolvedValue({
+      id: "itin-1",
+      userId: "u1",
+      config: {
+        currency: "JPY",
+        flightInfo: {
+          departureDate: "2026-11-11",
+          returnDate: "2026-11-16",
+          arrivalCity: "NRT",
+        },
+      },
+      days: [
+        { id: "d1", day: 1, theme: "東京1", waypointCity: "東京", stops: [] },
+        transit("d2", 2, "東京", "京都"),
+        { id: "d3", day: 3, theme: "京都3", waypointCity: "京都", stops: [] },
+        transit("d4", 4, "京都", "大阪"),
+        { id: "d5", day: 5, theme: "大阪5", waypointCity: "大阪", stops: [] },
+        { id: "d6", day: 6, theme: "返程日", waypointCity: "大阪", stops: [] },
+      ],
+    });
+  });
+
+  const saved = () =>
+    updateMock.mock.calls[0][0].data.days as {
+      id: string;
+      theme: string;
+      transitTo?: string;
+      waypointCity?: string;
+    }[];
+  const themes = () => saved().map((d) => d.theme);
+
+  it("sends the day before a removed city on to the next one", async () => {
+    await restructure([
+      { name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d2"] },
+      { name: "大阪", isNew: false, targetDays: 2, keepDayIds: ["d5", "d6"] },
+    ]);
+    expect(themes()).toEqual(["東京1", "移動日：前往大阪", "大阪5", "返程日"]);
+    expect(saved()[1].transitTo).toBe("大阪");
+    const trashed = trashMock.mock.calls[0][0].data.map(
+      (row: { day: { id: string } }) => row.day.id,
+    );
+    expect(trashed).toEqual(["d3", "d4"]);
+  });
+
+  it("points every transit day at the city after it when two cities swap", async () => {
+    await restructure([
+      { name: "京都", isNew: false, targetDays: 2, keepDayIds: ["d3", "d4"] },
+      { name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d2"] },
+      { name: "大阪", isNew: false, targetDays: 2, keepDayIds: ["d5", "d6"] },
+    ]);
+    expect(themes()).toEqual([
+      "京都3",
+      "移動日：前往東京",
+      "東京1",
+      "移動日：前往大阪",
+      "大阪5",
+      "返程日",
+    ]);
   });
 });

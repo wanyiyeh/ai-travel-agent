@@ -5,12 +5,23 @@ import { planRestructure } from "@/lib/chat/restructureProposal";
 const days = [
   { id: "d1", day: 1, waypointCity: "東京", stops: [] },
   { id: "d2", day: 2, waypointCity: "東京", stops: [] },
-  { id: "d3", day: 3, waypointCity: "東京", isTransitDay: true, transitTo: "京都", stops: [] },
+  {
+    id: "d3",
+    day: 3,
+    waypointCity: "東京",
+    isTransitDay: true,
+    transitTo: "京都",
+    stops: [],
+  },
   { id: "d4", day: 4, waypointCity: "京都", stops: [] },
   { id: "d5", day: 5, waypointCity: "京都", stops: [] },
 ];
 const config = {};
-const city = (name: string, n: number, isNew = false) => ({ name, days: n, isNew });
+const city = (name: string, n: number, isNew = false) => ({
+  name,
+  days: n,
+  isNew,
+});
 
 function ok(plan: ReturnType<typeof planRestructure>) {
   if (!plan.ok) throw new Error(plan.problem);
@@ -19,55 +30,331 @@ function ok(plan: ReturnType<typeof planRestructure>) {
 
 describe("planRestructure", () => {
   it("adds a day to a city and keeps all its days", () => {
-    const plan = ok(planRestructure(days, config, [city("東京", 3), city("京都", 3)]));
+    const plan = ok(
+      planRestructure(days, config, [city("東京", 3), city("京都", 3)]),
+    );
     expect(plan.request.cities).toEqual([
-      { name: "東京", isNew: false, targetDays: 3, keepDayIds: ["d1", "d2", "d3"], lockedAttractions: [] },
-      { name: "京都", isNew: false, targetDays: 3, keepDayIds: ["d4", "d5"], lockedAttractions: [] },
+      {
+        name: "東京",
+        isNew: false,
+        targetDays: 3,
+        keepDayIds: ["d1", "d2", "d3"],
+        lockedAttractions: [],
+      },
+      {
+        name: "京都",
+        isNew: false,
+        targetDays: 3,
+        keepDayIds: ["d4", "d5"],
+        lockedAttractions: [],
+      },
     ]);
-    expect(plan.preview[1]).toEqual({ name: "京都", isNew: false, daysBefore: 2, daysAfter: 3, removedDayNumbers: [], newDays: 1 });
+    expect(plan.preview[1]).toEqual({
+      name: "京都",
+      isNew: false,
+      daysBefore: 2,
+      daysAfter: 3,
+      removedDayNumbers: [],
+      newDays: 1,
+    });
   });
 
   it("takes a day off a city, keeping its leaving day and dropping its last sightseeing day", () => {
-    const plan = ok(planRestructure(days, config, [city("東京", 2), city("京都", 2)]));
-    expect(plan.request.cities[0]).toMatchObject({ targetDays: 2, keepDayIds: ["d1", "d3"] });
-    expect(plan.preview[0]).toMatchObject({ daysBefore: 3, daysAfter: 2, removedDayNumbers: [2], newDays: 0 });
+    const plan = ok(
+      planRestructure(days, config, [city("東京", 2), city("京都", 2)]),
+    );
+    expect(plan.request.cities[0]).toMatchObject({
+      targetDays: 2,
+      keepDayIds: ["d1", "d3"],
+    });
+    expect(plan.preview[0]).toMatchObject({
+      daysBefore: 3,
+      daysAfter: 2,
+      removedDayNumbers: [2],
+      newDays: 0,
+    });
   });
 
   it("inserts a new city without shifting days between its neighbours", () => {
     // 東京 and 京都 keep the counts the trip shows; 名古屋's 2 days include its arrival.
-    const plan = ok(planRestructure(days, config, [city("東京", 3), city("名古屋", 2, true), city("京都", 2)]));
+    const plan = ok(
+      planRestructure(days, config, [
+        city("東京", 3),
+        city("名古屋", 2, true),
+        city("京都", 2),
+      ]),
+    );
     expect(plan.request.cities).toEqual([
       // 東京's ride to 京都 gives way to 名古屋's own arrival day.
-      { name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d2", "d3"], lockedAttractions: [] },
-      { name: "名古屋", isNew: true, targetDays: 2, keepDayIds: [], lockedAttractions: [] },
+      {
+        name: "東京",
+        isNew: false,
+        targetDays: 2,
+        keepDayIds: ["d1", "d2", "d3"],
+        lockedAttractions: [],
+      },
+      {
+        name: "名古屋",
+        isNew: true,
+        targetDays: 2,
+        keepDayIds: [],
+        lockedAttractions: [],
+      },
       // 京都 gains its arrival day from 名古屋 and still keeps day 4.
-      { name: "京都", isNew: false, targetDays: 3, keepDayIds: ["d4", "d5"], lockedAttractions: [] },
+      {
+        name: "京都",
+        isNew: false,
+        targetDays: 3,
+        keepDayIds: ["d4", "d5"],
+        lockedAttractions: [],
+      },
     ]);
     expect(plan.preview.map((c) => c.removedDayNumbers)).toEqual([[], [], []]);
   });
 
-  it("follows the wizard: existing cities all stay, in order", () => {
-    expect(planRestructure(days, config, [city("京都", 2), city("東京", 3)])).toMatchObject({ ok: false });
-    expect(planRestructure(days, config, [city("東京", 3)])).toMatchObject({ ok: false });
-    expect(planRestructure(days, config, [city("東京", 3), city("京都", 2), city("大阪", 2)])).toMatchObject({
+  it("refuses a city the trip doesn't have, or an existing one twice", () => {
+    expect(
+      planRestructure(days, config, [
+        city("東京", 3),
+        city("京都", 2),
+        city("大阪", 2),
+      ]),
+    ).toMatchObject({
       ok: false,
       problem: "行程裡沒有「大阪」",
     });
-    expect(planRestructure(days, config, [city("東京", 3), city("京都", 2, true)])).toMatchObject({ ok: false });
+    expect(
+      planRestructure(days, config, [city("東京", 3), city("京都", 2, true)]),
+    ).toMatchObject({ ok: false });
+    expect(
+      planRestructure(days, config, [
+        city("東京", 3),
+        city("東京", 3),
+        city("京都", 2),
+      ]),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("keeps the trip's last city after the other existing ones", () => {
+    expect(
+      planRestructure(days, config, [city("京都", 2), city("東京", 3)]),
+    ).toMatchObject({
+      ok: false,
+      problem:
+        "「京都」是行程的最後一個城市（回程那天在這裡），要留著、排在其他既有城市之後",
+    });
+    expect(planRestructure(days, config, [city("東京", 3)])).toMatchObject({
+      ok: false,
+    });
+    // A new city after it is still the wizard's own move (no flight to keep to here).
+    expect(
+      planRestructure(days, config, [
+        city("東京", 3),
+        city("京都", 2),
+        city("大阪", 2, true),
+      ]),
+    ).toMatchObject({ ok: true });
   });
 
   it("keeps transit, return and booked days", () => {
-    expect(planRestructure(days, config, [city("東京", 3), city("京都", 0)])).toMatchObject({ ok: false });
-    const booked = days.map((d) => (d.id === "d2" ? { ...d, stops: [{ id: "e", name: "演唱會", fixedEvent: { type: "concert", startTime: "19:00" } }] } : d));
-    const withEvent = { preferences: { fixedEvents: [{ type: "concert", date: "2026-12-02", startTime: "19:00" }] } };
+    expect(
+      planRestructure(days, config, [city("東京", 3), city("京都", 0)]),
+    ).toMatchObject({ ok: false });
+    const booked = days.map((d) =>
+      d.id === "d2"
+        ? {
+            ...d,
+            stops: [
+              {
+                id: "e",
+                name: "演唱會",
+                fixedEvent: { type: "concert", startTime: "19:00" },
+              },
+            ],
+          }
+        : d,
+    );
+    const withEvent = {
+      preferences: {
+        fixedEvents: [
+          { type: "concert", date: "2026-12-02", startTime: "19:00" },
+        ],
+      },
+    };
     // 東京 down to 1 day would drop day 2's concert and its leaving day.
-    expect(planRestructure(booked, withEvent, [city("東京", 1), city("京都", 2)])).toMatchObject({ ok: false });
-    const plan = ok(planRestructure(booked, withEvent, [city("東京", 2), city("京都", 2)]));
+    expect(
+      planRestructure(booked, withEvent, [city("東京", 1), city("京都", 2)]),
+    ).toMatchObject({ ok: false });
+    const plan = ok(
+      planRestructure(booked, withEvent, [city("東京", 2), city("京都", 2)]),
+    );
     expect(plan.request.cities[0].keepDayIds).toEqual(["d2", "d3"]);
   });
 
   it("refuses a route that changes nothing or runs too long", () => {
-    expect(planRestructure(days, config, [city("東京", 3), city("京都", 2)])).toMatchObject({ ok: false });
-    expect(planRestructure(days, config, [city("東京", 3), city("京都", 99)])).toMatchObject({ ok: false });
+    expect(
+      planRestructure(days, config, [city("東京", 3), city("京都", 2)]),
+    ).toMatchObject({ ok: false });
+    expect(
+      planRestructure(days, config, [city("東京", 3), city("京都", 99)]),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+// 東京 days 1–2 (day 2 to 京都), 京都 days 3–4 (day 4 to 大阪), 大阪 days 5–6 (day 6 flies home).
+const threeCities = [
+  { id: "t1", day: 1, waypointCity: "東京", stops: [] },
+  {
+    id: "t2",
+    day: 2,
+    waypointCity: "東京",
+    isTransitDay: true,
+    transitTo: "京都",
+    stops: [],
+  },
+  { id: "t3", day: 3, waypointCity: "京都", stops: [] },
+  {
+    id: "t4",
+    day: 4,
+    waypointCity: "京都",
+    isTransitDay: true,
+    transitTo: "大阪",
+    stops: [],
+  },
+  { id: "t5", day: 5, waypointCity: "大阪", stops: [] },
+  { id: "t6", day: 6, waypointCity: "大阪", stops: [] },
+];
+
+describe("planRestructure removing and reordering cities", () => {
+  it("removes a city, sending all its days to the trash", () => {
+    const plan = ok(
+      planRestructure(threeCities, config, [city("東京", 2), city("大阪", 2)]),
+    );
+    expect(plan.request.cities).toEqual([
+      {
+        name: "東京",
+        isNew: false,
+        targetDays: 2,
+        keepDayIds: ["t1", "t2"],
+        lockedAttractions: [],
+      },
+      {
+        name: "大阪",
+        isNew: false,
+        targetDays: 2,
+        keepDayIds: ["t5", "t6"],
+        lockedAttractions: [],
+      },
+    ]);
+    expect(plan.preview[2]).toEqual({
+      name: "京都",
+      isNew: false,
+      daysBefore: 2,
+      daysAfter: 0,
+      removedDayNumbers: [3, 4],
+      newDays: 0,
+      removed: true,
+    });
+  });
+
+  it("swaps two cities, each taking its days along", () => {
+    const plan = ok(
+      planRestructure(threeCities, config, [
+        city("京都", 2),
+        city("東京", 2),
+        city("大阪", 2),
+      ]),
+    );
+    expect(plan.request.cities.map((c) => [c.name, c.keepDayIds])).toEqual([
+      ["京都", ["t3", "t4"]],
+      ["東京", ["t1", "t2"]],
+      ["大阪", ["t5", "t6"]],
+    ]);
+    expect(plan.preview.every((c) => c.removedDayNumbers.length === 0)).toBe(
+      true,
+    );
+  });
+
+  it("won't remove a city with a booked event", () => {
+    const booked = threeCities.map((d) =>
+      d.id === "t3"
+        ? {
+            ...d,
+            stops: [
+              {
+                id: "e",
+                name: "演唱會",
+                fixedEvent: { type: "concert", startTime: "19:00" },
+              },
+            ],
+          }
+        : d,
+    );
+    const withEvent = {
+      preferences: {
+        fixedEvents: [
+          { type: "concert", date: "2026-12-03", startTime: "19:00" },
+        ],
+      },
+    };
+    const plan = planRestructure(booked, withEvent, [
+      city("東京", 2),
+      city("大阪", 2),
+    ]);
+    expect(plan).toMatchObject({ ok: false });
+    expect(!plan.ok && plan.problem).toContain("不能刪掉這個城市");
+  });
+
+  it("keeps a route that meets the flights on them", () => {
+    // NRT lands in 東京, KIX leaves from 大阪.
+    const flights = {
+      flightInfo: { arrivalCity: "NRT", returnDepartureCity: "KIX" },
+    };
+    expect(
+      planRestructure(threeCities, flights, [
+        city("京都", 2),
+        city("東京", 2),
+        city("大阪", 2),
+      ]),
+    ).toMatchObject({
+      ok: false,
+      problem: "去程降落在東京，第一個城市要是東京或新加入的城市",
+    });
+    expect(
+      planRestructure(threeCities, flights, [city("京都", 2), city("大阪", 2)]),
+    ).toMatchObject({ ok: false });
+    // A new first city starts with its ride from the airport.
+    expect(
+      planRestructure(threeCities, flights, [
+        city("橫濱", 2, true),
+        city("東京", 2),
+        city("京都", 2),
+        city("大阪", 2),
+      ]),
+    ).toMatchObject({
+      ok: true,
+    });
+    expect(
+      planRestructure(threeCities, flights, [
+        city("東京", 2),
+        city("京都", 2),
+        city("大阪", 2),
+        city("神戶", 2, true),
+      ]),
+    ).toMatchObject({
+      ok: false,
+      problem: "回程從大阪起飛，最後一個城市要是大阪",
+    });
+    // A trip that already doesn't meet a flight isn't held to it.
+    const elsewhere = {
+      flightInfo: { arrivalCity: "KIX", returnDepartureCity: "NRT" },
+    };
+    expect(
+      planRestructure(threeCities, elsewhere, [
+        city("京都", 2),
+        city("東京", 2),
+        city("大阪", 2),
+      ]),
+    ).toMatchObject({ ok: true });
   });
 });

@@ -278,6 +278,35 @@ describe("answerChatMessage", () => {
     expect(req.maxToolRounds).toBe(CHAT_MAX_TOOL_ROUNDS);
   });
 
+  it("puts the flights in the user message, wrapped", async () => {
+    generateObject
+      .mockImplementationOnce(classify("itinerary_question"))
+      .mockImplementationOnce(
+        replyWith({ reply: "第1天下午抵達。", transportCards: [] }),
+      );
+    const config = {
+      flightInfo: {
+        departureCity: "TPE",
+        arrivalCity: "NRT",
+        returnDepartureCity: "NRT",
+        departureDate: "2026-12-01",
+        returnDate: "2026-12-03",
+        arrivalTime: "14:30",
+      },
+    };
+    await answerChatMessage({ ...input("幾點到"), config });
+    const req = llmRequests(generateObject)[1] as unknown as {
+      system: string;
+      user: string;
+    };
+    expect(req.user).toContain(
+      wrapUntrusted(
+        "去程：TPE（台北） → NRT（東京），2026-12-01，14:30 抵達\n回程：NRT（東京） → TPE（台北），2026-12-03",
+      ),
+    );
+    expect(req.system).not.toContain("NRT");
+  });
+
   it("still gives an edit the whole trip, without tools", async () => {
     generateObject
       .mockImplementationOnce(classify("edit"))
