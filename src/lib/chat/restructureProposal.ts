@@ -69,7 +69,17 @@ export interface CityPreview {
 }
 
 export type RestructurePlan =
-  | { ok: true; request: RestructureRequest; preview: CityPreview[] }
+  | {
+      ok: true;
+      request: RestructureRequest;
+      preview: CityPreview[];
+      /**
+       * Days the rebuild carries over as they are, so a change plan's other
+       * steps may edit them: kept, not a transit day (its ride may be
+       * re-planned) and not the last day when a new city takes it over.
+       */
+      keptAsIsDayIds: string[];
+    }
   | { ok: false; problem: string };
 
 type Rec = Record<string, unknown>;
@@ -277,6 +287,15 @@ export function planRestructure(
     removed: true,
   }));
 
+  const lastDayId = lites[lites.length - 1]?.id;
+  const lastIsNew = proposed[proposed.length - 1].isNew;
+  const keptAsIs = planned
+    .flatMap((c) => [...c.keepDayIds])
+    .filter(
+      (id) =>
+        !liteById.get(id)?.isTransitDay && !(lastIsNew && id === lastDayId),
+    );
+
   return {
     ok: true,
     request: {
@@ -289,5 +308,6 @@ export function planRestructure(
       })),
     },
     preview: [...preview, ...removedCities],
+    keptAsIsDayIds: keptAsIs,
   };
 }

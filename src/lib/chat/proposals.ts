@@ -8,9 +8,14 @@ import {
   applyChangePlan,
   applyDirect,
   mergePlanDays,
-  pickCount,
+  paidEditCount,
   type ChangePlanParams,
 } from "@/lib/chat/changePlan";
+import {
+  droppedBookedDay,
+  restructureItinerary,
+  type RestructureResult,
+} from "@/lib/restructureItinerary";
 import { autoPicker } from "@/lib/chat/autoPick";
 import { chargePaidEdits } from "@/lib/quota";
 import type { Actor } from "@/lib/auth/actor";
@@ -20,7 +25,8 @@ import type { MealType } from "@/types/itinerary";
 // Confirming or cancelling a chat proposal (PLAN-004, ADR-0013).
 //
 // A change plan (ADR-0016) is applied here on confirm, all its steps in one
-// write. So are the older one-step cards (remove or move a stop, remove or
+// write; one that changes the route is rebuilt here too, after its day
+// steps (#407). So are the older one-step cards (remove or move a stop, remove or
 // restore a meal), which may still be pending. Changes that need a pick (another stop, more
 // stops, another restaurant, another hotel) open the existing picker
 // instead, and a restructure returns the request for restructure/route.ts
@@ -161,13 +167,13 @@ async function confirmChangePlan(
   context: DecisionContext,
 ): Promise<Response> {
   if (!(await claim(proposalId, "applying"))) return alreadyResolved();
-  const picks = pickCount(params);
-  if (picks > 0) {
+  const paid = paidEditCount(params);
+  if (paid > 0) {
     const charged = await chargePaidEdits(
       context.request,
       context.actor,
       itinerary.id,
-      picks,
+      paid,
     );
     if (charged) {
       // Not enough quota today: nothing was picked, so the card stays to confirm later.
@@ -193,6 +199,31 @@ async function confirmChangePlan(
   if (!applied.ok)
     return giveUp(applied.stale ? "stale" : "failed", applied.problem);
 
+  // The route is rebuilt from the trip the day steps left: they only edit
+  // days it carries over as they are.
+  let route: RestructureResult | undefined;
+  if (params.cities?.length) {
+    const plan = planRestructure(applied.days, itinerary.config, params.cities);
+    if (!plan.ok) return giveUp("stale", plan.problem);
+    const dropped = droppedBookedDay(
+      applied.days,
+      itinerary.config,
+      plan.request.cities,
+    );
+    if (dropped) return giveUp("stale", dropped);
+    try {
+      route = await restructureItinerary(
+        applied.days,
+        itinerary.config,
+        plan.request.cities,
+        itinerary.id,
+      );
+    } catch (error) {
+      console.error("[Chat] restructure failed:", itinerary.id, error);
+      return giveUp("failed", "城市的修改沒有完成");
+    }
+  }
+
   try {
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.chatProposal.updateMany({
@@ -208,10 +239,22 @@ async function confirmChangePlan(
         typeof fresh.days === "string" ? JSON.parse(fresh.days) : fresh.days;
       const days = mergePlanDays(freshDays, applied.days, params);
       if (!days) throw new TripMovedOn();
+      // A rebuilt route replaces every day; the baseline held for all of them.
       await tx.itinerary.update({
         where: { id: itinerary.id },
-        data: { days: j(days) },
+        data: route
+          ? { days: j(route.days), config: j(route.config) }
+          : { days: j(days) },
       });
+      if (route?.discarded.length) {
+        await tx.deletedDay.createMany({
+          data: route.discarded.map(({ originalIndex, day }) => ({
+            itineraryId: itinerary.id,
+            originalIndex,
+            day: j(day),
+          })),
+        });
+      }
       for (const t of applied.trashed) {
         await tx.deletedStop.create({
           data: { itineraryId: itinerary.id, ...t, stop: j(t.stop) },

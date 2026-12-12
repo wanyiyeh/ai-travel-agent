@@ -122,7 +122,8 @@ export function describeProposal(proposal: ProposalLike, days: Day[]): string {
       return `換掉${dayLabel(days, p.dayId)}的住宿（從候選清單挑）`;
     case "change_plan": {
       const steps = (p.steps ?? []) as ProposalLike[];
-      return `修改計畫（${steps.length} 項，一次套用）`;
+      const count = steps.length + (Array.isArray(p.cities) ? 1 : 0);
+      return `修改計畫（${count} 項，一次套用）`;
     }
     case "restructure": {
       const cities = (p.cities ?? []) as {
@@ -139,6 +140,38 @@ export function describeProposal(proposal: ProposalLike, days: Day[]): string {
 
 const wanted = (p: { request: string | null }) =>
   p.request ? `，找「${p.request}」` : "";
+
+/** What a plan's route change does, as the cities a preview row lists and a note. */
+export function describePlanCities(
+  preview: {
+    name: string;
+    isNew: boolean;
+    daysBefore: number;
+    daysAfter: number;
+    removedDayNumbers: number[];
+    newDays: number;
+    removed?: true;
+  }[],
+): { before: string; after: string; note: string } {
+  const route = (cities: string[]) => cities.join(" → ");
+  const before = route(
+    preview.filter((c) => !c.isNew).map((c) => `${c.name} ${c.daysBefore} 天`),
+  );
+  const after = route(
+    preview
+      .filter((c) => !c.removed)
+      .map((c) => `${c.name}${c.isNew ? "（新）" : ""} ${c.daysAfter} 天`),
+  );
+  const removed = preview.flatMap((c) => c.removedDayNumbers);
+  const fresh = preview.reduce((sum, c) => sum + c.newDays, 0);
+  const note = [
+    fresh > 0 ? `會重新產生 ${fresh} 天` : "不會產生新的天",
+    ...(removed.length > 0
+      ? [`第 ${removed.join("、")} 天的內容會進垃圾桶`]
+      : []),
+  ].join("；");
+  return { before: `城市：${before}`, after, note };
+}
 
 /** One row of a change plan's preview: what's there now, and what confirming makes of it. */
 export function describePlanStep(

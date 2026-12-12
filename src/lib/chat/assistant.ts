@@ -20,7 +20,6 @@ import {
   type ShownName,
 } from "@/lib/chat/context";
 import { chatTools } from "@/lib/chat/tools";
-import { planRestructure } from "@/lib/chat/restructureProposal";
 import {
   buildChangePlan,
   stopAt,
@@ -357,8 +356,12 @@ export async function answerChatMessage(raw: ChatInput): Promise<ChatAnswer> {
       case "restructure": {
         const r = await reply(input, category, RestructureReplySchema, message);
         if (!r.cities?.length) return fixed(category, r.reply);
-        // A route the wizard's rules can't build isn't offered; the reply says why.
-        const plan = planRestructure(input.days, input.config, r.cities);
+        // A route the wizard's rules can't build isn't offered; the reply says
+        // why. It comes as a change plan (#407), so its day steps can join it.
+        const plan = buildChangePlan(input.days, [], {
+          cities: r.cities,
+          config: input.config,
+        });
         if (!plan.ok)
           return fixed(
             category,
@@ -366,7 +369,7 @@ export async function answerChatMessage(raw: ChatInput): Promise<ChatAnswer> {
           );
         return {
           ...fixed(category, r.reply),
-          proposals: [{ action: "restructure", params: { cities: r.cities } }],
+          proposals: [{ action: "change_plan", params: plan.params }],
         };
       }
     }
