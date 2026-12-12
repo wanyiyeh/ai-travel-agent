@@ -14,7 +14,7 @@ paths:
 ## 技術棧
 
 - **框架**：Next.js 16 App Router + React 19 + TypeScript。Next 16 的 middleware 叫 `src/proxy.ts`（限流、body 上限、device cookie）。
-- **AI**：Claude API（`@anthropic-ai/sdk`）。所有呼叫經過 `src/lib/llm.ts` 的 `generateObject`／`streamObject`：結構化輸出（Zod schema）、拒答與截斷視為失敗、每日上限與用量計量。模型預設 `DEFAULT_LLM_MODEL`，可用 `LLM_MODEL` 覆寫（ADR-0012）。
+- **AI**：Claude API（`@anthropic-ai/sdk`）。所有呼叫經過 `src/lib/llm.ts` 的 `generateObject`／`streamObject`／`generateObjectWithTools`（唯讀工具迴圈，每輪都計入上限與用量）：結構化輸出（Zod schema）、拒答與截斷視為失敗、每日上限與用量計量。模型預設 `DEFAULT_LLM_MODEL`，可用 `LLM_MODEL` 覆寫（ADR-0012）。
 - **地點與路線**：Google Places API (New)、Routes API，全部經過 `src/lib/googleFetch.ts`（見 `.claude/rules/google-places.md`）。
 - **登入**：Auth.js（`src/auth.ts`），只有 Google 登入、JWT session；未登入的訪客由簽章 cookie 識別（`src/lib/auth/guest.ts`），登入時認領訪客行程。額度在 `src/lib/quota.ts`、用量在 `UsageEvent`；生成前有 Cloudflare Turnstile（`src/lib/turnstile.ts`）。
 - **驗證**：Zod（`src/lib/schemas.ts`）；**拖拉**：`@dnd-kit`；**地圖**：`@vis.gl/react-google-maps`。
