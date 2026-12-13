@@ -25,6 +25,7 @@ source:
   - src/lib/mockAi.ts
   - src/components/chat/ChatPanel.tsx
   - src/hooks/useItineraryChat.ts
+  - src/lib/tripTitle.ts
   - src/components/ViewContent.tsx
 adr: [4, 8, 12, 13, 14, 16, 17, 18]
 plan: [PLAN-004, PLAN-007]
@@ -88,7 +89,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 最後一個城市也可以刪掉或移到中間：回程那天移到新的最後一個城市，算進它的天數（見[移動日](transit-days.md)、[ADR-0017](../adr/0017-return-day-counts-toward-last-city.md)）。
 - 行程從去程降落的城市開始時，修改後要從它或新城市開始；在回程起飛的城市結束時，修改後也要在它結束。城市名稱照 `src/lib/airports.ts` 的機場表比對。
 
-**改城市的修改計畫**（#407）：計畫可以帶一個城市步驟（`ChangePlanParams` 的 `cities`），預覽卡第一列是路線前後，下面註明會重新產生幾天、哪幾天進垃圾桶。同一份計畫的其他步驟沿用現在的天數，只能改重新規劃會原樣保留的天（`planRestructure` 的 `keptAsIsDayIds`：保留下來、不是移動日、不是最後一個城市換了時的最後一天），其他天整份不提供。這時 baseline 涵蓋每一天。確認時先在記憶體套用其他步驟，再用 `src/lib/restructureItinerary.ts` 的 `restructureItinerary` 重新規劃（跟精靈的 restructure 端點同一段程式），最後把新的天、`config` 與進垃圾桶的天與站一次寫入；重新規劃失敗標成失敗、什麼都不寫。舊的 `restructure` 提案卡仍照原本的方式確認。
+**改城市的修改計畫**（#407）：計畫可以帶一個城市步驟（`ChangePlanParams` 的 `cities`），預覽卡第一列是路線前後，下面註明會重新產生幾天、哪幾天進垃圾桶。同一份計畫的其他步驟沿用現在的天數，只能改重新規劃會原樣保留的天（`planRestructure` 的 `keptAsIsDayIds`：保留下來、不是移動日、不是最後一個城市換了時的最後一天），其他天整份不提供。這時 baseline 涵蓋每一天。確認時先在記憶體套用其他步驟，再用 `src/lib/restructureItinerary.ts` 的 `restructureItinerary` 重新規劃（跟 restructure 端點同一段程式），最後把新的天、`config` 與進垃圾桶的天與站一次寫入；總天數變了時，行程標題裡寫的天數（例如「首爾 5 天」「京阪五日遊」「5天4夜」）跟著改寫，標題沒寫天數就不動（`src/lib/tripTitle.ts` 的 `retitleForDayCount`，restructure 端點也一樣，#378）；重新規劃失敗標成失敗、什麼都不寫。舊的 `restructure` 提案卡仍照原本的方式確認。
 
 **自動挑選**（`src/lib/chat/autoPick.ts`，ADR-0016）：預覽只寫「確認後挑選」，取消的計畫不查 Google。確認時依序為每個需要挑選的步驟取候選清單的第一個合適的：
 
