@@ -12,7 +12,9 @@
 
 #433 已合併（PR #436）：刪掉精靈留下沒人呼叫的 `transit-recommendations`、`places/search`、`places/city-centers` 端點、三個推薦快取表（migration `drop_recommendation_caches`，已套用到 Neon 的 `travel`、`travel_mock`）與 `onExploreBorder`。
 
-#378（分支 `fix/restructure-title-days`）：重新規劃讓總天數改變時，標題裡的天數跟著改寫（`src/lib/tripTitle.ts`，restructure 端點與聊天修改計畫都套用）。
+#418（分支 `feat/auto-picked-badge`）：聊天自動挑選的景點、餐點、住宿在名稱旁顯示「自動挑選，可以換」，點了打開候選清單；PLAN-007 最後一個子 issue。
+
+#378 已合併（PR #441）：重新規劃讓總天數改變時，標題裡的天數跟著改寫（`src/lib/tripTitle.ts`，restructure 端點與聊天修改計畫都套用）。
 
 #439 已合併（PR #440）：只改文件的部署由 `scripts/vercel-ignore-build.sh` 跳過建置，省 Vercel Functions Storage。
 
@@ -26,7 +28,7 @@
 
 ## 下一步
 
-1. #439 合併後：下一個只改文件的 push 在 Vercel 應顯示為略過（驗收條件）；一兩週後看 Vercel Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。聊天室：#418（標出自動挑選）→ 使用者錄 #374 → 關 #367。#434 先觀察。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
+1. #439 合併後：下一個只改文件的 push 在 Vercel 應顯示為略過（驗收條件）；一兩週後看 Vercel Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。聊天室：使用者錄 #374 → 關 #367。#434 先觀察。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 2. PLAN-004：使用者在正式網站錄示範對話（先問）→ 關 #374、#367。
 3. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
