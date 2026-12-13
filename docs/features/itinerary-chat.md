@@ -26,6 +26,8 @@ source:
   - src/components/chat/ChatPanel.tsx
   - src/hooks/useItineraryChat.ts
   - src/lib/tripTitle.ts
+  - src/components/SortableStop.tsx
+  - src/components/MealTimelineRow.tsx
   - src/components/ViewContent.tsx
 adr: [4, 8, 12, 13, 14, 16, 17, 18]
 plan: [PLAN-004, PLAN-007]
@@ -95,7 +97,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 - 候選來源：跟候選清單同一份（`src/lib/mealCandidates.ts`、`lodgingCandidates.ts`、`stopCandidates.ts`）。
 - 挑選規則：不挑目前的那一個；餐廳和住宿優先挑行程其他天沒排過的；景點只挑有 place ID、不是可疑距離、這一天還沒有的；不用 LLM 的文字建議（也不會呼叫它）。
-- 寫入：照候選清單自己存檔的方式寫入。旅客之後用「換一個」「換一家」換掉，`autoPicked` 就會消失。
+- 寫入：照候選清單自己存檔的方式寫入。行程頁在這些景點、餐點、住宿的名稱旁顯示「自動挑選，可以換」（`src/components/SortableStop.tsx`、`src/components/MealTimelineRow.tsx`、`src/components/EditableItineraryCard.tsx`），點了打開跟「換一個」「換一家」「換一間」同一個候選清單；唯讀畫面與列印不顯示。換掉之後 `autoPicked` 就會消失，標記也跟著消失。
 - 失敗：任何一步挑不到，整份不寫入，提案標成 `failed` 並說明原因。
 - 確認流程：
   1. 確認一開始先把提案從 `pending` 改成 `applying`，同時按兩次只會挑一次、扣一次。
@@ -144,7 +146,6 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 ## 已知限制
 
 - 回答地點事實（營業時間、評價）要等 v1.5 接 Google 地圖工具（#363）；店家介紹與旅遊知識要等 v2（#364）。
-- 行程頁還沒有標出哪些地點是自動挑的（#418）；預覽卡提醒可以再用「換一個」「換一家」換掉。
 - 加景點時旅客描述的條件（例如「室內」）不影響候選，跟建議清單一樣只看附近的熱門景點。
 - 名稱比對只認得畫面上已展開的天；沒展開的天，助理會反問是第幾站（#379）。
 - 重新規劃只能從聊天進入，精靈已刪除（[ADR-0019](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)）。精靈有、聊天沒有的功能：

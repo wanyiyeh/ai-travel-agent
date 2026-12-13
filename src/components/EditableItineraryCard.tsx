@@ -80,6 +80,7 @@ import {
 } from "@/lib/placeNamesClient";
 import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
 import { OpenMeteoCredit } from "@/components/DataSourceCredits";
+import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 
 // One picker of each kind is open at a time; the chat scrolls to it by this id.
@@ -2585,6 +2586,19 @@ export default function EditableItineraryCard({
                                 {day.accommodation.name ||
                                   day.accommodation.area}
                               </p>
+                              {day.accommodation.autoPicked &&
+                                day.id &&
+                                pickingAccommodationDayId !== day.id && (
+                                  <Button
+                                    variant="link"
+                                    size="sm"
+                                    onClick={() =>
+                                      setPickingAccommodationDayId(day.id!)
+                                    }
+                                  >
+                                    自動挑選，可以換
+                                  </Button>
+                                )}
                               {day.accommodation.name ? (
                                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                                   {day.accommodation.area}

@@ -5,6 +5,7 @@ import type { Meal, MealType } from "@/types/itinerary";
 import { InlinePriceEditor } from "@/components/InlinePriceEditor";
 import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
 import { buildPlaceMapsUrl } from "@/lib/googleMapsUrl";
+import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 
 export const MEAL_META: Record<MealType, { label: string; icon: string }> = {
@@ -50,15 +51,18 @@ export function MealTimelineRow({
   onDelete,
 }: MealTimelineRowProps) {
   const { label, icon } = MEAL_META[mealType];
-  const deleteButton = editable && !isPicking && onDelete && !meal?.fixedEvent && (
-    <button
-      onClick={onDelete}
-      className="shrink-0 -my-2 py-2 sm:my-0 sm:py-0 text-xs text-zinc-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-      title={`刪除${label}`}
-    >
-      刪除
-    </button>
-  );
+  const deleteButton = editable &&
+    !isPicking &&
+    onDelete &&
+    !meal?.fixedEvent && (
+      <button
+        onClick={onDelete}
+        className="shrink-0 -my-2 py-2 sm:my-0 sm:py-0 text-xs text-zinc-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+        title={`刪除${label}`}
+      >
+        刪除
+      </button>
+    );
 
   return (
     <div className="flex gap-3 sm:gap-4">
@@ -75,12 +79,29 @@ export function MealTimelineRow({
 
       {meal ? (
         <>
-          <PlacePhotoThumb placeId={meal.placeId} photoName={meal.photoName} size={64} />
+          <PlacePhotoThumb
+            placeId={meal.placeId}
+            photoName={meal.photoName}
+            size={64}
+          />
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
                   {label}
+                  {editable &&
+                    !isPicking &&
+                    meal.autoPicked &&
+                    !meal.fixedEvent && (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="ml-1.5"
+                        onClick={onPick}
+                      >
+                        自動挑選，可以換
+                      </Button>
+                    )}
                   {repeatNote && (
                     <span className="ml-1.5 rounded bg-zinc-100 px-1.5 py-0.5 font-normal text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
                       {repeatNote}
@@ -106,11 +127,15 @@ export function MealTimelineRow({
               </div>
             </div>
             {meal.description && (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1 leading-snug">{meal.description}</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1 leading-snug">
+                {meal.description}
+              </p>
             )}
             {meal.address && (
               <div className="flex items-center gap-1 mt-1">
-                <span className="text-xs text-zinc-400 dark:text-zinc-500 leading-tight line-clamp-1">{meal.address}</span>
+                <span className="text-xs text-zinc-400 dark:text-zinc-500 leading-tight line-clamp-1">
+                  {meal.address}
+                </span>
                 {meal.placeId && (
                   <a
                     href={buildPlaceMapsUrl(meal.placeId)}
@@ -139,7 +164,9 @@ export function MealTimelineRow({
         </>
       ) : (
         <div className="flex-1 min-w-0 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-700 px-3 py-2 flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-zinc-400 dark:text-zinc-500">{label}</p>
+          <p className="text-xs font-medium text-zinc-400 dark:text-zinc-500">
+            {label}
+          </p>
           <div className="flex items-center gap-3">
             {editable && !isPicking && (
               <button
