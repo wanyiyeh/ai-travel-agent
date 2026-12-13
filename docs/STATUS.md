@@ -12,7 +12,9 @@
 
 #433 已合併（PR #436）：刪掉精靈留下沒人呼叫的 `transit-recommendations`、`places/search`、`places/city-centers` 端點、三個推薦快取表（migration `drop_recommendation_caches`，已套用到 Neon 的 `travel`、`travel_mock`）與 `onExploreBorder`。
 
-#432 已修好（分支 `fix/vitest-emfile-icons`）：`src/components/ui/icons.tsx` 與 mockup 的圖示改成逐檔匯入 `pulsoicon-react/icons/<檔名>`，總入口由 `eslint.config.mjs` 擋下；Windows 本機 `npm test` 全部通過。
+#439（分支 `chore/vercel-skip-docs-builds`）：只改文件的部署由 `scripts/vercel-ignore-build.sh` 跳過建置，省 Vercel Functions Storage。
+
+#432 已合併（PR #438）：`src/components/ui/icons.tsx` 與 mockup 的圖示改成逐檔匯入 `pulsoicon-react/icons/<檔名>`，總入口由 `eslint.config.mjs` 擋下；Windows 本機 `npm test` 全部通過。
 
 #429 已合併（PR #431）：`planRestructure` 遇到只有一段的同名城市直接用名稱對上、不看 `firstDay`；同一個城市有兩段時，`firstDay` 不符仍擋下。
 
@@ -22,7 +24,7 @@
 
 ## 下一步
 
-1. #434 聊天缺的精靈功能（推薦沒有交通時間、新城市不能先指定必去景點、不能指定保留哪幾天）：先實際使用再逐項決定。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
+1. #439 合併後：下一個只改文件的 push 在 Vercel 應顯示為略過（驗收條件）；一兩週後看 Vercel Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。之後回聊天室：#378（改天數後標題天數沒更新）→ #418（標出自動挑選）→ 使用者錄 #374 → 關 #367。#434 先觀察。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 2. PLAN-004：使用者在正式網站錄示範對話（先問）→ 關 #374、#367。
 3. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 

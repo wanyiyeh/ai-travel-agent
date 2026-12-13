@@ -136,6 +136,8 @@ flowchart LR
 | `npm run copy-sqlite-to-postgres` | 把舊的 SQLite 檔（`prisma/dev.db`、`mock.db`）搬進 `DATABASE_URL` 的 Postgres；不加 `-- <檔案> --yes` 只預覽，可重複執行（見 `docs/runbook.md`） |
 | `npm run claim-demo-itineraries`  | 一次性：把舊示範使用者的行程轉給第一個 `ADMIN_EMAILS` 帳號，可重複執行                                                                           |
 
+`scripts/vercel-ignore-build.sh` 不是 npm 指令：Vercel 部署前執行它，只改文件時跳過建置（見 `docs/runbook.md`）。
+
 評估用的付費腳本（`shadow-compare`、`validate-preference-intent`、`batch-test-rule-engine`、`eval-form-fidelity`、`eval-chat`）會呼叫真實的 Claude 或 Google，用途寫在各自 `scripts/*.ts` 的開頭註解。
 
 ## 專案結構
