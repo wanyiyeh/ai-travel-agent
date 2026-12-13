@@ -116,7 +116,7 @@ beforeAll(async () => {
     data: {
       id: itineraryId,
       userId: owner.id,
-      title: "東京",
+      title: "東京京都 4 天",
       config: j({}),
       days: j(startDays()),
     },
@@ -135,7 +135,7 @@ beforeEach(async () => {
   await prisma.deletedDay.deleteMany({ where: { itineraryId } });
   await prisma.itinerary.update({
     where: { id: itineraryId },
-    data: { days: j(startDays()), config: j({}) },
+    data: { days: j(startDays()), config: j({}), title: "東京京都 4 天" },
   });
   signInAs(owner);
 });
@@ -175,6 +175,24 @@ describe("a change plan with a route change", () => {
     expect(await prisma.deletedDay.count({ where: { itineraryId } })).toBe(1);
     expect(await statusOf(id)).toBe("applied");
     expect(await paidEdits()).toBe(1); // the route change; removing a stop is free
+  });
+
+  // #378: the title's day count follows the trip's.
+  it("rewrites the day count in the title when the route changes it", async () => {
+    restructureMock.mockImplementation(async (days: Day[]) => ({
+      days: [...days, { id: "new", day: 5, waypointCity: "京都", stops: [] }],
+      config: {},
+      discarded: [],
+      addedDayCount: 1,
+      warnings: [],
+    }));
+    const res = await confirm(await proposal(mixedPlan()));
+    expect(res.status).toBe(200);
+    const { title } = await prisma.itinerary.findUniqueOrThrow({
+      where: { id: itineraryId },
+      select: { title: true },
+    });
+    expect(title).toBe("東京京都 5 天");
   });
 
   it("marks the plan failed and writes nothing when the rebuild fails", async () => {

@@ -8,6 +8,7 @@ import {
   droppedBookedDay,
   restructureItinerary,
 } from "@/lib/restructureItinerary";
+import { retitleForDayCount } from "@/lib/tripTitle";
 
 // Rebuilds the entire itinerary from a user-declared list of cities
 // (src/lib/restructureItinerary.ts). Runs as a single read-modify-write so
@@ -55,7 +56,15 @@ export async function POST(
     await prisma.$transaction([
       prisma.itinerary.update({
         where: { id: itineraryId },
-        data: { days: j(result.days), config: j(result.config) },
+        data: {
+          days: j(result.days),
+          config: j(result.config),
+          title: retitleForDayCount(
+            itinerary.title,
+            Array.isArray(itinerary.days) ? itinerary.days.length : 0,
+            result.days.length,
+          ),
+        },
       }),
       ...(deletedDayRows.length > 0
         ? [prisma.deletedDay.createMany({ data: deletedDayRows })]

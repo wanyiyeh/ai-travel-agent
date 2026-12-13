@@ -399,6 +399,7 @@ describe("restructure with a new city before an existing one", () => {
     findFirst.mockResolvedValue({
       id: "itin-1",
       userId: "u1",
+      title: "東京京都 5 天",
       config: {
         currency: "JPY",
         flightInfo: {
@@ -456,6 +457,8 @@ describe("restructure with a new city before an existing one", () => {
       "返程日",
     ]);
     expect(trashMock).not.toHaveBeenCalled();
+    // #378: the title's day count follows the trip's.
+    expect(updateMock.mock.calls[0][0].data.title).toBe("東京京都 7 天");
   });
 
   // #290: these transit days used to have no meals at all, not even slots to pick.

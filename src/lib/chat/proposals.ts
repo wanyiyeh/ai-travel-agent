@@ -16,6 +16,7 @@ import {
   restructureItinerary,
   type RestructureResult,
 } from "@/lib/restructureItinerary";
+import { retitleForDayCount } from "@/lib/tripTitle";
 import { autoPicker } from "@/lib/chat/autoPick";
 import { chargePaidEdits } from "@/lib/quota";
 import type { Actor } from "@/lib/auth/actor";
@@ -243,7 +244,15 @@ async function confirmChangePlan(
       await tx.itinerary.update({
         where: { id: itinerary.id },
         data: route
-          ? { days: j(route.days), config: j(route.config) }
+          ? {
+              days: j(route.days),
+              config: j(route.config),
+              title: retitleForDayCount(
+                itinerary.title,
+                applied.days.length,
+                route.days.length,
+              ),
+            }
           : { days: j(days) },
       });
       if (route?.discarded.length) {
