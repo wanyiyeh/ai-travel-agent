@@ -212,6 +212,14 @@ export interface LlmToolRequest<S extends z.ZodType> extends LlmRequest<S> {
   mockToolRounds?: () => { name: string; input: unknown }[][];
   /** Each round's tool calls, as they're made: for progress on screen. */
   onToolRound?: (calls: { name: string; input: unknown }[]) => void;
+  /**
+   * A reply `isUnfinished` flags goes back once, followed by `message` (our
+   * own text), while rounds remain; the next reply is returned as it is.
+   */
+  retryUnfinished?: {
+    isUnfinished: (reply: z.infer<S>) => boolean;
+    message: string;
+  };
 }
 
 function toolParam(tool: LlmTool): Anthropic.Tool {
@@ -281,6 +289,7 @@ export async function generateObjectWithTools<S extends z.ZodType>(
   const messages: Anthropic.MessageParam[] = [
     { role: "user", content: req.user },
   ];
+  let retried = false;
   for (let round = 0; ; round++) {
     const lastRound = round >= req.maxToolRounds;
     const message = await getClient().messages.create(
@@ -294,8 +303,17 @@ export async function generateObjectWithTools<S extends z.ZodType>(
       },
       { signal: req.signal },
     );
-    if (message.stop_reason !== "tool_use" || lastRound)
-      return readReply(message, req.schema);
+    if (message.stop_reason !== "tool_use" || lastRound) {
+      const reply = readReply(message, req.schema);
+      const retry = req.retryUnfinished;
+      if (retried || lastRound || !retry?.isUnfinished(reply)) return reply;
+      // It answered before it was done (often before looking anything up):
+      // one more turn, which still counts as a round.
+      retried = true;
+      messages.push({ role: "assistant", content: message.content });
+      messages.push({ role: "user", content: retry.message });
+      continue;
+    }
     recordUsage(message.usage);
     // The whole turn goes back unchanged, thinking blocks included.
     messages.push({ role: "assistant", content: message.content });

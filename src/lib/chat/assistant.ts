@@ -250,8 +250,23 @@ async function tripReply(
       const lines = [...new Set(calls.map(toolProgress))];
       if (lines.length) onProgress(lines.join(" "));
     },
+    retryUnfinished: {
+      isUnfinished: (reply) => isUnfinishedReply(reply.reply),
+      message: UNFINISHED_REPLY_RETRY,
+    },
     mock: () => mockChatReply(input.days, tripCities(input.days), message),
   });
+}
+
+// Real Claude sometimes ends the turn before looking anything up, with a
+// blank reply or a promise to check (#409); nothing happens after a reply,
+// so either one goes back once.
+const PROMISE_TO_CHECK = /我先查|先查一下|稍等/;
+const UNFINISHED_REPLY_RETRY =
+  "上一個回覆沒有回答旅客。需要行程細節就先呼叫工具查，查完再給完整的回覆；reply 不能是空的，也不要說「我先查」。";
+
+export function isUnfinishedReply(reply: string): boolean {
+  return !reply.trim() || PROMISE_TO_CHECK.test(reply);
 }
 
 /** What the owner sees while the reply is on its way (#408). */

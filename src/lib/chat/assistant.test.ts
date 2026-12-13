@@ -12,6 +12,7 @@ vi.mock("@/lib/llm", async (importOriginal) => ({
 const {
   answerChatMessage,
   CHAT_FAILURE_REPLY,
+  isUnfinishedReply,
   CHAT_MAX_TOOL_ROUNDS,
   OFF_TOPIC_REPLY,
   TRAVEL_KNOWLEDGE_REPLY,
@@ -55,6 +56,14 @@ const tripReply = (fields: Record<string, unknown>) =>
 
 beforeEach(() => {
   generateObject.mockReset();
+});
+
+describe("isUnfinishedReply", () => {
+  it("flags a blank reply or a promise to look things up, not an answer", () => {
+    expect(isUnfinishedReply("  ")).toBe(true);
+    expect(isUnfinishedReply("我先查各天的景點數，再告訴你。")).toBe(true);
+    expect(isUnfinishedReply("最趕的是第5天，共 3 站。")).toBe(false);
+  });
 });
 
 describe("answerChatMessage", () => {

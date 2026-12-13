@@ -351,6 +351,48 @@ describe("generateObjectWithTools", () => {
     ]);
   });
 
+  describe("an unfinished reply", () => {
+    const empty = message('{"cities":[]}');
+    const retry = {
+      isUnfinished: (reply: { cities: string[] }) => reply.cities.length === 0,
+      message: "還沒回答，先查再回答",
+    };
+
+    it("goes back once with our message, and the next reply is returned", async () => {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse(empty))
+        .mockResolvedValueOnce(jsonResponse(message('{"cities":["Tokyo"]}')));
+      await expect(
+        generateObjectWithTools({ ...toolRequest, retryUnfinished: retry }),
+      ).resolves.toEqual({ cities: ["Tokyo"] });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(sentBody(1).messages).toEqual([
+        { role: "user", content: request.user },
+        { role: "assistant", content: empty.content },
+        { role: "user", content: retry.message },
+      ]);
+      expect(sentBody(1).tool_choice).toEqual({ type: "auto" });
+    });
+
+    it("is returned as it is the second time", async () => {
+      fetchMock.mockImplementation(async () => jsonResponse(empty));
+      await expect(
+        generateObjectWithTools({ ...toolRequest, retryUnfinished: retry }),
+      ).resolves.toEqual({ cities: [] });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("is returned when no rounds are left", async () => {
+      fetchMock.mockImplementation(async () => jsonResponse(empty));
+      await generateObjectWithTools({
+        ...toolRequest,
+        maxToolRounds: 0,
+        retryUnfinished: retry,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("fails rather than loop when the last round still calls a tool", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(toolTurn(toolUse("t1", "get_day", { day: 1 }))),
