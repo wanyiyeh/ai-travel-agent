@@ -8,7 +8,9 @@
 
 #428 已完成（PR #430，ADR-0018）：聊天助理有合理的預設就先給修改計畫、不先反問，也可以推薦 2～3 個城市並附「加入第一個」的計畫；新城市預設天數 `DEFAULT_NEW_CITY_DAYS`。`eval-chat` 三輪結果在 `docs/runbook.md`。只有東京一個城市的行程，推薦城市仍偶爾排不出接得上回程的路線。PLAN-007 已完成。
 
-#429 已修好（分支 `fix/chat-first-day`）：`planRestructure` 遇到只有一段的同名城市直接用名稱對上、不看 `firstDay`；同一個城市有兩段時，`firstDay` 不符仍擋下。
+#365 已完成（分支 `refactor/remove-restructure-wizard`，ADR-0019）：刪掉「重新規劃行程」精靈的前端，重新規劃只從聊天進入；聊天不接精靈的順路推薦。
+
+#429 已合併（PR #431）：`planRestructure` 遇到只有一段的同名城市直接用名稱對上、不看 `firstDay`；同一個城市有兩段時，`firstDay` 不符仍擋下。
 
 朋友 Pierce 在做 UI：設計系統改用 shadcn/ui（[ADR-0015](adr/0015-shadcn-ui-as-component-standard.md)，`src/components/ui/` 檔名改小寫、`cn` 改從 `@/lib/utils` 匯入）、`/dev/design` 的行程頁 mockup（含聊天的設計，PR #403）。聊天面板（`src/components/chat/ChatPanel.tsx`）由我們先改，Pierce 之後再調；新 UI 先用 shadcn 元件做堪用版，視覺之後由他調。
 
@@ -16,7 +18,7 @@
 
 ## 下一步
 
-1. #429 的 PR 合併後，決定 #365（刪精靈前端：先評估要不要把精靈的順路推薦給聊天用）。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑（PowerShell 會吃掉 `--`）。
+1. #365 合併後：#433 清掉精靈留下沒人用的 `transit-recommendations`、`places/search` 端點、三個推薦快取表（要寫 migration）與 `EditableItineraryCard` 的 `onExploreBorder`（這個檔 commit 時會被 Prettier 整個重排，挑 Pierce 沒在改的時候做）；#434 是聊天缺的精靈功能，先觀察再決定。#432 本機 `registry.test.ts` EMFILE。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 2. PLAN-004：使用者在正式網站錄示範對話（先問）→ 關 #374、#367。
 3. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
