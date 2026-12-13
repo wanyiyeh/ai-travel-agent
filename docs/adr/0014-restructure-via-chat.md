@@ -1,7 +1,7 @@
 # ADR-0014：「重新規劃行程」改由聊天進入，精靈在聊天版驗收後刪除
 
 日期：2026-11-24
-狀態：Accepted
+狀態：Accepted（「新城市的推薦接 `transit-recommendations`」被 [ADR-0019](0019-remove-restructure-wizard-without-recommendation-tool.md) 取代）
 
 ## 背景
 

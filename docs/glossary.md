@@ -24,17 +24,17 @@
 
 ## 生成流程
 
-| 詞       | 程式碼                             | 定義                                                                                      |
-| -------- | ---------------------------------- | ----------------------------------------------------------------------------------------- |
-| 行程規劃 | `planTrip()` / `TripPlan`          | 決定城市順序與各城市天數的那一步                                                          |
-| 偏好意圖 | `PreferenceIntent`                 | 從使用者自由文字解析出的結構化偏好                                                        |
-| 步調     | `Pace`                             | `relaxed`、`moderate`、`intensive`                                                        |
-| 預算等級 | `BudgetLevel`                      | `budget`、`moderate`、`luxury`                                                            |
-| 規則引擎 | `src/lib/scheduler/`               | 不靠 LLM、決定景點分配、順序與時段的純函式                                                |
-| 骨架     | `buildDaySkeleton()`               | 規則引擎排出的一天：有哪些景點、順序、時段                                                |
-| 候選池   | `StopCandidate` 等                 | 從 Google 取得、可以排進行程的真實地點                                                    |
-| 種子     | seed（`partitionCandidatesByDay`） | 一天從哪個地點開始排，其他景點圍繞它                                                      |
-| 重新規劃 | restructure                        | 以城市為單位重建 `days`；入口是「重新規劃行程」精靈，或聊天助理的重新規劃提案（ADR-0014） |
+| 詞       | 程式碼                             | 定義                                                                        |
+| -------- | ---------------------------------- | --------------------------------------------------------------------------- |
+| 行程規劃 | `planTrip()` / `TripPlan`          | 決定城市順序與各城市天數的那一步                                            |
+| 偏好意圖 | `PreferenceIntent`                 | 從使用者自由文字解析出的結構化偏好                                          |
+| 步調     | `Pace`                             | `relaxed`、`moderate`、`intensive`                                          |
+| 預算等級 | `BudgetLevel`                      | `budget`、`moderate`、`luxury`                                              |
+| 規則引擎 | `src/lib/scheduler/`               | 不靠 LLM、決定景點分配、順序與時段的純函式                                  |
+| 骨架     | `buildDaySkeleton()`               | 規則引擎排出的一天：有哪些景點、順序、時段                                  |
+| 候選池   | `StopCandidate` 等                 | 從 Google 取得、可以排進行程的真實地點                                      |
+| 種子     | seed（`partitionCandidatesByDay`） | 一天從哪個地點開始排，其他景點圍繞它                                        |
+| 重新規劃 | restructure                        | 以城市為單位重建 `days`；入口是聊天助理的重新規劃提案（ADR-0014、ADR-0019） |
 
 ## 地點資料
 

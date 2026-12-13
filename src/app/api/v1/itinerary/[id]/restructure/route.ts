@@ -33,7 +33,7 @@ export async function POST(
     const access = await authorizeItinerary(itineraryId);
     if (!access.ok) return access.response;
     const { itinerary } = access;
-    // The wizard never drops a booked day, so a request that does is refused — before it's charged.
+    // A booked day is always kept, so a request that drops one is refused — before it's charged.
     const dropped = droppedBookedDay(itinerary.days, itinerary.config, cities);
     if (dropped) return NextResponse.json({ error: dropped }, { status: 400 });
     // Paid edit: counts against the caller's daily quota (plan/access-control.md §2).

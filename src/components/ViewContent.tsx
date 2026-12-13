@@ -1,30 +1,40 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { bookedEventLabel, bookedEventOn } from "@/lib/fixedEvents";
-import type { FixedEvent } from "@/lib/schemas";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import EditableItineraryCard from "@/components/EditableItineraryCard";
 import ItineraryMap from "@/components/ItineraryMap";
-import RestructurePanel from "@/components/RestructurePanel";
 import TrashView from "@/components/TrashView";
 import GuestNotice from "@/components/GuestNotice";
 import { signIn } from "next-auth/react";
 import { calculateDayTotalCost, hasAnyStopCost } from "@/lib/costCalculations";
-import { collectPlaceNames, daysMissingNames, withPlaceNames, type PlaceNameBook } from "@/lib/placeNamesClient";
+import {
+  collectPlaceNames,
+  daysMissingNames,
+  withPlaceNames,
+  type PlaceNameBook,
+} from "@/lib/placeNamesClient";
 import { AIRPORTS } from "@/lib/airports";
 import { useAirportOptions } from "@/hooks/useAirportOptions";
 import { ExchangeRateCredit } from "@/components/DataSourceCredits";
 import MoreMenu, { type MoreMenuItem } from "@/components/MoreMenu";
 import ResponsiveDialog from "@/components/ResponsiveDialog";
-import { tripPlaceNames } from "@/lib/tripPlaceNames";
 import ChatPanel from "@/components/chat/ChatPanel";
 import { useItineraryChat } from "@/hooks/useItineraryChat";
 import type { PickerRequest } from "@/lib/chat/proposals";
 
 const DEFAULT_EXCHANGE_RATES: Record<string, number> = {
-  JPY: 0.21, KRW: 0.023, CNY: 4.4, HKD: 4.1, SGD: 24,
-  AUD: 21, USD: 32, EUR: 35, GBP: 41, THB: 0.93, VND: 0.0013,
+  JPY: 0.21,
+  KRW: 0.023,
+  CNY: 4.4,
+  HKD: 4.1,
+  SGD: 24,
+  AUD: 21,
+  USD: 32,
+  EUR: 35,
+  GBP: 41,
+  THB: 0.93,
+  VND: 0.0013,
 };
 
 // How long "Download PDF" waits for lazy-loaded photos before printing anyway.
@@ -45,14 +55,22 @@ export default function ViewContent({ id }: ViewContentProps) {
   // A trip to an airport beyond the hand-kept list names it once the full list is in (PLAN-003).
   const tripCodes: string[] = (() => {
     const fi = data?.config?.flightInfo;
-    return fi ? [fi.departureCity, fi.arrivalCity, fi.returnDepartureCity].filter((c): c is string => Boolean(c)) : [];
+    return fi
+      ? [fi.departureCity, fi.arrivalCity, fi.returnDepartureCity].filter(
+          (c): c is string => Boolean(c),
+        )
+      : [];
   })();
-  const airports = useAirportOptions({ eager: tripCodes.some((code) => /^[A-Z]{3}$/.test(code) && !AIRPORTS[code]) });
+  const airports = useAirportOptions({
+    eager: tripCodes.some((code) => /^[A-Z]{3}$/.test(code) && !AIRPORTS[code]),
+  });
   // Navigation links follow the trip's 交通方式: driving directions for a self-driver.
-  const travelMode: "driving" | "transit" = data?.config?.preferences?.transport === "drive" ? "driving" : "transit";
-  const withPet = Boolean(data?.config?.preferences?.companions?.includes("pets"));
+  const travelMode: "driving" | "transit" =
+    data?.config?.preferences?.transport === "drive" ? "driving" : "transit";
+  const withPet = Boolean(
+    data?.config?.preferences?.companions?.includes("pets"),
+  );
   const [exchangeRate, setExchangeRate] = useState(35);
-  const [showRestructure, setShowRestructure] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   // Stable, because ResponsiveDialog re-binds its Escape listener when it changes.
   const closeTrash = useCallback(() => setShowTrash(false), []);
@@ -60,20 +78,14 @@ export default function ViewContent({ id }: ViewContentProps) {
   // layout (globals.css @media print). While printing, the list view is shown
   // with every day expanded, since collapsed days aren't rendered at all.
   const [printing, setPrinting] = useState(false);
-  const restructurePanelRef = useRef<HTMLDivElement>(null);
   // The itinerary chat assistant (PLAN-004). Its state lives here, not in the
   // panel, so a picker it opens can report back after the panel closes.
   const chat = useItineraryChat(id);
   const [chatOpen, setChatOpen] = useState(false);
-  const [chatPicker, setChatPicker] = useState<(PickerRequest & { token: number }) | null>(null);
+  const [chatPicker, setChatPicker] = useState<
+    (PickerRequest & { token: number }) | null
+  >(null);
   const chatPickerProposal = useRef<string | null>(null);
-
-  const openRestructurePanel = () => {
-    setShowRestructure(true);
-    requestAnimationFrame(() => {
-      restructurePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  };
 
   const itineraryTitle: string | undefined = data?.data?.title;
   useEffect(() => {
@@ -91,16 +103,23 @@ export default function ViewContent({ id }: ViewContentProps) {
     // yet and would print as blanks. Load them all first (capped, so one
     // slow image can't hold the dialog back indefinitely).
     let cancelled = false;
-    const images = Array.from(document.querySelectorAll<HTMLImageElement>('img[loading="lazy"]'));
+    const images = Array.from(
+      document.querySelectorAll<HTMLImageElement>('img[loading="lazy"]'),
+    );
     images.forEach((img) => (img.loading = "eager"));
     const pending = images.filter((img) => !img.complete);
     const allLoaded = Promise.all(
-      pending.map((img) => new Promise<void>((resolve) => {
-        img.addEventListener("load", () => resolve(), { once: true });
-        img.addEventListener("error", () => resolve(), { once: true });
-      })),
+      pending.map(
+        (img) =>
+          new Promise<void>((resolve) => {
+            img.addEventListener("load", () => resolve(), { once: true });
+            img.addEventListener("error", () => resolve(), { once: true });
+          }),
+      ),
     );
-    const timeout = new Promise<void>((resolve) => setTimeout(resolve, PRINT_IMAGE_WAIT_MS));
+    const timeout = new Promise<void>((resolve) =>
+      setTimeout(resolve, PRINT_IMAGE_WAIT_MS),
+    );
     Promise.race([allLoaded, timeout]).then(() => {
       if (!cancelled) window.print();
     });
@@ -154,7 +173,9 @@ export default function ViewContent({ id }: ViewContentProps) {
   const loadDayNames = async (dayNumbers: number[]) => {
     if (dayNumbers.length === 0) return;
     try {
-      const res = await fetch(`/api/v1/itinerary/${id}?days=${dayNumbers.join(",")}`);
+      const res = await fetch(
+        `/api/v1/itinerary/${id}?days=${dayNumbers.join(",")}`,
+      );
       if (!res.ok) return;
       const body = await res.json();
       const found = collectPlaceNames(body?.data?.days ?? []);
@@ -163,7 +184,8 @@ export default function ViewContent({ id }: ViewContentProps) {
       // The names stay blank; everything else on the page still works.
     }
   };
-  const daysWithoutNames = () => daysMissingNames(withPlaceNames(data?.data?.days ?? [], placeNames));
+  const daysWithoutNames = () =>
+    daysMissingNames(withPlaceNames(data?.data?.days ?? [], placeNames));
 
   const handleDownload = async () => {
     if (isGuestItinerary) {
@@ -188,7 +210,8 @@ export default function ViewContent({ id }: ViewContentProps) {
       .then((res) => {
         // 404 covers both "doesn't exist" and "not yours" on purpose.
         if (res.status === 401) throw new Error("請先登入才能查看行程");
-        if (res.status === 404) throw new Error("找不到這個行程，或你沒有權限查看");
+        if (res.status === 404)
+          throw new Error("找不到這個行程，或你沒有權限查看");
         if (!res.ok) throw new Error("無法載入行程");
         return res.json();
       })
@@ -256,19 +279,6 @@ export default function ViewContent({ id }: ViewContentProps) {
     };
   }, [data?.data?.currency]);
 
-  const restructureRecommendationProps = useMemo(() => {
-    const flightInfo = data?.config?.flightInfo;
-    if (!flightInfo) return null;
-    const { arrivalCity, returnDepartureCity } = flightInfo;
-    if (!arrivalCity || !returnDepartureCity) return null;
-    return {
-      originIata: arrivalCity as string,
-      destinationIata: returnDepartureCity as string,
-      existingStops: [arrivalCity as string, returnDepartureCity as string, ...tripPlaceNames(data.data?.days ?? [])],
-      isSingleCity: arrivalCity === returnDepartureCity,
-    };
-  }, [data]);
-
   if (loading && !data) {
     return (
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 py-6 sm:py-16 px-4">
@@ -318,7 +328,8 @@ export default function ViewContent({ id }: ViewContentProps) {
 
   const renderRouteBreadcrumb = () => {
     if (!data?.config?.flightInfo) return null;
-    const { departureCity, returnDepartureCity, arrivalCity } = data.config.flightInfo;
+    const { departureCity, returnDepartureCity, arrivalCity } =
+      data.config.flightInfo;
 
     // Only user-inserted waypoints (waypointCity set by insert-waypoint route), deduplicated in order
     const waypointCities: string[] = [];
@@ -334,7 +345,12 @@ export default function ViewContent({ id }: ViewContentProps) {
     const waypointSet = new Set(waypointCities);
 
     const dest = returnDepartureCity || arrivalCity;
-    const rawNodes = [departureCity, arrivalCity, ...waypointCities, dest].filter(Boolean) as string[];
+    const rawNodes = [
+      departureCity,
+      arrivalCity,
+      ...waypointCities,
+      dest,
+    ].filter(Boolean) as string[];
     // Remove consecutive duplicates (e.g. single-city where arrivalCity === dest)
     const nodes = rawNodes.filter((n, i) => i === 0 || n !== rawNodes[i - 1]);
     if (nodes.length < 2) return null;
@@ -348,30 +364,47 @@ export default function ViewContent({ id }: ViewContentProps) {
             return (
               <div key={idx} className="flex items-center gap-1">
                 {idx > 0 && (
-                  <svg className="w-3.5 h-3.5 text-zinc-300 dark:text-zinc-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  <svg
+                    className="w-3.5 h-3.5 text-zinc-300 dark:text-zinc-600 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M9 5l7 7-7 7"
+                    />
                   </svg>
                 )}
-                <div className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 ${
-                  isWaypoint
-                    ? "border-violet-200 dark:border-violet-800/50 bg-violet-50 dark:bg-violet-950/20"
-                    : isEndpoint
-                    ? "border-blue-200 dark:border-blue-800/50 bg-blue-50 dark:bg-blue-950/20"
-                    : "border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-                }`}>
-                  <span className={`text-xs font-mono font-bold ${
+                <div
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 ${
                     isWaypoint
-                      ? "text-violet-700 dark:text-violet-300"
+                      ? "border-violet-200 dark:border-violet-800/50 bg-violet-50 dark:bg-violet-950/20"
                       : isEndpoint
-                      ? "text-blue-700 dark:text-blue-300"
-                      : "text-zinc-700 dark:text-zinc-300"
-                  }`}>
+                        ? "border-blue-200 dark:border-blue-800/50 bg-blue-50 dark:bg-blue-950/20"
+                        : "border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                  }`}
+                >
+                  <span
+                    className={`text-xs font-mono font-bold ${
+                      isWaypoint
+                        ? "text-violet-700 dark:text-violet-300"
+                        : isEndpoint
+                          ? "text-blue-700 dark:text-blue-300"
+                          : "text-zinc-700 dark:text-zinc-300"
+                    }`}
+                  >
                     {/* A place in Taiwan (國內) has no airport code worth showing. */}
                     {AIRPORTS[code]?.domestic ? AIRPORTS[code].cityZh : code}
                   </span>
-                  {!AIRPORTS[code]?.domestic && (AIRPORTS[code]?.cityZh ?? airports.nameOf(code)) && (
-                    <span className="text-xs text-zinc-400 dark:text-zinc-500">{AIRPORTS[code]?.cityZh ?? airports.nameOf(code)}</span>
-                  )}
+                  {!AIRPORTS[code]?.domestic &&
+                    (AIRPORTS[code]?.cityZh ?? airports.nameOf(code)) && (
+                      <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                        {AIRPORTS[code]?.cityZh ?? airports.nameOf(code)}
+                      </span>
+                    )}
                 </div>
               </div>
             );
@@ -384,9 +417,17 @@ export default function ViewContent({ id }: ViewContentProps) {
   const renderCostSummary = () => {
     if (!data?.data?.days || !hasAnyStopCost(data.data.days)) return null;
     const cur = data.data.currency ?? "USD";
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const grandTotal = data.data.days.reduce((sum: number, d: any) =>
-      sum + calculateDayTotalCost({ stops: d.stops ?? [], meals: d.meals, accommodation: d.accommodation }), 0);
+    const grandTotal = data.data.days.reduce(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (sum: number, d: any) =>
+        sum +
+        calculateDayTotalCost({
+          stops: d.stops ?? [],
+          meals: d.meals,
+          accommodation: d.accommodation,
+        }),
+      0,
+    );
     return (
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden">
         <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 px-5 py-4">
@@ -396,7 +437,9 @@ export default function ViewContent({ id }: ViewContentProps) {
             <input
               type="number"
               value={exchangeRate}
-              onChange={(e) => setExchangeRate(Math.max(1, Number(e.target.value) || 1))}
+              onChange={(e) =>
+                setExchangeRate(Math.max(1, Number(e.target.value) || 1))
+              }
               className="w-16 px-2 py-0.5 rounded border border-white/30 bg-white/20 text-white text-sm text-center focus:outline-none focus:ring-2 focus:ring-white/50"
               min="1"
             />
@@ -407,81 +450,62 @@ export default function ViewContent({ id }: ViewContentProps) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-100 dark:border-zinc-800">
-                <th className="text-left pb-2 text-zinc-500 dark:text-zinc-400 font-medium">天數</th>
-                <th className="text-right pb-2 text-zinc-500 dark:text-zinc-400 font-medium">{cur}</th>
-                <th className="text-right pb-2 text-zinc-500 dark:text-zinc-400 font-medium">TWD</th>
+                <th className="text-left pb-2 text-zinc-500 dark:text-zinc-400 font-medium">
+                  天數
+                </th>
+                <th className="text-right pb-2 text-zinc-500 dark:text-zinc-400 font-medium">
+                  {cur}
+                </th>
+                <th className="text-right pb-2 text-zinc-500 dark:text-zinc-400 font-medium">
+                  TWD
+                </th>
               </tr>
             </thead>
             <tbody>
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {data.data.days.map((day: any) => {
-                const cost = calculateDayTotalCost({ stops: day.stops ?? [], meals: day.meals, accommodation: day.accommodation });
+                const cost = calculateDayTotalCost({
+                  stops: day.stops ?? [],
+                  meals: day.meals,
+                  accommodation: day.accommodation,
+                });
                 return (
-                  <tr key={day.id || day.day} className="border-b border-zinc-50 dark:border-zinc-800/50">
-                    <td className="py-1.5 text-zinc-700 dark:text-zinc-300">第 {day.day} 天</td>
-                    <td className="py-1.5 text-right text-zinc-700 dark:text-zinc-300">{cost.toLocaleString()}</td>
-                    <td className="py-1.5 text-right text-zinc-600 dark:text-zinc-400">{Math.round(cost * exchangeRate).toLocaleString()}</td>
+                  <tr
+                    key={day.id || day.day}
+                    className="border-b border-zinc-50 dark:border-zinc-800/50"
+                  >
+                    <td className="py-1.5 text-zinc-700 dark:text-zinc-300">
+                      第 {day.day} 天
+                    </td>
+                    <td className="py-1.5 text-right text-zinc-700 dark:text-zinc-300">
+                      {cost.toLocaleString()}
+                    </td>
+                    <td className="py-1.5 text-right text-zinc-600 dark:text-zinc-400">
+                      {Math.round(cost * exchangeRate).toLocaleString()}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-zinc-200 dark:border-zinc-700">
-                <td className="pt-2.5 font-bold text-zinc-900 dark:text-zinc-50">合計</td>
-                <td className="pt-2.5 text-right font-bold text-zinc-900 dark:text-zinc-50">{grandTotal.toLocaleString()}</td>
-                <td className="pt-2.5 text-right font-bold text-emerald-600 dark:text-emerald-400">{Math.round(grandTotal * exchangeRate).toLocaleString()}</td>
+                <td className="pt-2.5 font-bold text-zinc-900 dark:text-zinc-50">
+                  合計
+                </td>
+                <td className="pt-2.5 text-right font-bold text-zinc-900 dark:text-zinc-50">
+                  {grandTotal.toLocaleString()}
+                </td>
+                <td className="pt-2.5 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                  {Math.round(grandTotal * exchangeRate).toLocaleString()}
+                </td>
               </tr>
             </tfoot>
           </table>
-          <p className="mt-3 text-xs text-zinc-400 dark:text-zinc-500">* AI 預估值，實際費用可能有差異</p>
+          <p className="mt-3 text-xs text-zinc-400 dark:text-zinc-500">
+            * AI 預估值，實際費用可能有差異
+          </p>
           <ExchangeRateCredit className="mt-1" />
         </div>
-      </div>
-    );
-  };
-
-  const renderRestructurePanel = () => {
-    if (!data) return null;
-    if (!showRestructure) {
-      return (
-        <button
-          onClick={openRestructurePanel}
-          className="w-full rounded-xl border border-indigo-200 dark:border-indigo-800/50 bg-indigo-50 dark:bg-indigo-950/20 px-4 py-3 text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 transition-colors"
-        >
-          重新規劃行程
-        </button>
-      );
-    }
-    // The traveler's booked events (固定行程): their days are always kept.
-    const bookedEvents = (data.config?.preferences?.fixedEvents ?? []) as FixedEvent[];
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const restructureDays = (data.data?.days ?? []).map((d: any) => {
-      const booked = bookedEventOn(d, bookedEvents);
-      return {
-        id: d.id as string,
-        day: d.day as number,
-        theme: d.theme as string | undefined,
-        isTransitDay: d.isTransitDay === true,
-        isLocked: d.isLocked === true,
-        waypointCity: d.waypointCity as string | undefined,
-        stopCount: Array.isArray(d.stops) ? d.stops.length : 0,
-        ...(booked ? { bookedEventLabel: bookedEventLabel(booked), bookedEventDate: booked.date } : {}),
-      };
-    });
-    return (
-      <div ref={restructurePanelRef}>
-        <RestructurePanel
-          itineraryId={data.id}
-          days={restructureDays}
-          onClose={() => setShowRestructure(false)}
-          onApplied={fetchData}
-          originIata={restructureRecommendationProps?.originIata}
-          destinationIata={restructureRecommendationProps?.destinationIata}
-          existingStops={restructureRecommendationProps?.existingStops}
-          isSingleCity={restructureRecommendationProps?.isSingleCity}
-          returnDate={data.config?.flightInfo?.returnDate}
-          departureDate={data.config?.flightInfo?.departureDate}
-        />
       </div>
     );
   };
@@ -489,24 +513,50 @@ export default function ViewContent({ id }: ViewContentProps) {
   // Phone header: the same actions as the desktop row, behind one menu.
   const headerMenuItems: MoreMenuItem[] = [
     ...(data?.canPublish
-      ? [{ key: "publish", label: data.isPublic ? "取消公開" : "設為公開範例", onSelect: togglePublic, disabled: publishBusy }]
+      ? [
+          {
+            key: "publish",
+            label: data.isPublic ? "取消公開" : "設為公開範例",
+            onSelect: togglePublic,
+            disabled: publishBusy,
+          },
+        ]
       : []),
     ...(data?.canPublish && data.isPublic
-      ? [{ key: "copy", label: linkCopied ? "已複製連結" : "複製公開連結", onSelect: copyPublicLink }]
+      ? [
+          {
+            key: "copy",
+            label: linkCopied ? "已複製連結" : "複製公開連結",
+            onSelect: copyPublicLink,
+          },
+        ]
       : []),
     ...(data && !isPublicView
-      ? [{ key: "pdf", label: isGuestItinerary ? "登入後下載 PDF" : "下載 PDF", onSelect: handleDownload }]
+      ? [
+          {
+            key: "pdf",
+            label: isGuestItinerary ? "登入後下載 PDF" : "下載 PDF",
+            onSelect: handleDownload,
+          },
+        ]
       : []),
-    ...(!isPublicView ? [{ key: "trash", label: "垃圾桶", onSelect: () => setShowTrash(true) }] : []),
+    ...(!isPublicView
+      ? [{ key: "trash", label: "垃圾桶", onSelect: () => setShowTrash(true) }]
+      : []),
     { key: "saved", label: "已儲存的行程", href: "/itineraries" },
   ];
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 py-6 sm:py-16 px-4">
       <div className="max-w-7xl mx-auto">
-        {typeof data?.expiresInHours === "number" && !isPublicView && <GuestNotice expiresInHours={data.expiresInHours} />}
+        {typeof data?.expiresInHours === "number" && !isPublicView && (
+          <GuestNotice expiresInHours={data.expiresInHours} />
+        )}
         {isPublicView && (
-          <div data-print-hidden className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
+          <div
+            data-print-hidden
+            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"
+          >
             <span>這是公開的範例行程，只能瀏覽、不能編輯。</span>
             <Link href="/" className="font-medium underline underline-offset-4">
               規劃我自己的行程 →
@@ -514,7 +564,10 @@ export default function ViewContent({ id }: ViewContentProps) {
           </div>
         )}
         {/* Header: phones get the back link, the list/map toggle and a menu for the rest */}
-        <div className="mb-6 sm:mb-8 flex items-center justify-between gap-2" data-print-hidden>
+        <div
+          className="mb-6 sm:mb-8 flex items-center justify-between gap-2"
+          data-print-hidden
+        >
           <Link
             href="/"
             className="py-3 sm:py-0 text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
@@ -573,7 +626,11 @@ export default function ViewContent({ id }: ViewContentProps) {
                 <button
                   type="button"
                   onClick={handleDownload}
-                  title={isGuestItinerary ? "登入後即可下載 PDF" : "用瀏覽器的「另存為 PDF」下載"}
+                  title={
+                    isGuestItinerary
+                      ? "登入後即可下載 PDF"
+                      : "用瀏覽器的「另存為 PDF」下載"
+                  }
                   className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
                 >
                   {isGuestItinerary ? "登入後下載 PDF" : "下載 PDF"}
@@ -614,7 +671,6 @@ export default function ViewContent({ id }: ViewContentProps) {
                     travelMode={travelMode}
                     withPet={withPet}
                     onUpdate={fetchData}
-                    onExploreBorder={openRestructurePanel}
                     hideCostSummary
                     expandAll={printing}
                     readOnly={isPublicView}
@@ -638,20 +694,38 @@ export default function ViewContent({ id }: ViewContentProps) {
                     {data.config.flightInfo && (
                       <>
                         <p>
-                          去程：{data.config.flightInfo.departureCity}（出發）→ {data.config.flightInfo.arrivalCity}（抵達）・{data.config.flightInfo.departureDate}{data.config.flightInfo.arrivalTime ? `，落地 ${data.config.flightInfo.arrivalTime}` : ""}
+                          去程：{data.config.flightInfo.departureCity}（出發）→{" "}
+                          {data.config.flightInfo.arrivalCity}（抵達）・
+                          {data.config.flightInfo.departureDate}
+                          {data.config.flightInfo.arrivalTime
+                            ? `，落地 ${data.config.flightInfo.arrivalTime}`
+                            : ""}
                         </p>
                         <p>
-                          回程：{data.config.flightInfo.returnDepartureCity}（出發）→ {data.config.flightInfo.departureCity}（抵達）・{data.config.flightInfo.returnDate}{data.config.flightInfo.returnDepartureTime ? `，起飛 ${data.config.flightInfo.returnDepartureTime}` : ""}
+                          回程：{data.config.flightInfo.returnDepartureCity}
+                          （出發）→ {data.config.flightInfo.departureCity}
+                          （抵達）・{data.config.flightInfo.returnDate}
+                          {data.config.flightInfo.returnDepartureTime
+                            ? `，起飛 ${data.config.flightInfo.returnDepartureTime}`
+                            : ""}
                         </p>
                       </>
                     )}
-                    {data.config.generatedWith && <p>風格描述：{data.config.generatedWith}</p>}
-                    {data.config.totalDays && <p>天數：{data.config.totalDays} 天</p>}
+                    {data.config.generatedWith && (
+                      <p>風格描述：{data.config.generatedWith}</p>
+                    )}
+                    {data.config.totalDays && (
+                      <p>天數：{data.config.totalDays} 天</p>
+                    )}
                     {data.createdAt && (
                       <p>
-                        建立於：{new Date(data.createdAt).toLocaleDateString("zh-TW", {
-                          year: "numeric", month: "long", day: "numeric",
-                          hour: "2-digit", minute: "2-digit",
+                        建立於：
+                        {new Date(data.createdAt).toLocaleDateString("zh-TW", {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
                         })}
                       </p>
                     )}
@@ -662,7 +736,6 @@ export default function ViewContent({ id }: ViewContentProps) {
               {/* Sidebar */}
               <div className="space-y-4 lg:sticky lg:top-4 max-h-screen lg:overflow-y-auto lg:pb-4 print:static print:max-h-none print:overflow-visible print:mt-6">
                 {renderCostSummary()}
-                {!isPublicView && <div data-print-hidden>{renderRestructurePanel()}</div>}
               </div>
             </div>
           </>
@@ -670,8 +743,10 @@ export default function ViewContent({ id }: ViewContentProps) {
       </div>
 
       {/* The chat assistant: a button, then a panel (full screen on a phone). */}
-      {data && showChat && !printing && (
-        chatOpen ? (
+      {data &&
+        showChat &&
+        !printing &&
+        (chatOpen ? (
           <div
             role="dialog"
             aria-label="行程助理"
@@ -694,13 +769,23 @@ export default function ViewContent({ id }: ViewContentProps) {
             data-print-hidden
             className="fixed right-4 bottom-4 z-30 flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:bg-blue-700"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5m-9 6l3-3h11a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v14z" />
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M8 10h8M8 14h5m-9 6l3-3h11a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v14z"
+              />
             </svg>
             {isPublicView ? "看示範對話" : "問助理"}
           </button>
-        )
-      )}
+        ))}
 
       {showTrash && data && (
         <ResponsiveDialog
@@ -710,7 +795,11 @@ export default function ViewContent({ id }: ViewContentProps) {
           showCloseButton={false}
           panelClassName="sm:max-w-3xl bg-zinc-50! dark:bg-zinc-950!"
         >
-          <TrashView itineraryId={id} onClose={closeTrash} onChange={fetchData} />
+          <TrashView
+            itineraryId={id}
+            onClose={closeTrash}
+            onChange={fetchData}
+          />
         </ResponsiveDialog>
       )}
     </div>

@@ -592,8 +592,8 @@ async function buildCityBlock(
     isTransitDay: true,
     transitTo: city.name,
     // Tag with the departure city, matching tagWaypointCities' convention —
-    // otherwise this day has no waypointCity at all and RestructurePanel
-    // groups it into an unnamed bucket next time the panel is opened.
+    // otherwise this day has no waypointCity at all and groupExistingDays
+    // puts it in an unnamed block the next time the trip is restructured.
     waypointCity: fromCityName,
     stops: transitStops,
     // The traveler sleeps in transitTo (city.name) that night, not the

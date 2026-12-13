@@ -1,10 +1,9 @@
 import { MAX_CITY_DAYS } from "@/lib/inputLimits";
 
 // How 重新規劃 sees a trip: its days grouped into city blocks, and which of
-// each city's days stay when its day count changes. Pure functions shared by
-// the wizard (RestructurePanel.tsx) and the chat assistant's restructure
-// proposals (src/lib/chat/restructureProposal.ts, ADR-0014); what they
-// produce is restructure/route.ts's request.
+// each city's days stay when its day count changes. Pure functions behind the
+// chat assistant's restructure proposals (src/lib/chat/restructureProposal.ts,
+// ADR-0014); what they produce is restructure/route.ts's request.
 
 export const PRIMARY_CITY_KEY = "__primary__";
 export const MAX_TARGET_DAYS = MAX_CITY_DAYS;
@@ -221,13 +220,6 @@ function structuralCount(city: CityEntryState): number {
   return ownTransit + linkDays(city);
 }
 
-// Total days actually spent on this city block. `targetDays` is the total
-// the user sets and sees directly — what you set is what you get — so this
-// is just an alias kept for readability at call sites.
-export function totalCityDays(city: CityEntryState): number {
-  return city.targetDays;
-}
-
 // The fewest days a city can have: its structural days, its locked
 // attractions and its booked-event days, none of which can be dropped.
 export function minCityDays(city: CityEntryState): number {
@@ -319,12 +311,4 @@ export function computeCityDiff(city: CityEntryState) {
       city.lockedAttractions.length,
   );
   return { removed, keptCount, sightseeingKeptCount, addedAiDays };
-}
-
-// Existing sightseeing days the traveler could choose between — the cities
-// that get the 「進階：手動選擇要保留哪幾天」 section.
-export function choosableDayIds(city: CityEntryState): string[] {
-  return city.isNew
-    ? []
-    : city.existingDayIds.filter((id) => !city.structuralDayIds.has(id));
 }
