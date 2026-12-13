@@ -31,9 +31,8 @@ export const MAX_REQUEST_BODY_BYTES = 256 * 1024;
 // Upper bound for a list of full objects, e.g. stops added in one batch.
 export const MAX_LIST_LENGTH = 50;
 // Upper bound for a list of bare names. Looser than MAX_LIST_LENGTH because
-// the UI legitimately sends every stop name in the trip (transit
-// recommendations' existingStops) or every name seen across repeated
-// "換一批" refreshes (stop-suggestions' excludeNames).
+// the UI legitimately sends every name seen across repeated "換一批"
+// refreshes (stop-suggestions' excludeNames).
 export const MAX_NAME_LIST_LENGTH = 500;
 
 // The traveler's wording for what to eat or add, from a chat proposal

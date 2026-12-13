@@ -38,15 +38,18 @@ const TIER_PATTERNS: [RateLimitTier, RegExp][] = [
   ["photo", /^places\/[^/]+\/photo$/],
   [
     "ai",
-    /^(days\/[^/]+\/(accommodation\/regenerate|meals\/[^/]+\/regenerate|stop-suggestions|stops)|itinerary\/[^/]+\/(restructure|transit-recommendations|chat))$/,
+    /^(days\/[^/]+\/(accommodation\/regenerate|meals\/[^/]+\/regenerate|stop-suggestions|stops)|itinerary\/[^/]+\/(restructure|chat))$/,
   ],
   [
     "google",
-    /^(days\/[^/]+\/(accommodation\/enrich|recalculate-transport)|itinerary\/[^/]+\/enrich-all-stops|places\/(search|city-centers)|stops\/[^/]+\/enrich)$/,
+    /^(days\/[^/]+\/(accommodation\/enrich|recalculate-transport)|itinerary\/[^/]+\/enrich-all-stops|stops\/[^/]+\/enrich)$/,
   ],
 ];
 
-export function classifyApiPath(pathname: string, method: string): RateLimitTier {
+export function classifyApiPath(
+  pathname: string,
+  method: string,
+): RateLimitTier {
   const match = /^\/api\/v1\/(.+?)\/?$/.exec(pathname);
   if (!match) return "default";
   // Every LLM/Google route is a POST except the photo proxy (GET); reads
@@ -96,13 +99,31 @@ interface WindowEntry {
 // allows at a window boundary. Blocked requests don't count against the limit.
 // Shared by both stores: given this window's and the previous window's
 // counts, whether one more request fits.
-export function decideWindow(count: number, prevCount: number, { limit, windowMs }: RateLimitRule, now: number): RateLimitResult {
+export function decideWindow(
+  count: number,
+  prevCount: number,
+  { limit, windowMs }: RateLimitRule,
+  now: number,
+): RateLimitResult {
   const elapsed = now - Math.floor(now / windowMs) * windowMs;
   const estimated = prevCount * (1 - elapsed / windowMs) + count;
   if (estimated + 1 > limit) {
-    return { allowed: false, remaining: 0, retryAfterSeconds: retryAfter({ windowStart: 0, count, prevCount }, limit, windowMs, elapsed) };
+    return {
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: retryAfter(
+        { windowStart: 0, count, prevCount },
+        limit,
+        windowMs,
+        elapsed,
+      ),
+    };
   }
-  return { allowed: true, remaining: Math.max(0, Math.floor(limit - estimated - 1)), retryAfterSeconds: 0 };
+  return {
+    allowed: true,
+    remaining: Math.max(0, Math.floor(limit - estimated - 1)),
+    retryAfterSeconds: 0,
+  };
 }
 
 export function createMemoryStore(maxKeys = 10_000): RateLimitStore {
@@ -134,7 +155,12 @@ export function createMemoryStore(maxKeys = 10_000): RateLimitStore {
 }
 
 // Seconds until the estimate drops enough to admit one more request.
-function retryAfter(entry: WindowEntry, limit: number, windowMs: number, elapsed: number): number {
+function retryAfter(
+  entry: WindowEntry,
+  limit: number,
+  windowMs: number,
+  elapsed: number,
+): number {
   const untilWindowEnd = windowMs - elapsed;
   let waitMs: number;
   if (entry.count + 1 > limit || entry.prevCount === 0) {
@@ -142,7 +168,8 @@ function retryAfter(entry: WindowEntry, limit: number, windowMs: number, elapsed
     waitMs = untilWindowEnd;
   } else {
     // Need prevCount * (1 - t/windowMs) + count + 1 <= limit.
-    const decayedAt = windowMs * (1 - (limit - entry.count - 1) / entry.prevCount);
+    const decayedAt =
+      windowMs * (1 - (limit - entry.count - 1) / entry.prevCount);
     waitMs = Math.max(0, decayedAt - elapsed);
   }
   return Math.max(1, Math.ceil(waitMs / 1000));
@@ -162,7 +189,9 @@ export interface ConcurrencyGate {
   release(key: string, lease: string): Promise<void>;
 }
 
-export function createMemoryGate(leaseMs = GENERATION_LEASE_MS): ConcurrencyGate {
+export function createMemoryGate(
+  leaseMs = GENERATION_LEASE_MS,
+): ConcurrencyGate {
   const held = new Map<string, { lease: string; expiresAt: number }>();
   return {
     async tryAcquire(key, now = Date.now()) {

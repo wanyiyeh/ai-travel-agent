@@ -4,7 +4,10 @@ import { MAX_PROMPT_LENGTH, MAX_TRIP_DAYS } from "@/lib/inputLimits";
 // An airport's IATA code, or a place in Taiwan for a 國內 trip (airports.ts, TW-xxx).
 const iataCode = z
   .string()
-  .regex(/^([A-Z]{3}|TW-[A-Z]{3})$/, "請輸入 3 碼 IATA 機場代號（大寫英文字母，例：TPE）");
+  .regex(
+    /^([A-Z]{3}|TW-[A-Z]{3})$/,
+    "請輸入 3 碼 IATA 機場代號（大寫英文字母，例：TPE）",
+  );
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -20,27 +23,47 @@ const isoDate = z
 
 export const FlightInfoSchema = z
   .object({
-    departureCity: iataCode,      // 去程出發機場 IATA 代號，例：TPE
-    arrivalCity: iataCode,        // 去程抵達機場 IATA 代號，例：SYD
+    departureCity: iataCode, // 去程出發機場 IATA 代號，例：TPE
+    arrivalCity: iataCode, // 去程抵達機場 IATA 代號，例：SYD
     returnDepartureCity: iataCode, // 回程出發機場 IATA 代號，例：MEL
     returnArrivalCity: iataCode.optional(), // 回程抵達機場 IATA 代號，例：TPE（預設同去程出發地）
-    departureDate: isoDate,       // YYYY-MM-DD
-    returnDate: isoDate,          // YYYY-MM-DD
-    arrivalTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),         // 去程航班抵達時間 HH:MM
-    returnDepartureTime: z.string().regex(/^\d{2}:\d{2}$/).optional(), // 回程航班出發時間 HH:MM
+    departureDate: isoDate, // YYYY-MM-DD
+    returnDate: isoDate, // YYYY-MM-DD
+    arrivalTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(), // 去程航班抵達時間 HH:MM
+    returnDepartureTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(), // 回程航班出發時間 HH:MM
     // 國內 (domesticTrips.ts): the same fields with TW-xxx places, departureCity
     // being home. The traveler gives when they leave home and get back; the
     // server works arrivalTime / returnDepartureTime out from the journey.
     tripType: z.enum(["international", "domestic"]).optional(),
-    homeDepartureTime: z.string().regex(/^\d{2}:\d{2}$/).optional(), // 從家裡出發 HH:MM
-    homeArrivalTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),   // 預計回到家 HH:MM
+    homeDepartureTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(), // 從家裡出發 HH:MM
+    homeArrivalTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(), // 預計回到家 HH:MM
   })
   .superRefine(({ departureDate, returnDate }, ctx) => {
     const days = (Date.parse(returnDate) - Date.parse(departureDate)) / DAY_MS;
     if (!(days > 0)) {
-      ctx.addIssue({ code: "custom", path: ["returnDate"], message: "回程日期必須晚於出發日期" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["returnDate"],
+        message: "回程日期必須晚於出發日期",
+      });
     } else if (days > MAX_TRIP_DAYS) {
-      ctx.addIssue({ code: "custom", path: ["returnDate"], message: `行程最多 ${MAX_TRIP_DAYS} 天` });
+      ctx.addIssue({
+        code: "custom",
+        path: ["returnDate"],
+        message: `行程最多 ${MAX_TRIP_DAYS} 天`,
+      });
     }
   });
 
@@ -48,7 +71,14 @@ export type FlightInfo = z.infer<typeof FlightInfoSchema>;
 
 // 固定行程 (plan/form-preference-wiring.md 1.11): already-booked things the
 // day is planned around.
-export const FIXED_EVENT_TYPE_VALUES = ["concert", "sports", "show", "reservation", "work", "other"] as const;
+export const FIXED_EVENT_TYPE_VALUES = [
+  "concert",
+  "sports",
+  "show",
+  "reservation",
+  "work",
+  "other",
+] as const;
 export type FixedEventType = (typeof FIXED_EVENT_TYPE_VALUES)[number];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -67,9 +97,18 @@ export const FixedEventSchema = z
     // there that day (tripPlan.ts). Optional — a one-city trip needs none.
     city: z.string().max(100).optional(),
   })
-  .refine((e) => e.type !== "work" || e.endTime, { message: "工作需要結束時間", path: ["endTime"] })
-  .refine((e) => e.type === "work" || (e.venueName ?? "").trim().length > 0, { message: "請填地點", path: ["venueName"] })
-  .refine((e) => !e.endTime || e.endTime > e.startTime, { message: "結束時間要晚於開始時間", path: ["endTime"] });
+  .refine((e) => e.type !== "work" || e.endTime, {
+    message: "工作需要結束時間",
+    path: ["endTime"],
+  })
+  .refine((e) => e.type === "work" || (e.venueName ?? "").trim().length > 0, {
+    message: "請填地點",
+    path: ["venueName"],
+  })
+  .refine((e) => !e.endTime || e.endTime > e.startTime, {
+    message: "結束時間要晚於開始時間",
+    path: ["endTime"],
+  });
 
 export type FixedEvent = z.infer<typeof FixedEventSchema>;
 
@@ -82,7 +121,20 @@ export const TripPreferencesSchema = z.object({
   interests: z
     // night_market … camping: 國內 only (plan 1.10).
     .array(
-      z.enum(["food", "culture", "nature", "shopping", "water", "land", "adventure", "film", "night_market", "old_street", "hot_spring", "camping"])
+      z.enum([
+        "food",
+        "culture",
+        "nature",
+        "shopping",
+        "water",
+        "land",
+        "adventure",
+        "film",
+        "night_market",
+        "old_street",
+        "hot_spring",
+        "camping",
+      ]),
     )
     .max(12)
     .optional(),
@@ -96,12 +148,24 @@ export const TripPreferencesSchema = z.object({
   startTime: z.enum(["early", "normal", "late"]).optional(),
   // Same tags parsePreferenceIntent() emits, so the two sources merge cleanly.
   dietaryRestrictions: z
-    .array(z.enum(["vegetarian", "vegan", "no_seafood", "no_beef", "halal", "no_spicy"]))
+    .array(
+      z.enum([
+        "vegetarian",
+        "vegan",
+        "no_seafood",
+        "no_beef",
+        "halal",
+        "no_spicy",
+      ]),
+    )
     .max(6)
     .optional(),
   // 飲品 (plan/form-preference-wiring.md 1.8): coffee or tea places for the
   // snack; alcohol adds a 小酌 after dinner.
-  drinks: z.array(z.enum(["coffee", "tea", "alcohol"])).max(3).optional(),
+  drinks: z
+    .array(z.enum(["coffee", "tea", "alcohol"]))
+    .max(3)
+    .optional(),
   // 室內行程為主 (plan/form-preference-wiring.md 1.9): indoor places first,
   // outdoor ones kept off 11:00-15:00, transit beyond a short walk.
   indoorFirst: z.boolean().optional(),
@@ -116,9 +180,13 @@ export const TripPreferencesSchema = z.object({
   companions: z
     .array(z.enum(["solo", "kids", "seniors", "pets"]))
     .max(3)
-    .refine((c) => !(c.includes("solo") && (c.includes("kids") || c.includes("seniors"))), {
-      message: "獨旅不能跟親子、長輩一起選",
-    })
+    .refine(
+      (c) =>
+        !(c.includes("solo") && (c.includes("kids") || c.includes("seniors"))),
+      {
+        message: "獨旅不能跟親子、長輩一起選",
+      },
+    )
     .optional(),
 });
 
@@ -229,7 +297,7 @@ export const StopDescriptionFillSchema = z.object({
       name: z.string(),
       description: z.string(),
       duration_minutes: z.number(),
-    })
+    }),
   ),
 });
 
@@ -257,46 +325,6 @@ const DayMealsSchema = z.object({
   nightcap: nullableMeal,
 });
 
-export const TransitRecommendationSchema = z.object({
-  name: z.string(),
-  type: z.enum(["city", "country"]),
-  country: z.string(),
-  iataCode: z.string().optional(),
-  transitTimeHours: z.number(),
-  transitMode: z.string(),
-  suggestedStayDaysMin: z.number().int().min(1),
-  suggestedStayDaysMax: z.number().int().min(1),
-  popularity: z.enum(["high", "medium", "low"]),
-  topAttractions: z.array(z.string()).length(3),
-  lat: z.number(),
-  lng: z.number(),
-});
-
-export type TransitRecommendation = z.infer<typeof TransitRecommendationSchema>;
-
-// The LLM reply for transit recommendations: TransitRecommendationSchema's
-// fields without its limits (whole days, exactly 3 attractions). The route
-// checks those per item, so one item off the mark is dropped instead of
-// failing the whole list.
-export const TransitRecommendationReplySchema = z.object({
-  recommendations: z.array(
-    z.object({
-      name: z.string(),
-      type: z.enum(["city", "country"]),
-      country: z.string(),
-      iataCode: z.string().optional(),
-      transitTimeHours: z.number(),
-      transitMode: z.string(),
-      suggestedStayDaysMin: z.number(),
-      suggestedStayDaysMax: z.number(),
-      popularity: z.enum(["high", "medium", "low"]),
-      topAttractions: z.array(z.string()),
-      lat: z.number(),
-      lng: z.number(),
-    })
-  ),
-});
-
 export const DaySchema = z.object({
   day: z.number(),
   theme: z.string().optional(),
@@ -304,7 +332,10 @@ export const DaySchema = z.object({
   accommodation: AccommodationSchema.nullable().optional(),
   meals: DayMealsSchema.optional(),
   isTransitDay: z.boolean().optional(),
-  transitTo: z.string().nullish().transform(v => v ?? undefined),
+  transitTo: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
   waypointCity: z.string().optional(),
   isLocked: z.boolean().optional(),
   // What to search KKday/Klook for on a day trip or seasonal day (tourLinks.ts): 「鎌倉」「京都 賞楓」.

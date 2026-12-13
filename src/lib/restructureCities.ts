@@ -45,7 +45,6 @@ export interface CityEntryState {
   touchedKeep: boolean;
   targetDays: number; // total days for this city, including structural days
   lockedAttractions: LockedAttractionState[];
-  fromRecommendation: boolean; // added via the 周邊推薦 cards, counts against the insertion cap
   // Transit days that move with the neighbours (relinkCities): an existing
   // city right after a new one gains a leading transit day from it, and one
   // right before a new one loses its own outbound day — the new city's
@@ -114,7 +113,6 @@ export function groupExistingDays(
       touchedKeep: false,
       targetDays: ids.length,
       lockedAttractions: [],
-      fromRecommendation: false,
       hasOutboundTransit,
       leadingTransit: false,
       outboundReplaced: false,
