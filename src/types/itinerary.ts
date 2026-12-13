@@ -137,27 +137,6 @@ export type StopCandidate = {
   suspiciousReason?: string;
 };
 
-export type TransitRecommendation = {
-  name: string;
-  type: "city" | "country";
-  country: string;
-  iataCode?: string;
-  transitTimeHours: number;
-  transitMode: string;
-  suggestedStayDaysMin: number;
-  suggestedStayDaysMax: number;
-  popularity: "high" | "medium" | "low";
-  topAttractions: string[];
-  lat: number;
-  lng: number;
-};
-
-export type CartItem = {
-  recommendation: TransitRecommendation;
-  stayDays: number;
-  order: number;
-};
-
 export type Day = {
   id?: string;
   day: number;

@@ -117,7 +117,6 @@ function newCity(name: string): CityEntryState {
     touchedKeep: false,
     targetDays: 1,
     lockedAttractions: [],
-    fromRecommendation: false,
     hasOutboundTransit: false,
     leadingTransit: false,
     outboundReplaced: false,

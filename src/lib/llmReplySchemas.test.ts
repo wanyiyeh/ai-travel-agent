@@ -9,11 +9,8 @@ const { HighlightListSchema } = await import("@/lib/seasonalHighlights");
 const { TripListSchema } = await import("@/lib/classicDayTrips");
 const { WorksSchema } = await import("@/lib/filmLocations");
 const { RawTripPlanSchema } = await import("@/lib/tripPlan");
-const {
-  ItinerarySchema,
-  StopDescriptionFillSchema,
-  TransitRecommendationReplySchema,
-} = await import("@/lib/schemas");
+const { ItinerarySchema, StopDescriptionFillSchema } =
+  await import("@/lib/schemas");
 const { LegacyItineraryReplySchema } = await import("@/lib/itineraryGen");
 const {
   DayStopsReplySchema,
@@ -34,7 +31,6 @@ const REPLY_SCHEMAS: Record<string, z.ZodType> = {
   WorksSchema,
   RawTripPlanSchema,
   StopDescriptionFillSchema,
-  TransitRecommendationReplySchema,
   TransitDayStopsReplySchema,
   TransitPlanReplySchema,
   DayStopsReplySchema,
