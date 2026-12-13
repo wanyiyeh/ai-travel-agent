@@ -13,7 +13,11 @@ import type { PlaceCandidate, PlaceSource } from "@/lib/fetchCityRestaurants";
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 /** Generic client name: no personal or project details (CLAUDE.md). */
 export const OSM_USER_AGENT = "itinerary-place-source-evaluation/0.1";
-export const OVERPASS_TIMEOUT_SECONDS = 25;
+/**
+ * Server-side limit Overpass enforces on a query. 25 s failed every pool on
+ * 2026-12-13: a 10 km sights query took about 100 s on the shared server.
+ */
+export const OVERPASS_TIMEOUT_SECONDS = 180;
 export const OVERPASS_MAX_ATTEMPTS = 3;
 /** First back-off after a 429 or timeout; doubles on each retry. */
 export const OVERPASS_BACKOFF_MS = 5_000;

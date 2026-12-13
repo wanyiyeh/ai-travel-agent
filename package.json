@@ -19,6 +19,7 @@
     "batch-test-rule-engine": "tsx scripts/batch-test-rule-engine.ts",
     "eval-form-fidelity": "tsx scripts/eval-form-fidelity.ts",
     "eval-chat": "tsx scripts/eval-chat.ts",
+    "eval-place-sources": "tsx scripts/eval-place-sources.ts",
     "claim-demo-itineraries": "tsx scripts/claim-demo-itineraries.ts",
     "cleanup-expired-guests": "tsx scripts/cleanup-expired-guests.ts",
     "purge-expired-coords": "tsx scripts/purge-expired-coords.ts",
