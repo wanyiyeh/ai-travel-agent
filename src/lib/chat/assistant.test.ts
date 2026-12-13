@@ -253,9 +253,10 @@ describe("answerChatMessage", () => {
   });
 
   it("offers no restructure the wizard's rules can't build, and says why", async () => {
+    // 札幌 isn't in the trip, so it can't be an existing city.
     const swapped = [
-      { name: "京都", days: 1, isNew: false, firstDay: 2 },
       { name: "東京", days: 1, isNew: false, firstDay: 1 },
+      { name: "札幌", days: 1, isNew: false, firstDay: null },
     ];
     generateObject
       .mockImplementationOnce(classify("trip"))
