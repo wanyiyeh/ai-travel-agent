@@ -4,26 +4,27 @@
 // (src/components/ui/icons.tsx stays untouched until one of them is chosen).
 // The package ships without "use client", hence this module.
 
-export {
-  ArrowUp,
-  BedDouble,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Ellipsis,
-  Focus,
-  NorthStar,
-  PanelLeft,
-  GripVertical,
-  Plane,
-  Rows3,
-  Settings2,
-  Sparkles,
-  Star,
-  Ticket,
-  Trash2,
-  Undo2,
-  Upload,
-  Utensils,
-  X,
-} from "pulsoicon-react";
+// One file per icon: the package's main entry re-exports all ~10,000 of
+// them, which Vitest (no tree-shaking) opens one by one, running out of
+// file handles on Windows (#432).
+export { ArrowUp } from "pulsoicon-react/icons/arrow-up";
+export { BedDouble } from "pulsoicon-react/icons/bed-double";
+export { ChevronDown } from "pulsoicon-react/icons/chevron-down";
+export { ChevronLeft } from "pulsoicon-react/icons/chevron-left";
+export { ChevronRight } from "pulsoicon-react/icons/chevron-right";
+export { Ellipsis } from "pulsoicon-react/icons/ellipsis";
+export { Focus } from "pulsoicon-react/icons/focus";
+export { NorthStar } from "pulsoicon-react/icons/north-star";
+export { PanelLeft } from "pulsoicon-react/icons/panel-left";
+export { GripVertical } from "pulsoicon-react/icons/grip-vertical";
+export { Plane } from "pulsoicon-react/icons/plane";
+export { Rows3 } from "pulsoicon-react/icons/rows-3";
+export { Settings2 } from "pulsoicon-react/icons/settings-2";
+export { Sparkles } from "pulsoicon-react/icons/sparkles";
+export { Star } from "pulsoicon-react/icons/star";
+export { Ticket } from "pulsoicon-react/icons/ticket";
+export { Trash as Trash2 } from "pulsoicon-react/icons/trash";
+export { Undo2 } from "pulsoicon-react/icons/undo-2";
+export { Upload } from "pulsoicon-react/icons/upload";
+export { Utensils } from "pulsoicon-react/icons/utensils";
+export { X } from "pulsoicon-react/icons/x";
