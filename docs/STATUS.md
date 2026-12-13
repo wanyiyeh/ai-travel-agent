@@ -10,7 +10,7 @@
 
 #365 已合併（PR #435，ADR-0019）：刪掉「重新規劃行程」精靈的前端，重新規劃只從聊天進入；聊天不接精靈的順路推薦。
 
-#433（分支 `chore/remove-wizard-leftovers`）：刪掉精靈留下沒人呼叫的 `transit-recommendations`、`places/search`、`places/city-centers` 端點、三個推薦快取表（migration `drop_recommendation_caches`）與 `onExploreBorder`。
+#433 已合併（PR #436）：刪掉精靈留下沒人呼叫的 `transit-recommendations`、`places/search`、`places/city-centers` 端點、三個推薦快取表（migration `drop_recommendation_caches`，已套用到 Neon 的 `travel`、`travel_mock`）與 `onExploreBorder`。
 
 #429 已合併（PR #431）：`planRestructure` 遇到只有一段的同名城市直接用名稱對上、不看 `firstDay`；同一個城市有兩段時，`firstDay` 不符仍擋下。
 
@@ -20,7 +20,7 @@
 
 ## 下一步
 
-1. #433 合併前：使用者對 Neon（`travel`、`travel_mock`）跑 `npx prisma migrate deploy`，套用 `drop_recommendation_caches`（刪三個推薦快取表，`docs/deploy.md`）。之後：#434 聊天缺的精靈功能先觀察再決定；#432 本機 `registry.test.ts` EMFILE。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
+1. #434 聊天缺的精靈功能（推薦沒有交通時間、新城市不能先指定必去景點、不能指定保留哪幾天）：先實際使用再逐項決定。#432 本機 `registry.test.ts` EMFILE。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 2. PLAN-004：使用者在正式網站錄示範對話（先問）→ 關 #374、#367。
 3. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
