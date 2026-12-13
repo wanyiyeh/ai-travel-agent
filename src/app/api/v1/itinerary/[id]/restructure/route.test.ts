@@ -76,6 +76,8 @@ vi.mock("@/lib/preferenceIntent", () => ({
 }));
 
 const { POST } = await import("./route");
+const { computeStructuralDayIds, groupExistingDays, relinkCities } =
+  await import("@/lib/restructureCities");
 
 function restructure(cities: unknown[]) {
   return POST(
@@ -226,22 +228,24 @@ describe("restructure plans new days like a fresh trip", () => {
   });
 
   it("dates each new day by where it lands, and doesn't book the kept concert twice", async () => {
+    // The day flying home now counts toward 大阪, the last city (#420): 東京
+    // is 3 days (two kept, one new), 大阪 3 (transit, a new day, d3).
     const res = await restructure([
       {
         name: "東京",
         isNew: false,
-        targetDays: 4,
+        targetDays: 3,
         keepDayIds: ["d1", "d2", "d3"],
       },
-      { name: "大阪", isNew: true, targetDays: 2 },
+      { name: "大阪", isNew: true, targetDays: 3 },
     ]);
     expect(res.status).toBe(200);
 
     const calls = stayDaysMock.mock.calls.map(([input]) => input);
     const tokyo = calls.find((c) => c.cityName === "東京");
     const osaka = calls.find((c) => c.cityName === "大阪");
-    // 東京's new day follows its two kept sightseeing days. 東京's last day moves
-    // to the end of the trip, so 大阪 starts on day 4: its transit day, then day 5.
+    // 東京's new day follows its two kept sightseeing days, so 大阪 starts on
+    // day 4: its transit day, then day 5.
     expect(tokyo).toMatchObject({ count: 1, firstDayNumber: 3 });
     expect([...tokyo.usedPlaceIds]).toContain("p-asakusa");
     expect(osaka).toMatchObject({ count: 1, firstDayNumber: 5 });
@@ -588,6 +592,86 @@ describe("restructure with existing cities removed or reordered", () => {
       "大阪5",
       "返程日",
     ]);
+  });
+
+  // #420: the last city moved before another, or removed, broke the route.
+  // The request is what the wizard sends for the new order, so its day
+  // counts are checked against what the route builds.
+  const wizardRequest = (order: string[]) => {
+    const lites = [
+      { id: "d1", day: 1, waypointCity: "東京", stopCount: 0 },
+      {
+        id: "d2",
+        day: 2,
+        waypointCity: "東京",
+        stopCount: 0,
+        isTransitDay: true,
+      },
+      { id: "d3", day: 3, waypointCity: "京都", stopCount: 0 },
+      {
+        id: "d4",
+        day: 4,
+        waypointCity: "京都",
+        stopCount: 0,
+        isTransitDay: true,
+      },
+      { id: "d5", day: 5, waypointCity: "大阪", stopCount: 0 },
+      { id: "d6", day: 6, waypointCity: "大阪", stopCount: 0 },
+    ];
+    const blocks = groupExistingDays(lites, computeStructuralDayIds(lites));
+    return relinkCities(
+      order.map((name) => blocks.find((b) => b.name === name)!),
+    ).map((c) => ({
+      name: c.name,
+      isNew: false,
+      targetDays: c.targetDays,
+      keepDayIds: c.existingDayIds.filter((id) => c.keepDayIds.has(id)),
+    }));
+  };
+  const trashed = () =>
+    trashMock.mock.calls.length
+      ? trashMock.mock.calls[0][0].data.map(
+          (row: { day: { id: string } }) => row.day.id,
+        )
+      : [];
+
+  it("gives the old last city a day to the next one, and closes the trip in the new last city", async () => {
+    // 大阪 trades the day flying home for a day to 京都; 京都 trades its day
+    // to 大阪 for the day flying home.
+    const request = wizardRequest(["東京", "大阪", "京都"]);
+    await restructure(request);
+    expect(saved()).toHaveLength(
+      request.reduce((sum, c) => sum + c.targetDays, 0),
+    );
+    expect(themes()).toEqual([
+      "東京1",
+      "移動日：前往大阪",
+      "大阪5",
+      "移動日：前往京都",
+      "京都3",
+      "返程日",
+    ]);
+    expect(saved().map((d) => d.transitTo ?? null)).toEqual([
+      null,
+      "大阪",
+      null,
+      "京都",
+      null,
+      null,
+    ]);
+    expect(saved()[5]).toMatchObject({ id: "d6", waypointCity: "京都" });
+    expect(trashed()).toEqual([]);
+  });
+
+  it("keeps the day flying home when the last city is removed", async () => {
+    const request = wizardRequest(["東京", "京都"]);
+    await restructure(request);
+    expect(saved()).toHaveLength(
+      request.reduce((sum, c) => sum + c.targetDays, 0),
+    );
+    expect(themes()).toEqual(["東京1", "移動日：前往京都", "京都3", "返程日"]);
+    expect(saved()[3]).toMatchObject({ id: "d6", waypointCity: "京都" });
+    expect(trashed()).toEqual(["d5"]);
   });
 });
 

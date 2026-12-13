@@ -207,7 +207,9 @@ describe("chat proposal decisions", () => {
   });
 
   it("hands a restructure to the screen with a preview, and turns it stale when the route no longer fits", async () => {
-    // The trip is a single 東京 day; 東京 goes 1 → 2 and 大阪 is added after it.
+    // The trip is a single 東京 day, the day flying home; 東京 gets one more
+    // day and 大阪 is added after it. The day flying home moves to 大阪, the
+    // last city (#420): 東京 is two new days, 大阪 its ride there and that day.
     const id = await proposal("restructure", {
       cities: [
         { name: "東京", days: 2, isNew: false },
@@ -225,8 +227,8 @@ describe("chat proposal decisions", () => {
           ],
         },
         preview: [
-          { name: "東京", daysBefore: 1, daysAfter: 2 },
-          { name: "大阪", isNew: true, newDays: 2 },
+          { name: "東京", daysBefore: 1, daysAfter: 2, newDays: 2 },
+          { name: "大阪", isNew: true, daysAfter: 2, newDays: 1 },
         ],
       },
     });

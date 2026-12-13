@@ -78,7 +78,6 @@ describe("restructure wizard — hints", () => {
         [layout(tokyo())],
         0,
         isStructural,
-        "d4",
         "2026-11-11",
       ),
     ).toBeUndefined();
@@ -92,7 +91,6 @@ describe("restructure wizard — hints", () => {
         [kyoto, layout({ ...tokyo(), targetDays: 5 })],
         1,
         isStructural,
-        "d4",
         "2026-11-11",
       ),
     ).toEqual({
@@ -164,6 +162,96 @@ describe("restructure wizard — inserting a city before an existing one", () =>
     const inserted = relinkCities([tokyoCity, nagoya, kyotoCity]);
     const removed = relinkCities(inserted.filter((c) => c.key !== "nagoya"));
     expect(removed.map((c) => c.targetDays)).toEqual([2, 3]);
+  });
+});
+
+describe("restructure wizard — moving or removing the last city (#420)", () => {
+  // 東京 d1 + d2 to 京都; 京都 d3 + d4 to 大阪; 大阪 d5 and the last day d6.
+  const transit = (id: string, day: number, city: string) => ({
+    id,
+    day,
+    waypointCity: city,
+    stopCount: 1,
+    isTransitDay: true,
+  });
+  const trip: RestructureDayLite[] = [
+    { id: "d1", day: 1, waypointCity: "東京", stopCount: 3 },
+    transit("d2", 2, "東京"),
+    { id: "d3", day: 3, waypointCity: "京都", stopCount: 3 },
+    transit("d4", 4, "京都"),
+    { id: "d5", day: 5, waypointCity: "大阪", stopCount: 3 },
+    { id: "d6", day: 6, waypointCity: "大阪", stopCount: 1 },
+  ];
+  const [tokyoCity, kyotoCity, osakaCity] = groupExistingDays(
+    trip,
+    computeStructuralDayIds(trip),
+  );
+
+  it("trades 大阪's day flying home for a day to 京都 when they swap, and 京都's day to 大阪 for it", () => {
+    const [tokyoAfter, osakaAfter, kyotoAfter] = relinkCities([
+      tokyoCity,
+      osakaCity,
+      kyotoCity,
+    ]);
+    expect(
+      [tokyoAfter, osakaAfter, kyotoAfter].map((c) => c.targetDays),
+    ).toEqual([2, 2, 2]);
+    expect(osakaAfter).toMatchObject({
+      outboundAdded: true,
+      returnHere: false,
+    });
+    expect(kyotoAfter).toMatchObject({
+      outboundDropped: true,
+      returnHere: true,
+    });
+    expect(computeCityDiff(osakaAfter)).toMatchObject({
+      removed: [],
+      keptCount: 1, // d5; d6 goes to 京都
+      addedAiDays: 0,
+    });
+    expect(computeCityDiff(kyotoAfter)).toMatchObject({
+      removed: [],
+      keptCount: 2, // d3 and d6
+      addedAiDays: 0,
+    });
+  });
+
+  it("gives the day flying home to 京都 when 大阪 is removed", () => {
+    const [tokyoAfter, kyotoAfter] = relinkCities([tokyoCity, kyotoCity]);
+    expect([tokyoAfter.targetDays, kyotoAfter.targetDays]).toEqual([2, 2]);
+    expect(computeCityDiff(kyotoAfter).addedAiDays).toBe(0);
+  });
+
+  it("counts the day flying home in a new city added at the end", () => {
+    const nara: CityEntryState = {
+      ...kyotoCity,
+      key: "nara",
+      name: "奈良",
+      isNew: true,
+      existingDayIds: [],
+      structuralDayIds: new Set(),
+      bookedDayIds: new Set(),
+      keepDayIds: new Set(),
+      targetDays: 2,
+      hasOutboundTransit: false,
+      holdsReturnDay: false,
+      returnHere: false,
+    };
+    const after = relinkCities([tokyoCity, kyotoCity, osakaCity, nara]);
+    // 大阪 keeps d5; 奈良 has its day from 大阪, a new day and d6.
+    expect(after.map((c) => c.targetDays)).toEqual([2, 2, 1, 3]);
+    expect(computeCityDiff(after[2]).removed).toEqual([]);
+  });
+
+  it("puts everything back when the order is restored", () => {
+    const swapped = relinkCities([tokyoCity, osakaCity, kyotoCity]);
+    const restored = relinkCities([swapped[0], swapped[2], swapped[1]]);
+    expect(restored.map((c) => c.targetDays)).toEqual([2, 2, 2]);
+    expect(restored[2]).toMatchObject({
+      outboundAdded: false,
+      returnHere: true,
+    });
+    expect(restored[1]).toMatchObject({ outboundDropped: false });
   });
 });
 

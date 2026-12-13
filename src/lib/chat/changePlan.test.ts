@@ -410,8 +410,8 @@ describe("buildChangePlan with a route change", () => {
   it("refuses the whole plan when the route can't be built, saying so", () => {
     const plan = buildChangePlan(trip(), [], {
       cities: [
-        { name: "大阪", days: 2, isNew: false, firstDay: 5 },
         { name: "東京", days: 2, isNew: false, firstDay: 1 },
+        { name: "札幌", days: 2, isNew: false },
       ],
       config: {},
     });

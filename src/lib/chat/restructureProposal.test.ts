@@ -124,9 +124,6 @@ describe("planRestructure", () => {
       problem: "行程裡沒有「大阪」",
     });
     expect(
-      planRestructure(days, config, [city("東京", 3), city("京都", 2, true)]),
-    ).toMatchObject({ ok: false });
-    expect(
       planRestructure(days, config, [
         city("東京", 3),
         city("東京", 3),
@@ -135,25 +132,47 @@ describe("planRestructure", () => {
     ).toMatchObject({ ok: false });
   });
 
-  it("keeps the trip's last city after the other existing ones", () => {
-    expect(
+  // #420: the last city can move or go; the day flying home counts toward
+  // whichever city is last.
+  it("moves the last city before another, trading its day flying home for a day to it", () => {
+    const plan = ok(
       planRestructure(days, config, [city("京都", 2), city("東京", 3)]),
-    ).toMatchObject({
-      ok: false,
-      problem:
-        "「京都」是行程的最後一個城市（回程那天在這裡），要留著、排在其他既有城市之後",
+    );
+    // 京都: d4 and a new day to 東京; 東京: d1, d2 and d5, without its ride to 京都.
+    expect(plan.request.cities).toMatchObject([
+      { name: "京都", targetDays: 2, keepDayIds: ["d4", "d5"] },
+      { name: "東京", targetDays: 3, keepDayIds: ["d1", "d2", "d3"] },
+    ]);
+    expect(plan.preview.map((c) => c.newDays)).toEqual([0, 0]);
+    // d5 is rebuilt as 東京's day flying home; d3 is a transit day.
+    expect(plan.keptAsIsDayIds).toEqual(["d4", "d1", "d2"]);
+  });
+
+  it("removes the last city, keeping its day flying home in the new last one", () => {
+    const plan = ok(planRestructure(days, config, [city("東京", 3)]));
+    expect(plan.request.cities).toMatchObject([
+      { name: "東京", targetDays: 3, keepDayIds: ["d1", "d2", "d3"] },
+    ]);
+    expect(plan.preview[1]).toMatchObject({
+      name: "京都",
+      removed: true,
+      removedDayNumbers: [4],
     });
-    expect(planRestructure(days, config, [city("東京", 3)])).toMatchObject({
-      ok: false,
-    });
-    // A new city after it is still the wizard's own move (no flight to keep to here).
-    expect(
+  });
+
+  it("counts the day flying home in a new city added at the end", () => {
+    const plan = ok(
       planRestructure(days, config, [
         city("東京", 3),
         city("京都", 2),
         city("大阪", 2, true),
       ]),
-    ).toMatchObject({ ok: true });
+    );
+    // 京都 keeps d4 and gives d5 to 大阪: the ride from 京都 and d5, so
+    // nothing else to plan but that ride.
+    expect(plan.request.cities.map((c) => c.targetDays)).toEqual([3, 1, 2]);
+    expect(plan.preview[1]).toMatchObject({ daysBefore: 2, daysAfter: 1 });
+    expect(plan.preview[2].newDays).toBe(1);
   });
 
   it("keeps transit, return and booked days", () => {

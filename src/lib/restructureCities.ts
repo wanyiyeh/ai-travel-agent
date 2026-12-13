@@ -54,6 +54,15 @@ export interface CityEntryState {
   hasOutboundTransit: boolean;
   leadingTransit: boolean;
   outboundReplaced: boolean;
+  // Moving or removing the last city (#420): a city that ends up last drops
+  // its outbound day, and the old last city gets one when an existing city
+  // follows it.
+  outboundDropped?: boolean;
+  outboundAdded?: boolean;
+  // The trip's last day, the day flying home, counts toward whichever city
+  // ends up last; `holdsReturnDay` marks the city it's in now.
+  holdsReturnDay?: boolean;
+  returnHere?: boolean;
   lat?: number; // used only to place a newly-added city near its geographic
   lng?: number; // neighbor — see findInsertionIndex
 }
@@ -77,6 +86,7 @@ export function groupExistingDays(
   days: RestructureDayLite[],
   structuralIds: Set<string>,
 ): CityEntryState[] {
+  const returnDay = returnDayOf(days);
   const buckets: [string, RestructureDayLite[]][] = [];
   for (const day of days) {
     const key = day.waypointCity || PRIMARY_CITY_KEY;
@@ -93,6 +103,7 @@ export function groupExistingDays(
       .filter((d) => d.bookedEventLabel && !structuralIds.has(d.id))
       .map((d) => d.id);
     const hasOutboundTransit = bucketDays.some((d) => d.isTransitDay);
+    const holdsReturnDay = returnDay !== undefined && ids.includes(returnDay);
     return {
       key: crypto.randomUUID(),
       name: key === PRIMARY_CITY_KEY ? "" : key,
@@ -108,57 +119,106 @@ export function groupExistingDays(
       hasOutboundTransit,
       leadingTransit: false,
       outboundReplaced: false,
+      holdsReturnDay,
+      returnHere: holdsReturnDay,
     };
   });
 }
 
+/** The trip's last day, the day flying home, unless it's a transit day. */
+export function returnDayOf(
+  days: { id: string; isTransitDay?: boolean }[],
+): string | undefined {
+  const last = days[days.length - 1];
+  return last && !last.isTransitDay ? last.id : undefined;
+}
+
+type Links = Pick<
+  CityEntryState,
+  | "leadingTransit"
+  | "outboundReplaced"
+  | "outboundDropped"
+  | "outboundAdded"
+  | "returnHere"
+>;
+
+// Each link a city's place in the route gives it, as restructureItinerary.ts
+// builds the blocks.
+function linksAt(cities: CityEntryState[], idx: number): Links {
+  const c = cities[idx];
+  const next = cities[idx + 1];
+  const returnHere = next === undefined;
+  if (c.isNew) {
+    return {
+      leadingTransit: false,
+      outboundReplaced: false,
+      outboundDropped: false,
+      outboundAdded: false,
+      returnHere,
+    };
+  }
+  return {
+    leadingTransit: idx > 0 && cities[idx - 1].isNew,
+    outboundReplaced: c.hasOutboundTransit && next?.isNew === true,
+    outboundDropped: c.hasOutboundTransit && next === undefined,
+    // Only the old last city: a trip without transit days doesn't gain one.
+    outboundAdded:
+      (c.holdsReturnDay ?? false) &&
+      !c.hasOutboundTransit &&
+      next?.isNew === false,
+    returnHere,
+  };
+}
+
+// The structural days the links add (+) or take away (-).
+function linkDays(links: Partial<Links>): number {
+  return (
+    Number(links.leadingTransit ?? false) -
+    Number(links.outboundReplaced ?? false) -
+    Number(links.outboundDropped ?? false) +
+    Number(links.outboundAdded ?? false) +
+    Number(links.returnHere ?? false)
+  );
+}
+
 /**
- * After cities are added, removed or moved: which existing cities gain a
- * leading transit day (the city before is new) or lose their outbound one
- * (the city after is new), as restructure/route.ts builds them. The city's
- * day count moves with it, so every existing day stays: inserting 名古屋
- * between 東京 and 京都 takes 東京's day to 京都 off 東京 and gives 京都 its
- * day from 名古屋. Without this, 京都 silently lost a day and 東京 got an AI day.
+ * After cities are added, removed or moved: the transit days and the day
+ * flying home each city gains or loses with its new neighbours, as
+ * restructureItinerary.ts builds them. The city's day count moves with
+ * them, so every existing day stays: inserting 名古屋 between 東京 and 京都
+ * takes 東京's day to 京都 off 東京 and gives 京都 its day from 名古屋.
+ * Without this, 京都 silently lost a day and 東京 got an AI day. Moving the
+ * last city 大阪 before 京都 gives 大阪 a day to 京都 in place of the day
+ * flying home, which goes to 京都 in place of its day to 大阪 (#420).
  */
 export function relinkCities(cities: CityEntryState[]): CityEntryState[] {
   return cities.map((c, idx) => {
-    if (c.isNew) return c;
-    const leadingTransit = idx > 0 && cities[idx - 1].isNew;
-    const outboundReplaced =
-      c.hasOutboundTransit && idx < cities.length - 1 && cities[idx + 1].isNew;
-    const delta =
-      Number(leadingTransit) -
-      Number(c.leadingTransit) -
-      (Number(outboundReplaced) - Number(c.outboundReplaced));
-    if (
-      delta === 0 &&
-      leadingTransit === c.leadingTransit &&
-      outboundReplaced === c.outboundReplaced
-    )
-      return c;
-    const relinked = { ...c, leadingTransit, outboundReplaced };
-    return syncKeepDaysForTarget({
-      ...relinked,
-      targetDays: Math.max(
-        minCityDays(relinked),
-        Math.min(MAX_TARGET_DAYS, c.targetDays + delta),
-      ),
-    });
+    const links = linksAt(cities, idx);
+    const delta = linkDays(links) - linkDays(c);
+    const same = (Object.keys(links) as (keyof Links)[]).every(
+      (key) => links[key] === (c[key] ?? false),
+    );
+    if (same) return c;
+    const relinked = { ...c, ...links };
+    const targetDays = Math.max(
+      minCityDays(relinked),
+      Math.min(MAX_TARGET_DAYS, c.targetDays + delta),
+    );
+    return relinked.isNew
+      ? { ...relinked, targetDays }
+      : syncKeepDaysForTarget({ ...relinked, targetDays });
   });
 }
 
 // Number of structural (transit/return) days baked into a city's targetDays:
-// a new city always has exactly 1 (its leading transit day); an existing
-// city has however many of its kept days are structural, plus a leading
-// transit day from a new city before it, less an outbound day a new city
-// after it replaces (relinkCities).
+// a new city has its leading transit day; an existing city has its own
+// transit days; either one has the day flying home when it's last, plus or
+// minus the transit days its neighbours move (relinkCities).
 function structuralCount(city: CityEntryState): number {
-  if (city.isNew) return 1;
-  return (
-    city.structuralDayIds.size +
-    (city.leadingTransit ? 1 : 0) -
-    (city.outboundReplaced ? 1 : 0)
-  );
+  if (city.isNew) return 1 + Number(city.returnHere ?? false);
+  const ownTransit =
+    city.structuralDayIds.size - Number(city.holdsReturnDay ?? false);
+  return ownTransit + linkDays(city);
 }
 
 // Total days actually spent on this city block. `targetDays` is the total
@@ -238,11 +298,16 @@ export function syncKeepDaysForTarget(city: CityEntryState): CityEntryState {
 // many new days the AI plans.
 export function computeCityDiff(city: CityEntryState) {
   const removed = city.existingDayIds.filter((id) => !city.keepDayIds.has(id));
-  // The outbound day a new city's own transit day replaces isn't kept either.
+  // The outbound day a new city's own transit day replaces, or a last city
+  // no longer needs, isn't kept either; the day flying home is kept by the
+  // city that ends up last.
   const keptCount =
     city.existingDayIds.length -
     removed.length -
-    (city.outboundReplaced ? 1 : 0);
+    Number(city.outboundReplaced ?? false) -
+    Number(city.outboundDropped ?? false) -
+    Number((city.holdsReturnDay ?? false) && !(city.returnHere ?? false)) +
+    Number(!city.isNew && (city.returnHere ?? false) && !city.holdsReturnDay);
   const sightseeingKeptCount = city.existingDayIds.filter(
     (id) => city.keepDayIds.has(id) && !city.structuralDayIds.has(id),
   ).length;

@@ -22,6 +22,7 @@
 | 0014 | [「重新規劃行程」改由聊天進入，精靈在聊天版驗收後刪除](0014-restructure-via-chat.md)                     | Accepted                     | 2026-11-24 |
 | 0015 | [設計系統改以 shadcn/ui 為標準，深色模式改用 `.dark` class](0015-shadcn-ui-as-component-standard.md)     | Accepted                     | 2026-12-07 |
 | 0016 | [聊天助理把要求組成一份修改計畫，一次預覽、一次確認、整份套用](0016-chat-change-plan.md)                 | Accepted                     | 2026-12-06 |
+| 0017 | [重新規劃時，回程日算在調整後的最後一個城市](0017-return-day-counts-toward-last-city.md)                 | Accepted                     | 2026-12-13 |
 
 ## 模板
 

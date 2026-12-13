@@ -118,20 +118,15 @@ function shiftDateString(dateStr: string, deltaDays: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-// A "structural" day (inter-city transit day, or the trip's final return day)
-// doesn't represent a day actually spent sightseeing in its assigned city —
-// it's counted toward a city's targetDays total but not its sightseeing
-// budget, and it's always kept regardless of keepDayIds — the user can't
-// accidentally shrink it away, and it stays pinned at the end of its city's
-// block instead of being pushed around by newly-generated sightseeing days.
-function isStructuralDay(
-  day: Record<string, unknown>,
-  lastOriginalDayId?: string,
-): boolean {
-  return (
-    day.isTransitDay === true ||
-    (lastOriginalDayId != null && day.id === lastOriginalDayId)
-  );
+// A transit day doesn't represent a day actually spent sightseeing in its
+// assigned city — it's counted toward a city's targetDays total but not its
+// sightseeing budget, and it stays pinned at the end of its city's block
+// instead of being pushed around by newly-generated sightseeing days. The
+// trip's last day, flying home, is the other such day: it always closes the
+// trip and counts toward whichever city is last (#420), so it's left out of
+// the blocks and added after them.
+function isStructuralDay(day: Record<string, unknown>): boolean {
+  return day.isTransitDay === true;
 }
 
 // Places already on the kept days and the locked ones, so new days don't repeat them.
@@ -251,7 +246,7 @@ async function buildCityBlock(
   daysById: Map<string, Record<string, unknown>>,
   config: Record<string, unknown>,
   currency: string,
-  lastOriginalDayId: string | undefined,
+  returnDayId: string | undefined,
   budget: BudgetLevel | undefined,
   preferenceIntent: PreferenceIntent,
   mealPreferences: MealPreferences,
@@ -268,17 +263,17 @@ async function buildCityBlock(
   const lockedPlaceIds = city.lockedAttractions
     .map((a) => a.placeId)
     .filter((id): id is string => !!id);
+  const nextCity = idx < cities.length - 1 ? cities[idx + 1] : undefined;
+  // The last city's count includes the day flying home, added after the blocks.
+  const returnSlot = !nextCity && returnDayId ? 1 : 0;
 
   if (!city.isNew) {
     const kept = city.keepDayIds
+      .filter((id) => id !== returnDayId)
       .map((id) => daysById.get(id))
       .filter((d): d is Record<string, unknown> => d != null);
-    let structuralKept = kept.filter((d) =>
-      isStructuralDay(d, lastOriginalDayId),
-    );
-    let sightseeingKept = kept.filter(
-      (d) => !isStructuralDay(d, lastOriginalDayId),
-    );
+    let structuralKept = kept.filter(isStructuralDay);
+    let sightseeingKept = kept.filter((d) => !isStructuralDay(d));
     const reusableAccommodation = kept
       .map((d) => d.accommodation)
       .find(Boolean);
@@ -309,21 +304,54 @@ async function buildCityBlock(
       (d) => d.isTransitDay === true,
     );
 
-    const nextCity = idx < cities.length - 1 ? cities[idx + 1] : undefined;
-    if (outboundIdx !== -1 && nextCity?.isNew) {
+    if (outboundIdx !== -1 && (!nextCity || nextCity.isNew)) {
       // The next city is new, and a new city always generates its own fresh
       // leading transit day from whatever precedes it (see below) — keeping
       // this city's own outbound day too would describe the same leg twice.
+      // A city that's now last leaves for the airport on the day flying
+      // home instead (#420).
       structuralKept = structuralKept.filter((_, i) => i !== outboundIdx);
+    } else if (
+      outboundIdx === -1 &&
+      nextCity &&
+      !nextCity.isNew &&
+      returnDayId !== undefined &&
+      city.keepDayIds.includes(returnDayId)
+    ) {
+      // The old last city, moved before an existing one, had no day to leave
+      // on (#420). It sleeps in the next city that night. (A trip without
+      // transit days between its cities doesn't gain one.)
+      const stops = await generateTransitDayStops(
+        city.name,
+        nextCity.name,
+        currency,
+        budget,
+        preferenceIntent,
+      ).catch(() => []);
+      structuralKept = [
+        ...structuralKept,
+        {
+          id: crypto.randomUUID(),
+          day: 0,
+          theme: `移動日：前往${nextCity.name}`,
+          isTransitDay: true,
+          transitTo: nextCity.name,
+          waypointCity: city.name,
+          stops,
+          accommodation: nextCity.keepDayIds
+            .map((id) => daysById.get(id)?.accommodation)
+            .find(Boolean),
+          meals: transitDayMeals(undefined),
+        },
+      ];
     } else if (
       outboundIdx !== -1 &&
       nextCity &&
       structuralKept[outboundIdx].transitTo !== nextCity.name
     ) {
-      // Existing cities can't be reordered relative to each other, so this
-      // is mostly a safety net — but if a new city that used to sit here got
-      // removed again in this same session, this day still points at the
-      // old next city and needs its stops/transitTo refreshed.
+      // The city after this one changed (cities moved or one was removed):
+      // this day still points at the old next city and needs its
+      // stops/transitTo refreshed.
       const stops = await generateTransitDayStops(
         city.name,
         nextCity.name,
@@ -378,7 +406,8 @@ async function buildCityBlock(
       };
     }
 
-    const structuralUsed = structuralKept.length + (leadingInDay ? 1 : 0);
+    const structuralUsed =
+      structuralKept.length + (leadingInDay ? 1 : 0) + returnSlot;
     // The client is expected to keep keepDayIds within targetDays, but if it
     // sends a stale selection (e.g. days were checked before targetDays was
     // last lowered) that leaves more kept sightseeing days than the city's
@@ -491,10 +520,14 @@ async function buildCityBlock(
   // fromCity chains off the previous city block in the final arrangement,
   // falling back to the trip's arrival city for the very first block.
   const fromCityName = idx === 0 ? getFromCity(config) : cities[idx - 1].name;
-  // targetDays includes the leading transit day, so only targetDays - 1 days
-  // are available for AI sightseeing + locked attractions.
-  const aiDayCount = Math.max(0, city.targetDays - 1 - lockedCount);
-  const nights = Math.max(1, city.targetDays - 1);
+  // targetDays includes the leading transit day (and, for the last city, the
+  // day flying home), so only the rest are available for AI sightseeing +
+  // locked attractions.
+  const aiDayCount = Math.max(
+    0,
+    city.targetDays - 1 - returnSlot - lockedCount,
+  );
+  const nights = Math.max(1, city.targetDays - 1 - returnSlot);
   const leavesForAnotherCity = idx < cities.length - 1;
 
   const [transitStops, mealsAndAccommodation] = await Promise.all([
@@ -678,8 +711,11 @@ export async function restructureItinerary(
 
   const daysById = new Map(days.map((d) => [d.id as string, d]));
   const keptIds = new Set(cities.flatMap((c) => c.keepDayIds));
-  const lastOriginalDayId =
-    days.length > 0 ? (days[days.length - 1].id as string) : undefined;
+  const lastDay = days[days.length - 1];
+  // The day flying home (restructureCities.ts returnDayOf, as the wizard sees it).
+  const returnDay =
+    lastDay && lastDay.isTransitDay !== true ? lastDay : undefined;
+  const returnDayId = returnDay?.id as string | undefined;
 
   // The trip's 飲品 choice, so rebuilt meals keep the coffee/tea snack and 小酌.
   const mealPreferences = mealPreferencesOf(
@@ -725,8 +761,8 @@ export async function restructureItinerary(
         ).startsWith("露營"),
     ),
   });
-  // Each block's first day, the old return day's move included (restructureLayout.ts).
-  const blockStarts = blockStartDays(cities, lastOriginalDayId);
+  // Each block's first day (restructureLayout.ts).
+  const blockStarts = blockStartDays(cities);
 
   const blocks = await Promise.all(
     cities.map((city, idx) =>
@@ -737,7 +773,7 @@ export async function restructureItinerary(
         daysById,
         config,
         currency,
-        lastOriginalDayId,
+        returnDayId,
         budget,
         preferenceIntent,
         mealPreferences,
@@ -761,31 +797,16 @@ export async function restructureItinerary(
     breakfastsBeforeLeaving,
   );
 
-  // The trip's original last day (the "回程日" flight-home day, or whatever
-  // day used to close out the itinerary) is pinned to the *end of its own
-  // city's block* by isStructuralDay/buildCityBlock — correct as long as
-  // that city is still the last one in the trip. If this restructure added
-  // or reordered a city after it, that day now sits stranded mid-trip
-  // instead of closing out the actual new last city. It represents leaving
-  // the trip, not that specific city, so re-home it to trail whichever city
-  // ends up last and relabel it accordingly. A day that's itself a transit
-  // day is left alone — a transit leg can't legitimately be the trip's
-  // final day, so this only ever fires on a plain closing day.
+  // The day flying home closes the trip in whichever city is last now, even
+  // when its own city moved or was removed (#420). Moved to another city, its
+  // places and restaurants were the old city's, so they go (returnDayIn).
   const newLastCity = cities[cities.length - 1];
-  if (lastOriginalDayId && newLastCity) {
-    const idx = rawFinalDays.findIndex((d) => d.id === lastOriginalDayId);
-    if (
-      idx !== -1 &&
-      idx !== rawFinalDays.length - 1 &&
-      rawFinalDays[idx].isTransitDay !== true
-    ) {
-      const [returnDay] = rawFinalDays.splice(idx, 1);
-      rawFinalDays.push(
-        returnDay.waypointCity === newLastCity.name
-          ? returnDay
-          : returnDayIn(returnDay, newLastCity.name),
-      );
-    }
+  if (returnDay && newLastCity) {
+    rawFinalDays.push(
+      returnDay.waypointCity === newLastCity.name
+        ? returnDay
+        : returnDayIn(returnDay, newLastCity.name),
+    );
   }
 
   const finalDays = rawFinalDays.map((d, i) => ({ ...d, day: i + 1 }));

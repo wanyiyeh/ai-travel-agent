@@ -176,7 +176,6 @@ export function bookedDateShift(
   cities: LayoutCity[],
   cityIdx: number,
   isStructural: (dayId: string) => boolean,
-  lastOriginalDayId: string | undefined,
   departureDate: string | undefined,
 ): { dayNumber: number; date: string } | undefined {
   if (!day.bookedEventDate || !departureDate) return undefined;
@@ -185,7 +184,6 @@ export function bookedDateShift(
     cityIdx,
     day.id,
     isStructural,
-    lastOriginalDayId,
   );
   if (dayNumber === undefined) return undefined;
   const date = dateOfTripDay(departureDate, dayNumber);
@@ -451,7 +449,6 @@ export default function RestructurePanel({
   const daysById = new Map(days.map((d) => [d.id, d]));
   // Where each kept day lands once applied (restructureLayout.ts, as the route does it).
   const structuralIds = computeStructuralDayIds(days);
-  const lastOriginalDayId = days[days.length - 1]?.id;
   const layoutCities: LayoutCity[] = cities.map((c) => ({
     isNew: c.isNew,
     targetDays: c.targetDays,
@@ -1283,7 +1280,6 @@ export default function RestructurePanel({
                         layoutCities,
                         cityIdx,
                         (dayId) => structuralIds.has(dayId),
-                        lastOriginalDayId,
                         departureDate,
                       );
                     return day && shift ? (

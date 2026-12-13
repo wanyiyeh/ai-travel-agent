@@ -21,13 +21,11 @@ import {
 // least its transit, return and booked days. Which existing days stay is the
 // wizard's default choice, since the chat can't ask day by day.
 //
-// Two more rules keep the route buildable and on the flights (#407):
-// - The trip's last city stays the last existing one: it holds the day flying
-//   home, and the route can't yet move that day or give the city a leaving
-//   day (#420).
-// - A route that starts at the outbound flight's arrival city, or ends at the
-//   return flight's departure city, still does. A new first city is fine: its
-//   arrival day starts from the airport.
+// One more rule keeps the route on the flights (#407): a route that starts at
+// the outbound flight's arrival city, or ends at the return flight's
+// departure city, still does. A new first city is fine: its arrival day
+// starts from the airport. The day flying home closes the trip in whichever
+// city is last, and counts toward it (#420).
 //
 // A trip can come back to a city: each stay is its own block
 // (groupExistingDays), named by its first day when the name alone is
@@ -189,11 +187,6 @@ export function planRestructure(
   const added = proposed.filter((p) => p.isNew);
 
   const lastCity = existing[existing.length - 1];
-  if (keptBlocks[keptBlocks.length - 1] !== lastCity) {
-    return fail(
-      `「${lastCity.name}」是行程的最後一個城市（回程那天在這裡），要留著、排在其他既有城市之後`,
-    );
-  }
   const dropped = existing.filter((c) => !keptBlocks.includes(c));
   const liteById = new Map(lites.map((d) => [d.id, d]));
   for (const city of dropped) {
@@ -245,7 +238,9 @@ export function planRestructure(
   // model's number is applied as a change on top of the relinked count, as
   // the wizard's stepper does. A new city's count includes its arrival day.
   // A reordered city takes its leaving day along; the route points it at the
-  // city that now follows.
+  // city that now follows, gives the old last city one, and drops the one a
+  // city that's now last no longer needs. The day flying home counts toward
+  // the last city.
   const linked = relinkCities(
     proposed.map((p) => (p.isNew ? newCity(p.name.trim()) : blockOf.get(p)!)),
   );
@@ -264,36 +259,43 @@ export function planRestructure(
   const total = planned.reduce((sum, c) => sum + c.targetDays, 0);
   if (total > MAX_TRIP_DAYS) return fail(`整趟行程最多 ${MAX_TRIP_DAYS} 天`);
 
-  const preview = planned.map((city, i): CityPreview => {
+  const preview = planned.map((city): CityPreview => {
     const diff = computeCityDiff(city);
     return {
       name: city.name,
       isNew: city.isNew,
       daysBefore: city.existingDayIds.length,
-      daysAfter: proposed[i].days,
+      // What the city ends up with, transit days and the day flying home
+      // moved with their neighbours included.
+      daysAfter: city.targetDays,
       removedDayNumbers: diff.removed.map((id) => dayNumberOf.get(id) ?? 0),
-      newDays: city.isNew ? city.targetDays : diff.addedAiDays,
+      // A new city's days are all new but the day flying home, when it's last.
+      newDays: city.isNew
+        ? city.targetDays - Number(city.returnHere ?? false)
+        : diff.addedAiDays,
     };
   });
+  const lastDayId = lites[lites.length - 1]?.id;
   const removedCities = dropped.map((city): CityPreview => ({
     name: city.name,
     isNew: false,
     daysBefore: city.existingDayIds.length,
     daysAfter: 0,
-    removedDayNumbers: city.existingDayIds.map(
-      (id) => dayNumberOf.get(id) ?? 0,
-    ),
+    // The day flying home stays, in the new last city.
+    removedDayNumbers: city.existingDayIds
+      .filter((id) => !(city.holdsReturnDay && id === lastDayId))
+      .map((id) => dayNumberOf.get(id) ?? 0),
     newDays: 0,
     removed: true,
   }));
 
-  const lastDayId = lites[lites.length - 1]?.id;
-  const lastIsNew = proposed[proposed.length - 1].isNew;
+  // The day flying home is rebuilt when another city takes it over.
+  const returnMoves = !planned[planned.length - 1].holdsReturnDay;
   const keptAsIs = planned
     .flatMap((c) => [...c.keepDayIds])
     .filter(
       (id) =>
-        !liteById.get(id)?.isTransitDay && !(lastIsNew && id === lastDayId),
+        !liteById.get(id)?.isTransitDay && !(returnMoves && id === lastDayId),
     );
 
   return {
