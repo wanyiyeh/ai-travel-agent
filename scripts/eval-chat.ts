@@ -163,6 +163,26 @@ const CASES: Case[] = [
     expect: "fixed",
   },
   { id: "t-route-add", trip: "tokyo", message: "想去箱根一天", expect: "plan" },
+  // Asking for nearby cities, which the 重新規劃 wizard used to recommend
+  // (#365): a few names and a plan that adds the first one (ADR-0018).
+  {
+    id: "k-recommend",
+    trip: "korea",
+    message: "推薦附近可以順路去的城市",
+    expect: "plan",
+  },
+  {
+    id: "o-recommend",
+    trip: "kansai",
+    message: "京都和東京中間可以多去哪裡？",
+    expect: "plan",
+  },
+  {
+    id: "t-recommend",
+    trip: "tokyo",
+    message: "東京附近有什麼城市可以安排一天？",
+    expect: "plan",
+  },
 ];
 
 // Anthropic list price for the default model (docs/runbook.md), per token.
