@@ -21,8 +21,9 @@
 | 0013 | [聊天助理由伺服器分類訊息、決定能輸出什麼，修改一律提案再確認](0013-chat-server-side-authorization.md)   | Accepted（部分被 0016 取代） | 2026-11-24 |
 | 0014 | [「重新規劃行程」改由聊天進入，精靈在聊天版驗收後刪除](0014-restructure-via-chat.md)                     | Accepted                     | 2026-11-24 |
 | 0015 | [設計系統改以 shadcn/ui 為標準，深色模式改用 `.dark` class](0015-shadcn-ui-as-component-standard.md)     | Accepted                     | 2026-12-07 |
-| 0016 | [聊天助理把要求組成一份修改計畫，一次預覽、一次確認、整份套用](0016-chat-change-plan.md)                 | Accepted                     | 2026-12-06 |
+| 0016 | [聊天助理把要求組成一份修改計畫，一次預覽、一次確認、整份套用](0016-chat-change-plan.md)                 | Accepted（部分被 0018 取代） | 2026-12-06 |
 | 0017 | [重新規劃時，回程日算在調整後的最後一個城市](0017-return-day-counts-toward-last-city.md)                 | Accepted                     | 2026-12-13 |
+| 0018 | [聊天助理有合理的預設就先給修改計畫，不先反問；可以推薦城市](0018-chat-proposes-before-asking.md)        | Accepted                     | 2026-12-13 |
 
 ## 模板
 
