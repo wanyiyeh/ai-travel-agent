@@ -81,7 +81,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 **修改計畫**（`src/lib/chat/changePlan.ts`，ADR-0016）：一則回覆最多一份，動作有順序、可跨天。後面的動作的站序以前面的動作套用後的行程計算（先刪第 2 站，原本的第 3 站就是第 2 站）。產生時在記憶體裡依序套用、檢查，任何一步不合法就整份不提供，回覆說明是哪一項、為什麼。預覽卡逐項列出「現在 → 確認後」。確認時先比對受影響的天（站的順序、餐點、鎖定）跟提案時是否相同，不同就標成已失效；交通時間、座標這類背景更新不算。
 
-**重新規劃的規則**（`src/lib/chat/restructureProposal.ts` 的 `planRestructure`）：沿用精靈的天數算法；既有城市可以刪掉或調換順序，新城市可以插在任何位置。做不到時不給提案、回覆說明原因：
+**重新規劃的規則**（`src/lib/chat/restructureProposal.ts` 的 `planRestructure`）：天數算法在 `src/lib/restructureCities.ts`；既有城市可以刪掉或調換順序，新城市可以插在任何位置。做不到時不給提案、回覆說明原因：
 
 - 有固定行程的城市不能刪。
 - 行程可以回到同一個城市（東京 → 京都 → 東京）：連續的天算一段（`src/lib/restructureCities.ts` 的 `groupExistingDays`），模型用 `firstDay`（那一段現在的第一天）指出是哪一段，只有一段的城市直接用名稱對上、不看 `firstDay`（`src/lib/chat/restructureProposal.ts` 的 `planRestructure`）；再回去的那一段當成新城市產生。同一個城市不能連續排兩段。精靈會分段顯示，但只有聊天能新增這種路線。
@@ -146,10 +146,12 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 行程頁還沒有標出哪些地點是自動挑的（#418）；預覽卡提醒可以再用「換一個」「換一家」換掉。
 - 加景點時旅客描述的條件（例如「室內」）不影響候選，跟建議清單一樣只看附近的熱門景點。
 - 名稱比對只認得畫面上已展開的天；沒展開的天，助理會反問是第幾站（#379）。
-- 「重新規劃行程」精靈還在，聊天版驗收後才刪（#365）。
-- 推薦的城市只靠模型自己的知識，沒有交通方式與時間；精靈的順路推薦另外評估（#365）。
+- 重新規劃只能從聊天進入，精靈已刪除（[ADR-0019](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)）。精靈有、聊天沒有的功能：
+  - 推薦的城市只靠模型自己的知識，沒有交通方式與時間。
+  - 新城市不能先指定必去景點（`lockedAttractions` 一律送空的），要先改城市、再請助理加景點。
+  - 不能指定每個城市保留哪幾天，一律用 `src/lib/restructureCities.ts` 的預設（三項都在 #434）。
 
 ## 相關連結
 
 - 計畫：[PLAN-004](../plans/PLAN-004-itinerary-chat.md)
-- ADR：[ADR-0013 伺服器分類與授權](../adr/0013-chat-server-side-authorization.md)、[ADR-0014 聊天取代精靈](../adr/0014-restructure-via-chat.md)、[ADR-0008 LLM 不看 Google 內容](../adr/0008-no-google-content-in-llm-input.md)、[ADR-0004 Google 內容不儲存](../adr/0004-google-maps-content-storage.md)
+- ADR：[ADR-0013 伺服器分類與授權](../adr/0013-chat-server-side-authorization.md)、[ADR-0014 聊天取代精靈](../adr/0014-restructure-via-chat.md)、[ADR-0019 刪除精靈](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)、[ADR-0008 LLM 不看 Google 內容](../adr/0008-no-google-content-in-llm-input.md)、[ADR-0004 Google 內容不儲存](../adr/0004-google-maps-content-storage.md)
