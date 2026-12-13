@@ -103,6 +103,13 @@ Google 的座標最多保存 30 天（[ADR-0006](adr/0006-coordinate-expiry.md)�
 2. 部署後在 Vercel 的 Cron Jobs 頁面可以看到排程，也能手動觸發一次；回應是各項刪除的筆數。
 3. Hobby 方案的排程每天一次，實際執行時間落在指定的那一小時內。
 
+## Vercel 用量：只改文件不建置
+
+Hobby 方案的 Functions Storage 依「部署次數 × 每次的函式大小」累積。`vercel.json` 的 `ignoreCommand` 執行 `scripts/vercel-ignore-build.sh`：跟這個分支上一次成功部署的 commit（`VERCEL_GIT_PREVIOUS_SHA`）比，改動全部落在 `docs/`、`*.md`、`.claude/`、`.github/` 就跳過建置，Vercel 上顯示為略過，正式站維持上一版。分支第一次部署、或判斷不了時一律建置，所以只改文件的 PR 第一次 push 仍會建一次。
+
+- 用量仍偏高時：先看 Vercel 專案 Settings → Deployment Retention 的保留期限，再看 Usage 的 Functions Storage 是否跟部署次數一起成長。
+- 本機模擬：`VERCEL_GIT_PREVIOUS_SHA=<commit> sh scripts/vercel-ignore-build.sh`，exit 0 表示會跳過。
+
 ## 稽核與清理 Google 內容
 
 寫入時一律移除 Google 欄位（`src/lib/placeStorage.ts`），但在那之前存下的資料可能還有名稱、地址、評分、照片、沒有時間的座標（`src/lib/googleContentAudit.ts`）。`Place` 表的舊欄位與四張內容快取表已從資料庫結構移除（#206）。
