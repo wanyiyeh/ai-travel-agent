@@ -12,6 +12,8 @@
 
 #433 已合併（PR #436）：刪掉精靈留下沒人呼叫的 `transit-recommendations`、`places/search`、`places/city-centers` 端點、三個推薦快取表（migration `drop_recommendation_caches`，已套用到 Neon 的 `travel`、`travel_mock`）與 `onExploreBorder`。
 
+#432 已修好（分支 `fix/vitest-emfile-icons`）：`src/components/ui/icons.tsx` 與 mockup 的圖示改成逐檔匯入 `pulsoicon-react/icons/<檔名>`，總入口由 `eslint.config.mjs` 擋下；Windows 本機 `npm test` 全部通過。
+
 #429 已合併（PR #431）：`planRestructure` 遇到只有一段的同名城市直接用名稱對上、不看 `firstDay`；同一個城市有兩段時，`firstDay` 不符仍擋下。
 
 朋友 Pierce 在做 UI：設計系統改用 shadcn/ui（[ADR-0015](adr/0015-shadcn-ui-as-component-standard.md)，`src/components/ui/` 檔名改小寫、`cn` 改從 `@/lib/utils` 匯入）、`/dev/design` 的行程頁 mockup（含聊天的設計，PR #403）。聊天面板（`src/components/chat/ChatPanel.tsx`）由我們先改，Pierce 之後再調；新 UI 先用 shadcn 元件做堪用版，視覺之後由他調。
@@ -20,7 +22,7 @@
 
 ## 下一步
 
-1. #434 聊天缺的精靈功能（推薦沒有交通時間、新城市不能先指定必去景點、不能指定保留哪幾天）：先實際使用再逐項決定。#432 本機 `registry.test.ts` EMFILE。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
+1. #434 聊天缺的精靈功能（推薦沒有交通時間、新城市不能先指定必去景點、不能指定保留哪幾天）：先實際使用再逐項決定。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 2. PLAN-004：使用者在正式網站錄示範對話（先問）→ 關 #374、#367。
 3. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
