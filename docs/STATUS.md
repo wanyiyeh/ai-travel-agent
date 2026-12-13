@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-#420 已修好（PR #427）：重新規劃時把最後一個城市移到中間或刪掉，路線接不起來。改成回程日一定是最後一天、算在調整後的最後一個城市（使用者 2026-12-13 選 A：精靈和聊天顯示的天數就是套用後的天數）；變成最後的城市不要它的移動日，原本的最後一個城市移到中間時新增一個移動日。精靈與聊天共用 `src/lib/restructureCities.ts` 的 `relinkCities`，伺服器在 `src/lib/restructureItinerary.ts`；聊天不再擋這兩種路線。PLAN-007 已完成（父 issue #404 已關）；行程頁的「可以換」標記 #418 仍等 #416。
+#428（ADR-0018）PR 進行中，分支 `feat/chat-propose-first`：聊天助理有合理的預設就先給修改計畫、不先反問，也可以推薦 2～3 個城市並附「加入第一個」的計畫（使用者 2026-12-13 定案，新城市預設天數 `DEFAULT_NEW_CITY_DAYS`）。只改 `src/lib/chat/assistant.ts` 的提示詞與 `scripts/eval-chat.ts`（多 3 則推薦城市）；三輪 `eval-chat` 的結果在 `docs/runbook.md`。只有東京一個城市的行程，推薦城市仍偶爾排不出接得上回程的路線；`firstDay` 填錯被擋下另開 #429。PLAN-007 已完成。
 
 朋友 Pierce 在做 UI：設計系統改用 shadcn/ui（[ADR-0015](adr/0015-shadcn-ui-as-component-standard.md)，`src/components/ui/` 檔名改小寫、`cn` 改從 `@/lib/utils` 匯入）、`/dev/design` 的行程頁 mockup（含聊天的設計，PR #403）。聊天面板（`src/components/chat/ChatPanel.tsx`）由我們先改，Pierce 之後再調；新 UI 先用 shadcn 元件做堪用版，視覺之後由他調。
 
@@ -14,7 +14,7 @@
 
 ## 下一步
 
-1. 使用者用手機在正式網站試聊天改城市（含移動、刪掉最後一個城市），沒問題再做 #365（刪精靈前端）。再跑 `eval-chat` 要先問（R1）。
+1. 使用者說「合併」後合併 #428 的 PR。之後可做 #429（`firstDay` 寬鬆比對），再決定 #365（刪精靈前端：先評估要不要把精靈的順路推薦給聊天用）。再跑 `eval-chat` 要先問（R1）。
 2. PLAN-004：使用者在正式網站錄示範對話（先問）→ 關 #374、#367。
 3. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 

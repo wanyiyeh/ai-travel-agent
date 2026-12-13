@@ -1,7 +1,7 @@
 # ADR-0016：聊天助理把要求組成一份修改計畫，一次預覽、一次確認、整份套用
 
 日期：2026-12-06
-狀態：Accepted
+狀態：Accepted（「範圍模糊先反問，不猜」被 [ADR-0018](0018-chat-proposes-before-asking.md) 取代）
 
 ## 背景
 
