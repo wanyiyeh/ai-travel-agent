@@ -45,17 +45,17 @@ flowchart LR
 
 ## 技術棧
 
-| 類別 | 使用 |
-| --- | --- |
-| 框架 | Next.js 16（App Router）、React 19、TypeScript |
-| UI | Tailwind CSS、`@dnd-kit`（拖拉）、`@vis.gl/react-google-maps`（地圖） |
-| AI | Claude API（Anthropic），模型見 `src/lib/llm.ts`，可用 `LLM_MODEL` 切換 |
-| 地點與路線 | Google Places API (New)、Routes API、Places UI Kit |
-| 資料庫 | PostgreSQL + Prisma（本機 Docker、正式環境 Neon） |
-| 驗證與安全 | Auth.js（Google 登入）、Zod、Cloudflare Turnstile |
-| 測試 | Vitest（單元測試 + 真 Postgres 的整合測試） |
-| 部署 | Vercel（含每日清理的 Cron）、Neon |
-| CI | GitHub Actions：`npm audit`、lint、單元測試、整合測試、build |
+| 類別       | 使用                                                                    |
+| ---------- | ----------------------------------------------------------------------- |
+| 框架       | Next.js 16（App Router）、React 19、TypeScript                          |
+| UI         | Tailwind CSS、`@dnd-kit`（拖拉）、`@vis.gl/react-google-maps`（地圖）   |
+| AI         | Claude API（Anthropic），模型見 `src/lib/llm.ts`，可用 `LLM_MODEL` 切換 |
+| 地點與路線 | Google Places API (New)、Routes API、Places UI Kit                      |
+| 資料庫     | PostgreSQL + Prisma（本機 Docker、正式環境 Neon）                       |
+| 驗證與安全 | Auth.js（Google 登入）、Zod、Cloudflare Turnstile                       |
+| 測試       | Vitest（單元測試 + 真 Postgres 的整合測試）                             |
+| 部署       | Vercel（含每日清理的 Cron）、Neon                                       |
+| CI         | GitHub Actions：`npm audit`、lint、單元測試、整合測試、build            |
 
 外部資料（OurAirports、Wikidata、世界銀行、Open-Meteo、ExchangeRate-API）的用途與出處見 [docs/data-sources.md](docs/data-sources.md)。
 
@@ -82,25 +82,25 @@ flowchart LR
 
 把 `.env.example` 複製成 `.env` 後填入。「必填」欄：**開發** 是用 `npm run dev` 跑完整功能時要有，**正式** 是部署時才必填。
 
-| 變數 | 必填 | 說明 |
-|---|---|---|
-| `DATABASE_URL` | 開發 | Postgres 連線字串，本機為 `postgresql://travel:travel@localhost:5432/travel` |
-| `ANTHROPIC_API_KEY` | 開發 | Claude API 金鑰（Claude Console 建立） |
-| `LLM_MODEL` | 否 | 換模型用，預設見 `src/lib/llm.ts` 的 `DEFAULT_LLM_MODEL` |
-| `GOOGLE_PLACES_API_KEY` | 開發 | 後端用的 Google 金鑰（Places、Routes） |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 開發 | 前端用的 Google 金鑰（地圖） |
-| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | 否 | 自訂地圖樣式用的 Map ID |
-| `AUTH_SECRET` | 開發 | 簽署登入 session 的隨機字串，產生方式見下方 |
-| `AUTH_GOOGLE_ID` | 開發 | Google OAuth 用戶端 ID，設定方式見下方 |
-| `AUTH_GOOGLE_SECRET` | 開發 | Google OAuth 用戶端密碼 |
-| `ADMIN_EMAILS` | 否 | 管理者的 Google email，逗號分隔，不受使用額度限制 |
-| `MOCK_AI` | 否 | Claude 改用假資料，值見下方 |
-| `MOCK_PLACES` | 否 | Google 改用假資料；`dev:mock`、`dev:free` 會自動設定 |
-| `MOCK_DATABASE_URL` | 否 | 假資料模式用的資料庫，名稱必須含 `mock` |
-| `CSP_ENFORCE` | 否 | `1` 時 CSP 改成強制執行（預設只回報，#250） |
-| `CRON_SECRET` | 正式 | 每日清理路由（`/api/cron/daily`）的密碼，16 個字元以上；沒設定時一律拒絕 |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | 正式 | Cloudflare Turnstile 的 site key（生成前的人機驗證） |
-| `TURNSTILE_SECRET_KEY` | 正式 | Cloudflare Turnstile 的 secret key |
+| 變數                              | 必填 | 說明                                                                         |
+| --------------------------------- | ---- | ---------------------------------------------------------------------------- |
+| `DATABASE_URL`                    | 開發 | Postgres 連線字串，本機為 `postgresql://travel:travel@localhost:5432/travel` |
+| `ANTHROPIC_API_KEY`               | 開發 | Claude API 金鑰（Claude Console 建立）                                       |
+| `LLM_MODEL`                       | 否   | 換模型用，預設見 `src/lib/llm.ts` 的 `DEFAULT_LLM_MODEL`                     |
+| `GOOGLE_PLACES_API_KEY`           | 開發 | 後端用的 Google 金鑰（Places、Routes）                                       |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 開發 | 前端用的 Google 金鑰（地圖）                                                 |
+| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`  | 否   | 自訂地圖樣式用的 Map ID                                                      |
+| `AUTH_SECRET`                     | 開發 | 簽署登入 session 的隨機字串，產生方式見下方                                  |
+| `AUTH_GOOGLE_ID`                  | 開發 | Google OAuth 用戶端 ID，設定方式見下方                                       |
+| `AUTH_GOOGLE_SECRET`              | 開發 | Google OAuth 用戶端密碼                                                      |
+| `ADMIN_EMAILS`                    | 否   | 管理者的 Google email，逗號分隔，不受使用額度限制                            |
+| `MOCK_AI`                         | 否   | Claude 改用假資料，值見下方                                                  |
+| `MOCK_PLACES`                     | 否   | Google 改用假資料；`dev:mock`、`dev:free` 會自動設定                         |
+| `MOCK_DATABASE_URL`               | 否   | 假資料模式用的資料庫，名稱必須含 `mock`                                      |
+| `CSP_ENFORCE`                     | 否   | `1` 時 CSP 改成強制執行（預設只回報，#250）                                  |
+| `CRON_SECRET`                     | 正式 | 每日清理路由（`/api/cron/daily`）的密碼，16 個字元以上；沒設定時一律拒絕     |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`  | 正式 | Cloudflare Turnstile 的 site key（生成前的人機驗證）                         |
+| `TURNSTILE_SECRET_KEY`            | 正式 | Cloudflare Turnstile 的 secret key                                           |
 
 補充說明：
 
@@ -117,26 +117,26 @@ flowchart LR
 
 ## 可用指令
 
-| 指令 | 說明 |
-|---|---|
-| `npm run dev` | 開發伺服器（真實 Google 與 Claude，會產生費用） |
-| `npm run dev:mock` | 開發伺服器，Google 全部用假資料（`MOCK_PLACES`、`travel_mock` 資料庫），Claude 仍是真的 |
-| `npm run dev:free` | 開發伺服器，Google 與 Claude 都用假資料，完全不花錢 |
-| `npm run db:up` | 啟動本機 Postgres（Docker） |
-| `npm run build` / `npm run start` | 建置正式版 / 啟動已建置的正式版 |
-| `npm run lint` | ESLint 檢查 |
-| `npm test` | 單元測試（不碰資料庫） |
-| `npm run test:integration` | 整合測試（真 Postgres `travel_test`、假 AI；不可平行跑、不可指向開發資料庫） |
-| `npm run seed` | 灌入測試資料（會呼叫 Claude 與 Google Places，會產生費用） |
-| `npm run build-airports` | 從 OurAirports、Wikidata、世界銀行重新產生 `src/data/` 的機場與國家資料並印出抽查報告（免費；每年一次，見 ADR-0011） |
-| `npm run cleanup-expired-guests` | 手動執行每日清理中的過期訪客、舊使用紀錄與限流資料部分（正式環境由 Vercel Cron 每天執行） |
-| `npm run purge-expired-coords` | 刪除過期的 Google 座標（不呼叫任何 API，見 `docs/runbook.md`） |
-| `npm run audit-google-content` | 檢查資料庫裡還有沒有不能保存的 Google 內容，有就以狀態碼 1 結束（不改任何資料） |
-| `npm run cleanup-google-content` | 移除舊資料裡的 Google 內容；不加 `-- --yes` 只列出會移除什麼（不可逆，先備份，見 `docs/runbook.md`） |
+| 指令                              | 說明                                                                                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`                     | 開發伺服器（真實 Google 與 Claude，會產生費用）                                                                                                  |
+| `npm run dev:mock`                | 開發伺服器，Google 全部用假資料（`MOCK_PLACES`、`travel_mock` 資料庫），Claude 仍是真的                                                          |
+| `npm run dev:free`                | 開發伺服器，Google 與 Claude 都用假資料，完全不花錢                                                                                              |
+| `npm run db:up`                   | 啟動本機 Postgres（Docker）                                                                                                                      |
+| `npm run build` / `npm run start` | 建置正式版 / 啟動已建置的正式版                                                                                                                  |
+| `npm run lint`                    | ESLint 檢查                                                                                                                                      |
+| `npm test`                        | 單元測試（不碰資料庫）                                                                                                                           |
+| `npm run test:integration`        | 整合測試（真 Postgres `travel_test`、假 AI；不可平行跑、不可指向開發資料庫）                                                                     |
+| `npm run seed`                    | 灌入測試資料（會呼叫 Claude 與 Google Places，會產生費用）                                                                                       |
+| `npm run build-airports`          | 從 OurAirports、Wikidata、世界銀行重新產生 `src/data/` 的機場與國家資料並印出抽查報告（免費；每年一次，見 ADR-0011）                             |
+| `npm run cleanup-expired-guests`  | 手動執行每日清理中的過期訪客、舊使用紀錄與限流資料部分（正式環境由 Vercel Cron 每天執行）                                                        |
+| `npm run purge-expired-coords`    | 刪除過期的 Google 座標（不呼叫任何 API，見 `docs/runbook.md`）                                                                                   |
+| `npm run audit-google-content`    | 檢查資料庫裡還有沒有不能保存的 Google 內容，有就以狀態碼 1 結束（不改任何資料）                                                                  |
+| `npm run cleanup-google-content`  | 移除舊資料裡的 Google 內容；不加 `-- --yes` 只列出會移除什麼（不可逆，先備份，見 `docs/runbook.md`）                                             |
 | `npm run copy-sqlite-to-postgres` | 把舊的 SQLite 檔（`prisma/dev.db`、`mock.db`）搬進 `DATABASE_URL` 的 Postgres；不加 `-- <檔案> --yes` 只預覽，可重複執行（見 `docs/runbook.md`） |
-| `npm run claim-demo-itineraries` | 一次性：把舊示範使用者的行程轉給第一個 `ADMIN_EMAILS` 帳號，可重複執行 |
+| `npm run claim-demo-itineraries`  | 一次性：把舊示範使用者的行程轉給第一個 `ADMIN_EMAILS` 帳號，可重複執行                                                                           |
 
-評估用的付費腳本（`shadow-compare`、`validate-preference-intent`、`batch-test-rule-engine`、`eval-form-fidelity`）會呼叫真實的 Claude 或 Google，用途寫在各自 `scripts/*.ts` 的開頭註解。
+評估用的付費腳本（`shadow-compare`、`validate-preference-intent`、`batch-test-rule-engine`、`eval-form-fidelity`、`eval-chat`）會呼叫真實的 Claude 或 Google，用途寫在各自 `scripts/*.ts` 的開頭註解。
 
 ## 專案結構
 

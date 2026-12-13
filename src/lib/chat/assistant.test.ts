@@ -386,6 +386,22 @@ describe("answerChatMessage", () => {
     });
   });
 
+  it("answers a blank reply with the failure text, not an empty bubble", async () => {
+    // Seen with real Claude (#409): it sometimes answers before looking anything up.
+    generateObject
+      .mockImplementationOnce(classify("trip"))
+      .mockImplementationOnce(
+        tripReply({
+          reply: "  ",
+          actions: [{ action: "remove_stop", dayNumber: 1, stopNumber: 1 }],
+        }),
+      );
+    expect(await answerChatMessage(input("哪天最趕"))).toMatchObject({
+      reply: CHAT_FAILURE_REPLY,
+      proposals: [],
+    });
+  });
+
   it("lets a refused or failed request throw, so it can be retried without charge", async () => {
     generateObject
       .mockImplementationOnce(classify("trip"))
