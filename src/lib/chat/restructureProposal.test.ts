@@ -409,6 +409,25 @@ describe("planRestructure with a city visited twice", () => {
     ]);
   });
 
+  it("matches a city with one stay even when its firstDay is off", () => {
+    // The model gave the first days after the change (#429): 京都 starts
+    // on day 3 and 大阪 on day 5 now, not 2 and 4.
+    const plan = ok(
+      planRestructure(threeCities, config, [
+        at("東京", 1, 1),
+        at("京都", 2, 2),
+        at("大阪", 3, 4),
+      ]),
+    );
+    expect(
+      plan.request.cities.map((c) => [c.name, c.targetDays, c.keepDayIds]),
+    ).toEqual([
+      ["東京", 1, ["t2"]],
+      ["京都", 2, ["t3", "t4"]],
+      ["大阪", 3, ["t5", "t6"]],
+    ]);
+  });
+
   it("refuses two stays in the same city side by side", () => {
     expect(
       planRestructure(threeCities, config, [
