@@ -1,6 +1,6 @@
 ---
 status: stable
-updated: 2026-12-12
+updated: 2026-12-13
 source:
   - src/lib/chat/autoPick.ts
   - src/lib/mealCandidates.ts
@@ -69,7 +69,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 | `travel_knowledge` 旅遊知識 | 固定文字「之後會支援」，不算離題                                                                                                    |
 | `off_topic` 離題            | 固定文字，計入離題次數；達上限當天鎖住                                                                                              |
 
-分類不確定時當成行程相關：任何修改都要旅客確認（ADR-0016）。一則訊息可以同時問、同時改某幾天和城市，組成同一份修改計畫。影響大但範圍不清楚的要求（改總天數沒說哪個城市、刪城市沒說哪個）助理先反問。舊訊息存的舊類別（`edit`、`restructure` 等）照常顯示。
+分類不確定時當成行程相關：任何修改都要旅客確認（ADR-0016）。一則訊息可以同時問、同時改某幾天和城市，組成同一份修改計畫。影響大但範圍不清楚的要求（改總天數沒說哪個城市、刪城市沒說哪個）助理先反問。回覆是空的或只說「我先查」（`isUnfinishedReply`）時，工具迴圈把它送回去一次，請助理先查再回答（`generateObjectWithTools` 的 `retryUnfinished`，算一輪）；回覆格式不對或仍是空的，顯示固定的失敗文字（`CHAT_FAILURE_REPLY`），不帶修改計畫。舊訊息存的舊類別（`edit`、`restructure` 等）照常顯示。
 
 **提案動作**
 
@@ -136,7 +136,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 ## 成本
 
-- 每則訊息呼叫 Claude 兩次（分類、回覆），離題與旅遊知識只呼叫一次；回覆每多用一輪工具多一次，最多多 `CHAT_MAX_TOOL_ROUNDS` 次。不呼叫 Google。計入 `chat` 額度與全站每日上限；Claude 失敗不存、不扣。
+- 每則訊息呼叫 Claude 兩次（分類、回覆），離題與旅遊知識只呼叫一次；回覆每多用一輪工具多一次，最多多 `CHAT_MAX_TOOL_ROUNDS` 次。實測平均每則約 2 次、不到 US$0.002、6 秒，見 [runbook](../runbook.md#聊天助理2026-12-13)。不呼叫 Google。計入 `chat` 額度與全站每日上限；Claude 失敗不存、不扣。
 - 修改計畫的每個自動挑選算一次 AI 編輯額度（`paid_edit`），確認時整份先檢查，不夠就整份不套用、提案留在待確認；查 Google 只在確認後。改城市的計畫另算一次（跟精靈的重新規劃一樣），確認時才查 Google、呼叫 Claude 排新的天。舊的提案卡與舊的重新規劃提案卡沿用原本的編輯與額度。都不重複扣 `chat`。
 - `MOCK_AI`（`dev:free`、整合測試）的回覆由 `src/lib/mockAi.ts` 依關鍵字產生，只改第 1 天，完全不花錢。
 

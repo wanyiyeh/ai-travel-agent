@@ -12,6 +12,7 @@ vi.mock("@/lib/llm", async (importOriginal) => ({
 const {
   answerChatMessage,
   CHAT_FAILURE_REPLY,
+  isUnfinishedReply,
   CHAT_MAX_TOOL_ROUNDS,
   OFF_TOPIC_REPLY,
   TRAVEL_KNOWLEDGE_REPLY,
@@ -55,6 +56,14 @@ const tripReply = (fields: Record<string, unknown>) =>
 
 beforeEach(() => {
   generateObject.mockReset();
+});
+
+describe("isUnfinishedReply", () => {
+  it("flags a blank reply or a promise to look things up, not an answer", () => {
+    expect(isUnfinishedReply("  ")).toBe(true);
+    expect(isUnfinishedReply("我先查各天的景點數，再告訴你。")).toBe(true);
+    expect(isUnfinishedReply("最趕的是第5天，共 3 站。")).toBe(false);
+  });
 });
 
 describe("answerChatMessage", () => {
@@ -381,6 +390,22 @@ describe("answerChatMessage", () => {
       .mockImplementationOnce(classify("trip"))
       .mockImplementationOnce(failWith("invalid_output"));
     expect(await answerChatMessage(input("刪掉"))).toMatchObject({
+      reply: CHAT_FAILURE_REPLY,
+      proposals: [],
+    });
+  });
+
+  it("answers a blank reply with the failure text, not an empty bubble", async () => {
+    // Seen with real Claude (#409): it sometimes answers before looking anything up.
+    generateObject
+      .mockImplementationOnce(classify("trip"))
+      .mockImplementationOnce(
+        tripReply({
+          reply: "  ",
+          actions: [{ action: "remove_stop", dayNumber: 1, stopNumber: 1 }],
+        }),
+      );
+    expect(await answerChatMessage(input("哪天最趕"))).toMatchObject({
       reply: CHAT_FAILURE_REPLY,
       proposals: [],
     });

@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-007-chat-change-plan
 issue: 404 # 父 issue 編號，approved 後填寫
 created: 2026-12-08
