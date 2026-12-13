@@ -18,7 +18,8 @@ export const OSM_USER_AGENT = "itinerary-place-source-evaluation/0.1";
  * 2026-12-13: a 10 km sights query took about 100 s on the shared server.
  */
 export const OVERPASS_TIMEOUT_SECONDS = 180;
-export const OVERPASS_MAX_ATTEMPTS = 3;
+/** 3 left one or two pools failing per run on 2026-12-13. */
+export const OVERPASS_MAX_ATTEMPTS = 5;
 /** First back-off after a 429 or timeout; doubles on each retry. */
 export const OVERPASS_BACKOFF_MS = 5_000;
 /** Spacing between requests, per the Overpass usage policy. */
@@ -236,11 +237,17 @@ export function createOsmFetcher(deps: OsmDeps = defaultDeps) {
           if (!body.remark?.includes("runtime error")) {
             return body.elements ?? [];
           }
-        } else if (!RETRY_STATUSES.has(res.status)) {
-          return undefined;
+          console.warn(`[overpass] attempt ${attempt}: ${body.remark}`);
+        } else {
+          console.warn(`[overpass] attempt ${attempt}: HTTP ${res.status}`);
+          if (!RETRY_STATUSES.has(res.status)) return undefined;
         }
-      } catch {
+      } catch (err) {
         // Network error: retried like a 429.
+        const cause = (err as { cause?: { code?: string } }).cause?.code;
+        console.warn(
+          `[overpass] attempt ${attempt}: ${cause ?? (err as Error).message}`,
+        );
       }
       if (attempt < OVERPASS_MAX_ATTEMPTS) {
         await deps.sleep(backoff);
