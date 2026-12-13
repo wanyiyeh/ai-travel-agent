@@ -155,18 +155,22 @@ export function planRestructure(
     return fail("這份行程沒有城市資訊，請改用「重新規劃行程」");
   if (proposed.length === 0) return fail("沒有收到修改後的城市");
 
-  // Each existing entry's block: by its first day, or by a name only one
-  // block has.
+  // Each existing entry's block: by a name only one block has, or else by
+  // its first day. A lone block ignores firstDay, which the model sometimes
+  // fills with the day the city starts on after the change (#429).
   const dayNumberOf = new Map(lites.map((d) => [d.id, d.day]));
   const blockOf = new Map<ProposedCity, CityEntryState>();
   for (const p of proposed.filter((c) => !c.isNew)) {
     const named = existing.filter((c) => c.name === p.name);
     if (named.length === 0) return fail(`行程裡沒有「${p.name}」`);
-    const block = p.firstDay
-      ? named.find((c) => dayNumberOf.get(c.existingDayIds[0]) === p.firstDay)
-      : named.length === 1
+    const block =
+      named.length === 1
         ? named[0]
-        : undefined;
+        : p.firstDay
+          ? named.find(
+              (c) => dayNumberOf.get(c.existingDayIds[0]) === p.firstDay,
+            )
+          : undefined;
     if (!block) {
       return fail(
         p.firstDay
