@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-13
+更新：2026-12-15
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -8,13 +8,16 @@
 
 聊天助理 v1 結案：[PLAN-004](plans/PLAN-004-itinerary-chat.md)（#367）與 [PLAN-007](plans/PLAN-007-chat-change-plan.md)（#404）都是 `done`。重新規劃只從聊天進入，精靈與它的端點、快取表已刪除（[ADR-0019](adr/0019-remove-restructure-wizard-without-recommendation-tool.md)）。公開範例的示範對話決定不錄（#374 not planned），唯讀檢視的程式保留。
 
+[PLAN-008](plans/PLAN-008-place-source-evaluation.md)（#444，PR #452）結案：評估換掉 Google 地點資料與地圖（#227）。結論是 [ADR-0020](adr/0020-osm-by-country-after-quality-gate.md)：以「依國家整套換成 OpenStreetMap」為方向，通過品質關卡才切換；正式流程現在仍全部用 Google。實驗程式在 `src/lib/experimental/`（正式路徑不得引用，有測試檢查），各項數據在 PR #452 的留言。
+
 朋友 Pierce 在做 UI：設計系統改用 shadcn/ui（[ADR-0015](adr/0015-shadcn-ui-as-component-standard.md)）、`/dev/design` 的行程頁 mockup（PR #403）。圖示要逐檔從 `pulsoicon-react/icons/<檔名>` 匯入，總入口被 lint 擋下（#432）。
 
 ## 下一步
 
-1. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439），還沒看到實際被略過的部署，下一次只改文件的 push 時確認。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
-2. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
-3. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
+1. 品質關卡（#454）：用 OSM 替東京、首爾各排一份完整行程，跟 Google 版並排給使用者判斷。先寫計畫並確認；會呼叫付費的 Claude 與 Google（R1）。
+2. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439），PR #443 合併時已確認被略過。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
+3. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）等品質關卡（#454）的結果再設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
+4. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 

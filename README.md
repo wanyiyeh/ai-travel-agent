@@ -135,6 +135,7 @@ flowchart LR
 | `npm run cleanup-google-content`  | 移除舊資料裡的 Google 內容；不加 `-- --yes` 只列出會移除什麼（不可逆，先備份，見 `docs/runbook.md`）                                             |
 | `npm run copy-sqlite-to-postgres` | 把舊的 SQLite 檔（`prisma/dev.db`、`mock.db`）搬進 `DATABASE_URL` 的 Postgres；不加 `-- <檔案> --yes` 只預覽，可重複執行（見 `docs/runbook.md`） |
 | `npm run claim-demo-itineraries`  | 一次性：把舊示範使用者的行程轉給第一個 `ADMIN_EMAILS` 帳號，可重複執行                                                                           |
+| `npm run eval-place-sources`      | PLAN-008：比較東京、首爾、台北的 OpenStreetMap 與 Google 候選池；預設免費，`-- --source=both` 加 Google（付費）                                  |
 
 `scripts/vercel-ignore-build.sh` 不是 npm 指令：Vercel 部署前執行它，只改文件時跳過建置（見 `docs/runbook.md`）。
 

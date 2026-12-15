@@ -25,6 +25,7 @@
 | 0017 | [重新規劃時，回程日算在調整後的最後一個城市](0017-return-day-counts-toward-last-city.md)                  | Accepted                     | 2026-12-13 |
 | 0018 | [聊天助理有合理的預設就先給修改計畫，不先反問；可以推薦城市](0018-chat-proposes-before-asking.md)         | Accepted                     | 2026-12-13 |
 | 0019 | [刪除重新規劃精靈，聊天不接精靈的順路推薦](0019-remove-restructure-wizard-without-recommendation-tool.md) | Accepted                     | 2026-12-13 |
+| 0020 | [以「依國家整套換成 OpenStreetMap」為方向，通過品質關卡才切換](0020-osm-by-country-after-quality-gate.md) | Accepted                     | 2026-12-15 |
 
 ## 模板
 
