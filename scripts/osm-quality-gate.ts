@@ -19,6 +19,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { haversineKm } from "@/lib/geo";
 import { CITIES } from "@/lib/experimental/evalCities";
+import type { WikidataInfo } from "@/lib/experimental/wikidataSitelinks";
 import type {
   OsmCity,
   OsmData,
@@ -69,6 +70,22 @@ async function loadData(center: {
   }
 }
 
+/** Filled by `npm run osm-names -- wikidata`. */
+async function loadWikidata(): Promise<Map<string, WikidataInfo>> {
+  const db = new PrismaClient({ datasources: { db: { url: PLACES_DB } } });
+  try {
+    const rows = await db.$queryRaw<
+      { id: string; sitelinks: number; zh_wiki: boolean }[]
+    >`
+      SELECT id, sitelinks, zh_wiki FROM osm_wikidata`;
+    return new Map(
+      rows.map((r) => [r.id, { sitelinks: r.sitelinks, zhWiki: r.zh_wiki }]),
+    );
+  } finally {
+    await db.$disconnect();
+  }
+}
+
 type Item = { name?: string; placeId?: string; time_of_day?: string };
 type Day = {
   day?: number;
@@ -92,6 +109,7 @@ async function main() {
 
   const { createOsmGoogleFetch } =
     await import("@/lib/experimental/osmGoogleFetch");
+  const { createOsmRanking } = await import("@/lib/experimental/osmRanking");
   const { namesMatch } = await import("@/lib/experimental/placeSourceEval");
   const { assembleItineraryDays } = await import("@/lib/assembleItineraryDays");
   const { runMetered } = await import("@/lib/usageMeter");
@@ -104,7 +122,11 @@ async function main() {
     const data = await loadData(city.center);
     if (data.places.length === 0)
       throw new Error(`No imported places around ${city.key} (#455)`);
-    const osm = createOsmGoogleFetch(data, realFetch);
+    const { rank, ratingOf } = createOsmRanking(
+      data.places,
+      await loadWikidata(),
+    );
+    const osm = createOsmGoogleFetch(data, realFetch, rank, ratingOf);
     globalThis.fetch = osm.fetch;
     let trip;
     const started = Date.now();

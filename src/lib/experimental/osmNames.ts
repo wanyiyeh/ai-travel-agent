@@ -1,0 +1,172 @@
+// PLAN-009 (#457): the list of OpenStreetMap places that still need a
+// Traditional Chinese name, and the check of a finished translation file.
+// Translations are kept apart from the OSM data, keyed by OSM id with the
+// original name, so refreshing the data doesn't lose them and a changed
+// name shows up as out of date.
+
+export interface NameTask {
+  id: string;
+  country: string;
+  group: string;
+  /** Wikipedia pages about the place; the list is sorted by it. */
+  sitelinks: number;
+  name: string;
+  name_en: string;
+  /** A Chinese name already known, perhaps simplified; "" when there is none. */
+  zh_hint: string;
+  hint_source: string;
+  lat: number;
+  lng: number;
+}
+
+export const TRANSLATION_COLUMNS = [
+  "id",
+  "name",
+  "zh",
+  "source",
+  "confident",
+] as const;
+export type Translation = Record<(typeof TRANSLATION_COLUMNS)[number], string>;
+
+const SOURCES = new Set(["osm", "wikidata", "ai", "human"]);
+/** Share of the well-known and of the other places that must have a name. */
+export const REQUIRED_COVERAGE = { known: 1, other: 0.95 };
+
+export function toCsv<T extends object>(
+  rows: readonly T[],
+  columns: readonly (keyof T & string)[],
+): string {
+  const cell = (v: unknown) => {
+    const s = String(v ?? "");
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return (
+    [
+      columns.join(","),
+      ...rows.map((r) => columns.map((c) => cell(r[c])).join(",")),
+    ].join("\n") + "\n"
+  );
+}
+
+export function parseCsv(text: string): Record<string, string>[] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const src = text.replace(/^﻿/, "");
+  const endRow = () => {
+    row.push(cell);
+    cell = "";
+    if (row.some(Boolean)) rows.push(row);
+    row = [];
+  };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (src[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n") endRow();
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length) endRow();
+  const [header = [], ...body] = rows;
+  return body.map((r) =>
+    Object.fromEntries(header.map((h, i) => [h.trim(), r[i] ?? ""])),
+  );
+}
+
+// Characters that only exist in simplified Chinese (Japanese forms such as
+// 国, 会, 学 are shared, and wrong here too). Common in place names, not
+// every simplified character: a clean result isn't proof.
+const SIMPLIFIED = new Set(
+  "国会学区书馆园门东车马鸟鱼龙庙场团图广厅长乐兴华师归汉汤汇泽济浅湾滨潮滩灯灵点热爱现环画礼离种积称稳稻穷窑竞筑简粮纪纯纳纸线练组细织终经绍结绕绘给络绝统继续绿编罗职联聪肃胜脑脚艺节苏药莲获营萧蓝虑虽蚕补装观规视览觉认讨让训议记讲许论设访证评识诉词试诗诚话语说请诸诺读课谁调谈谢贝负贡财责败货质贩购贯贵贸费贺资赏赛赞赤赵趋跃踪轨转轮软轻载较辆辉输边达过运还这进远违连迟适选递逻遗邓邮邻郑酱释针钟钢钱铁铃银铜铺链销锁锅锋锦键镇镜闪闭问闲间闻闽阁阅队阳阴阵阶际陆陈险随隐难雾静韩页顶项顺须顾顿预领颐频题颜额风飞饭饮饰饼馆驻驿骑骨鸡鸣鸿鹤鹰麦黄齐齿",
+);
+// Shared with Traditional Chinese, so not a sign of anything.
+for (const c of "潮稻赤骨黄") SIMPLIFIED.delete(c);
+
+export const simplifiedIn = (text: string): string[] => [
+  ...new Set([...text].filter((c) => SIMPLIFIED.has(c))),
+];
+const FOREIGN_SCRIPT =
+  /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+export interface TranslationReport {
+  errors: string[];
+  coverage: {
+    known: { done: number; total: number };
+    other: { done: number; total: number };
+  };
+  ok: boolean;
+}
+
+/** Checks a finished file against the list it was made from. */
+export function checkTranslations(
+  tasks: readonly Pick<NameTask, "id" | "name" | "sitelinks">[],
+  rows: readonly Partial<Translation>[],
+): TranslationReport {
+  const errors: string[] = [];
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const done = new Set<string>();
+  const seen = new Set<string>();
+  for (const column of TRANSLATION_COLUMNS) {
+    if (rows.length > 0 && rows[0][column] === undefined)
+      errors.push(`missing column: ${column}`);
+  }
+  for (const {
+    id = "",
+    name = "",
+    zh = "",
+    source = "",
+    confident = "",
+  } of rows) {
+    const task = byId.get(id);
+    const fail = (why: string) => errors.push(`${id || "(no id)"}: ${why}`);
+    if (!task) {
+      fail("not in the list");
+      continue;
+    }
+    if (seen.has(id)) {
+      fail("listed twice");
+      continue;
+    }
+    seen.add(id);
+    if (name !== task.name)
+      fail(`original name differs: "${name}" vs "${task.name}"`);
+    // Left empty on purpose: the original name is shown instead.
+    if (!zh.trim()) continue;
+    if (!SOURCES.has(source))
+      fail(`source must be one of ${[...SOURCES].join(", ")}, got "${source}"`);
+    if (confident !== "yes" && confident !== "no")
+      fail(`confident must be yes or no, got "${confident}"`);
+    const simplified = simplifiedIn(zh);
+    if (simplified.length)
+      fail(`simplified characters in "${zh}": ${simplified.join("")}`);
+    if (FOREIGN_SCRIPT.test(zh)) fail(`kana or hangul left in "${zh}"`);
+    if (confident === "yes") done.add(id);
+  }
+  const share = (known: boolean) => {
+    const group = tasks.filter((t) => t.sitelinks > 0 === known);
+    return {
+      done: group.filter((t) => done.has(t.id)).length,
+      total: group.length,
+    };
+  };
+  const coverage = { known: share(true), other: share(false) };
+  const enough = (c: { done: number; total: number }, need: number) =>
+    c.done >= c.total * need;
+  return {
+    errors,
+    coverage,
+    ok:
+      errors.length === 0 &&
+      enough(coverage.known, REQUIRED_COVERAGE.known) &&
+      enough(coverage.other, REQUIRED_COVERAGE.other),
+  };
+}

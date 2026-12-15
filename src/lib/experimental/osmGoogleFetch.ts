@@ -190,6 +190,13 @@ const addressOf = ({ tags }: OsmPlace) =>
  */
 export type Ranker = (places: OsmPlace[], center: LatLng) => OsmPlace[];
 
+/**
+ * A score for the engine's "rating × preference × distance", or undefined to
+ * let it score by position. Position only spreads 3.5–5, so a famous sight
+ * across town lost to an unknown one next door.
+ */
+export type RatingOf = (place: OsmPlace) => number | undefined;
+
 type LatLng = { lat: number; lng: number };
 
 const DESCRIBING_TAGS = [
@@ -371,6 +378,7 @@ export function createOsmGoogleFetch(
   data: OsmData,
   passThrough: typeof fetch,
   rank: Ranker = rankByDetail,
+  ratingOf: RatingOf = () => undefined,
 ): OsmGoogleFetch {
   const unhandled: string[] = [];
   const misses: string[] = [];
@@ -385,6 +393,7 @@ export function createOsmGoogleFetch(
     formattedAddress: addressOf(p),
     location: { latitude: p.lat, longitude: p.lng },
     types: typesOf.get(p.id) ?? [],
+    ...(ratingOf(p) !== undefined ? { rating: ratingOf(p) } : {}),
     ...(p.tags.wheelchair === "yes"
       ? { accessibilityOptions: { wheelchairAccessibleEntrance: true } }
       : {}),
