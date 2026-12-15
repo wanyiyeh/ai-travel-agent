@@ -20,6 +20,7 @@
     "eval-form-fidelity": "tsx scripts/eval-form-fidelity.ts",
     "eval-chat": "tsx scripts/eval-chat.ts",
     "eval-place-sources": "tsx scripts/eval-place-sources.ts",
+    "osm-quality-gate": "tsx scripts/osm-quality-gate.ts",
     "claim-demo-itineraries": "tsx scripts/claim-demo-itineraries.ts",
     "cleanup-expired-guests": "tsx scripts/cleanup-expired-guests.ts",
     "purge-expired-coords": "tsx scripts/purge-expired-coords.ts",

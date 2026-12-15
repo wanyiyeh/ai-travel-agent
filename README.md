@@ -136,6 +136,7 @@ flowchart LR
 | `npm run copy-sqlite-to-postgres` | 把舊的 SQLite 檔（`prisma/dev.db`、`mock.db`）搬進 `DATABASE_URL` 的 Postgres；不加 `-- <檔案> --yes` 只預覽，可重複執行（見 `docs/runbook.md`） |
 | `npm run claim-demo-itineraries`  | 一次性：把舊示範使用者的行程轉給第一個 `ADMIN_EMAILS` 帳號，可重複執行                                                                           |
 | `npm run eval-place-sources`      | PLAN-008：比較東京、首爾、台北的 OpenStreetMap 與 Google 候選池；預設免費，`-- --source=both` 加 Google（付費）                                  |
+| `npm run osm-quality-gate`        | PLAN-009：用匯入本機的 OpenStreetMap 資料排出東京、首爾的完整行程；免費（Claude 用假回應，不呼叫 Google），需要的臨時資料庫見腳本開頭註解        |
 
 `scripts/vercel-ignore-build.sh` 不是 npm 指令：Vercel 部署前執行它，只改文件時跳過建置（見 `docs/runbook.md`）。
 
