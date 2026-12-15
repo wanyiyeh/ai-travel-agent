@@ -18,7 +18,7 @@
 | [PLAN-005](PLAN-005-llm-to-claude-haiku.md)        | LLM 從 OpenAI 換成 Claude Haiku 5.5                         | done        | #333     |
 | [PLAN-006](PLAN-006-mobile-layout.md)              | 手機版（響應式網頁）                                        | done        | #344     |
 | [PLAN-007](PLAN-007-chat-change-plan.md)           | 聊天助理的修改計畫（ADR-0016 實作）                         | done        | #404     |
-| [PLAN-008](PLAN-008-place-source-evaluation.md)    | 評估換掉 Google 地點資料與地圖                              | in-progress | #444     |
+| [PLAN-008](PLAN-008-place-source-evaluation.md)    | 評估換掉 Google 地點資料與地圖                              | done        | #444     |
 
 ## 模板
 

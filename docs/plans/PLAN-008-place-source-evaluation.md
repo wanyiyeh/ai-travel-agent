@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-008-place-source-evaluation
 issue: 444 # 父 issue 編號，approved 後填寫
 created: 2026-12-13
@@ -80,7 +80,7 @@ flowchart LR
 
 ## 完成後遷移清單
 
-- [ ] ADR：docs/adr/0020-xxx.md（評估結果與決定）
+- [ ] ADR：[ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md)（評估結果與決定）
 - [ ] `docs/data-sources.md`：評估過的來源與條款摘要
 - [ ] `README.md`：新腳本的說明
-- [ ] 依決定另開計畫或 issue（換來源、聊天旅遊知識）
+- [ ] 依決定另開計畫或 issue（換來源、聊天旅遊知識）：品質關卡 #454
