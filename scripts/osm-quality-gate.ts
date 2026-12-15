@@ -17,6 +17,7 @@
 
 import { PrismaClient } from "@prisma/client";
 
+import { haversineKm } from "@/lib/geo";
 import { CITIES } from "@/lib/experimental/evalCities";
 import type {
   OsmCity,
@@ -45,6 +46,8 @@ const PREFERENCES = { pace: "moderate", budget: "moderate" } as const;
 /** Wide enough for day trips (日光 is 120 km from 東京). */
 const LOAD_RADIUS_KM = 150;
 const KM_PER_DEGREE = 111;
+/** National Museum of Korean Contemporary History contains another museum's whole name, 6 km away. */
+const MUST_SEE_MAX_KM = 1;
 
 async function loadData(center: {
   lat: number;
@@ -155,12 +158,13 @@ async function main() {
     }
     const visited = days
       .flatMap((d) => d.stops ?? [])
-      .flatMap((s) => {
-        const names = byId.get(s.placeId ?? "")?.names;
-        return [[s.name ?? "", ...Object.values(names ?? {})]];
-      });
+      .flatMap((stop) => byId.get(stop.placeId ?? "") ?? []);
     const hits = city.mustSee.filter((m) =>
-      visited.some((names) => namesMatch(m.names, names)),
+      visited.some(
+        (p) =>
+          haversineKm(m.lat, m.lng, p.lat, p.lng) <= MUST_SEE_MAX_KM &&
+          namesMatch(m.names, Object.values(p.names)),
+      ),
     );
     console.log(
       `\nmust-see: ${hits.length}/${city.mustSee.length} (${hits.map((m) => m.id).join(", ") || "none"})`,
