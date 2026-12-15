@@ -14,7 +14,7 @@
 
 ## 下一步
 
-1. 品質關卡（#454）：用 OSM 替東京、首爾各排一份完整行程，跟 Google 版並排給使用者判斷。先寫計畫並確認；會呼叫付費的 Claude 與 Google（R1）。
+1. [PLAN-009](plans/PLAN-009-osm-quality-gate.md) 品質關卡（in-progress，父 issue #454，分支 `plan-009-osm-quality-gate`）：用 OSM 替東京、首爾各排一份 5 天行程，跟 Google 版並排給使用者判斷。子 issue #455～#459 依序做，正在做 #455（匯入日韓資料到本機的 `travel_osm_gate`，下載檔在暫存資料夾）。第一次呼叫 Claude、跑 Google 對照組之前都要先問（R1）。
 2. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439），PR #443 合併時已確認被略過。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 3. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）等品質關卡（#454）的結果再設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 4. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
