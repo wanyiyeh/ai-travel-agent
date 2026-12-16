@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-15
+更新：2026-12-16
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -14,7 +14,7 @@
 
 ## 下一步
 
-1. [PLAN-009](plans/PLAN-009-osm-quality-gate.md) 品質關卡（in-progress，父 issue #454，分支 `plan-009-osm-quality-gate`）：用 OSM 替東京、首爾各排一份 5 天行程，跟 Google 版並排給使用者判斷。子 issue #455～#459 依序做，#456、#457 的程式完成，`npm run osm-names -- wikidata` 抓完熱門度後重跑 `npm run osm-quality-gate`，跟排序前比較必去命中數（東京 5/14、首爾 7/14）。韓國與關東已匯入本機 `travel_osm_gate`（79 MB），全日本檔案下載後再匯入量容量，並更正 ADR-0020 低估的容量。中文翻譯由使用者自己的程式做，排在最後、不擋其他任務。換 OpenFreeMap 的調整清單與 R2 方案記在 #454 的留言。第一次呼叫 Claude、跑 Google 對照組之前都要先問（R1）。
+1. [PLAN-009](plans/PLAN-009-osm-quality-gate.md) 品質關卡（in-progress，父 issue #454，分支 `plan-009-osm-quality-gate`，草稿 PR #460）：用 OSM 替東京、首爾各排一份 5 天行程，跟 Google 版並排給使用者判斷。全日本與韓國已匯入本機 `travel_osm_gate`。景點排序調整後的必去命中數與各種設定的比較在 #457 的留言，等使用者看過行程內容，再決定要不要開 issue 改正式的算分、或請 Claude 評分。關東以外的日本 Wikidata 用 `npm run osm-names -- wikidata` 續抓（對方忙碌會自動等待，中斷後重跑會接續），抓完再 `npm run osm-names -- export` 產生正式待翻清單並通知使用者；翻譯由使用者自己的 Gemini 程式做，不擋其他任務。接著是 #458 並排比較頁。靜態地點資料放 R2、使用者與行程放 Neon 的決定，以及換 OpenFreeMap 的調整清單在 #454；分享行程是 #461。第一次呼叫 Claude、跑 Google 對照組之前都要先問（R1）。
 2. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439），PR #443 合併時已確認被略過。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 3. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）等品質關卡（#454）的結果再設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 4. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
