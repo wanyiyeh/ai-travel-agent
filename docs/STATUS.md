@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-16
+更新：2026-12-17
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -14,7 +14,7 @@
 
 ## 下一步
 
-1. [PLAN-009](plans/PLAN-009-osm-quality-gate.md) 品質關卡（in-progress，父 issue #454，分支 `plan-009-osm-quality-gate`，草稿 PR #460）：用 OSM 替東京、首爾各排一份 5 天行程，跟 Google 版並排給使用者判斷。全日本與韓國已匯入本機 `travel_osm_gate`。景點排序調整後的必去命中數與各種設定的比較在 #457 的留言，正式的算分目前不需要改。**等使用者回答**：要不要寫評分程式，請 Claude 從知名景點短名單評分（東京、首爾各 1 次，共約 2 次呼叫，預估不超過 US$0.2，只送 OSM 資料），解決東京缺淺草寺與上野、皇居與江戶城重複、清真寺與主教座堂排太前面。關東以外的日本 Wikidata 用 `npm run osm-names -- wikidata` 續抓（對方忙碌會自動等待，中斷後重跑會接續），抓完再 `npm run osm-names -- export` 產生正式待翻清單並通知使用者；翻譯由使用者自己的 Gemini 程式做，不擋其他任務。接著是 #458 並排比較頁。靜態地點資料放 R2、使用者與行程放 Neon 的決定，以及換 OpenFreeMap 的調整清單在 #454；分享行程是 #461。第一次呼叫 Claude、跑 Google 對照組之前都要先問（R1）。
+1. [PLAN-009](plans/PLAN-009-osm-quality-gate.md) 品質關卡（in-progress，父 issue #454，分支 `plan-009-osm-quality-gate`，草稿 PR #460）：用 OSM 替東京、首爾各排一份 5 天行程，跟 Google 版並排給使用者判斷。全日本與韓國已匯入本機 `travel_osm_gate`。Claude 已替東京、首爾的知名景點評分（各 1 次，存在 `travel_osm_gate`，重排免費）：必去命中東京 6→7、首爾 7→9，比較與剩下的問題在 #457 的留言。關東以外的日本 Wikidata 用 `npm run osm-names -- wikidata` 續抓（對方忙碌會自動等待，中斷後重跑會接續），抓完再 `npm run osm-names -- export` 產生正式待翻清單並通知使用者；翻譯由使用者自己的 Gemini 程式做，不擋其他任務。接著是 #458 並排比較頁。靜態地點資料放 R2、使用者與行程放 Neon 的決定，以及換 OpenFreeMap 的調整清單在 #454；分享行程是 #461。再次呼叫 Claude、跑 Google 對照組之前都要先問（R1）。
 2. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439），PR #443 合併時已確認被略過。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 3. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）等品質關卡（#454）的結果再設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 4. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
