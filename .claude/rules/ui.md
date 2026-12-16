@@ -22,7 +22,7 @@ paths:
 
 ## 元件
 
-- 先用 `src/components/ui/` 的元件（shadcn/ui，ADR-0015）：`Button`、`Toggle`、`ToggleGroup`（一組選項與模式切換）、`Field`、`Label`、`Input`、`Textarea`、`Select`、`Alert`、`Badge`、`Spinner`、`Card`、`Separator`、`DropdownMenu`（「⋯」後的次要動作）、圖示從 `@/components/ui/icons` 匯入。用法與該用哪個看 `/dev/design/<slug>` 的「使用規則」。
+- 先用 `src/components/ui/` 的元件（shadcn/ui，ADR-0015）：`Button`、`Toggle`、`ToggleGroup`（一組選項與模式切換）、`Field`、`Label`、`Input`、`Textarea`、`Select`、`Alert`、`Badge`、`Spinner`、`Card`、`Separator`、`DropdownMenu`（「⋯」後的次要動作）、圖示從 `@/components/ui/icons` 匯入。用法與該用哪個看 `/dev/design/components/<slug>` 的「使用規則」。
 - 需要新的基礎元件：先看 shadcn 有沒有（可用 shadcn MCP 查），用 `npx shadcn add <name>` 加入，再調成專案的樣子：`lucide-react` 的圖示改從 `@/components/ui/icons` 匯入（缺的就從 PulsoIcon 補進 icons），`dark:` 與 shadcn 的預設色改成語意 token，尺寸與圓角照下方規則。shadcn 的結構、命名（`variant="default"`、`size="default"`、`asChild`、`data-slot`）與 Radix 行為不改。
 - **不寫**裸 `<button className="…">`、`<input className="…">`；外觀只透過 `variant`、`size` 等 props。`className` 只用來調版面（寬度、間距、grid 位置），不覆寫顏色、圓角、高度。
 - 現有元件不夠用：先在元件加 variant，不要在頁面裡拼樣式。
@@ -47,7 +47,7 @@ paths:
 3. 文件頁的 variant 清單用 `allValues<…>()`，漏列會讓 `tsc` 失敗。
 4. 新的領域資料夾加進 `registry.ts` 的 `DOCUMENTED_DIRS` 與 `tokenGuard.test.ts` 的 `GUARDED_DIRS`。
 5. 跑 `npx vitest run src/components src/app/dev/design` 與 `npx tsc --noEmit`。
-6. 用瀏覽器打開 `/dev/design/<slug>`，淺色與深色都看一次。
+6. 用瀏覽器打開 `/dev/design/components/<slug>`，淺色與深色都看一次。
 
 ## 合併節奏
 
@@ -70,7 +70,9 @@ paths:
 
 ## RWD 與設計檢查（uiflow）
 
-設計流程見 `/uiflow`；比較頁在 `/dev/design/rounds`（元件目錄 `/dev/design` 不變）。
+設計流程見 `/uiflow`；比較頁在 `/dev/design/rounds`（分「比較中」與「封存」），設計系統在 `/dev/design`，元件列表在 `/dev/design/components`。
+
+設計頁的共用檔（header、比較頁、檢查腳本，清單見 `.uiflow-kit.json`）由 uiflow 模板管理，用 `/uiflow sync` 更新，不直接改；專案特有的設定放 `src/app/dev/design/_preview/config.tsx`。
 
 - 先寫手機也成立的版面，再用斷點加寬；不寫死容器寬度。
 - 頁面不橫向捲動；寬的內容放在自己的 `overflow-x-auto` 容器。

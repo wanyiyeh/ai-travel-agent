@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { ComponentCards } from "./_preview/chrome/ComponentCards";
 import { Eyebrow } from "./_preview/chrome/DocKit";
 import {
   ContrastCell,
@@ -11,7 +11,6 @@ import {
   TypeSample,
 } from "./_preview/chrome/LiveSamples";
 import { SectionNav } from "./_preview/chrome/SectionNav";
-import { COMPONENT_GROUPS, COMPONENTS } from "./_preview/registry";
 import {
   FONT_FAMILIES,
   isUnusedPair,
@@ -131,7 +130,12 @@ function ContrastSection() {
         每格是「列的文字色」放在「欄的底色」上的對比值。未達
         AA（4.5）的組合有紅框；設計上不會出現的組合標 N/A。
       </p>
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="group"
+        aria-label="文字與底色對比表"
+      >
         <table className="w-full min-w-5xl table-fixed border-separate border-spacing-1.5">
           <thead>
             <tr>
@@ -259,38 +263,17 @@ function RadiusSection() {
 function ComponentsSection() {
   return (
     <Section id="components">
-      <div className="flex flex-col gap-10">
-        {COMPONENT_GROUPS.map((group) => (
-          <div key={group.id} className="flex flex-col gap-3">
-            <Eyebrow>
-              {group.label} · {group.hint}
-            </Eyebrow>
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              {COMPONENTS.filter((entry) => entry.group === group.id).map(
-                (entry) => (
-                  <Link
-                    key={entry.slug}
-                    href={`/dev/design/${entry.slug}`}
-                    className="flex flex-col gap-1 rounded-xl border border-border bg-card p-5 transition-colors outline-none hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="font-medium">{entry.name}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {entry.summary}
-                    </span>
-                  </Link>
-                ),
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+      <ComponentCards />
     </Section>
   );
 }
 
 export default function DesignFoundationsPage() {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div
+      data-page-scroll
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+    >
       <SectionNav sections={SECTIONS} />
       <Hero />
       <main className={CONTAINER}>

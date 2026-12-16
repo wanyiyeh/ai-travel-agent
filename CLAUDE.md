@@ -42,7 +42,7 @@
 
 - 開發：`npm run dev`（**真實 Google + Claude，會花錢，見 R1**）；`npm run dev:mock`（Google 全部假資料、`travel_mock` 資料庫，Claude 仍是真的；`-- -p 3001` 換 port）；`npm run dev:free`（Google 與 Claude 都是假資料，完全免費）
 - 檢查：`npm run lint`（零警告）、`npm run typecheck`、`npm run format:check`（修正用 `npm run format`）、`npm run build`
-- UI：`/uiflow`；比較頁 `/dev/design/rounds`；`npm run dev:design`（port 3110，全假資料）開著時跑 `npm run design:check -- <題目> <輪>`；視覺回歸 `npm run design:regress`
+- UI：`/uiflow`；設計系統 `/dev/design`、元件 `/dev/design/components`、比較頁 `/dev/design/rounds`；`npm run dev:design`（port 3110，全假資料）開著時跑 `npm run design:check -- <題目> <輪>`；視覺回歸 `npm run design:regress`
 - 測試：`npm test`（單元，不碰真 DB）；`npx vitest run <檔案>`（單檔）；`npm run test:integration`（真 Postgres `travel_test`、`MOCK_AI=1`，不可平行跑、不可指向開發資料庫）
 - 資料庫：先開 Docker Desktop，`npm run db:up` 啟動本機 Postgres；改 `schema.prisma` 後 `npx prisma migrate dev --name <slug>` 產生 migration
 - 付費腳本（全部要先問，見 R1）：`npm run seed`、`shadow-compare`、`validate-preference-intent`、`batch-test-rule-engine`、`eval-form-fidelity`、`eval-chat`，以及任何 `tsx scripts/*`

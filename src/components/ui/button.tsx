@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Spinner } from "./spinner";
 
 // shadcn/ui Button. Sizes, colors and the extra variants (soft, link-danger,
-// shape, loading) are this project's; see /dev/design/button.
+// shape, loading) are this project's; see /dev/design/components/button.
 const buttonVariants = cva(
   [
     "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-colors outline-none select-none",

@@ -74,11 +74,11 @@ export function Swatch({
       >
         {name}
       </span>
-      <span className="truncate font-mono text-xs opacity-60">
+      <span className="truncate font-mono text-xs">
         {hex}
         {edited && " · 已調整"}
       </span>
-      {role && <span className="truncate text-xs opacity-60">{role}</span>}
+      {role && <span className="truncate text-xs">{role}</span>}
     </label>
   );
 }
@@ -105,6 +105,7 @@ export function ContrastCell({
   return (
     <div
       ref={ref}
+      data-design-sample
       className={cn(
         "flex h-16 flex-col justify-between p-3 font-mono text-xs ring-1 ring-border ring-inset",
         unused && "opacity-40",

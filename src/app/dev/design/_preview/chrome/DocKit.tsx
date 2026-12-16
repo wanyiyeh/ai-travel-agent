@@ -88,7 +88,7 @@ export function Matrix<R extends string, C extends string>({
                 {rowLabel(row)}
               </th>
               {columns.map((column) => (
-                <td key={column} className="align-middle">
+                <td key={column} data-design-sample className="align-middle">
                   {render(row, column)}
                 </td>
               ))}
@@ -114,6 +114,7 @@ export function Example({
     <figure className="flex flex-col gap-3">
       <figcaption className="text-xs text-muted-foreground">{title}</figcaption>
       <div
+        data-design-sample
         className={cn(
           "rounded-xl border border-dashed border-border p-6",
           className,

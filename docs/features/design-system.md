@@ -1,6 +1,6 @@
 ---
 status: draft
-updated: 2026-12-13
+updated: 2026-12-16
 source:
   - src/app/globals.css
   - src/components/ui/
@@ -50,7 +50,8 @@ flowchart LR
 - **深色模式**：照 shadcn/ui 的做法，每個語意 token 的淺色值寫在 `:root`、深色值寫在 `.dark`（大地色是 `:root[data-palette="earth"]` 與 `:root[data-palette="earth"].dark`），元件不寫 `dark:`。next-themes（`src/components/ThemeProvider.tsx`）依系統設定在 `<html>` 加上 `dark` class；`/dev/design` 的切換鈕用 next-themes 強制淺色或深色，離開時恢復跟隨系統。決策見 [ADR-0015](../adr/0015-shadcn-ui-as-component-standard.md)。
 - **shadcn/ui**：`components.json` 是 shadcn CLI 的設定（Radix 底層、Nova 預設），`cn` 在 `src/lib/utils.ts`；`.mcp.json` 有 shadcn MCP。圓角用 `--radius` 推算，倍率與 Tailwind 預設相同。
 - **互動狀態**：`globals.css` 覆寫了 `hover`、`focus-visible`、`active` 三個 variant，額外接受 `data-force-state`，展示頁才能把各狀態並排固定顯示；真實操作行為不變。
-- **展示頁結構**：`/dev/design` 是基礎總覽（色彩、對比、卡片邊界、字型、字級、圓角、元件索引）；`/dev/design/<slug>` 每個元件一頁，固定四段：變體、狀態、組合範例、使用規則。
+- **展示頁結構**：`/dev/design` 是基礎總覽（色彩、對比、卡片邊界、字型、字級、圓角、元件索引）；`/dev/design/components` 是元件列表；`/dev/design/components/<slug>` 每個元件一頁，固定四段：變體、狀態、組合範例、使用規則；`/dev/design/rounds` 是 `/uiflow` 的比較頁，分「比較中」與「封存」。
+- **共用外殼**：所有頁面共用同一個 header（比較頁框裡的單款畫面除外）。header、比較頁與檢查腳本由 uiflow 模板管理（清單見 `.uiflow-kit.json`），用 `/uiflow sync` 更新；專案特有的連結、明暗按鈕與配色在 `src/app/dev/design/_preview/config.tsx`。配色與調色列只套在設計系統頁、元件頁與 mockup，比較頁維持正式站的配色。
 - **防止漏掉**：
   - `src/app/dev/design/_preview/registry.ts` 列出所有元件；`registry.test.ts` 在 `DOCUMENTED_DIRS`（`ui`、`itinerary`）有 `.tsx` 沒登記、或沒有對應文件時失敗。
   - 元件文件用 `allValues<…>()` 列 variant，元件新增 variant 而展示頁沒列，`tsc` 就會失敗。

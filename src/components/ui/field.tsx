@@ -3,7 +3,7 @@
 // shadcn/ui Field. Label and help text use this project's small muted
 // type; the whole field does not turn red when invalid, only the message.
 // Wire ids by hand: FieldLabel htmlFor, and aria-describedby / aria-invalid
-// on the control (see /dev/design/field).
+// on the control (see /dev/design/components/field).
 
 import { useMemo } from "react";
 import { cva, type VariantProps } from "class-variance-authority";

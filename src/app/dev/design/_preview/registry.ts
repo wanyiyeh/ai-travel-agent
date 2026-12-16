@@ -1,5 +1,5 @@
-// Every documented component and where /dev/design shows it. The sidebar,
-// the index on the foundations page and the route list all come from here;
+// Every documented component and where /dev/design/components shows it. The
+// sidebar, the component cards and the route list all come from here;
 // registry.test.ts fails when a component file has no entry.
 
 export const COMPONENT_GROUPS = [
@@ -17,7 +17,7 @@ export type ComponentGroupId = (typeof COMPONENT_GROUPS)[number]["id"];
 export const DOCUMENTED_DIRS = ["ui", "itinerary", "conversation"] as const;
 
 export interface ComponentEntry {
-  /** URL segment: /dev/design/<slug>. */
+  /** URL segment: /dev/design/components/<slug>. */
   slug: string;
   name: string;
   group: ComponentGroupId;
@@ -267,6 +267,10 @@ export const COMPONENTS: ComponentEntry[] = [
     summary: "輸入訊息與送出",
   },
 ];
+
+export function componentHref(slug: string) {
+  return `/dev/design/components/${slug}`;
+}
 
 export function findComponent(slug: string) {
   return COMPONENTS.find((entry) => entry.slug === slug);
