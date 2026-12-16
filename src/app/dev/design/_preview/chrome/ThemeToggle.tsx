@@ -1,7 +1,7 @@
 "use client";
 
 import { useTheme as useThemeSetting } from "next-themes";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Moon, Sun } from "@/components/ui/icons";
@@ -14,8 +14,11 @@ export function ThemeToggle() {
   const { setTheme } = useThemeSetting();
   const dark = theme === "dark";
 
-  // Leaving the design pages hands the theme back to the OS.
-  useEffect(() => () => setTheme("system"), [setTheme]);
+  // Leaving the design pages hands the theme back to the OS. An effect event,
+  // because next-themes returns a new setTheme after every change: with it as a
+  // dependency the cleanup would undo each click.
+  const restoreTheme = useEffectEvent(() => setTheme("system"));
+  useEffect(() => () => restoreTheme(), []);
 
   return (
     <Button
