@@ -33,6 +33,12 @@ describe("sightScore", () => {
       sightScore({ sitelinks: 10, zhWiki: false }),
     );
   });
+
+  it("sets a famous temple well apart from a known museum", () => {
+    const temple = sightScore({ sitelinks: 32, zhWiki: true });
+    const museum = sightScore({ sitelinks: 23, zhWiki: true });
+    expect(temple / museum).toBeGreaterThan(1.2);
+  });
 });
 
 describe("ranking", () => {
@@ -41,10 +47,22 @@ describe("ranking", () => {
     const unknown = place("unknown");
     const { rank, ratingOf } = createOsmRanking(
       [unknown, famous],
-      new Map([["Q1", { sitelinks: 40, zhWiki: true }]]),
+      new Map([["Q1", { sitelinks: 71, zhWiki: true }]]),
     );
     expect(ids(rank([unknown, famous], CENTER))).toEqual(["famous", "unknown"]);
     expect(ratingOf(famous)).toBe(10);
+  });
+
+  it("keeps the better named of two entries for one sight", () => {
+    const tags = { wikidata: "Q287165" };
+    const hall = place("hall", { names: { name: "本殿" }, tags });
+    const shrine = place("shrine", {
+      lat: 35.68,
+      names: { name: "明治神宮", "name:zh": "明治神宮" },
+      tags,
+    });
+    const { rank } = createOsmRanking([hall, shrine], new Map());
+    expect(ids(rank([hall, shrine], CENTER))).toEqual(["shrine"]);
   });
 
   it("offers one branch of a chain, after independent places", () => {

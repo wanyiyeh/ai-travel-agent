@@ -17,8 +17,13 @@ import { haversineKm } from "@/lib/geo";
 /** Scores handed to the engine as a rating. */
 const SIGHT_SCORE_MIN = 2;
 const SIGHT_SCORE_MAX = 10;
-/** A sight this widely covered gets the top score; 浅草寺 has about 40 pages. */
-const SITELINKS_FOR_MAX = 40;
+/** A sight this widely covered gets the top score; 東京タワー has about 70 pages. */
+const SITELINKS_FOR_MAX = 60;
+/**
+ * Above 1 sets the famous apart from the merely known. On a log scale 浅草寺
+ * and 国立新美術館 scored 9.8 and 9.5, so the one nearer the hotel won.
+ */
+const FAME_EXPONENT = 2;
 /** A Chinese article counts as this many more pages. */
 const ZH_WIKI_BONUS = 5;
 
@@ -30,10 +35,10 @@ const CHAIN_MIN_BRANCHES = 4;
 const FOOD_POINTS_PER_KM = 1;
 const CHAIN_PENALTY = 5;
 
-/** 2 (unknown) to 10 (world-famous), on a log scale. */
+/** 2 (unknown) to 10 (world-famous). */
 export function sightScore(info: WikidataInfo | undefined): number {
   const pages = info ? info.sitelinks + (info.zhWiki ? ZH_WIKI_BONUS : 0) : 0;
-  const share = Math.min(1, Math.log1p(pages) / Math.log1p(SITELINKS_FOR_MAX));
+  const share = Math.min(1, pages / SITELINKS_FOR_MAX) ** FAME_EXPONENT;
   return SIGHT_SCORE_MIN + (SIGHT_SCORE_MAX - SIGHT_SCORE_MIN) * share;
 }
 
@@ -122,8 +127,11 @@ export function createOsmRanking(
         ? foodDetail(p) -
           FOOD_POINTS_PER_KM * km(p) -
           (chains.has(chainKey(p)) ? CHAIN_PENALTY : 0)
-        : // Distance only settles ties: the engine weighs it itself.
-          sightScore(infoOf(p)) - km(p) / 1000;
+        : // Ties only. Two entries for one sight: the better named one wins
+          // (明治神宮, not its 本殿). Distance the engine weighs itself.
+          sightScore(infoOf(p)) +
+          Object.keys(p.names).length / 1e4 -
+          km(p) / 1e6;
     const ordered = candidates
       .map((p) => ({ p, s: score(p) }))
       .sort((a, b) => b.s - a.s || a.p.id.localeCompare(b.p.id))
