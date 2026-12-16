@@ -117,28 +117,29 @@ flowchart LR
 
 ## 可用指令
 
-| 指令                              | 說明                                                                                                                                                     |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                     | 開發伺服器（真實 Google 與 Claude，會產生費用）                                                                                                          |
-| `npm run dev:mock`                | 開發伺服器，Google 全部用假資料（`MOCK_PLACES`、`travel_mock` 資料庫），Claude 仍是真的                                                                  |
-| `npm run dev:free`                | 開發伺服器，Google 與 Claude 都用假資料，完全不花錢                                                                                                      |
-| `npm run db:up`                   | 啟動本機 Postgres（Docker）                                                                                                                              |
-| `npm run build` / `npm run start` | 建置正式版 / 啟動已建置的正式版                                                                                                                          |
-| `npm run lint`                    | ESLint 檢查                                                                                                                                              |
-| `npm test`                        | 單元測試（不碰資料庫）                                                                                                                                   |
-| `npm run test:integration`        | 整合測試（真 Postgres `travel_test`、假 AI；不可平行跑、不可指向開發資料庫）                                                                             |
-| `npm run seed`                    | 灌入測試資料（會呼叫 Claude 與 Google Places，會產生費用）                                                                                               |
-| `npm run build-airports`          | 從 OurAirports、Wikidata、世界銀行重新產生 `src/data/` 的機場與國家資料並印出抽查報告（免費；每年一次，見 ADR-0011）                                     |
-| `npm run cleanup-expired-guests`  | 手動執行每日清理中的過期訪客、舊使用紀錄與限流資料部分（正式環境由 Vercel Cron 每天執行）                                                                |
-| `npm run purge-expired-coords`    | 刪除過期的 Google 座標（不呼叫任何 API，見 `docs/runbook.md`）                                                                                           |
-| `npm run audit-google-content`    | 檢查資料庫裡還有沒有不能保存的 Google 內容，有就以狀態碼 1 結束（不改任何資料）                                                                          |
-| `npm run cleanup-google-content`  | 移除舊資料裡的 Google 內容；不加 `-- --yes` 只列出會移除什麼（不可逆，先備份，見 `docs/runbook.md`）                                                     |
-| `npm run copy-sqlite-to-postgres` | 把舊的 SQLite 檔（`prisma/dev.db`、`mock.db`）搬進 `DATABASE_URL` 的 Postgres；不加 `-- <檔案> --yes` 只預覽，可重複執行（見 `docs/runbook.md`）         |
-| `npm run claim-demo-itineraries`  | 一次性：把舊示範使用者的行程轉給第一個 `ADMIN_EMAILS` 帳號，可重複執行                                                                                   |
-| `npm run eval-place-sources`      | PLAN-008：比較東京、首爾、台北的 OpenStreetMap 與 Google 候選池；預設免費，`-- --source=both` 加 Google（付費）                                          |
-| `npm run osm-quality-gate`        | PLAN-009：用匯入本機的 OpenStreetMap 資料排出東京、首爾的完整行程；免費（Claude 用假回應，不呼叫 Google），需要的臨時資料庫見腳本開頭註解                |
-| `npm run osm-sight-scores`        | PLAN-009：請 Claude 替東京、首爾的知名景點評分，供 `osm-quality-gate -- --claude-scores` 使用；預設只預覽，`-- --yes` 才呼叫 Claude（付費，每城市 1 次） |
-| `npm run osm-names -- <指令>`     | PLAN-009：`wikidata` 抓熱門度與中文名、`export` 匯出待翻清單、`check <檔案>` 檢查翻譯檔；免費                                                            |
+| 指令                              | 說明                                                                                                                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                     | 開發伺服器（真實 Google 與 Claude，會產生費用）                                                                                                                             |
+| `npm run dev:mock`                | 開發伺服器，Google 全部用假資料（`MOCK_PLACES`、`travel_mock` 資料庫），Claude 仍是真的                                                                                     |
+| `npm run dev:free`                | 開發伺服器，Google 與 Claude 都用假資料，完全不花錢                                                                                                                         |
+| `npm run db:up`                   | 啟動本機 Postgres（Docker）                                                                                                                                                 |
+| `npm run build` / `npm run start` | 建置正式版 / 啟動已建置的正式版                                                                                                                                             |
+| `npm run lint`                    | ESLint 檢查                                                                                                                                                                 |
+| `npm test`                        | 單元測試（不碰資料庫）                                                                                                                                                      |
+| `npm run test:integration`        | 整合測試（真 Postgres `travel_test`、假 AI；不可平行跑、不可指向開發資料庫）                                                                                                |
+| `npm run seed`                    | 灌入測試資料（會呼叫 Claude 與 Google Places，會產生費用）                                                                                                                  |
+| `npm run build-airports`          | 從 OurAirports、Wikidata、世界銀行重新產生 `src/data/` 的機場與國家資料並印出抽查報告（免費；每年一次，見 ADR-0011）                                                        |
+| `npm run cleanup-expired-guests`  | 手動執行每日清理中的過期訪客、舊使用紀錄與限流資料部分（正式環境由 Vercel Cron 每天執行）                                                                                   |
+| `npm run purge-expired-coords`    | 刪除過期的 Google 座標（不呼叫任何 API，見 `docs/runbook.md`）                                                                                                              |
+| `npm run audit-google-content`    | 檢查資料庫裡還有沒有不能保存的 Google 內容，有就以狀態碼 1 結束（不改任何資料）                                                                                             |
+| `npm run cleanup-google-content`  | 移除舊資料裡的 Google 內容；不加 `-- --yes` 只列出會移除什麼（不可逆，先備份，見 `docs/runbook.md`）                                                                        |
+| `npm run copy-sqlite-to-postgres` | 把舊的 SQLite 檔（`prisma/dev.db`、`mock.db`）搬進 `DATABASE_URL` 的 Postgres；不加 `-- <檔案> --yes` 只預覽，可重複執行（見 `docs/runbook.md`）                            |
+| `npm run claim-demo-itineraries`  | 一次性：把舊示範使用者的行程轉給第一個 `ADMIN_EMAILS` 帳號，可重複執行                                                                                                      |
+| `npm run eval-place-sources`      | PLAN-008：比較東京、首爾、台北的 OpenStreetMap 與 Google 候選池；預設免費，`-- --source=both` 加 Google（付費）                                                             |
+| `npm run osm-quality-gate`        | PLAN-009：用匯入本機的 OpenStreetMap 資料排出東京、首爾的完整行程；免費（Claude 用假回應，不呼叫 Google），需要的臨時資料庫見腳本開頭註解                                   |
+| `npm run osm-compare`             | PLAN-009：在 `http://127.0.0.1:3120` 並排 OpenStreetMap 版與 Google 版行程；預設 Google 是假資料（免費），`-- --google` 才呼叫真的 Google（付費，只留在記憶體，關掉就消失） |
+| `npm run osm-sight-scores`        | PLAN-009：請 Claude 替東京、首爾的知名景點評分，供 `osm-quality-gate -- --claude-scores` 使用；預設只預覽，`-- --yes` 才呼叫 Claude（付費，每城市 1 次）                    |
+| `npm run osm-names -- <指令>`     | PLAN-009：`wikidata` 抓熱門度與中文名、`export` 匯出待翻清單、`check <檔案>` 檢查翻譯檔；免費                                                                               |
 
 `scripts/vercel-ignore-build.sh` 不是 npm 指令：Vercel 部署前執行它，只改文件時跳過建置（見 `docs/runbook.md`）。
 
