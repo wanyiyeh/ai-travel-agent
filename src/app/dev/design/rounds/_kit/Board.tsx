@@ -161,13 +161,7 @@ function Steps({ step, state }: { step?: WalkStep; state: StepState }) {
           </span>
         ) : null}
       </div>
-      <p
-        className={
-          state === "other" ? "text-muted-foreground" : "text-muted-foreground"
-        }
-      >
-        {step.note}
-      </p>
+      <p className="text-muted-foreground">{step.note}</p>
     </div>
   );
 }

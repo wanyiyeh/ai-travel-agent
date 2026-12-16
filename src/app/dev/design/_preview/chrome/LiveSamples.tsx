@@ -53,6 +53,7 @@ export function Swatch({
   return (
     <label
       ref={ref}
+      data-design-sample
       title="點一下調整顏色"
       className={cn(
         "relative flex min-w-0 cursor-pointer flex-col gap-0.5 p-3 ring-1 ring-border transition-shadow ring-inset hover:ring-2 hover:ring-ring has-focus-visible:ring-2 has-focus-visible:ring-ring",
@@ -74,11 +75,11 @@ export function Swatch({
       >
         {name}
       </span>
-      <span className="truncate font-mono text-xs">
+      <span className="truncate font-mono text-xs opacity-60">
         {hex}
         {edited && " · 已調整"}
       </span>
-      {role && <span className="truncate text-xs">{role}</span>}
+      {role && <span className="truncate text-xs opacity-60">{role}</span>}
     </label>
   );
 }

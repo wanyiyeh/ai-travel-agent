@@ -465,14 +465,26 @@ async function checkPages() {
           continue;
         }
         if (new URL(page.url()).pathname !== path.split("?")[0]) continue;
-        await page.locator("[data-page-scroll]").first().waitFor();
+        const scroll = page.locator("[data-page-scroll]").first();
+        if (
+          !(await scroll.waitFor({ timeout: 15000 }).then(
+            () => true,
+            () => false,
+          ))
+        ) {
+          report(`${path} @${width}`, [
+            `沒有載入完成，或缺少 data-page-scroll（狀態碼 ${response.status()}）`,
+          ]);
+          continue;
+        }
         if (path === "/dev/design/components") {
-          const first = await page
-            .locator('[data-page-scroll] a[href^="/dev/design/components/"]')
-            .first()
-            .getAttribute("href", { timeout: 5000 })
-            .catch(() => null);
-          if (first) queue.push(first);
+          queue.push(
+            ...(await page
+              .locator('[data-page-scroll] a[href^="/dev/design/components/"]')
+              .evaluateAll((links) =>
+                links.map((a) => a.getAttribute("href")),
+              )),
+          );
         }
         // Open 封存 so its rows are checked too.
         await page.evaluate(() => {
@@ -504,9 +516,9 @@ async function checkPages() {
             .exclude("[data-design-sample]")
             .analyze();
           for (const v of violations)
-            for (const node of v.nodes.slice(0, 3))
+            for (const [i, node] of v.nodes.entries())
               messages.push(
-                `${v.id}：${node.target.join(" ")}${node.any[0]?.data?.contrastRatio ? `（對比 ${node.any[0].data.contrastRatio}）` : ""}`,
+                `${v.id} ${i + 1}/${v.nodes.length}：${node.target.join(" ")}${node.any[0]?.data?.contrastRatio ? `（對比 ${node.any[0].data.contrastRatio}）` : ""}`,
               );
           report(`${path} @${width} ${theme}`, messages);
         }

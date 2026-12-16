@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-// lib/theme.ts puts the `dark` class on <html>. These helpers read that class
-// so plain modules can follow it too.
+// The project puts the `dark` class on <html>, by its own script or a library.
+// These helpers only read that class, so plain modules can follow it too.
 
 export type Theme = "light" | "dark";
 
