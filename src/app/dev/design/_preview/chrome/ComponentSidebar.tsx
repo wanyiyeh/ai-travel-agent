@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 
 import { COMPONENT_GROUPS, COMPONENTS } from "../registry";
 
-const LINK = "block rounded-md px-2.5 py-1.5 text-sm transition-colors outline-none hover:bg-accent focus-visible:bg-accent";
+const LINK =
+  "block rounded-md px-2.5 py-1.5 text-sm transition-colors outline-none hover:bg-accent focus-visible:bg-accent";
 
 /** Left column on component pages: back to foundations, then every component by group. */
 export function ComponentSidebar() {
@@ -23,21 +24,27 @@ export function ComponentSidebar() {
             {group.label} · {group.hint}
           </p>
           <ul className="flex flex-col">
-            {COMPONENTS.filter((entry) => entry.group === group.id).map((entry) => {
-              const href = `/dev/design/${entry.slug}`;
-              const current = pathname === href;
-              return (
-                <li key={entry.slug}>
-                  <Link
-                    href={href}
-                    aria-current={current ? "page" : undefined}
-                    className={cn(LINK, "text-foreground", current && "bg-accent font-medium")}
-                  >
-                    {entry.name}
-                  </Link>
-                </li>
-              );
-            })}
+            {COMPONENTS.filter((entry) => entry.group === group.id).map(
+              (entry) => {
+                const href = `/dev/design/${entry.slug}`;
+                const current = pathname === href;
+                return (
+                  <li key={entry.slug}>
+                    <Link
+                      href={href}
+                      aria-current={current ? "page" : undefined}
+                      className={cn(
+                        LINK,
+                        "text-foreground",
+                        current && "bg-accent font-medium",
+                      )}
+                    >
+                      {entry.name}
+                    </Link>
+                  </li>
+                );
+              },
+            )}
           </ul>
         </div>
       ))}

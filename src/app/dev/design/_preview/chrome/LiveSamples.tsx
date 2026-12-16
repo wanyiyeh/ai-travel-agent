@@ -6,7 +6,11 @@ import { setOverride, useIsOverridden } from "../lib/colorOverrides";
 import { contrastLevel, contrastRatio, toHex } from "../lib/contrast";
 import { cssColorToRgb, useComputedStyle } from "../lib/useComputedStyle";
 
-const SWATCH_PROPERTIES = ["background-color", "--foreground", "--background"] as const;
+const SWATCH_PROPERTIES = [
+  "background-color",
+  "--foreground",
+  "--background",
+] as const;
 const PAIR_PROPERTIES = ["color", "background-color"] as const;
 const TYPE_PROPERTIES = ["font-size", "line-height", "font-weight"] as const;
 const RADIUS_PROPERTIES = ["border-top-left-radius"] as const;
@@ -62,7 +66,12 @@ export function Swatch({
         onChange={(event) => setOverride(name, event.target.value)}
         className="sr-only"
       />
-      <span className={cn("truncate tracking-widest uppercase", size === "main" ? "text-sm font-medium" : "text-xs")}>
+      <span
+        className={cn(
+          "truncate tracking-widest uppercase",
+          size === "main" ? "text-sm font-medium" : "text-xs",
+        )}
+      >
         {name}
       </span>
       <span className="truncate font-mono text-xs opacity-60">
@@ -75,11 +84,20 @@ export function Swatch({
 }
 
 /** Ratio plus AA / AAA. Pairs below AA get a warning frame; unused pairs show N/A, faded. */
-export function ContrastCell({ text, surface, unused = false }: { text: string; surface: string; unused?: boolean }) {
+export function ContrastCell({
+  text,
+  surface,
+  unused = false,
+}: {
+  text: string;
+  surface: string;
+  unused?: boolean;
+}) {
   const [ref, values] = useComputedStyle<HTMLDivElement>(PAIR_PROPERTIES);
   const foreground = cssColorToRgb(values.color ?? "");
   const background = cssColorToRgb(values["background-color"] ?? "");
-  const ratio = foreground && background ? contrastRatio(foreground, background) : null;
+  const ratio =
+    foreground && background ? contrastRatio(foreground, background) : null;
   const level = ratio === null ? null : contrastLevel(ratio);
   const passes = level === "AAA" || level === "AA";
   const warn = !unused && level !== null && !passes;
@@ -95,12 +113,24 @@ export function ContrastCell({ text, surface, unused = false }: { text: string; 
       style={{ color: `var(--${text})`, backgroundColor: `var(--${surface})` }}
     >
       <span>{ratio === null ? "…" : ratio.toFixed(2)}</span>
-      <span className="tracking-widest">{unused ? "N/A" : passes ? level : warn ? "▲ 未達 AA" : null}</span>
+      <span className="tracking-widest">
+        {unused ? "N/A" : passes ? level : warn ? "▲ 未達 AA" : null}
+      </span>
     </div>
   );
 }
 
-export function TypeSample({ className, label, role, text }: { className: string; label: string; role: string; text: string }) {
+export function TypeSample({
+  className,
+  label,
+  role,
+  text,
+}: {
+  className: string;
+  label: string;
+  role: string;
+  text: string;
+}) {
   const [ref, values] = useComputedStyle<HTMLParagraphElement>(TYPE_PROPERTIES);
   const size = Number.parseFloat(values["font-size"] ?? "");
   const lineHeight = Number.parseFloat(values["line-height"] ?? "");
@@ -113,7 +143,9 @@ export function TypeSample({ className, label, role, text }: { className: string
       <div className="flex flex-col gap-1 md:col-span-3">
         <span className="font-mono text-xs text-foreground">{label}</span>
         <span className="text-xs text-muted-foreground">{role}</span>
-        <span className="font-mono text-xs text-muted-foreground">{metrics}</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {metrics}
+        </span>
       </div>
       <p ref={ref} className={cn(className, "text-foreground md:col-span-9")}>
         {text}
@@ -122,16 +154,31 @@ export function TypeSample({ className, label, role, text }: { className: string
   );
 }
 
-export function RadiusSample({ className, label, role }: { className: string; label: string; role: string }) {
+export function RadiusSample({
+  className,
+  label,
+  role,
+}: {
+  className: string;
+  label: string;
+  role: string;
+}) {
   const [ref, values] = useComputedStyle<HTMLDivElement>(RADIUS_PROPERTIES);
   const radius = Number.parseFloat(values["border-top-left-radius"] ?? "");
   return (
     <figure className="flex w-28 flex-col items-center gap-2 text-center">
-      <div ref={ref} className={cn("size-20 border border-border bg-card", className)} />
+      <div
+        ref={ref}
+        className={cn("size-20 border border-border bg-card", className)}
+      />
       <figcaption className="flex flex-col items-center font-mono text-xs">
         <span className="text-foreground">{label}</span>
         <span className="text-muted-foreground">
-          {Number.isFinite(radius) ? (radius > 9999 ? "pill" : `${radius}px`) : "…"}
+          {Number.isFinite(radius)
+            ? radius > 9999
+              ? "pill"
+              : `${radius}px`
+            : "…"}
         </span>
         <span className="mt-1 font-sans text-muted-foreground">{role}</span>
       </figcaption>

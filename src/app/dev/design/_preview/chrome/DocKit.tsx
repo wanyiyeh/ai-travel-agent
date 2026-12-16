@@ -6,7 +6,11 @@ import { cn } from "@/lib/utils";
 // anatomy: 變體 → 狀態 → 組合範例 → 使用規則.
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <span className="text-xs tracking-widest text-muted-foreground uppercase">{children}</span>;
+  return (
+    <span className="text-xs tracking-widest text-muted-foreground uppercase">
+      {children}
+    </span>
+  );
 }
 
 /** A titled block on a doc page. `id` makes it linkable (#variants, #states, ...). */
@@ -28,7 +32,11 @@ export function DocSection({
       <header className="mb-6 flex flex-col gap-1.5">
         <Eyebrow>{hint}</Eyebrow>
         <h2 className="text-xl font-semibold">{title}</h2>
-        {description && <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>}
+        {description && (
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            {description}
+          </p>
+        )}
       </header>
       {children}
     </section>
@@ -60,9 +68,14 @@ export function Matrix<R extends string, C extends string>({
       <table className="border-separate border-spacing-x-5 border-spacing-y-3">
         <thead>
           <tr>
-            <th className="text-left text-xs font-normal text-muted-foreground">{corner}</th>
+            <th className="text-left text-xs font-normal text-muted-foreground">
+              {corner}
+            </th>
             {columns.map((column) => (
-              <th key={column} className="text-left font-mono text-xs font-normal text-muted-foreground">
+              <th
+                key={column}
+                className="text-left font-mono text-xs font-normal text-muted-foreground"
+              >
                 {columnLabel(column)}
               </th>
             ))}
@@ -88,17 +101,38 @@ export function Matrix<R extends string, C extends string>({
 }
 
 /** A framed area for one realistic composition. */
-export function Example({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+export function Example({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <figure className="flex flex-col gap-3">
       <figcaption className="text-xs text-muted-foreground">{title}</figcaption>
-      <div className={cn("rounded-xl border border-dashed border-border p-6", className)}>{children}</div>
+      <div
+        className={cn(
+          "rounded-xl border border-dashed border-border p-6",
+          className,
+        )}
+      >
+        {children}
+      </div>
     </figure>
   );
 }
 
 /** Do / don't lists; the same rules .claude/rules/ui.md gives Claude. */
-export function Usage({ use, avoid }: { use: ReactNode[]; avoid: ReactNode[] }) {
+export function Usage({
+  use,
+  avoid,
+}: {
+  use: ReactNode[];
+  avoid: ReactNode[];
+}) {
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <div className="rounded-xl border border-success-border p-5">
@@ -127,9 +161,15 @@ export type ForceableState = (typeof FORCEABLE_STATES)[number];
 
 /** Spread on a component to pin `state`; nothing for "default". */
 export function forceState(state: string): Record<`data-${string}`, string> {
-  return (FORCEABLE_STATES as readonly string[]).includes(state) ? { "data-force-state": state } : {};
+  return (FORCEABLE_STATES as readonly string[]).includes(state)
+    ? { "data-force-state": state }
+    : {};
 }
 
 export function Code({ children }: { children: ReactNode }) {
-  return <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs">{children}</code>;
+  return (
+    <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs">
+      {children}
+    </code>
+  );
 }

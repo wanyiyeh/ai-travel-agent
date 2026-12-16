@@ -4,7 +4,12 @@ import { notFound } from "next/navigation";
 import { ComponentSidebar } from "../_preview/chrome/ComponentSidebar";
 import { Code, Eyebrow } from "../_preview/chrome/DocKit";
 import { DOCS } from "../_preview/docs";
-import { COMPONENT_GROUPS, COMPONENTS, findComponent, importLine } from "../_preview/registry";
+import {
+  COMPONENT_GROUPS,
+  COMPONENTS,
+  findComponent,
+  importLine,
+} from "../_preview/registry";
 
 interface Props {
   params: Promise<{ component: string }>;
