@@ -21,6 +21,7 @@
     "eval-chat": "tsx scripts/eval-chat.ts",
     "eval-place-sources": "tsx scripts/eval-place-sources.ts",
     "osm-quality-gate": "tsx scripts/osm-quality-gate.ts",
+    "osm-sight-scores": "tsx scripts/osm-sight-scores.ts",
     "osm-names": "tsx scripts/osm-names.ts",
     "claim-demo-itineraries": "tsx scripts/claim-demo-itineraries.ts",
     "cleanup-expired-guests": "tsx scripts/cleanup-expired-guests.ts",

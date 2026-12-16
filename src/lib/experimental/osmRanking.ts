@@ -11,6 +11,7 @@ import {
   type Ranker,
   type RatingOf,
 } from "@/lib/experimental/osmGoogleFetch";
+import type { SightScores } from "@/lib/experimental/osmSightScores";
 import type { WikidataInfo } from "@/lib/experimental/wikidataSitelinks";
 import { haversineKm } from "@/lib/geo";
 
@@ -40,6 +41,14 @@ export function sightScore(info: WikidataInfo | undefined): number {
   const pages = info ? info.sitelinks + (info.zhWiki ? ZH_WIKI_BONUS : 0) : 0;
   const share = Math.min(1, pages / SITELINKS_FOR_MAX) ** FAME_EXPONENT;
   return SIGHT_SCORE_MIN + (SIGHT_SCORE_MAX - SIGHT_SCORE_MIN) * share;
+}
+
+/** Claude's 1–10 on the same scale, spread the same way. */
+export function claudeSightScore(score: number): number {
+  return (
+    SIGHT_SCORE_MIN +
+    (SIGHT_SCORE_MAX - SIGHT_SCORE_MIN) * (score / 10) ** FAME_EXPONENT
+  );
 }
 
 const chainKey = (p: OsmPlace) =>
@@ -96,7 +105,7 @@ const FOOD_KINDS = new Set([
 ]);
 const isFood = (p: OsmPlace) =>
   FOOD_KINDS.has(p.kind.amenity ?? "") || p.kind.shop === "bakery";
-const isSight = (p: OsmPlace) =>
+export const isSight = (p: OsmPlace) =>
   googleTypesOf(p).includes("tourist_attraction") ||
   !!p.kind.leisure ||
   !!p.kind.historic;
@@ -115,9 +124,16 @@ function foodDetail({ tags, names }: OsmPlace): number {
 export function createOsmRanking(
   places: OsmPlace[],
   info: ReadonlyMap<string, WikidataInfo>,
+  claude: SightScores = new Map(),
 ): { rank: Ranker; ratingOf: RatingOf } {
   const chains = findChains(places);
-  const infoOf = (p: OsmPlace) => info.get(p.tags.wikidata ?? "");
+  const claudeOf = (p: OsmPlace) => claude.get(p.tags.wikidata ?? "");
+  const scoreOf = (p: OsmPlace) => {
+    const scored = claudeOf(p);
+    return scored
+      ? claudeSightScore(scored.score)
+      : sightScore(info.get(p.tags.wikidata ?? ""));
+  };
 
   const rank: Ranker = (candidates, center) => {
     const km = (p: OsmPlace) =>
@@ -129,10 +145,11 @@ export function createOsmRanking(
           (chains.has(chainKey(p)) ? CHAIN_PENALTY : 0)
         : // Ties only. Two entries for one sight: the better named one wins
           // (明治神宮, not its 本殿). Distance the engine weighs itself.
-          sightScore(infoOf(p)) +
-          Object.keys(p.names).length / 1e4 -
-          km(p) / 1e6;
-    const ordered = candidates
+          scoreOf(p) + Object.keys(p.names).length / 1e4 - km(p) / 1e6;
+    // The entry a repeat stands for may come from another search, so a repeat
+    // goes even when that one isn't here, unless nothing else answers.
+    const originals = candidates.filter((p) => !claudeOf(p)?.sameAs);
+    const ordered = (originals.length ? originals : candidates)
       .map((p) => ({ p, s: score(p) }))
       .sort((a, b) => b.s - a.s || a.p.id.localeCompare(b.p.id))
       .map(({ p }) => p);
@@ -148,7 +165,6 @@ export function createOsmRanking(
 
   return {
     rank,
-    ratingOf: (p) =>
-      !isFood(p) && isSight(p) ? sightScore(infoOf(p)) : undefined,
+    ratingOf: (p) => (!isFood(p) && isSight(p) ? scoreOf(p) : undefined),
   };
 }

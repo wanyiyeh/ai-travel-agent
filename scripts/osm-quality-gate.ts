@@ -4,6 +4,8 @@
  * Google request answered locally (src/lib/experimental/osmGoogleFetch.ts).
  *
  *   npm run osm-quality-gate -- --city=tokyo     tokyo or seoul; default both
+ *   npm run osm-quality-gate -- --claude-scores  rank sights by the scores
+ *                                                osm-sight-scores stored
  *
  * Free: Claude is faked (MOCK_AI=1) and Google is never called. The API key
  * is replaced too, so a request that slipped through couldn't bill.
@@ -19,6 +21,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { haversineKm } from "@/lib/geo";
 import { CITIES } from "@/lib/experimental/evalCities";
+import type { SightScores } from "@/lib/experimental/osmSightScores";
 import type { WikidataInfo } from "@/lib/experimental/wikidataSitelinks";
 import type {
   OsmCity,
@@ -86,6 +89,27 @@ async function loadWikidata(): Promise<Map<string, WikidataInfo>> {
   }
 }
 
+/** Filled by `npm run osm-sight-scores`. */
+async function loadSightScores(city: string): Promise<SightScores> {
+  const db = new PrismaClient({ datasources: { db: { url: PLACES_DB } } });
+  try {
+    const rows = await db.$queryRaw<
+      { id: string; score: number; same_as: string | null }[]
+    >`
+      SELECT id, score, same_as FROM osm_sight_score WHERE city = ${city}`;
+    if (rows.length === 0)
+      throw new Error(`No sight scores for ${city}: run osm-sight-scores`);
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        { score: r.score, sameAs: r.same_as ?? undefined },
+      ]),
+    );
+  } finally {
+    await db.$disconnect();
+  }
+}
+
 type Item = { name?: string; placeId?: string; time_of_day?: string };
 type Day = {
   day?: number;
@@ -101,6 +125,7 @@ async function main() {
   const only = process.argv
     .find((a) => a.startsWith("--city="))
     ?.slice("--city=".length);
+  const claudeScores = process.argv.includes("--claude-scores");
   const cities = CITIES.filter(
     (c) => AIRPORT[c.key] && (!only || c.key === only),
   );
@@ -125,6 +150,7 @@ async function main() {
     const { rank, ratingOf } = createOsmRanking(
       data.places,
       await loadWikidata(),
+      claudeScores ? await loadSightScores(city.key) : undefined,
     );
     const osm = createOsmGoogleFetch(data, realFetch, rank, ratingOf);
     globalThis.fetch = osm.fetch;
