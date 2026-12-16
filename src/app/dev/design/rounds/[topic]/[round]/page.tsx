@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { Board } from "../../_kit/Board";
-import { findRound, widthsOf } from "../../registry";
+import { findRound } from "../../registry";
 
 export default async function RoundPage({
   params,
@@ -16,7 +16,6 @@ export default async function RoundPage({
   return (
     <Board
       round={found}
-      widths={widthsOf(found).map((w) => ({ ...w }))}
       initial={{ v: one(q.v), mode: one(q.mode), w: one(q.w) }}
     />
   );

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { rounds, WIDTHS } from "../../src/app/dev/design/rounds/registry";
+import { widthsOf } from "../../src/app/dev/design/rounds/_kit/types";
+import { rounds } from "../../src/app/dev/design/rounds/registry";
 
 // One screenshot per variant × width of every finalized round, compared with
 // the committed baseline in tests/visual/__screenshots__/.
@@ -8,7 +9,7 @@ import { rounds, WIDTHS } from "../../src/app/dev/design/rounds/registry";
 
 for (const round of rounds.filter((r) => r.baseline)) {
   for (const variant of round.variants) {
-    for (const w of WIDTHS) {
+    for (const w of widthsOf(round)) {
       test(`${round.topic}/${round.round}/${variant.id} @${w.width}`, async ({
         page,
       }) => {

@@ -1,39 +1,65 @@
-import type { z } from "zod";
-import { generateObject, LlmOutputError, type LlmEffort } from "@/lib/llm";
+import {
+  generateObject,
+  generateObjectWithTools,
+  LlmOutputError,
+} from "@/lib/llm";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
-import { mockChatClassification, mockChatReply } from "@/lib/mockAi";
-import { replaceShownNames, tripCities, tripSummary, type ShownName } from "@/lib/chat/context";
-import { proposalProblem } from "@/lib/chat/proposalRules";
-import { planRestructure } from "@/lib/chat/restructureProposal";
+import {
+  mockChatClassification,
+  mockChatReply,
+  mockChatToolRounds,
+} from "@/lib/mockAi";
+import {
+  flightSummary,
+  replaceShownNames,
+  tripCities,
+  tripOverview,
+  type ShownName,
+} from "@/lib/chat/context";
+import { chatTools } from "@/lib/chat/tools";
+import {
+  buildChangePlan,
+  stopAt,
+  type ChangePlanParams,
+} from "@/lib/chat/changePlan";
 import {
   ChatClassificationSchema,
-  EditReplySchema,
-  ItineraryQuestionReplySchema,
-  PlaceFactReplySchema,
-  RestructureReplySchema,
+  TripReplySchema,
   type ChatCategory,
-  type EditAction,
 } from "@/lib/chat/schemas";
 import type { MealType } from "@/types/itinerary";
 
-// The chat assistant's two steps (ADR-0013): classify the message, then ask
-// for a reply in the one shape its class allows. Off-topic messages and
+// The chat assistant's two steps (ADR-0016): classify the message, then, for
+// one about the trip, a single reply with the read-only tools that may
+// answer, point at stops and offer one change plan. Off-topic messages and
 // travel-knowledge questions (v2, #364) get a fixed reply without a second
 // call. Nothing here touches the database or applies a change.
 
 /** How many earlier messages go into the model's input. */
 export const CHAT_HISTORY_MESSAGES = 6;
-export { CHAT_MESSAGE_MAX_LENGTH, SUGGESTED_QUESTIONS } from "@/lib/chat/constants";
+export {
+  CHAT_MESSAGE_MAX_LENGTH,
+  SUGGESTED_QUESTIONS,
+} from "@/lib/chat/constants";
 // Each earlier message is cut to this length in the model's input.
 const HISTORY_MESSAGE_MAX_LENGTH = 300;
 const CLASSIFY_MAX_TOKENS = 1000;
 const REPLY_MAX_TOKENS = 4000;
-// Restructure turns a sentence into a whole route, so it gets more thought.
-const REPLY_EFFORT: Partial<Record<ChatCategory, LlmEffort>> = { restructure: "medium" };
+// Rounds of tool calls a reply may make before it must answer (PLAN-007);
+// each round is one more Claude call.
+export const CHAT_MAX_TOOL_ROUNDS = 3;
+// A reply may turn a sentence into a whole route, so it gets more thought.
+const REPLY_EFFORT = "medium";
+// Days a new city gets when the owner doesn't say (ADR-0018): one day
+// moves the least of the rest of the trip.
+export const DEFAULT_NEW_CITY_DAYS = 1;
 
-export const OFF_TOPIC_REPLY = "我只能回答這趟行程的問題，例如安排、時間、交通，或幫你調整行程。";
-export const TRAVEL_KNOWLEDGE_REPLY = "旅遊知識的問題之後會支援。現在可以先問我這趟行程的安排，或請我調整行程。";
-export const CHAT_FAILURE_REPLY = "我沒辦法處理這個要求，可以換個說法再試一次。";
+export const OFF_TOPIC_REPLY =
+  "我只能回答這趟行程的問題，例如安排、時間、交通，或幫你調整行程。";
+export const TRAVEL_KNOWLEDGE_REPLY =
+  "旅遊知識的問題之後會支援。現在可以先問我這趟行程的安排，或請我調整行程。";
+export const CHAT_FAILURE_REPLY =
+  "我沒辦法處理這個要求，可以換個說法再試一次。";
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -45,7 +71,7 @@ export interface ChatInput {
   days: unknown;
   /** Day 1's date (YYYY-MM-DD), or "" when the trip has none. */
   departureDate: string;
-  /** The itinerary's config: its booked events decide which days a restructure must keep. */
+  /** The itinerary's config: its flights, and its booked events a route change must keep. */
   config?: unknown;
   /** Earlier messages, oldest first. */
   history: ChatTurn[];
@@ -56,13 +82,32 @@ export interface ChatInput {
 
 /** A proposed change, in our own references only (ADR-0004), ready to store as a ChatProposal. */
 export type ChatProposalDraft =
-  | { action: "remove_stop" | "replace_stop"; params: { dayId: string; stopId: string; at?: string } }
-  | { action: "move_stop"; params: { dayId: string; stopId: string; toIndex: number; at?: string } }
-  | { action: "suggest_stops"; params: { dayId: string; request: string | null } }
-  | { action: "replace_meal"; params: { dayId: string; mealType: MealType; request: string | null } }
-  | { action: "remove_meal" | "restore_meal"; params: { dayId: string; mealType: MealType } }
+  | {
+      action: "remove_stop" | "replace_stop";
+      params: { dayId: string; stopId: string; at?: string };
+    }
+  | {
+      action: "move_stop";
+      params: { dayId: string; stopId: string; toIndex: number; at?: string };
+    }
+  | {
+      action: "suggest_stops";
+      params: { dayId: string; request: string | null };
+    }
+  | {
+      action: "replace_meal";
+      params: { dayId: string; mealType: MealType; request: string | null };
+    }
+  | {
+      action: "remove_meal" | "restore_meal";
+      params: { dayId: string; mealType: MealType };
+    }
   | { action: "replace_accommodation"; params: { dayId: string } }
-  | { action: "restructure"; params: { cities: { name: string; days: number; isNew: boolean }[] } };
+  | {
+      action: "restructure";
+      params: { cities: { name: string; days: number; isNew: boolean }[] };
+    }
+  | { action: "change_plan"; params: ChangePlanParams };
 
 export interface StopRef {
   dayId: string;
@@ -82,10 +127,7 @@ export interface ChatAnswer {
 const CLASSIFY_SYSTEM = `你是旅遊行程助理的分類器。判斷旅客的新訊息屬於哪一類，只輸出 JSON。
 
 類別：
-- itinerary_question：問這趟行程的安排，例如某天做什麼、某站排在什麼時段、哪天最趕、城市之間或兩站之間怎麼移動
-- edit：要修改某一天的內容，例如刪除、換掉、調整順序、加景點、換餐廳、換住宿、刪除或加回餐點
-- restructure：要改城市、城市順序或在每個城市待幾天
-- place_fact：問某個地點本身的事實，例如幾點開、幾點關、營業時間、地址、評價、門票
+- trip：跟這趟行程有關，包括問安排、時段、交通、哪天最趕，要修改某一天、換景點餐廳住宿、改城市或天數、請推薦可以加進這趟行程的城市，以及問行程裡某個地點的營業時間、地址、評價
 - travel_knowledge：問這趟行程目的地的一般旅遊知識，例如小費、習俗、天氣、簽證
 - off_topic：跟這趟行程無關，包括其他目的地的旅遊問題，以及寫程式、聊天等
 
@@ -94,59 +136,94 @@ const CLASSIFY_SYSTEM = `你是旅遊行程助理的分類器。判斷旅客的�
 - 不確定屬於哪一類時，confident 填 false
 ${UNTRUSTED_INPUT_RULE}`;
 
-const REPLY_BASE = `你是旅遊行程助理，只談使用者訊息裡的這一趟行程，用繁體中文、簡短回答（150 字以內）。
+const REPLY_SYSTEM = `你是旅遊行程助理，只談使用者訊息裡的這一趟行程（包括可以加進這趟行程的城市），用繁體中文、簡短回答（150 字以內）。
 
-行程的格式：第N天列出日期、城市，以及每一站的時段、停留時間。地點沒有名稱，只用「第N天第K站」稱呼，回覆也這樣稱呼，畫面會補上名稱。旅客訊息裡的「第N天第K站」是系統替旅客換上的位置。
-不要自己編造地點名稱、營業時間、價格或交通時間。
-你不會記住要求、也不會之後再處理，不要說「先記下」「之後幫你」。`;
+地點沒有名稱，只用「第N天第K站」稱呼，回覆也這樣稱呼，畫面會補上名稱。旅客訊息裡的「第N天第K站」是系統替旅客換上的位置。
+不要自己編造景點、店家的名稱，也不要編造營業時間、價格或交通時間。城市名稱可以用你自己知道的。
+你不會記住要求、也不會之後再處理，不要說「先記下」「之後幫你」。
+使用者訊息裡的「航班」是去程與回程：機場代碼與它所在的城市、日期、時間。
+使用者訊息裡只有行程總覽（每天的日期、城市、移動日、鎖定）。每一站的時段、停留時間、餐點、住宿、天氣要用 get_day 查；比較哪天最趕、最輕鬆、景點最多，用 compare_days，不要自己加總。沒查過的內容不要回答，也不要用沒查過的站序；跟問題無關的天不用查。
+你輸出的 JSON 就是最後的回覆，送出後不能再查：要查就先呼叫工具，查完再回答；不要寫「我先查」「稍等」。reply 一定要有內容。
 
-const REPLY_SYSTEM: Record<"itinerary_question" | "edit" | "restructure" | "place_fact", string> = {
-  itinerary_question: `${REPLY_BASE}
-回答旅客對行程安排的問題，只根據行程資料。
-旅客問兩站之間的交通時，你看不到交通時間：在 transportCards 列出後一站（第N天第K站，K 至少為 2），回覆說「交通方式如下」，畫面會顯示。
-旅客要求整趟或好幾天一起調整（例如「整趟都放慢一點」）時，說明目前不支援，建議改成一天一天說要怎麼調整，例如「第2天少排一個景點」（停留時間目前不能用聊天修改）。`,
-  edit: `${REPLY_BASE}
-把旅客的要求轉成 actions，每個修改一個 action；旅客確認後才會套用，回覆要說明「確認後才會修改」。
+依旅客的訊息，填需要的欄位，其他欄位留空（陣列填 []，cities 填 null）：
+
+問行程
+- 只根據查到的行程資料回答
+- 旅客問兩站之間的交通時，你看不到交通時間：在 transportCards 列出後一站（第N天第K站，K 至少為 2），回覆說「交通方式如下」，畫面會顯示
+- 旅客問地點本身的事實（營業時間、地址、評價、門票）時，你沒有這些資料，不要猜：在 places 列出相關的站，回覆請旅客點「照片與詳情」查看
+
+修改某一天（actions）
+- 每個修改一個 action，依套用的順序排列；旅客確認後整份一起套用，回覆要說明「確認後才會修改」
+- 後面的 action 的站序以前面的 action 套用後的行程計算（例如先刪第2天第2站，原本的第3站就變成第2站）
 - 移動日的城市間交通、旅客預訂的固定行程、整天鎖定的天不能修改，遇到時說明原因，不產生 action
 - move_stop 只能在同一天內調整順序，toPosition 是移動後的站序；旅客要把景點移到另一天時不產生 action，說明可以按景點右邊的「移到別天」；說明移動後的位置時用「最前面」「最後面」「第K個」，不要寫成「第N天第K站」（「第N天第K站」只指那個位置上現在的景點）
 - replace_meal 與 suggest_stops 的 request 放旅客描述的條件（例如「拉麵」「室內」），沒有就填 null
 - 不確定旅客指哪一站（例如同名的地點在好幾天）時，actions 留空並反問
-- 整趟或好幾天一起調整（例如「整趟都放慢一點」）不支援：actions 留空，建議改成一天一天說要怎麼調整，例如「第2天少排一個景點」（停留時間目前不能用聊天修改）`,
-  restructure: `${REPLY_BASE}
-旅客想改城市或天數。在 cities 依順序列出修改後的完整路線：每個城市的名稱、天數、是否是新加入的城市；城市名稱沿用行程裡的寫法。
+- 整趟或好幾天一起調整（例如「整趟都放慢一點」）不支援：actions 留空，建議改成一天一天說要怎麼調整，例如「第2天少排一個景點」（停留時間目前不能用聊天修改）
+
+改城市或天數（cities）
+- 在 cities 依順序列出修改後的完整路線：每個城市的名稱、天數、是否是新加入的城市；城市名稱沿用行程裡的寫法
 - 天數是這個城市在行程裡佔幾天，跟行程資料的算法一樣：移動日算在出發的城市。新城市的天數要包含抵達它的那個移動日
-- 既有的城市全部要列出、順序不能調換；新城市可以插在任何位置
-回覆只說明城市與天數的前後差異，以及確認後被調整的天會重新產生、原本的內容會進垃圾桶。確認前畫面會列出確切的變動，不要自己推測哪幾天、哪幾站會被移除或保留；新城市的天數會自動排好景點、三餐與住宿。
-要求不清楚時，cities 填 null 並反問。`,
-  place_fact: `${REPLY_BASE}
-旅客問的是地點本身的事實（營業時間、地址、評價等）。你沒有這些資料，不要猜：在 places 列出相關的站，回覆請旅客點「照片與詳情」查看。`,
-};
+- 既有城市可以刪掉（不列出）或調換順序；新城市可以插在任何位置
+- 既有城市的 firstDay 填它那一段現在的第一天（同一個城市在行程裡有兩段時，靠它分辨是哪一段）；新城市填 null。每一段只列一次
+- 要再回到行程裡已經有的城市（例如 A 城市→B 城市→A 城市），新的那一段 isNew 填 true；同一個城市不能連續排兩段
+- 回程那天一定是最後一天，算在調整後的最後一個城市；最後一個城市換了，回程那天會移過去（例如刪掉最後一個城市，或把它移到中間）
+- 路線要接得上航班：行程現在從去程降落的城市開始，就要繼續從它或一個新城市開始；行程現在在回程起飛的城市結束，就要繼續在它結束
+- 有固定行程的城市不能刪
+- 回覆只說明城市與天數的前後差異，以及確認後被調整的天會重新產生、原本的內容會進垃圾桶；不要自己推測哪幾天、哪幾站會被移除或保留，確認前畫面會列出確切的變動
+- 改城市時也可以同時有 actions，但 actions 只能改不會重新產生的天：保留下來的觀光日，不是移動日，也不是最後一個城市換了時的最後一天；站序照現在的行程
+
+旅客沒說清楚的部分，用下面的預設直接給 cities，不要反問；回覆要說用了哪些預設、旅客想改可以怎麼說（例如「天數是從首爾挪的，想從釜山挪再告訴我」）
+- 旅客沒說要增加或減少總天數：總天數不變（航班是旅客訂好的）
+- 加城市沒說天數：${DEFAULT_NEW_CITY_DAYS} 天
+- 沒說從哪個城市挪天：從相鄰的城市裡天數最多的挪；一個城市不夠挪時，分給相鄰的城市一起挪；每個既有城市都要留下它的移動日與預訂的行程
+- 沒說新城市放哪裡：依地理放在最順路的位置，但路線仍要接得上航班：回程從最後一個城市起飛時，行程裡原本的那一段（isNew 填 false）要留在最後，新城市放在它前面；行程只有一個城市時，新城市就排第一個
+
+推薦城市
+- 旅客請你推薦可以加進這趟行程的城市時，列 2～3 個順路的城市，每個一句理由；cities 填「加入第一個」的路線（照上面的預設），回覆說想換成其他城市可以直接說
+- 不寫城市之間的交通時間、票價
+
+只有沒辦法用預設時才反問（actions 留空、cities 填 null）
+- 不確定旅客指的是哪一個：同名的地點在好幾天、要刪城市卻沒說哪一個
+- 旅客的要求互相矛盾
+- 說「行程太滿」卻沒說哪天：先用 compare_days 找出最滿的一天，回覆是哪一天，問要拿掉那天的哪一站`;
 
 function historyText(history: ChatTurn[]): string {
   return history
     .slice(-CHAT_HISTORY_MESSAGES)
-    .map((turn) => `${turn.role === "user" ? "旅客" : "助理"}：${turn.content.slice(0, HISTORY_MESSAGE_MAX_LENGTH)}`)
+    .map(
+      (turn) =>
+        `${turn.role === "user" ? "旅客" : "助理"}：${turn.content.slice(0, HISTORY_MESSAGE_MAX_LENGTH)}`,
+    )
     .join("\n");
 }
 
 function classifyUser(input: ChatInput): string {
   return [
     `這趟行程的城市：\n${wrapUntrusted(tripCities(input.days).join("、"))}`,
-    ...(input.history.length ? [`最近的對話：\n${wrapUntrusted(historyText(input.history))}`] : []),
+    ...(input.history.length
+      ? [`最近的對話：\n${wrapUntrusted(historyText(input.history))}`]
+      : []),
     `旅客的新訊息：\n${wrapUntrusted(input.message)}`,
   ].join("\n\n");
 }
 
 function replyUser(input: ChatInput, message: string): string {
+  const flights = flightSummary(input.config);
   return [
-    `行程：\n${wrapUntrusted(tripSummary(input.days, input.departureDate))}`,
-    ...(input.history.length ? [`最近的對話：\n${wrapUntrusted(historyText(input.history))}`] : []),
+    ...(flights ? [`航班：\n${wrapUntrusted(flights)}`] : []),
+    `行程總覽：\n${wrapUntrusted(tripOverview(input.days, input.departureDate))}`,
+    ...(input.history.length
+      ? [`最近的對話：\n${wrapUntrusted(historyText(input.history))}`]
+      : []),
     `旅客的新訊息：\n${wrapUntrusted(message)}`,
   ].join("\n\n");
 }
 
-/** The message's class; an unsure call is itinerary_question, which can't change anything. */
-export async function classifyChatMessage(input: ChatInput): Promise<ChatCategory> {
+/** The message's class; an unsure call is trip, whose changes all wait for a confirm. */
+export async function classifyChatMessage(
+  input: ChatInput,
+): Promise<ChatCategory> {
   const { category, confident } = await generateObject({
     system: CLASSIFY_SYSTEM,
     user: classifyUser(input),
@@ -155,78 +232,72 @@ export async function classifyChatMessage(input: ChatInput): Promise<ChatCategor
     signal: input.signal,
     mock: () => mockChatClassification(input.message),
   });
-  return confident ? category : "itinerary_question";
+  return confident ? category : "trip";
 }
 
-type Rec = Record<string, unknown>;
-const records = (value: unknown): Rec[] =>
-  Array.isArray(value) ? value.filter((v): v is Rec => Boolean(v) && typeof v === "object") : [];
-
-function dayAt(days: unknown, dayNumber: number): Rec | undefined {
-  const day = records(days)[dayNumber - 1];
-  return typeof day?.id === "string" ? day : undefined;
-}
-
-function stopAt(days: unknown, dayNumber: number, stopNumber: number): StopRef | undefined {
-  const day = dayAt(days, dayNumber);
-  const stop = day && records(day.stops)[stopNumber - 1];
-  return day && typeof stop?.id === "string" ? { dayId: day.id as string, stopId: stop.id } : undefined;
-}
-
-// Position → IDs. A position the trip doesn't have is dropped, not guessed.
-function resolveAction(days: unknown, a: EditAction): ChatProposalDraft | undefined {
-  const day = dayAt(days, a.dayNumber);
-  if (!day) return undefined;
-  const dayId = day.id as string;
-  switch (a.action) {
-    // `at` keeps where the stop was when proposed (our own positions, not a
-    // Google name), so an applied card still reads right once the stop is gone.
-    case "remove_stop":
-    case "replace_stop": {
-      const stop = stopAt(days, a.dayNumber, a.stopNumber);
-      return stop && { action: a.action, params: { ...stop, at: `第${a.dayNumber}天第${a.stopNumber}站` } };
-    }
-    case "move_stop": {
-      const stop = stopAt(days, a.dayNumber, a.stopNumber);
-      const count = records(day.stops).length;
-      if (!stop || a.toPosition > count) return undefined;
-      return { action: "move_stop", params: { ...stop, toIndex: a.toPosition - 1, at: `第${a.dayNumber}天第${a.stopNumber}站` } };
-    }
-    case "suggest_stops":
-      return { action: "suggest_stops", params: { dayId, request: a.request } };
-    case "replace_meal":
-      return { action: "replace_meal", params: { dayId, mealType: a.mealType, request: a.request } };
-    case "remove_meal":
-    case "restore_meal":
-      return { action: a.action, params: { dayId, mealType: a.mealType } };
-    case "replace_accommodation":
-      return { action: "replace_accommodation", params: { dayId } };
-  }
-}
-
-function resolveStops(days: unknown, refs: { dayNumber: number; stopNumber: number }[]): StopRef[] {
+function resolveStops(
+  days: unknown,
+  refs: { dayNumber: number; stopNumber: number }[],
+): StopRef[] {
   return refs.flatMap((r) => stopAt(days, r.dayNumber, r.stopNumber) ?? []);
 }
 
-function droppedNote(dropped: number): string {
-  return dropped > 0 ? `\n（有 ${dropped} 項對不上目前的行程或不能修改，沒有列出。）` : "";
-}
-
-async function reply<S extends z.ZodType>(
+// One reply for a message about the trip: the overview, the flights and the
+// read-only tools to look the rest up (PLAN-007).
+async function tripReply(
   input: ChatInput,
-  category: keyof typeof REPLY_SYSTEM,
-  schema: S,
   message: string,
-): Promise<z.infer<S>> {
-  return generateObject({
-    system: REPLY_SYSTEM[category] + UNTRUSTED_INPUT_RULE,
+  onProgress: (text: string) => void,
+) {
+  return generateObjectWithTools({
+    system: REPLY_SYSTEM + UNTRUSTED_INPUT_RULE,
     user: replyUser(input, message),
-    schema,
-    effort: REPLY_EFFORT[category],
+    schema: TripReplySchema,
+    tools: chatTools(input.days, input.departureDate),
+    maxToolRounds: CHAT_MAX_TOOL_ROUNDS,
+    effort: REPLY_EFFORT,
     maxTokens: REPLY_MAX_TOKENS,
     signal: input.signal,
-    mock: () => mockChatReply(category, input.days, tripCities(input.days), message),
+    mockToolRounds: () => mockChatToolRounds(input.days),
+    onToolRound: (calls) => {
+      // Several lookups in one round read as one line.
+      const lines = [...new Set(calls.map(toolProgress))];
+      if (lines.length) onProgress(lines.join(" "));
+    },
+    retryUnfinished: {
+      isUnfinished: (reply) => isUnfinishedReply(reply.reply),
+      message: UNFINISHED_REPLY_RETRY,
+    },
+    mock: () => mockChatReply(input.days, tripCities(input.days), message),
   });
+}
+
+// Real Claude sometimes ends the turn before looking anything up, with a
+// blank reply or a promise to check (#409); nothing happens after a reply,
+// so either one goes back once.
+const PROMISE_TO_CHECK = /我先查|先查一下|稍等/;
+const UNFINISHED_REPLY_RETRY =
+  "上一個回覆沒有回答旅客。需要行程細節就先呼叫工具查，查完再給完整的回覆；reply 不能是空的，也不要說「我先查」。";
+
+export function isUnfinishedReply(reply: string): boolean {
+  return !reply.trim() || PROMISE_TO_CHECK.test(reply);
+}
+
+/** What the owner sees while the reply is on its way (#408). */
+export const CHAT_PROGRESS = {
+  reading: "看一下行程…",
+  comparing: "比較每一天…",
+  planning: "整理修改計畫…",
+  day: (dayNumber: number) => `查第 ${dayNumber} 天…`,
+} as const;
+
+/** A tool call as the owner reads it: which day is being looked up. */
+function toolProgress(call: { name: string; input: unknown }): string {
+  const dayNumber = (call.input as { dayNumber?: unknown } | null)?.dayNumber;
+  if (call.name === "get_day" && typeof dayNumber === "number")
+    return CHAT_PROGRESS.day(dayNumber);
+  if (call.name === "compare_days") return CHAT_PROGRESS.comparing;
+  return CHAT_PROGRESS.reading;
 }
 
 const fixed = (category: ChatCategory, text: string): ChatAnswer => ({
@@ -238,53 +309,64 @@ const fixed = (category: ChatCategory, text: string): ChatAnswer => ({
 });
 
 /**
- * Classifies the message and answers it in the shape its class allows.
- * A reply that doesn't fit the shape becomes CHAT_FAILURE_REPLY with no
- * proposals; a failed request throws, so the caller can let it be retried.
+ * Classifies the message and answers it. A reply that doesn't fit the shape
+ * becomes CHAT_FAILURE_REPLY with no proposals; a failed request throws, so
+ * the caller can let it be retried. `onProgress` hears what it's doing.
  */
-export async function answerChatMessage(raw: ChatInput): Promise<ChatAnswer> {
+export async function answerChatMessage(
+  raw: ChatInput,
+  onProgress: (text: string) => void = () => {},
+): Promise<ChatAnswer> {
   // Names the owner typed, now and earlier, become 「第N天第K站」 before
   // anything reaches the model, so no prompt carries a Google name.
-  const named = (text: string) => replaceShownNames(text, raw.days, raw.shownNames);
+  const named = (text: string) =>
+    replaceShownNames(text, raw.days, raw.shownNames);
   const input: ChatInput = {
     ...raw,
     message: named(raw.message),
-    history: raw.history.map((turn) => (turn.role === "user" ? { ...turn, content: named(turn.content) } : turn)),
+    history: raw.history.map((turn) =>
+      turn.role === "user" ? { ...turn, content: named(turn.content) } : turn,
+    ),
   };
-  const { message } = input;
 
   const category = await classifyChatMessage(input);
   if (category === "off_topic") return fixed(category, OFF_TOPIC_REPLY);
-  if (category === "travel_knowledge") return fixed(category, TRAVEL_KNOWLEDGE_REPLY);
+  if (category === "travel_knowledge")
+    return fixed(category, TRAVEL_KNOWLEDGE_REPLY);
 
+  onProgress(CHAT_PROGRESS.reading);
+  let r;
   try {
-    switch (category) {
-      case "itinerary_question": {
-        const r = await reply(input, category, ItineraryQuestionReplySchema, message);
-        return { ...fixed(category, r.reply), transportCards: resolveStops(input.days, r.transportCards) };
-      }
-      case "place_fact": {
-        const r = await reply(input, category, PlaceFactReplySchema, message);
-        return { ...fixed(category, r.reply), placeCards: resolveStops(input.days, r.places) };
-      }
-      case "edit": {
-        const r = await reply(input, category, EditReplySchema, message);
-        const proposals = r.actions
-          .flatMap((a) => resolveAction(input.days, a) ?? [])
-          .filter((p) => !proposalProblem(input.days, p));
-        return { ...fixed(category, r.reply + droppedNote(r.actions.length - proposals.length)), proposals };
-      }
-      case "restructure": {
-        const r = await reply(input, category, RestructureReplySchema, message);
-        if (!r.cities?.length) return fixed(category, r.reply);
-        // A route the wizard's rules can't build isn't offered; the reply says why.
-        const plan = planRestructure(input.days, input.config, r.cities);
-        if (!plan.ok) return fixed(category, `${r.reply}\n（這個修改沒辦法套用：${plan.problem}。）`);
-        return { ...fixed(category, r.reply), proposals: [{ action: "restructure", params: { cities: r.cities } }] };
-      }
-    }
+    r = await tripReply(input, input.message, onProgress);
   } catch (error) {
-    if (error instanceof LlmOutputError && error.reason === "invalid_output") return fixed(category, CHAT_FAILURE_REPLY);
+    if (error instanceof LlmOutputError && error.reason === "invalid_output")
+      return fixed(category, CHAT_FAILURE_REPLY);
     throw error;
   }
+  // A blank reply is a turn that ended before answering (#409): say so
+  // rather than show an empty bubble or a plan with no explanation.
+  if (!r.reply.trim()) return fixed(category, CHAT_FAILURE_REPLY);
+  const answer: ChatAnswer = {
+    ...fixed(category, r.reply),
+    transportCards: resolveStops(input.days, r.transportCards),
+    placeCards: resolveStops(input.days, r.places),
+  };
+  const cities = r.cities?.length ? r.cities : null;
+  if (!r.actions.length && !cities) return answer;
+  onProgress(CHAT_PROGRESS.planning);
+  // One plan or none: a step that doesn't fit is explained, not dropped.
+  const plan = buildChangePlan(
+    input.days,
+    r.actions,
+    cities ? { cities, config: input.config } : undefined,
+  );
+  if (!plan.ok)
+    return fixed(
+      category,
+      `沒辦法照這個要求修改：${plan.problem}。可以換個說法再試一次。`,
+    );
+  return {
+    ...answer,
+    proposals: [{ action: "change_plan", params: plan.params }],
+  };
 }

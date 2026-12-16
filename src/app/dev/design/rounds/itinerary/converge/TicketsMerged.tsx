@@ -1,7 +1,7 @@
 "use client";
 
 import { Noto_Sans_TC } from "next/font/google";
-import { ArrowLeftRight } from "pulsoicon-react";
+import { ArrowLeftRight } from "pulsoicon-react/icons/arrow-left-right";
 import {
   createContext,
   Fragment,

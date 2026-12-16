@@ -15,7 +15,7 @@ export type ComponentGroupId = (typeof COMPONENT_GROUPS)[number]["id"];
 export const DOCUMENTED_DIRS = ["ui"] as const;
 
 export interface ComponentEntry {
-  /** URL segment: /dev/design/<slug>. */
+  /** URL segment: /dev/design/components/<slug>. */
   slug: string;
   name: string;
   group: ComponentGroupId;
@@ -172,6 +172,10 @@ export const COMPONENTS: ComponentEntry[] = [
     summary: "區隔內容的細線",
   },
 ];
+
+export function componentHref(slug: string) {
+  return `/dev/design/components/${slug}`;
+}
 
 export function findComponent(slug: string) {
   return COMPONENTS.find((entry) => entry.slug === slug);

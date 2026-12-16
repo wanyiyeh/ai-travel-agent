@@ -13,7 +13,7 @@ ai-travel-agent **已定案**的視覺方向。探索中的方向不寫在這裡
 
 - 桌機為主，手機也要能看：出發前在桌機反覆調整整趟行程；手機上查看行程、做小改（刪除、換順序、請 AI 改一項）。
 - 桌機：三欄（導覽、行程、預算＋AI）同時看。平板：AI 與預算收成可開關的側欄。手機：一欄只留行程，導覽、預算、AI 收進按鈕或選單；拖拉換天不是手機的主要操作。
-- 斷點數值用 Tailwind 預設（`sm`、`md`、`lg`），比較頁以 375／768／1280 三種寬度檢查（`src/app/dev/design/rounds/registry.ts` 的 `WIDTHS`）。
+- 斷點數值用 Tailwind 預設（`sm`、`md`、`lg`），比較頁以 375／768／1280 三種寬度檢查（`src/app/dev/design/rounds/_kit/types.ts` 的 `WIDTHS`）。
 
 ## 字型
 

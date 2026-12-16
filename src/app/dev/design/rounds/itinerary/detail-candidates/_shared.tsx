@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight } from "pulsoicon-react";
+import { ArrowLeftRight } from "pulsoicon-react/icons/arrow-left-right";
 import {
   useEffect,
   useRef,

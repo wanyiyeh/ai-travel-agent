@@ -31,6 +31,8 @@ const COMMON_FIELDS = [
   "fixedEvent",
   "suspicious",
   "suspiciousReason",
+  // Picked by a chat change plan, not the traveler: the page offers a swap (ADR-0016).
+  "autoPicked",
 ] as const;
 
 const STOP_FIELDS = new Set<string>([
@@ -98,7 +100,8 @@ function hasCoords(item: Rec): boolean {
  */
 function stampCoords(item: Rec): void {
   if (!hasCoords(item)) delete item.coordsFetchedAt;
-  else if (typeof item.coordsFetchedAt !== "string") item.coordsFetchedAt = new Date().toISOString();
+  else if (typeof item.coordsFetchedAt !== "string")
+    item.coordsFetchedAt = new Date().toISOString();
 }
 
 export function stripStop(stop: unknown): unknown {
@@ -114,7 +117,9 @@ export function stripAccommodation(accommodation: unknown): unknown {
 }
 
 export function stripCandidates(candidates: unknown): unknown {
-  return Array.isArray(candidates) ? candidates.map((c) => strip(c, CANDIDATE_FIELDS)) : candidates;
+  return Array.isArray(candidates)
+    ? candidates.map((c) => strip(c, CANDIDATE_FIELDS))
+    : candidates;
 }
 
 /** One day: its own fields are ours, its stops, meals and lodging are stripped. */
@@ -123,11 +128,18 @@ export function stripDay(day: unknown): unknown {
   const rec = { ...(day as Rec) };
   if (Array.isArray(rec.stops)) rec.stops = rec.stops.map(stripStop);
   if (rec.meals && typeof rec.meals === "object") {
-    rec.meals = Object.fromEntries(Object.entries(rec.meals as Rec).map(([slot, meal]) => [slot, stripMeal(meal)]));
+    rec.meals = Object.fromEntries(
+      Object.entries(rec.meals as Rec).map(([slot, meal]) => [
+        slot,
+        stripMeal(meal),
+      ]),
+    );
   }
-  if (rec.accommodation) rec.accommodation = stripAccommodation(rec.accommodation);
+  if (rec.accommodation)
+    rec.accommodation = stripAccommodation(rec.accommodation);
   // remove-waypoint keeps the days it replaced, so they can come back.
-  if (Array.isArray(rec._originalAfter)) rec._originalAfter = rec._originalAfter.map(stripDay);
+  if (Array.isArray(rec._originalAfter))
+    rec._originalAfter = rec._originalAfter.map(stripDay);
   return rec;
 }
 
@@ -139,7 +151,10 @@ export function stripDays(days: unknown): unknown {
  * For a JSON column that may arrive as an object or as an already-stringified
  * value (`j()` in db.ts): strips it and hands back the same form it came in.
  */
-export function stripJsonField(value: unknown, stripper: (parsed: unknown) => unknown): unknown {
+export function stripJsonField(
+  value: unknown,
+  stripper: (parsed: unknown) => unknown,
+): unknown {
   if (typeof value !== "string") return stripper(value);
   try {
     return JSON.stringify(stripper(JSON.parse(value)));

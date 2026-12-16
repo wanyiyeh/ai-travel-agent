@@ -1,4 +1,5 @@
 import { bookedEventLabel, bookedEventOn } from "@/lib/fixedEvents";
+import { iataToCity } from "@/lib/iataCity";
 import type { FixedEvent } from "@/lib/schemas";
 import { MAX_TRIP_DAYS } from "@/lib/inputLimits";
 import {
@@ -15,20 +16,40 @@ import {
 
 // A chat restructure proposal (the route after the change: city, days, new
 // or not) turned into restructure/route.ts's request, with the wizard's own
-// rules (src/lib/restructureCities.ts, ADR-0014): every existing city stays,
-// in its order; new cities can go anywhere; each city keeps at least its
-// transit, return and booked days. Which existing days stay is the wizard's
-// default choice, since the chat can't ask day by day.
+// rules (src/lib/restructureCities.ts, ADR-0014): existing cities can be
+// dropped or reordered, new cities can go anywhere, and each city keeps at
+// least its transit, return and booked days. Which existing days stay is the
+// wizard's default choice, since the chat can't ask day by day.
+//
+// One more rule keeps the route on the flights (#407): a route that starts at
+// the outbound flight's arrival city, or ends at the return flight's
+// departure city, still does. A new first city is fine: its arrival day
+// starts from the airport. The day flying home closes the trip in whichever
+// city is last, and counts toward it (#420).
+//
+// A trip can come back to a city: each stay is its own block
+// (groupExistingDays), named by its first day when the name alone is
+// ambiguous, and a new stay in a city the trip already has is a new city.
+// Two stays in the same city can't sit next to each other: the next
+// restructure would read them as one.
 
 export interface ProposedCity {
   name: string;
   days: number;
   isNew: boolean;
+  /** An existing stay's first day now; absent on cards from before #407. */
+  firstDay?: number | null;
 }
 
 /** restructure/route.ts's request body. */
 export interface RestructureRequest {
-  cities: { name: string; isNew: boolean; targetDays: number; keepDayIds: string[]; lockedAttractions: [] }[];
+  cities: {
+    name: string;
+    isNew: boolean;
+    targetDays: number;
+    keepDayIds: string[];
+    lockedAttractions: [];
+  }[];
 }
 
 /** What applying will do to each city, for the confirmation step. */
@@ -41,16 +62,29 @@ export interface CityPreview {
   removedDayNumbers: number[];
   /** Days planned afresh on apply. */
   newDays: number;
+  /** The whole city leaves the trip; its days are all in removedDayNumbers. */
+  removed?: true;
 }
 
 export type RestructurePlan =
-  | { ok: true; request: RestructureRequest; preview: CityPreview[] }
+  | {
+      ok: true;
+      request: RestructureRequest;
+      preview: CityPreview[];
+      /**
+       * Days the rebuild carries over as they are, so a change plan's other
+       * steps may edit them: kept, not a transit day (its ride may be
+       * re-planned) and not the last day when a new city takes it over.
+       */
+      keptAsIsDayIds: string[];
+    }
   | { ok: false; problem: string };
 
 type Rec = Record<string, unknown>;
 
 function dayLites(days: unknown, config: unknown): RestructureDayLite[] {
-  const events = ((config as { preferences?: { fixedEvents?: unknown } } | null)?.preferences?.fixedEvents ?? []) as FixedEvent[];
+  const events = ((config as { preferences?: { fixedEvents?: unknown } } | null)
+    ?.preferences?.fixedEvents ?? []) as FixedEvent[];
   return (Array.isArray(days) ? (days as Rec[]) : []).map((d, i) => {
     const booked = bookedEventOn(d, Array.isArray(events) ? events : []);
     return {
@@ -58,9 +92,15 @@ function dayLites(days: unknown, config: unknown): RestructureDayLite[] {
       day: typeof d.day === "number" ? d.day : i + 1,
       isTransitDay: d.isTransitDay === true,
       isLocked: d.isLocked === true,
-      waypointCity: typeof d.waypointCity === "string" ? d.waypointCity : undefined,
+      waypointCity:
+        typeof d.waypointCity === "string" ? d.waypointCity : undefined,
       stopCount: Array.isArray(d.stops) ? d.stops.length : 0,
-      ...(booked ? { bookedEventLabel: bookedEventLabel(booked), bookedEventDate: booked.date } : {}),
+      ...(booked
+        ? {
+            bookedEventLabel: bookedEventLabel(booked),
+            bookedEventDate: booked.date,
+          }
+        : {}),
     };
   });
 }
@@ -77,34 +117,121 @@ function newCity(name: string): CityEntryState {
     touchedKeep: false,
     targetDays: 1,
     lockedAttractions: [],
-    fromRecommendation: false,
     hasOutboundTransit: false,
     leadingTransit: false,
     outboundReplaced: false,
   };
 }
 
+/** The cities the flights land in and leave from, as the airport table names them. */
+function flightCities(config: unknown): {
+  arrival?: string;
+  departure?: string;
+} {
+  const fi = (
+    config as {
+      flightInfo?: { arrivalCity?: unknown; returnDepartureCity?: unknown };
+    } | null
+  )?.flightInfo;
+  const city = (code: unknown) =>
+    typeof code === "string" && code ? iataToCity(code) : undefined;
+  return {
+    arrival: city(fi?.arrivalCity),
+    departure: city(fi?.returnDepartureCity),
+  };
+}
+
 const fail = (problem: string): RestructurePlan => ({ ok: false, problem });
 
-export function planRestructure(days: unknown, config: unknown, proposed: ProposedCity[]): RestructurePlan {
+export function planRestructure(
+  days: unknown,
+  config: unknown,
+  proposed: ProposedCity[],
+): RestructurePlan {
   const lites = dayLites(days, config);
   const existing = groupExistingDays(lites, computeStructuralDayIds(lites));
-  if (existing.some((c) => !c.name)) return fail("這份行程沒有城市資訊，請改用「重新規劃行程」");
+  if (existing.some((c) => !c.name))
+    return fail("這份行程沒有城市資訊，請改用「重新規劃行程」");
   if (proposed.length === 0) return fail("沒有收到修改後的城市");
 
-  const byName = new Map(existing.map((c) => [c.name, c]));
-  const proposedExisting = proposed.filter((p) => !p.isNew).map((p) => p.name);
-  for (const name of proposedExisting) {
-    if (!byName.has(name)) return fail(`行程裡沒有「${name}」`);
+  // Each existing entry's block: by a name only one block has, or else by
+  // its first day. A lone block ignores firstDay, which the model sometimes
+  // fills with the day the city starts on after the change (#429).
+  const dayNumberOf = new Map(lites.map((d) => [d.id, d.day]));
+  const blockOf = new Map<ProposedCity, CityEntryState>();
+  for (const p of proposed.filter((c) => !c.isNew)) {
+    const named = existing.filter((c) => c.name === p.name);
+    if (named.length === 0) return fail(`行程裡沒有「${p.name}」`);
+    const block =
+      named.length === 1
+        ? named[0]
+        : p.firstDay
+          ? named.find(
+              (c) => dayNumberOf.get(c.existingDayIds[0]) === p.firstDay,
+            )
+          : undefined;
+    if (!block) {
+      return fail(
+        p.firstDay
+          ? `「${p.name}」沒有從第 ${p.firstDay} 天開始的那一段`
+          : `「${p.name}」在行程裡有 ${named.length} 段，要說是從第幾天開始的那一段`,
+      );
+    }
+    if ([...blockOf.values()].includes(block))
+      return fail(`「${p.name}」的同一段只能列出一次`);
+    blockOf.set(p, block);
   }
-  if (new Set(proposedExisting).size !== proposedExisting.length) return fail("同一個既有城市只能出現一次");
-  if (proposedExisting.join("\n") !== existing.map((c) => c.name).join("\n")) {
-    return fail("既有的城市要全部保留、順序也不能調換，只能加入新城市或調整天數");
-  }
+  if (proposed.some((p) => p.isNew && !p.name.trim()))
+    return fail("新城市的名稱不能空白");
+  const names = proposed.map((p) => p.name.trim());
+  const twice = names.find((name, i) => i > 0 && names[i - 1] === name);
+  if (twice) return fail(`「${twice}」不能連續排兩段，請合併成一段再調整天數`);
+  const keptBlocks = [...blockOf.values()];
   const added = proposed.filter((p) => p.isNew);
-  if (added.some((p) => !p.name.trim() || byName.has(p.name.trim()))) return fail("新城市的名稱不能空白，也不能跟既有城市重複");
 
-  if (added.length === 0 && proposed.every((p) => p.days === byName.get(p.name)!.existingDayIds.length)) {
+  const lastCity = existing[existing.length - 1];
+  const dropped = existing.filter((c) => !keptBlocks.includes(c));
+  const liteById = new Map(lites.map((d) => [d.id, d]));
+  for (const city of dropped) {
+    const booked = city.existingDayIds
+      .map((id) => liteById.get(id))
+      .find((d) => d?.bookedEventLabel);
+    if (booked)
+      return fail(
+        `「${city.name}」第 ${booked.day} 天有固定行程（${booked.bookedEventLabel}），不能刪掉這個城市`,
+      );
+  }
+
+  const flights = flightCities(config);
+  const first = proposed[0];
+  if (
+    flights.arrival &&
+    existing[0].name === flights.arrival &&
+    !first.isNew &&
+    first.name !== flights.arrival
+  ) {
+    return fail(
+      `去程降落在${flights.arrival}，第一個城市要是${flights.arrival}或新加入的城市`,
+    );
+  }
+  const last = proposed[proposed.length - 1];
+  if (
+    flights.departure &&
+    lastCity.name === flights.departure &&
+    (last.isNew || last.name !== flights.departure)
+  ) {
+    return fail(
+      `回程從${flights.departure}起飛，最後一個城市要是${flights.departure}`,
+    );
+  }
+
+  const sameRoute =
+    dropped.length === 0 && keptBlocks.every((c, i) => c === existing[i]);
+  if (
+    added.length === 0 &&
+    sameRoute &&
+    proposed.every((p) => p.days === blockOf.get(p)!.existingDayIds.length)
+  ) {
     return fail("跟現在的行程一樣，沒有需要修改的地方");
   }
 
@@ -113,30 +240,66 @@ export function planRestructure(days: unknown, config: unknown, proposed: Propos
   // gives up its outbound day, the one after gains an arrival day), so the
   // model's number is applied as a change on top of the relinked count, as
   // the wizard's stepper does. A new city's count includes its arrival day.
-  const linked = relinkCities(proposed.map((p) => (p.isNew ? newCity(p.name.trim()) : byName.get(p.name)!)));
+  // A reordered city takes its leaving day along; the route points it at the
+  // city that now follows, gives the old last city one, and drops the one a
+  // city that's now last no longer needs. The day flying home counts toward
+  // the last city.
+  const linked = relinkCities(
+    proposed.map((p) => (p.isNew ? newCity(p.name.trim()) : blockOf.get(p)!)),
+  );
   const planned: CityEntryState[] = [];
   for (const [i, city] of linked.entries()) {
     const wanted = proposed[i].days;
-    const targetDays = city.isNew ? wanted : city.targetDays + (wanted - city.existingDayIds.length);
-    if (targetDays < minCityDays(city)) return fail(`「${city.name}」的天數太少，至少要留下移動日和預訂的行程`);
-    if (targetDays > MAX_TARGET_DAYS) return fail(`一個城市最多 ${MAX_TARGET_DAYS} 天`);
+    const targetDays = city.isNew
+      ? wanted
+      : city.targetDays + (wanted - city.existingDayIds.length);
+    if (targetDays < minCityDays(city))
+      return fail(`「${city.name}」的天數太少，至少要留下移動日和預訂的行程`);
+    if (targetDays > MAX_TARGET_DAYS)
+      return fail(`一個城市最多 ${MAX_TARGET_DAYS} 天`);
     planned.push(syncKeepDaysForTarget({ ...city, targetDays }));
   }
   const total = planned.reduce((sum, c) => sum + c.targetDays, 0);
   if (total > MAX_TRIP_DAYS) return fail(`整趟行程最多 ${MAX_TRIP_DAYS} 天`);
 
-  const dayNumberOf = new Map(lites.map((d) => [d.id, d.day]));
-  const preview = planned.map((city, i): CityPreview => {
+  const preview = planned.map((city): CityPreview => {
     const diff = computeCityDiff(city);
     return {
       name: city.name,
       isNew: city.isNew,
       daysBefore: city.existingDayIds.length,
-      daysAfter: proposed[i].days,
+      // What the city ends up with, transit days and the day flying home
+      // moved with their neighbours included.
+      daysAfter: city.targetDays,
       removedDayNumbers: diff.removed.map((id) => dayNumberOf.get(id) ?? 0),
-      newDays: city.isNew ? city.targetDays : diff.addedAiDays,
+      // A new city's days are all new but the day flying home, when it's last.
+      newDays: city.isNew
+        ? city.targetDays - Number(city.returnHere ?? false)
+        : diff.addedAiDays,
     };
   });
+  const lastDayId = lites[lites.length - 1]?.id;
+  const removedCities = dropped.map((city): CityPreview => ({
+    name: city.name,
+    isNew: false,
+    daysBefore: city.existingDayIds.length,
+    daysAfter: 0,
+    // The day flying home stays, in the new last city.
+    removedDayNumbers: city.existingDayIds
+      .filter((id) => !(city.holdsReturnDay && id === lastDayId))
+      .map((id) => dayNumberOf.get(id) ?? 0),
+    newDays: 0,
+    removed: true,
+  }));
+
+  // The day flying home is rebuilt when another city takes it over.
+  const returnMoves = !planned[planned.length - 1].holdsReturnDay;
+  const keptAsIs = planned
+    .flatMap((c) => [...c.keepDayIds])
+    .filter(
+      (id) =>
+        !liteById.get(id)?.isTransitDay && !(returnMoves && id === lastDayId),
+    );
 
   return {
     ok: true,
@@ -149,6 +312,7 @@ export function planRestructure(days: unknown, config: unknown, proposed: Propos
         lockedAttractions: [],
       })),
     },
-    preview,
+    preview: [...preview, ...removedCities],
+    keptAsIsDayIds: keptAsIs,
   };
 }

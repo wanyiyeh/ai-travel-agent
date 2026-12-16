@@ -7,7 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-
 model User {
   id          String      @id @default(uuid())
   // Null for guests (signed-out visitors identified by a signed cookie);
@@ -22,29 +21,27 @@ model User {
   itineraries Itinerary[]
 }
 
-
 model Itinerary {
-  id                          String                       @id @default(uuid())
-  userId                      String                       @map("user_id")
-  user                        User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title                       String
-  days                        String
-  config                      String
+  id                         String                      @id @default(uuid())
+  userId                     String                      @map("user_id")
+  user                       User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title                      String
+  days                       String
+  config                     String
   // Guest itineraries expire 3 days after creation unless claimed by signing
   // in (then cleared to null); expired ones read as not found.
-  expiresAt                   DateTime?                    @map("expires_at")
+  expiresAt                  DateTime?                   @map("expires_at")
   // Admin-marked showcase: anyone can open it read-only, signed in or not
   // (plan/access-control.md §8). Writes stay owner-only regardless.
-  isPublic                    Boolean                      @default(false) @map("is_public")
-  createdAt                   DateTime                     @default(now())
-  updatedAt                   DateTime                     @updatedAt
-  accommodationCandidateLogs  AccommodationCandidateLog[]
-  mealCandidateLogs           MealCandidateLog[]
-  stopCandidateLogs           StopCandidateLog[]
-  deletedStops                DeletedStop[]
-  deletedDays                 DeletedDay[]
-  recommendationCaches        ItineraryRecommendationCache[]
-  chatMessages                ChatMessage[]
+  isPublic                   Boolean                     @default(false) @map("is_public")
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  accommodationCandidateLogs AccommodationCandidateLog[]
+  mealCandidateLogs          MealCandidateLog[]
+  stopCandidateLogs          StopCandidateLog[]
+  deletedStops               DeletedStop[]
+  deletedDays                DeletedDay[]
+  chatMessages               ChatMessage[]
 }
 
 // The itinerary chat assistant's conversation (PLAN-004, ADR-0013). Only the
@@ -54,7 +51,7 @@ model ChatMessage {
   id          String         @id @default(uuid())
   itineraryId String         @map("itinerary_id")
   itinerary   Itinerary      @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
-  role        String         // "user" | "assistant"
+  role        String // "user" | "assistant"
   // The class the server put the user's message in, which decided what this
   // reply was allowed to output (ADR-0013). Set on assistant messages only.
   category    String?
@@ -75,9 +72,10 @@ model ChatProposal {
   id         String      @id @default(uuid())
   messageId  String      @map("message_id")
   message    ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  action     String      // a whitelisted action name
-  params     String      // JSON-encoded
-  // "pending" | "applied" | "cancelled" | "stale". Moving off "pending" is a
+  action     String // a whitelisted action name
+  params     String // JSON-encoded
+  // "pending" | "applying" | "applied" | "cancelled" | "stale" | "failed".
+  // "applying": a change plan being picked and written. Moving off "pending" is a
   // conditional update, so a double confirm applies the change only once.
   status     String      @default("pending")
   createdAt  DateTime    @default(now()) @map("created_at")
@@ -85,7 +83,6 @@ model ChatProposal {
 
   @@index([messageId])
 }
-
 
 // A place ID and its coordinates: all the Google terms let us keep
 // (ADR-0004, src/lib/placeCache.ts). Coordinates count for 30 days from
@@ -114,7 +111,7 @@ model AccommodationCandidateLog {
   itineraryId String    @map("itinerary_id")
   itinerary   Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
   dayId       String    @map("day_id")
-  candidates  String    // JSON-encoded AccommodationCandidate[]
+  candidates  String // JSON-encoded AccommodationCandidate[]
   createdAt   DateTime  @default(now())
 
   @@index([itineraryId, dayId])
@@ -128,7 +125,7 @@ model MealCandidateLog {
   itinerary   Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
   dayId       String    @map("day_id")
   mealType    String    @map("meal_type")
-  candidates  String    // JSON-encoded MealCandidate[]
+  candidates  String // JSON-encoded MealCandidate[]
   createdAt   DateTime  @default(now())
 
   @@index([itineraryId, dayId, mealType])
@@ -143,7 +140,7 @@ model StopCandidateLog {
   itinerary   Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
   dayId       String    @map("day_id")
   stopId      String    @map("stop_id")
-  candidates  String    // JSON-encoded StopCandidate[]
+  candidates  String // JSON-encoded StopCandidate[]
   createdAt   DateTime  @default(now())
 
   @@index([itineraryId, dayId, stopId])
@@ -158,7 +155,7 @@ model DeletedStop {
   dayId         String    @map("day_id")
   dayNumber     Int       @map("day_number")
   originalIndex Int       @map("original_index")
-  stop          String    // JSON-encoded Stop
+  stop          String // JSON-encoded Stop
   deletedAt     DateTime  @default(now())
 
   @@index([itineraryId])
@@ -172,44 +169,10 @@ model DeletedDay {
   itineraryId   String    @map("itinerary_id")
   itinerary     Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
   originalIndex Int       @map("original_index")
-  day           String    // JSON-encoded Day (full object, incl. its stops)
+  day           String // JSON-encoded Day (full object, incl. its stops)
   deletedAt     DateTime  @default(now())
 
   @@index([itineraryId])
-}
-
-// Corridor-specific stopovers between two distinct airports (the "順路推薦" case).
-model TransitRecommendationCache {
-  originIata      String
-  destinationIata String
-  recommendations String   // JSON-encoded TransitRecommendation[]
-  updatedAt       DateTime @updatedAt
-
-  @@id([originIata, destinationIata])
-}
-
-// Nearby-destination pool for a single airport (e.g. Kyoto/Nara/Kobe for KIX),
-// shared by single-city trips and by each leg of a multi-city corridor.
-model AirportRecommendationCache {
-  iata            String   @id
-  recommendations String   // JSON-encoded TransitRecommendation[]
-  updatedAt       DateTime @updatedAt
-}
-
-// The specific recommendation list a given itinerary was shown for a given
-// origin/destination pair. Once written, it stays fixed for that itinerary —
-// unrelated to how the shared AirportRecommendationCache/TransitRecommendationCache
-// above change over time — so reopening the same itinerary always shows the same
-// options, and one itinerary's refresh never affects another's.
-model ItineraryRecommendationCache {
-  itineraryId     String
-  itinerary       Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
-  originIata      String
-  destinationIata String
-  recommendations String    // JSON-encoded TransitRecommendation[]
-  updatedAt       DateTime  @updatedAt
-
-  @@id([itineraryId, originIata, destinationIata])
 }
 
 // Nearest subway/train/light-rail station for a rounded coordinate (see
@@ -221,14 +184,14 @@ model ItineraryRecommendationCache {
 // Open-Meteo — whether a beach or a ski resort is in season (climate.ts).
 // Only successful lookups are written; a failed request retries next time.
 model ClimateNormalCache {
-  cacheKey      String   @id // "43.1,141.1,2025-11"
-  avgMaxTempC   Float
-  avgSnowDepthM Float
+  cacheKey          String   @id // "43.1,141.1,2025-11"
+  avgMaxTempC       Float
+  avgSnowDepthM     Float
   // 3c-4 (dayConditions.ts); null on rows from before it, which are refetched.
   rainyDayShare     Float?
   sunsetFirstMinute Int?
   sunsetLastMinute  Int?
-  updatedAt     DateTime @updatedAt
+  updatedAt         DateTime @updatedAt
 }
 
 // The model's seasonal places for a city and month (seasonalHighlights.ts),
@@ -236,7 +199,7 @@ model ClimateNormalCache {
 // special this month" is an answer; a failed call isn't.
 model SeasonalHighlightCache {
   cacheKey  String   @id // "京都|11"
-  list      String   // JSON-encoded HighlightList
+  list      String // JSON-encoded HighlightList
   updatedAt DateTime @updatedAt
 }
 
@@ -245,7 +208,7 @@ model SeasonalHighlightCache {
 // is a day trip from 東京 all year. A failed call isn't cached.
 model ClassicDayTripCache {
   city      String   @id
-  list      String   // JSON-encoded TripList
+  list      String // JSON-encoded TripList
   updatedAt DateTime @updatedAt
 }
 
@@ -254,7 +217,7 @@ model ClassicDayTripCache {
 // works. An empty list is cached too; a failed call isn't.
 model FilmLocationCache {
   cacheKey  String   @id // "works:東京"
-  list      String   // JSON-encoded { works: string[] }
+  list      String // JSON-encoded { works: string[] }
   updatedAt DateTime @updatedAt
 }
 
@@ -275,10 +238,10 @@ model CityCenterMissCache {
 // Pruned after 30 days by scripts/cleanup-expired-guests.ts.
 model UsageEvent {
   id          String   @id @default(uuid())
-  kind        String   // "generate" | "paid_edit"
+  kind        String // "generate" | "paid_edit"
   userId      String?  @map("user_id")
   isGuest     Boolean  @default(false) @map("is_guest")
-  ipHash      String   @map("ip_hash")   // HMAC of the client IP, never the raw IP
+  ipHash      String   @map("ip_hash") // HMAC of the client IP, never the raw IP
   deviceId    String?  @map("device_id")
   itineraryId String?  @map("itinerary_id")
   createdAt   DateTime @default(now()) @map("created_at")
@@ -295,17 +258,17 @@ model UsageEvent {
 // endpoint + field mask (the mask decides the SKU) and OpenAI token counts —
 // no Google content. PLAN-001 A0 (#198): the basis for quotas and the daily cap.
 model UsageMeasurement {
-  id               String   @id @default(uuid())
-  label            String   // e.g. "generate-stream"
-  google           String   // JSON-encoded { "<endpoint> [<field mask>]": count }
-  googleTotal      Int      @map("google_total")
+  id              String   @id @default(uuid())
+  label           String // e.g. "generate-stream"
+  google          String // JSON-encoded { "<endpoint> [<field mask>]": count }
+  googleTotal     Int      @map("google_total")
   // LLM calls and tokens: OpenAI before PLAN-005 (2026-11), Claude after.
-  llmCalls         Int      @map("llm_calls")
-  llmInputTokens   Int      @map("llm_input_tokens")
-  llmOutputTokens  Int      @map("llm_output_tokens")
+  llmCalls        Int      @map("llm_calls")
+  llmInputTokens  Int      @map("llm_input_tokens")
+  llmOutputTokens Int      @map("llm_output_tokens")
   // MOCK_PLACES or MOCK_AI was on: the counts are real, nothing was billed.
-  mock             Boolean  @default(false)
-  createdAt        DateTime @default(now()) @map("created_at")
+  mock            Boolean  @default(false)
+  createdAt       DateTime @default(now()) @map("created_at")
 
   @@index([label, createdAt])
 }

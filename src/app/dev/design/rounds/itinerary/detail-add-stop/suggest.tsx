@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "pulsoicon-react";
+import { Plus } from "pulsoicon-react/icons/plus";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";

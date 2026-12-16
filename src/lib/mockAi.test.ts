@@ -3,9 +3,16 @@ import type { FlightInfo } from "@/lib/schemas";
 import { parseMockId } from "@/lib/mockPlaces";
 
 // Loop trips look up each town's center; no Google in unit tests.
-vi.mock("@/lib/placesTextSearch", () => ({ getCityCenter: vi.fn(async () => null) }));
+vi.mock("@/lib/placesTextSearch", () => ({
+  getCityCenter: vi.fn(async () => null),
+}));
 
-import { mockChatReply, mockMealCandidates, mockMealsAndLodgingReply, mockTripPlanReply } from "@/lib/mockAi";
+import {
+  mockChatReply,
+  mockMealCandidates,
+  mockMealsAndLodgingReply,
+  mockTripPlanReply,
+} from "@/lib/mockAi";
 import { planTrip } from "@/lib/tripPlan";
 
 afterEach(() => {
@@ -13,7 +20,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const flight = (arrivalCity: string, returnDepartureCity: string): FlightInfo => ({
+const flight = (
+  arrivalCity: string,
+  returnDepartureCity: string,
+): FlightInfo => ({
   departureCity: "TPE",
   arrivalCity,
   returnDepartureCity,
@@ -38,7 +48,13 @@ describe("planTrip under MOCK_AI", () => {
 
 describe("mockTripPlanReply", () => {
   it("never gives more cities than days, and every city at least one", () => {
-    const reply = mockTripPlanReply({ arrivalCity: "東京", returnCity: "大阪", requiredCities: ["京都"], daysToAllocate: 2, currency: "JPY" });
+    const reply = mockTripPlanReply({
+      arrivalCity: "東京",
+      returnCity: "大阪",
+      requiredCities: ["京都"],
+      daysToAllocate: 2,
+      currency: "JPY",
+    });
     expect(reply.cities).toHaveLength(2);
     expect(reply.cities.every((c) => c.days >= 1)).toBe(true);
   });
@@ -50,13 +66,22 @@ describe("mockMealsAndLodgingReply", () => {
 
     expect(reply.accommodation).toMatchObject({ name: "東京 模擬住宿" });
     expect(reply.meals).toHaveLength(2);
-    expect(Object.keys(reply.meals[0])).toEqual(["breakfast", "lunch", "dinner", "snack"]);
+    expect(Object.keys(reply.meals[0])).toEqual([
+      "breakfast",
+      "lunch",
+      "dinner",
+      "snack",
+    ]);
   });
 });
 
 describe("mockMealCandidates", () => {
   it("lists the fixed candidates when nothing was asked for", () => {
-    expect(mockMealCandidates().map((c) => c.placeId)).toEqual(["mock-meal-current", "mock-meal-a", "mock-meal-b"]);
+    expect(mockMealCandidates().map((c) => c.placeId)).toEqual([
+      "mock-meal-current",
+      "mock-meal-a",
+      "mock-meal-b",
+    ]);
   });
 
   it("puts a place matching the request right after the current one", () => {
@@ -69,19 +94,25 @@ describe("mockMealCandidates", () => {
   });
 });
 
-describe("mockChatReply restructure", () => {
-  const cityDays = (...names: string[]) => names.map((waypointCity, i) => ({ id: `d${i + 1}`, day: i + 1, waypointCity, stops: [] }));
+describe("mockChatReply route changes", () => {
+  const cityDays = (...names: string[]) =>
+    names.map((waypointCity, i) => ({
+      id: `d${i + 1}`,
+      day: i + 1,
+      waypointCity,
+      stops: [],
+    }));
 
   it("adds a day to the first city for 多待", () => {
     const days = cityDays("首爾", "首爾", "首爾", "首爾", "首爾");
-    expect(mockChatReply("restructure", days, ["首爾"], "多待一天")).toMatchObject({
+    expect(mockChatReply(days, ["首爾"], "多待一天")).toMatchObject({
       cities: [{ name: "首爾", days: 6, isNew: false }],
     });
   });
 
   it("takes a day off the first city for 少待, keeping the others", () => {
     const days = cityDays("東京", "東京", "東京", "京都", "京都");
-    expect(mockChatReply("restructure", days, ["東京", "京都"], "少待一天")).toMatchObject({
+    expect(mockChatReply(days, ["東京", "京都"], "少待一天")).toMatchObject({
       cities: [
         { name: "東京", days: 2, isNew: false },
         { name: "京都", days: 2, isNew: false },

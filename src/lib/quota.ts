@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/db";
 import type { Actor } from "@/lib/auth/actor";
-import { requestFingerprint, type RequestFingerprint } from "@/lib/requestFingerprint";
+import {
+  requestFingerprint,
+  type RequestFingerprint,
+} from "@/lib/requestFingerprint";
 
 // Daily usage quotas for anything that costs money (plan/access-control.md
 // §2–§4). Counted from UsageEvent rows over a rolling 24h window, so they
@@ -86,29 +89,48 @@ export interface UsageCounts {
   siteChatsToday?: number;
 }
 
-export type QuotaDecision = { ok: true } | { ok: false; reason: string; message: string };
+export type QuotaDecision =
+  { ok: true } | { ok: false; reason: string; message: string };
 
-const deny = (reason: string, message: string): QuotaDecision => ({ ok: false, reason, message });
+const deny = (reason: string, message: string): QuotaDecision => ({
+  ok: false,
+  reason,
+  message,
+});
 
 // Pure: the whole policy, given the counts. Unit-tested layer by layer.
 /** A signed-in user's chat messages a day: fewer in the account's first days. */
-export function chatDailyLimit(accountCreatedAt: Date, now = Date.now()): number {
+export function chatDailyLimit(
+  accountCreatedAt: Date,
+  now = Date.now(),
+): number {
   const isNew = now - accountCreatedAt.getTime() < NEW_ACCOUNT_MS;
   return isNew ? QUOTAS.chat.newUserPerDay : QUOTAS.chat.userPerDay;
 }
 
-function evaluateChat(subject: Exclude<QuotaSubject, { kind: "admin" }>, c: UsageCounts, now: number): QuotaDecision {
+function evaluateChat(
+  subject: Exclude<QuotaSubject, { kind: "admin" }>,
+  c: UsageCounts,
+  now: number,
+): QuotaDecision {
   const q = QUOTAS.chat;
-  if (subject.kind === "guest") return deny("guest_chat", "登入後才能使用聊天助理。");
+  if (subject.kind === "guest")
+    return deny("guest_chat", "登入後才能使用聊天助理。");
   if ((c.subjectOffTopicToday ?? 0) >= q.offTopicPerDay) {
-    return deny("chat_off_topic_lock", "今天的聊天已暫停：只能問這趟行程的問題，明天再來吧。");
+    return deny(
+      "chat_off_topic_lock",
+      "今天的聊天已暫停：只能問這趟行程的問題，明天再來吧。",
+    );
   }
   const limit = chatDailyLimit(subject.accountCreatedAt, now);
   if ((c.subjectChatsToday ?? 0) >= limit) {
     return deny("chat_daily_limit", `每天最多問 ${limit} 則，明天再來吧。`);
   }
   if ((c.ipChatsToday ?? 0) >= q.perIpPerDay) {
-    return deny("ip_chat_daily_limit", "這個網路今天的聊天次數已達上限，請明天再試。");
+    return deny(
+      "ip_chat_daily_limit",
+      "這個網路今天的聊天次數已達上限，請明天再試。",
+    );
   }
   if ((c.siteChatsToday ?? 0) >= q.sitePerDay) {
     return deny("site_chat_daily_limit", "今天的聊天名額已滿，請明天再來。");
@@ -116,7 +138,12 @@ function evaluateChat(subject: Exclude<QuotaSubject, { kind: "admin" }>, c: Usag
   return { ok: true };
 }
 
-export function evaluateQuota(subject: QuotaSubject, kind: QuotaKind, c: UsageCounts, now = Date.now()): QuotaDecision {
+export function evaluateQuota(
+  subject: QuotaSubject,
+  kind: QuotaKind,
+  c: UsageCounts,
+  now = Date.now(),
+): QuotaDecision {
   if (subject.kind === "admin") return { ok: true };
   if (subject.kind === "user" && subject.disabled) {
     return deny("disabled", "這個帳號已被停用。");
@@ -127,7 +154,10 @@ export function evaluateQuota(subject: QuotaSubject, kind: QuotaKind, c: UsageCo
     const q = QUOTAS.generate;
     if (subject.kind === "guest") {
       if ((c.subjectGenerationsEver ?? 0) >= q.guestLifetime) {
-        return deny("guest_limit", "訪客只能生成 1 個行程，用 Google 登入後每天可以生成更多。");
+        return deny(
+          "guest_limit",
+          "訪客只能生成 1 個行程，用 Google 登入後每天可以生成更多。",
+        );
       }
     } else {
       const isNew = now - subject.accountCreatedAt.getTime() < NEW_ACCOUNT_MS;
@@ -142,16 +172,32 @@ export function evaluateQuota(subject: QuotaSubject, kind: QuotaKind, c: UsageCo
       }
     }
     if (c.ipGenerationsToday >= q.perIpPerDay) {
-      return deny("ip_daily_limit", "這個網路今天的生成次數已達上限，請明天再試。");
+      return deny(
+        "ip_daily_limit",
+        "這個網路今天的生成次數已達上限，請明天再試。",
+      );
     }
-    if (subject.kind === "guest" && c.ipGuestGenerationsToday >= q.guestPerIpPerDay) {
-      return deny("ip_guest_daily_limit", "這個網路今天的訪客生成次數已達上限，用 Google 登入後可以繼續。");
+    if (
+      subject.kind === "guest" &&
+      c.ipGuestGenerationsToday >= q.guestPerIpPerDay
+    ) {
+      return deny(
+        "ip_guest_daily_limit",
+        "這個網路今天的訪客生成次數已達上限，用 Google 登入後可以繼續。",
+      );
     }
     if (c.deviceGenerationsToday >= q.perDevicePerDay) {
-      return deny("device_daily_limit", "這台裝置今天的生成次數已達上限，請明天再試。");
+      return deny(
+        "device_daily_limit",
+        "這台裝置今天的生成次數已達上限，請明天再試。",
+      );
     }
-    const siteCount = subject.kind === "guest" ? c.siteGuestGenerationsToday : c.siteUserGenerationsToday;
-    const siteLimit = subject.kind === "guest" ? q.siteGuestPerDay : q.siteUserPerDay;
+    const siteCount =
+      subject.kind === "guest"
+        ? c.siteGuestGenerationsToday
+        : c.siteUserGenerationsToday;
+    const siteLimit =
+      subject.kind === "guest" ? q.siteGuestPerDay : q.siteUserPerDay;
     if (siteCount >= siteLimit) {
       return deny(
         "site_daily_limit",
@@ -166,20 +212,30 @@ export function evaluateQuota(subject: QuotaSubject, kind: QuotaKind, c: UsageCo
   const q = QUOTAS.paid_edit;
   if (subject.kind === "guest") {
     if ((c.itineraryEditsByGuest ?? 0) >= q.guestPerItinerary) {
-      return deny("guest_edit_limit", `訪客每個行程最多使用 ${q.guestPerItinerary} 次 AI 編輯，用 Google 登入後可以繼續。`);
+      return deny(
+        "guest_edit_limit",
+        `訪客每個行程最多使用 ${q.guestPerItinerary} 次 AI 編輯，用 Google 登入後可以繼續。`,
+      );
     }
   } else if ((c.subjectEditsToday ?? 0) >= q.userPerDay) {
-    return deny("user_edit_daily_limit", `每天最多使用 ${q.userPerDay} 次 AI 編輯，明天再來吧。`);
+    return deny(
+      "user_edit_daily_limit",
+      `每天最多使用 ${q.userPerDay} 次 AI 編輯，明天再來吧。`,
+    );
   }
   if ((c.ipEditsToday ?? 0) >= q.perIpPerDay) {
-    return deny("ip_edit_daily_limit", "這個網路今天的 AI 編輯次數已達上限，請明天再試。");
+    return deny(
+      "ip_edit_daily_limit",
+      "這個網路今天的 AI 編輯次數已達上限，請明天再試。",
+    );
   }
   return { ok: true };
 }
 
 async function loadSubject(actor: Actor | null): Promise<QuotaSubject> {
   if (actor?.isAdmin) return { kind: "admin" };
-  if (!actor || actor.kind === "guest") return { kind: "guest", userId: actor?.userId ?? null };
+  if (!actor || actor.kind === "guest")
+    return { kind: "guest", userId: actor?.userId ?? null };
   const user = await prisma.user.findUnique({
     where: { id: actor.userId },
     select: { createdAt: true, disabledAt: true },
@@ -208,7 +264,8 @@ async function countUsage(
   now: number,
 ): Promise<UsageCounts> {
   const since = new Date(now - DAY_MS);
-  const count = (where: object) => prisma.usageEvent.count({ where: { kind, ...where } });
+  const count = (where: object) =>
+    prisma.usageEvent.count({ where: { kind, ...where } });
   const today = { createdAt: { gte: since } };
   const subjectId = subject.kind === "admin" ? null : subject.userId;
 
@@ -216,24 +273,35 @@ async function countUsage(
     const [mine, offTopic, ip, site] = await Promise.all([
       subject.kind === "user" ? count({ userId: subjectId, ...today }) : 0,
       subject.kind === "user"
-        ? prisma.usageEvent.count({ where: { kind: "chat_off_topic", userId: subjectId, ...today } })
+        ? prisma.usageEvent.count({
+            where: { kind: "chat_off_topic", userId: subjectId, ...today },
+          })
         : 0,
       count({ ipHash: fp.ipHash, ...today }),
       count(today),
     ]);
-    return { ...ZERO_GENERATION_COUNTS, subjectChatsToday: mine, subjectOffTopicToday: offTopic, ipChatsToday: ip, siteChatsToday: site };
+    return {
+      ...ZERO_GENERATION_COUNTS,
+      subjectChatsToday: mine,
+      subjectOffTopicToday: offTopic,
+      ipChatsToday: ip,
+      siteChatsToday: site,
+    };
   }
 
   if (kind === "generate") {
-    const [ever, mine, ip, ipGuest, device, siteGuest, siteUser] = await Promise.all([
-      subject.kind === "guest" && subjectId ? count({ userId: subjectId }) : 0,
-      subject.kind === "user" ? count({ userId: subjectId, ...today }) : 0,
-      count({ ipHash: fp.ipHash, ...today }),
-      count({ ipHash: fp.ipHash, isGuest: true, ...today }),
-      fp.deviceId ? count({ deviceId: fp.deviceId, ...today }) : 0,
-      count({ isGuest: true, ...today }),
-      count({ isGuest: false, ...today }),
-    ]);
+    const [ever, mine, ip, ipGuest, device, siteGuest, siteUser] =
+      await Promise.all([
+        subject.kind === "guest" && subjectId
+          ? count({ userId: subjectId })
+          : 0,
+        subject.kind === "user" ? count({ userId: subjectId, ...today }) : 0,
+        count({ ipHash: fp.ipHash, ...today }),
+        count({ ipHash: fp.ipHash, isGuest: true, ...today }),
+        fp.deviceId ? count({ deviceId: fp.deviceId, ...today }) : 0,
+        count({ isGuest: true, ...today }),
+        count({ isGuest: false, ...today }),
+      ]);
     return {
       subjectGenerationsEver: ever,
       subjectGenerationsToday: mine,
@@ -247,7 +315,9 @@ async function countUsage(
 
   const [mine, perItinerary, ip] = await Promise.all([
     subject.kind === "user" ? count({ userId: subjectId, ...today }) : 0,
-    subject.kind === "guest" && itineraryId ? count({ itineraryId, userId: subjectId }) : 0,
+    subject.kind === "guest" && itineraryId
+      ? count({ itineraryId, userId: subjectId })
+      : 0,
     count({ ipHash: fp.ipHash, ...today }),
   ]);
   return {
@@ -267,7 +337,58 @@ export async function checkQuota(
 ): Promise<QuotaDecision> {
   const subject = await loadSubject(actor);
   if (subject.kind === "admin") return { ok: true };
-  return evaluateQuota(subject, kind, await countUsage(subject, kind, fp, itineraryId, now), now);
+  return evaluateQuota(
+    subject,
+    kind,
+    await countUsage(subject, kind, fp, itineraryId, now),
+    now,
+  );
+}
+
+/**
+ * Charges `count` paid edits at once, as a chat change plan's auto-picks
+ * do (ADR-0016): all of them when they fit in today's quota, none when they
+ * don't, so a plan never stops halfway for lack of quota.
+ */
+export async function chargePaidEdits(
+  request: Request,
+  actor: Actor,
+  itineraryId: string,
+  count: number,
+): Promise<Response | null> {
+  if (count <= 0) return null;
+  const fingerprint = requestFingerprint(request);
+  const subject = await loadSubject(actor);
+  if (subject.kind !== "admin") {
+    const now = Date.now();
+    const used = await countUsage(
+      subject,
+      "paid_edit",
+      fingerprint,
+      itineraryId,
+      now,
+    );
+    // Checked as the last of the `count` edits: if that one fits, they all do.
+    const extra = count - 1;
+    const decision = evaluateQuota(
+      subject,
+      "paid_edit",
+      {
+        ...used,
+        subjectEditsToday: (used.subjectEditsToday ?? 0) + extra,
+        itineraryEditsByGuest: (used.itineraryEditsByGuest ?? 0) + extra,
+        ipEditsToday: (used.ipEditsToday ?? 0) + extra,
+      },
+      now,
+    );
+    if (!decision.ok) return quotaExceededResponse(decision);
+  }
+  if (!actor.isAdmin) {
+    const owner = { userId: actor.userId, isGuest: actor.kind === "guest" };
+    for (let i = 0; i < count; i++)
+      await recordUsage("paid_edit", owner, fingerprint, itineraryId);
+  }
+  return null;
 }
 
 export async function recordUsage(
@@ -277,7 +398,14 @@ export async function recordUsage(
   itineraryId?: string,
 ) {
   await prisma.usageEvent.create({
-    data: { kind, userId: owner.userId, isGuest: owner.isGuest, ipHash: fp.ipHash, deviceId: fp.deviceId, itineraryId },
+    data: {
+      kind,
+      userId: owner.userId,
+      isGuest: owner.isGuest,
+      ipHash: fp.ipHash,
+      deviceId: fp.deviceId,
+      itineraryId,
+    },
   });
 }
 
@@ -291,24 +419,39 @@ export interface ChatAllowance {
 }
 
 /** What the chat panel shows: how many messages are left and whether it's locked. */
-export async function chatAllowance(actor: Actor, fp: RequestFingerprint, now = Date.now()): Promise<ChatAllowance> {
+export async function chatAllowance(
+  actor: Actor,
+  fp: RequestFingerprint,
+  now = Date.now(),
+): Promise<ChatAllowance> {
   const subject = await loadSubject(actor);
-  if (subject.kind === "admin") return { remaining: null, offTopicLeft: null, blocked: null };
+  if (subject.kind === "admin")
+    return { remaining: null, offTopicLeft: null, blocked: null };
   const counts = await countUsage(subject, "chat", fp, undefined, now);
   const decision = evaluateQuota(subject, "chat", counts, now);
-  const limit = subject.kind === "user" ? chatDailyLimit(subject.accountCreatedAt, now) : 0;
+  const limit =
+    subject.kind === "user" ? chatDailyLimit(subject.accountCreatedAt, now) : 0;
   return {
     remaining: Math.max(0, limit - (counts.subjectChatsToday ?? 0)),
-    offTopicLeft: Math.max(0, QUOTAS.chat.offTopicPerDay - (counts.subjectOffTopicToday ?? 0)),
+    offTopicLeft: Math.max(
+      0,
+      QUOTAS.chat.offTopicPerDay - (counts.subjectOffTopicToday ?? 0),
+    ),
     blocked: decision.ok ? null : decision,
   };
 }
 
 // Shared 429 body. `error` is the user-facing message (the pickers show
 // `error` as-is); `code` lets the client tell quota limits apart.
-export function quotaExceededResponse(decision: Extract<QuotaDecision, { ok: false }>) {
+export function quotaExceededResponse(
+  decision: Extract<QuotaDecision, { ok: false }>,
+) {
   return Response.json(
-    { error: decision.message, code: "quota_exceeded", reason: decision.reason },
+    {
+      error: decision.message,
+      code: "quota_exceeded",
+      reason: decision.reason,
+    },
     { status: 429 },
   );
 }
@@ -316,12 +459,26 @@ export function quotaExceededResponse(decision: Extract<QuotaDecision, { ok: fal
 // For the paid-edit routes (plan/access-control.md §2): check the caller's
 // quota and record the edit. Returns a 429 response to send back, or null to
 // carry on. Call it right before the route's first LLM/Google call.
-export async function chargePaidEdit(request: Request, actor: Actor, itineraryId: string): Promise<Response | null> {
+export async function chargePaidEdit(
+  request: Request,
+  actor: Actor,
+  itineraryId: string,
+): Promise<Response | null> {
   const fingerprint = requestFingerprint(request);
-  const decision = await checkQuota(actor, "paid_edit", fingerprint, itineraryId);
+  const decision = await checkQuota(
+    actor,
+    "paid_edit",
+    fingerprint,
+    itineraryId,
+  );
   if (!decision.ok) return quotaExceededResponse(decision);
   if (!actor.isAdmin) {
-    await recordUsage("paid_edit", { userId: actor.userId, isGuest: actor.kind === "guest" }, fingerprint, itineraryId);
+    await recordUsage(
+      "paid_edit",
+      { userId: actor.userId, isGuest: actor.kind === "guest" },
+      fingerprint,
+      itineraryId,
+    );
   }
   return null;
 }

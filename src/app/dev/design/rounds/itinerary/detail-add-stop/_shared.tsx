@@ -3,7 +3,8 @@
 // Plus and Search are not in the mock-up's icon list; importing them here
 // keeps this round from touching the shared kit (the package lacks "use
 // client", which this module provides).
-import { Plus, Search } from "pulsoicon-react";
+import { Plus } from "pulsoicon-react/icons/plus";
+import { Search } from "pulsoicon-react/icons/search";
 import {
   useEffect,
   useId,
