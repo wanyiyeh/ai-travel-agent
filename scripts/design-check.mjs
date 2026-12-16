@@ -6,8 +6,14 @@
 //   screenshots/<topic>/<round>/report.json
 //   screenshots/<topic>/<round>/index.html   (contact sheet: variants × widths)
 //
-// Usage: npm run design:check -- <topic> <round> [--base http://localhost:3110] [--only <variantId>]
-// The dev server must already be running.
+// Usage: npm run design:check -- <topic> <round> [--base URL] [--only <variantId>]
+//        npm run design:check -- pages [--base URL]
+// "pages" checks the design pages themselves (design system, components,
+// comparison index and board): contrast, accessibility and sideways scrolling,
+// in light and dark.
+// The dev server must already be running. Its address comes from --base,
+// DESIGN_BASE, or devPort in .uiflow-kit.json, in that order; never guessed,
+// because another port may be a server with real data or paid APIs.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -25,15 +31,30 @@ const flag = (name, fallback) => {
 const [topic, roundId] = args.filter(
   (a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"),
 );
-const base = flag("base", process.env.DESIGN_BASE ?? "http://localhost:3110");
 const only = flag("only");
 
-if (!topic || !roundId) {
+if (!topic || (!roundId && topic !== "pages")) {
   console.error(
-    "Usage: npm run design:check -- <topic> <round> [--base URL] [--only variantId]",
+    "Usage: npm run design:check -- <topic> <round> [--base URL] [--only variantId]\n       npm run design:check -- pages [--base URL]",
   );
   process.exit(2);
 }
+
+const devPort = await readFile(".uiflow-kit.json", "utf8")
+  .then((text) => JSON.parse(text).devPort)
+  .catch(() => undefined);
+const base = flag(
+  "base",
+  process.env.DESIGN_BASE ?? (devPort && `http://localhost:${devPort}`),
+);
+if (!base) {
+  console.error(
+    "No dev server address: pass --base, set DESIGN_BASE, or add devPort to .uiflow-kit.json.",
+  );
+  process.exit(2);
+}
+
+if (topic === "pages") process.exit((await checkPages()) ? 1 : 0);
 
 let manifest;
 try {
@@ -257,12 +278,16 @@ function rwdCheck() {
   return found;
 }
 
+// A round may be compared at some widths only (Round.widths).
+const widths = manifest.widths.filter(
+  (w) => !round.widths || round.widths.includes(w.width),
+);
 const browser = await chromium.launch();
 const results = [];
 const variants = round.variants.filter((v) => !only || v.id === only);
 
 for (const v of variants) {
-  for (const w of manifest.widths) {
+  for (const w of widths) {
     const context = await browser.newContext({
       viewport: { width: w.width, height: w.height },
       deviceScaleFactor: 1,
@@ -360,11 +385,11 @@ td:nth-child(2) img{width:420px}td:nth-child(3) img{width:260px}td:nth-child(4) 
 .ok{color:#16794b}.bad{color:#b4231a;font-weight:600}ul{margin:4px 0;padding-left:18px;max-width:420px;color:#555}</style>
 <h1>${esc(round.title)}</h1><p>${esc(round.question)}</p>
 ${sync.length ? `<p class="bad">走查任務和 brief.md 不一致：${sync.length} 個</p><ul>${sync.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-<table><tr><th></th>${manifest.widths.map((w) => `<th>${esc(w.label)}</th>`).join("")}</tr>
+<table><tr><th></th>${widths.map((w) => `<th>${esc(w.label)}</th>`).join("")}</tr>
 ${variants
   .map(
     (v) =>
-      `<tr><th>${esc(v.id.toUpperCase())}・${esc(v.label)}<br><small>${esc(v.hypothesis)}</small></th>${manifest.widths
+      `<tr><th>${esc(v.id.toUpperCase())}・${esc(v.label)}<br><small>${esc(v.hypothesis)}</small></th>${widths
         .map((w) =>
           cell(results.find((r) => r.variant === v.id && r.width === w.width)),
         )
@@ -396,3 +421,113 @@ for (const r of results) {
 console.log(
   `\n${total} warnings. Contact sheet: ${path.relative(process.cwd(), path.join(outDir, "index.html"))}`,
 );
+
+// The design pages themselves. Samples that fail on purpose (the contrast
+// table, disabled states) are marked data-design-sample and skipped, as are the
+// variants inside iframes, which have their own check.
+async function checkPages() {
+  const browser = await chromium.launch();
+  let count = 0;
+  const report = (where, messages) => {
+    count += messages.length;
+    console.log(`${where}  ${messages.length ? "" : "沒有警告"}`);
+    for (const m of messages) console.log(`    - ${m}`);
+  };
+  try {
+    const manifest = await (
+      await fetch(`${base}/dev/design/rounds/manifest`)
+    ).json();
+    const round =
+      manifest.rounds.find((r) => !r.archived) ?? manifest.rounds[0];
+    const board = round && `/dev/design/rounds/${round.topic}/${round.round}`;
+    const paths = [
+      "/dev/design",
+      "/dev/design/components",
+      "/dev/design/rounds",
+      ...(board ? [board, `${board}?mode=all`] : []),
+      ...(round?.tasks?.length ? [`${board}?mode=walk`] : []),
+    ];
+    for (const width of [1280, 375]) {
+      const context = await browser.newContext({
+        viewport: { width, height: 812 },
+        hasTouch: width < 768,
+      });
+      const page = await context.newPage();
+      const queue = [...paths];
+      for (const path of queue) {
+        const response = await page.goto(`${base}${path}`, {
+          waitUntil: "load",
+        });
+        // Before finalizing there are no component pages, and /dev/design
+        // redirects to the comparison index.
+        if (response.status() === 404) {
+          console.log(`${path} @${width}  略過（404）`);
+          continue;
+        }
+        if (new URL(page.url()).pathname !== path.split("?")[0]) continue;
+        const scroll = page.locator("[data-page-scroll]").first();
+        if (
+          !(await scroll.waitFor({ timeout: 15000 }).then(
+            () => true,
+            () => false,
+          ))
+        ) {
+          report(`${path} @${width}`, [
+            `沒有載入完成，或缺少 data-page-scroll（狀態碼 ${response.status()}）`,
+          ]);
+          continue;
+        }
+        if (path === "/dev/design/components") {
+          queue.push(
+            ...(await page
+              .locator('[data-page-scroll] a[href^="/dev/design/components/"]')
+              .evaluateAll((links) =>
+                links.map((a) => a.getAttribute("href")),
+              )),
+          );
+        }
+        // Open 封存 so its rows are checked too.
+        await page.evaluate(() => {
+          for (const d of document.querySelectorAll("details")) d.open = true;
+        });
+        const switchable = await page.locator("[data-theme-toggle]").count();
+        for (const theme of switchable ? ["light", "dark"] : ["light"]) {
+          await page.evaluate((dark) => {
+            document.documentElement.classList.toggle("dark", dark);
+          }, theme === "dark");
+          await page.waitForTimeout(400);
+          const messages = await page.evaluate(() => {
+            const found = [];
+            const headers = document.querySelectorAll("[data-theme-toggle]");
+            if (headers.length > 1) found.push("有兩個以上的 header");
+            for (const el of document.querySelectorAll("[data-page-scroll]"))
+              if (el.scrollWidth > el.clientWidth + 1)
+                found.push(
+                  `橫向捲動：內容寬 ${el.scrollWidth}，可見 ${el.clientWidth}`,
+                );
+            const root = document.documentElement;
+            if (root.scrollWidth > root.clientWidth + 1)
+              found.push("頁面外層有橫向捲動");
+            return found;
+          });
+          const { violations } = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .exclude("iframe")
+            .exclude("[data-design-sample]")
+            .analyze();
+          for (const v of violations)
+            for (const [i, node] of v.nodes.entries())
+              messages.push(
+                `${v.id} ${i + 1}/${v.nodes.length}：${node.target.join(" ")}${node.any[0]?.data?.contrastRatio ? `（對比 ${node.any[0].data.contrastRatio}）` : ""}`,
+              );
+          report(`${path} @${width} ${theme}`, messages);
+        }
+      }
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log(`\n${count} warnings.`);
+  return count;
+}

@@ -8,7 +8,7 @@
 // - ranking: fewer tasks not done first, then lower weighted cost.
 // - per task, every variant with the lowest cost is "best" (ties all win).
 
-import type { Importance, Round, Task, WalkStep } from "../registry";
+import type { Importance, Round, Task, WalkStep } from "./types";
 
 export type Device = "desktop" | "mobile";
 

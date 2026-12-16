@@ -1,0 +1,47 @@
+/* Status colors of the comparison board. Kept here, not in globals.css, so the
+   board works in projects without warning or success tokens. Each pair meets
+   WCAG AA (4.5:1) in both themes. Managed by the uiflow kit. */
+
+.bad {
+  background: #fde3e1;
+  color: #8f1d16;
+}
+
+.badText {
+  color: #b4231a;
+}
+
+.caution {
+  background: #fdeec8;
+  color: #6b4300;
+}
+
+.goodText {
+  color: #0f6b40;
+}
+
+.faint {
+  opacity: 0.3;
+}
+
+.pair {
+  grid-template-columns: auto 1fr;
+}
+
+:global(.dark) .bad {
+  background: #4a1512;
+  color: #ffd0cb;
+}
+
+:global(.dark) .badText {
+  color: #ff9a91;
+}
+
+:global(.dark) .caution {
+  background: #453104;
+  color: #fbe0a0;
+}
+
+:global(.dark) .goodText {
+  color: #6fd6a3;
+}

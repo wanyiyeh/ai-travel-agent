@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "devPort": 3110,
+  "groups": ["core"],
+  "kept": [],
+  "files": {
+    "scripts/design-check.mjs": "ad56c5c7d745419769bcd7f4db4009efd23b9f822bb85b5a772def3423276262",
+    "scripts/design-lint.js": "05e557ed0657aa6d78e1378faf2c2ef4532c5658ae46ce84ba6bb016a171aae5",
+    "src/app/dev/design/_preview/chrome/DesignShell.tsx": "beab88e9649432793c4a76c368a96639b1d5cdc98d5a9880121aba54b721d338",
+    "src/app/dev/design/_preview/lib/config.ts": "291f6dd4e9a243c2d769da2987d0a8bc39fb85cd6d402a1b5f9b1a860ee0f6f7",
+    "src/app/dev/design/_preview/lib/theme.ts": "8f4c347025d07d093673f7e4bd6322dc12367736493266ce86037f13efef5f54",
+    "src/app/dev/design/rounds/_kit/Board.tsx": "dda75c83160e5bdecad528de77564102125b88bda3339057e6ab8b3fc4378da1",
+    "src/app/dev/design/rounds/_kit/FrameTheme.tsx": "05824deb8a61948daf16f1b52982b89d15fe8d461e46c4a9ec9d44e019a819d8",
+    "src/app/dev/design/rounds/_kit/RoundsIndex.tsx": "925da6a7924d47518fcfe910984b428b0afecce97456d49f6f84aeae936af417",
+    "src/app/dev/design/rounds/_kit/status.module.css": "44bd74febf567d891496aefbb60879d7e953c968d81db25b400159b953d4cd2a",
+    "src/app/dev/design/rounds/_kit/types.ts": "3e99b87d089086ac9408ff692dab20a616b4aa5e0e83ebc7599f4a5d54d27689",
+    "src/app/dev/design/rounds/_kit/walk-score.ts": "daa5aff7fe97513e6b7814b68d8dd9d9e95236d0d1f1d9d601f7a05661330ccb",
+    "tests/visual/regression.spec.ts": "7984b962504604f71ce8f4dfa5433dcb68ebd68c6bd7d63d7206c92124262910",
+    "tests/visual/screenshot.css": "b89e3faa09554ebd19d944238e65b417ca40f35fe2800f84fe594f60b4ad3dc3"
+  }
+}
