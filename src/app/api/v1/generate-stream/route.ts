@@ -11,6 +11,7 @@ import { lookupAirport } from "@/lib/airportIndex";
 import { prisma, j } from "@/lib/db";
 import {
   buildSystemPrompt,
+  buildUserMessage,
   calcDays,
   repairMissingAccommodation,
   repairTransitDayDepartureCities,
@@ -24,7 +25,7 @@ import {
 import { clientIp } from "@/lib/rateLimit";
 import { generateStreamGate } from "@/lib/sharedState";
 import { newRequestId } from "@/lib/apiError";
-import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
+import { UNTRUSTED_INPUT_RULE } from "@/lib/untrustedInput";
 import { runMetered } from "@/lib/usageMeter";
 import { getActor } from "@/lib/auth/actor";
 import {
@@ -429,18 +430,13 @@ export async function POST(request: Request) {
 
             // No Google hint lists: the old flow's model picks places of its
             // own, which enrich-all-stops then looks up (ADR-0008).
-            const systemPrompt = buildSystemPrompt(
+            const systemPrompt = buildSystemPrompt(flightInfo);
+            const userContent = buildUserMessage(
               flightInfo,
               preferences,
               days,
+              prompt,
             );
-
-            const destinationDesc = isMultiCity
-              ? `${flightInfo.arrivalCity} → ${flightInfo.returnDepartureCity}`
-              : flightInfo.arrivalCity;
-            const userContent = prompt?.trim()
-              ? `請規劃 ${destinationDesc} ${days} 天行程，旅客的風格描述：\n${wrapUntrusted(prompt)}`
-              : `請規劃 ${destinationDesc} ${days} 天行程`;
 
             let lastErrorEvent: Record<string, unknown> | null = null;
 

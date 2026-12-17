@@ -32,12 +32,14 @@ import { iataToCity } from "@/lib/iataCity";
 import {
   calcDays,
   buildSystemPrompt,
+  buildUserMessage,
   repairMissingAccommodation,
   repairTransitDayDepartureCities,
   tagWaypointCities,
   LegacyItineraryReplySchema,
 } from "@/lib/itineraryGen";
 import { streamObject } from "@/lib/llm";
+import { UNTRUSTED_INPUT_RULE } from "@/lib/untrustedInput";
 import { PRICE_LEVEL_MAP } from "@/lib/fetchCityRestaurants";
 import { lookupByQuery, upsertPlace } from "@/lib/placeCache";
 import { validateItinerary } from "@/lib/validateItinerary";
@@ -430,14 +432,9 @@ async function generateItinerary(
   const returnCityName = iataToCity(flightInfo.returnDepartureCity);
 
   // No Google hint lists in the prompt (ADR-0008).
-  const systemPrompt = buildSystemPrompt(flightInfo, preferences, days);
+  const systemPrompt = buildSystemPrompt(flightInfo) + UNTRUSTED_INPUT_RULE;
   const isMultiCity = arrivalCityName !== returnCityName;
-  const destinationDesc = isMultiCity
-    ? `${arrivalCityName} → ${returnCityName}`
-    : arrivalCityName;
-  const userContent = prompt
-    ? `請規劃行程，風格描述：${prompt}`
-    : `請規劃 ${destinationDesc} ${days} 天行程`;
+  const userContent = buildUserMessage(flightInfo, preferences, days, prompt);
 
   for (let attempt = 1; attempt <= retries + 1; attempt++) {
     try {

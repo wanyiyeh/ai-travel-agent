@@ -229,15 +229,65 @@ describe("buildFlightTimePrompt / buildSystemPrompt — 國內", () => {
   };
 
   it("talks about leaving home and going back, not flights", async () => {
-    const { buildFlightTimePrompt, buildSystemPrompt } =
+    const { buildFlightTimePrompt, buildSystemPrompt, buildUserMessage } =
       await import("@/lib/itineraryGen");
     expect(buildFlightTimePrompt(domestic)).toContain(
       "預計 09:45 抵達目的地（從家裡出發）",
     );
-    const system = buildSystemPrompt(domestic, undefined, 2);
-    expect(system).toContain("行程資訊：台灣國內旅遊：從台北出發前往台南");
+    const system = buildSystemPrompt(domestic);
+    expect(buildUserMessage(domestic, undefined, 2, undefined)).toContain(
+      "行程資訊：台灣國內旅遊：從台北出發前往台南",
+    );
     // The fare guide still mentions flights between cities; the trip itself has none.
     expect(system).not.toContain("飛往");
     expect(system).not.toContain("搭機");
+  });
+});
+
+// R7: the old flow's system prompt is our own text. Two multi-city trips get
+// the very same one; the route, dates and times reach the model in the user
+// message, the route wrapped as data.
+describe("buildSystemPrompt / buildUserMessage — request values", () => {
+  const tokyoOsaka = {
+    departureCity: "TPE",
+    arrivalCity: "NRT",
+    returnDepartureCity: "KIX",
+    departureDate: "2026-05-01",
+    returnDate: "2026-05-08",
+    arrivalTime: "09:45",
+    returnDepartureTime: "18:15",
+  };
+  const seoulBusan = {
+    departureCity: "TPE",
+    arrivalCity: "ICN",
+    returnDepartureCity: "PUS",
+    departureDate: "2026-09-10",
+    returnDate: "2026-09-20",
+  };
+
+  it("keeps the system prompt the same and puts the values in the user message", async () => {
+    const { buildSystemPrompt, buildUserMessage } =
+      await import("@/lib/itineraryGen");
+    const system = buildSystemPrompt(tokyoOsaka);
+    expect(buildSystemPrompt(seoulBusan)).toBe(system);
+    // City names aren't checked: our own fare and district examples name 東京 and 大阪.
+    for (const value of ["NRT", "KIX", "2026-05", "09:45", "18:15"]) {
+      expect(system).not.toContain(value);
+    }
+
+    const user = buildUserMessage(
+      tokyoOsaka,
+      { pace: "relaxed" },
+      7,
+      "想吃拉麵",
+    );
+    expect(user).toContain(
+      "抵達城市：東京（NRT）\n回程城市：大阪（KIX）\n</user_input>",
+    );
+    expect(user).toContain("總天數：7 天");
+    expect(user).toContain("出發日期：2026-05-01，回程日期：2026-05-08");
+    expect(user).toContain("09:45");
+    expect(user).toContain("行程步調：");
+    expect(user).toContain("<user_input>\n想吃拉麵\n</user_input>");
   });
 });

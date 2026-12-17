@@ -256,87 +256,84 @@ export const OVERNIGHT_RULE = `- 每個城市都是旅客要過夜的地方，�
   國家公園、瀑布、冰川、溫泉、海灘等自然景點或單一景點不可以當成城市
   （例如「辛格韋德利」國家公園、「古佛斯」瀑布）——這些地方之後會從附近的城鎮安排成一日遊`;
 
-function buildSystemPrompt(
-  flightInfo: FlightInfo,
-  preferences: TripPreferences | undefined,
-  totalDays: number,
-  requirements: CityRequirement[] = [],
-): string {
-  const arrivalCityName = iataToCity(flightInfo.arrivalCity);
-  const returnCityName = iataToCity(flightInfo.returnDepartureCity);
-  const isMultiCity = arrivalCityName !== returnCityName;
-  const citiesBudget = totalDays - 1;
-  const loopAllowed = loopAllowedFor(flightInfo, totalDays);
-  // 馬祖 or 澎湖: the night away is on a neighbouring island (islandGroups.ts).
-  const islandGroup = islandGroupOf(arrivalCityName);
+// What the system prompt varies by: the trip's shape, never its values. The
+// cities, day counts, times and fixed events a request brings ride in the
+// user message (buildTripFacts), so the system prompt stays our own text
+// (CLAUDE.md R7).
+type PromptShape = {
+  domestic: boolean;
+  isMultiCity: boolean;
+  loopAllowed: boolean;
+  island: boolean;
+  hasRequirements: boolean;
+};
+
+function buildSystemPrompt({
+  domestic,
+  isMultiCity,
+  loopAllowed,
+  island,
+  hasRequirements,
+}: PromptShape): string {
   // 國內 (domesticTrips.ts): the trip starts and ends in towns, from and back home — no flights.
-  const domestic = isDomestic(flightInfo);
   const inAndOut = domestic
-    ? `這趟國內旅遊從「${arrivalCityName}」開始，也從「${arrivalCityName}」結束回家`
-    : `航班從「${arrivalCityName}」進、
-也從「${arrivalCityName}」出`;
+    ? "這趟國內旅遊從抵達城市開始，也從抵達城市結束回家"
+    : `航班從抵達城市進、
+也從抵達城市出`;
   const leavesFrom = domestic ? "因為要從這裡回家" : "因為要從這裡搭機回程";
 
-  const islandLoopRules = islandGroup
-    ? `\n\n【離島：坐船到鄰島住一晚】${inAndOut}。這趟天數夠，要從 ${arrivalCityName} 坐船到同一群島的另一個島過夜再回來
-（${arrivalCityName} → 鄰島 → ${arrivalCityName}）。規則：
-- 第一個和最後一個城市都必須是「${arrivalCityName}」，${leavesFrom}。回到 ${arrivalCityName} 的那一段也要列在 cities 的最後，
+  // 馬祖 or 澎湖: the night away is on a neighbouring island (islandGroups.ts).
+  const islandLoopRules = `\n\n【離島：坐船到鄰島住一晚】${inAndOut}。這趟天數夠，要從抵達城市坐船到同一群島的另一個島過夜再回來
+（抵達城市 → 鄰島 → 抵達城市）。規則：
+- 第一個和最後一個城市都必須是抵達城市，${leavesFrom}。回到抵達城市的那一段也要列在 cities 的最後，
   days 至少 1（坐船回來的移動日），也要算進天數加總
-- 中途的島只能從這幾個挑，名稱照抄：${islandGroup.others
-        .map(
-          (i) =>
-            `${i.name}（從${islandGroup.main.name}坐船約 ${i.ferry!.minutes} 分）`,
-        )
-        .join("、")}。
-  不可以填「${islandGroup.main.name}」——${arrivalCityName}的機場就在${islandGroup.main.name}，那是同一個地方
-- 中途的島 days 填 1 或 2，最多 ${maxLoopTowns(citiesBudget)} 個
-- 只有旅客的風格描述明確表示只想待在 ${arrivalCityName} 時，才只排這一個城市（cities 長度為 1、days 等於 ${citiesBudget}），
-  並且在 JSON 多加 "stayReason" 欄位，照抄旅客說的那句話`
-    : "";
+- 中途的島只能從使用者訊息列出的鄰島挑，名稱照抄。
+  不可以填使用者訊息標明「不可以填」的那個島——抵達城市的機場就在那個島，那是同一個地方
+- 中途的島 days 填 1 或 2，數量不可超過中途城鎮上限
+- 只有旅客的風格描述明確表示只想待在抵達城市時，才只排這一個城市（cities 長度為 1、days 等於要分配的天數），
+  並且在 JSON 多加 "stayReason" 欄位，照抄旅客說的那句話`;
 
-  const loopRules = islandGroup
+  const loopRules = island
     ? islandLoopRules
-    : `\n\n【同一城市來回：繞一圈，至少一次兩天一夜】${inAndOut}。這趟天數夠，要從 ${arrivalCityName} 出發，到附近城鎮過夜再回來
-（${arrivalCityName} → 鄰近城鎮 → ${arrivalCityName}），讓旅客不必每天都待在同一個城市。規則：
-- 第一個和最後一個城市都必須是「${arrivalCityName}」，${leavesFrom}。回到 ${arrivalCityName} 的
+    : `\n\n【同一城市來回：繞一圈，至少一次兩天一夜】${inAndOut}。這趟天數夠，要從抵達城市出發，到附近城鎮過夜再回來
+（抵達城市 → 鄰近城鎮 → 抵達城市），讓旅客不必每天都待在同一個城市。規則：
+- 第一個和最後一個城市都必須是抵達城市，${leavesFrom}。回到抵達城市的
   那一段也要列在 cities 的最後，days 至少 1（回來的移動日），也要算進天數加總
-- 中途的城鎮必須在 ${arrivalCityName} 地面交通 3 小時以內，不可以加入需要搭飛機或很遠的城市
-- 旅客的風格描述若點名了想去的城鎮，優先安排；沒有的話，就安排 ${arrivalCityName} 周邊最值得過夜的城鎮
+- 中途的城鎮必須在抵達城市地面交通 3 小時以內，不可以加入需要搭飛機或很遠的城市
+- 旅客的風格描述若點名了想去的城鎮，優先安排；沒有的話，就安排抵達城市周邊最值得過夜的城鎮
 - 中途城鎮的 days 填 1 或 2，依城鎮值得玩多久決定。填 1 是兩天一夜：那天移動過去、住一晚，
   隔天移動到下一站（隔天的移動日算在下一站的 days 裡）；填 2 是多住一晚，中間有一整天在當地
-- 中途城鎮最多 ${maxLoopTowns(citiesBudget)} 個：每多一個城鎮就多一個移動日，真正觀光的天數會變少
-- 只有旅客的風格描述明確表示只想待在 ${arrivalCityName} 時，才只排這一個城市（cities 長度為 1、
-  days 等於 ${citiesBudget}），並且在 JSON 多加 "stayReason" 欄位，照抄旅客說的那句話。
+- 中途城鎮的數量不可超過中途城鎮上限：每多一個城鎮就多一個移動日，真正觀光的天數會變少
+- 只有旅客的風格描述明確表示只想待在抵達城市時，才只排這一個城市（cities 長度為 1、
+  days 等於要分配的天數），並且在 JSON 多加 "stayReason" 欄位，照抄旅客說的那句話。
   沒有這樣的描述就一定要繞一圈，不要填 stayReason`;
 
   const singleCityConstraint = `\n\n【重要：這是同一城市來回，絕對只能有一個城市】${inAndOut}，這不是開口式多城市行程。cities 陣列的長度必須恰好是 1，
-只能包含「${arrivalCityName}」這一個城市，絕對不可以自己加入同一國家或地區的其他城市
+只能包含抵達城市這一個城市，絕對不可以自己加入同一國家或地區的其他城市
 （例如自行加入其他知名城市湊成多城市行程）——即使使用者風格描述沒有明確說「只去一個城市」，
-起點和終點相同就代表整趟行程只在 ${arrivalCityName} 度過。cities[0].days 必須等於 ${citiesBudget}
+起點和終點相同就代表整趟行程只在抵達城市度過。cities[0].days 必須等於要分配的天數
 （唯一一個城市，獨吞全部天數）。`;
 
-  const daysSumExample = `\n\n【天數加總範例】總天數 ${totalDays} 天扣掉最後一天回程日，
-你要分配的天數是 ${citiesBudget} 天。範例：若總天數是 ${citiesBudget + 1} 天且只安排一個城市，
-該城市的 days 就要填 ${citiesBudget}；若分成兩個城市，兩者的 days 相加也必須等於 ${citiesBudget}
-（例如 ${Math.ceil(citiesBudget / 2)} + ${citiesBudget - Math.ceil(citiesBudget / 2)}）。
-回傳前務必自己把所有城市的 days 加總一遍，確認等於 ${citiesBudget} 才輸出。`;
+  const daysSumExample = `\n\n【天數加總範例】總天數扣掉最後一天回程日，就是你要分配的天數。
+範例：若總天數是 6 天，要分配的天數就是 5 天；只安排一個城市時，該城市的 days 就要填 5；
+若分成兩個城市，兩者的 days 相加也必須等於 5（例如 3 + 2）。
+回傳前務必自己把所有城市的 days 加總一遍，確認等於要分配的天數才輸出。`;
 
   // A later city's days start with the transit day into it — same counting as cityOnDay.
-  const requirementRules = requirements.length
-    ? `\n\n【固定行程：這幾天必須在指定城市】旅客已經訂好以下行程，那一天一定要待在該城市：
-${requirements.map((r) => `- 第 ${r.dayNumber} 天：${r.city}（${r.label}）`).join("\n")}
-- 城市不在原本的路線上時，把它加進路線，城市名稱照上面寫的
+  const requirementRules = hasRequirements
+    ? `\n\n【固定行程：這幾天必須在指定城市】旅客已經訂好一些行程（列在使用者訊息的【固定行程】），那一天一定要待在該城市：
+- 城市不在原本的路線上時，把它加進路線，城市名稱照使用者訊息寫的
 - 天數計算方式：第一個城市從第 1 天開始；之後每個城市的第一天是移動到該城市的那天。
   例如前一個城市排 3 天（第 1～3 天），下一個城市的第一天就是第 4 天，也就是移動過去的日子
-- 回傳前逐一確認：上面每個指定的日子，依你的分配是不是真的落在那個城市`
+- 回傳前逐一確認：每個指定的日子，依你的分配是不是真的落在那個城市`
     : "";
 
   return `你是專業的旅遊規劃專家。請判斷這趟旅程要去哪些城市、每個城市待幾天——
 只需要決定城市清單與天數分配，不需要規劃景點、住宿或餐廳內容。
+這趟的抵達城市、回程城市、總天數、要分配的天數與其他限制，都在使用者訊息的【行程資料】裡；下面的規則用這些名稱指稱它們。
 
-${domestic ? "台灣國內旅遊：從" : "航班：從"} ${arrivalCityName} ${domestic ? "開始" : "進"}、從 ${returnCityName} ${domestic ? "結束回家" : "出"}${isMultiCity ? "（不同城市，開口式行程）" : "（同一城市來回）"}。
-總天數：${totalDays} 天，但最後一天固定是回程日（不計入下面的城市天數分配），
-你只需要分配前 ${citiesBudget} 天。${buildFlightTimePrompt(flightInfo)}${buildPreferencePrompt(preferences)}
+${domestic ? "台灣國內旅遊：從抵達城市開始、從回程城市結束回家" : "航班：從抵達城市進、從回程城市出"}${isMultiCity ? "（不同城市，開口式行程）" : "（同一城市來回）"}。
+總天數的最後一天固定是回程日（不計入下面的城市天數分配），你只需要分配前面的天數，也就是要分配的天數（總天數減 1）。
 ${!isMultiCity ? (loopAllowed ? loopRules : singleCityConstraint) : ""}${requirementRules}${daysSumExample}${UNTRUSTED_INPUT_RULE}
 
 回傳嚴格的 JSON 格式（不要其他文字）：
@@ -352,25 +349,26 @@ ${!isMultiCity ? (loopAllowed ? loopRules : singleCityConstraint) : ""}${require
 - title 為這趟行程的標題（繁體中文），簡短反映目的地與風格
 - currency 必須填寫，使用目的地當地貨幣的 ISO 4217 代碼（如 JPY、AUD、USD）；
   多城市行程若跨國，以整趟行程主要花費所在地（通常是停留天數最多的國家）為準
-- 第一個城市必須是「${arrivalCityName}」。${
+- 抵達城市、回程城市的名稱照抄使用者訊息的寫法
+- 第一個城市必須是抵達城市。${
     isMultiCity
-      ? `最後一個城市必須是「${returnCityName}」；中途可以有其他城市，依使用者風格描述與地理路線合理性決定`
+      ? "最後一個城市必須是回程城市；中途可以有其他城市，依使用者風格描述與地理路線合理性決定"
       : loopAllowed
-        ? `若繞一圈，最後一個城市也必須是「${arrivalCityName}」，見上方說明`
-        : `只能有這一個城市（因為是同一城市來回），見上方【重要】說明，不可以自己加其他城市`
+        ? "若繞一圈，最後一個城市也必須是抵達城市，見上方說明"
+        : "只能有這一個城市（因為是同一城市來回），見上方【重要】說明，不可以自己加其他城市"
   }
 - 每個城市的 days 是整數，代表這個城市總共會用掉的天數：第一個城市的 days
   不含移動日（第1天就是抵達當天）；其餘城市的 days 包含抵達它的移動日
-- 所有城市的 days 加總必須剛好等於 ${citiesBudget}，見上方【天數加總範例】
+- 所有城市的 days 加總必須剛好等於要分配的天數，見上方【天數加總範例】
 - 每一個城市的 days 都至少是 1，${
-    isMultiCity ? `包括最後一個城市「${returnCityName}」` : "不可以是 0"
-  }。城市數量最多 ${citiesBudget} 個${
+    isMultiCity ? "包括最後一個城市（回程城市）" : "不可以是 0"
+  }。城市數量不可超過要分配的天數${
     isMultiCity
       ? `。如果在中途加入其他城市，那個城市的天數要從其他城市（通常是停留最久的城市）扣出來，
-  絕對不可以把「${returnCityName}」擠成 0 天——例如總共要分配 8 天、原本打算
-  「${arrivalCityName} 4 + ${returnCityName} 4」，中途想加一個城市就改成
-  「${arrivalCityName} 3 + 中途城市 2 + ${returnCityName} 3」，而不是
-  「${arrivalCityName} 5 + 中途城市 3 + ${returnCityName} 0」`
+  絕對不可以把回程城市擠成 0 天——例如總共要分配 8 天、原本打算
+  「抵達城市 4 + 回程城市 4」，中途想加一個城市就改成
+  「抵達城市 3 + 中途城市 2 + 回程城市 3」，而不是
+  「抵達城市 5 + 中途城市 3 + 回程城市 0」`
       : ""
   }
 - 城市數量、天數分配要符合使用者風格描述（若有）與旅遊常理——不要塞進不合理
@@ -378,6 +376,59 @@ ${!isMultiCity ? (loopAllowed ? loopRules : singleCityConstraint) : ""}${require
   過長而顯得單調
 - 城市名稱必須是真實存在、且是航線上地理合理的城市
 ${OVERNIGHT_RULE}`;
+}
+
+/**
+ * The user message: everything the request brings. City names are text, so
+ * they're wrapped as data (untrustedInput.ts) — a fixed event's city is
+ * typed by the traveler; the numbers, dates and times are format-checked.
+ */
+function buildTripFacts(
+  flightInfo: FlightInfo,
+  preferences: TripPreferences | undefined,
+  totalDays: number,
+  requirements: CityRequirement[],
+  prompt: string | undefined,
+): string {
+  const arrivalCityName = iataToCity(flightInfo.arrivalCity);
+  const returnCityName = iataToCity(flightInfo.returnDepartureCity);
+  const citiesBudget = totalDays - 1;
+  const islandGroup = islandGroupOf(arrivalCityName);
+  const loopAllowed = loopAllowedFor(flightInfo, totalDays);
+
+  const lines = [
+    "抵達城市與回程城市：",
+    wrapUntrusted(`抵達城市：${arrivalCityName}\n回程城市：${returnCityName}`),
+    `總天數：${totalDays} 天（最後一天是回程日）`,
+    `要分配的天數：${citiesBudget} 天`,
+    ...(loopAllowed ? [`中途城鎮上限：${maxLoopTowns(citiesBudget)} 個`] : []),
+    ...(loopAllowed && islandGroup
+      ? [
+          `可以過夜的鄰島（名稱照抄）：${islandGroup.others
+            .map(
+              (i) =>
+                `${i.name}（從${islandGroup.main.name}坐船約 ${i.ferry!.minutes} 分）`,
+            )
+            .join("、")}`,
+          `不可以填「${islandGroup.main.name}」：抵達城市的機場就在${islandGroup.main.name}，那是同一個地方`,
+        ]
+      : []),
+  ];
+
+  return (
+    `請規劃這趟 ${totalDays} 天行程的城市與天數分配。\n\n【行程資料】\n` +
+    lines.join("\n") +
+    buildFlightTimePrompt(flightInfo) +
+    buildPreferencePrompt(preferences) +
+    (requirements.length
+      ? `\n\n【固定行程】\n${wrapUntrusted(
+          requirements
+            .map((r) => `- 第 ${r.dayNumber} 天：${r.city}（${r.label}）`)
+            .join("\n"),
+        )}`
+      : "") +
+    (prompt?.trim() ? `\n\n旅客的風格描述：\n${wrapUntrusted(prompt)}` : "")
+  );
 }
 
 /**
@@ -593,12 +644,6 @@ export async function planTrip(
   if (totalDays <= 1) return null;
 
   const requirements = cityRequirements(flightInfo, preferences);
-  const systemPrompt = buildSystemPrompt(
-    flightInfo,
-    preferences,
-    totalDays,
-    requirements,
-  );
   let lastUnmet: CityRequirement[] = [];
   const arrivalCityName = iataToCity(flightInfo.arrivalCity);
   const isRoundTrip =
@@ -608,11 +653,20 @@ export async function planTrip(
   // A valid plan that stayed in one city without the traveler asking —
   // retried once for a loop, and kept if the retry does no better.
   let stayedPut: TripPlan | undefined;
-  // The style blurb is caller-controlled, so it rides in the user message as
-  // tagged data rather than in the system prompt (see untrustedInput.ts).
-  const userMessage =
-    `請規劃這趟 ${totalDays} 天行程的城市與天數分配。` +
-    (prompt?.trim() ? `\n\n旅客的風格描述：\n${wrapUntrusted(prompt)}` : "");
+  const systemPrompt = buildSystemPrompt({
+    domestic: isDomestic(flightInfo),
+    isMultiCity: !isRoundTrip,
+    loopAllowed: loopExpected,
+    island: Boolean(islandGroupOf(arrivalCityName)),
+    hasRequirements: requirements.length > 0,
+  });
+  const userMessage = buildTripFacts(
+    flightInfo,
+    preferences,
+    totalDays,
+    requirements,
+    prompt,
+  );
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
