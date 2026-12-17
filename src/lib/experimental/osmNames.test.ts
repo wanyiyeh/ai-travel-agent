@@ -81,7 +81,7 @@ describe("checkTranslations", () => {
 
   it("leaves Traditional names alone", () => {
     expect(
-      simplifiedIn("國立歷史博物館、淺草寺、台北潮州街黃金骨稻赤"),
+      simplifiedIn("國立歷史博物館、淺草寺、台北潮州街黃金骨稻赤、筑波山"),
     ).toEqual([]);
   });
 });
