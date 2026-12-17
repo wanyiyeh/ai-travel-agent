@@ -14,7 +14,7 @@
 
 ## 下一步
 
-1. #342（R7：`tripPlan` 與舊流程的系統提示不放請求帶來的值），PR #465：完成，等使用者說「合併」。系統提示只依行程形狀變化，值改放 user 訊息；固定行程的城市是旅客自由輸入的文字，原本直接進系統提示，這次一起包起來。真實 Claude 驗證跑過 3 次（`planTrip` 兩趟、舊流程一趟，Google 關閉），結果在 PR 說明。之後依序做 #393（Dependabot，issue 內提到的 #388、#391 已不在，現在開著的是 #389、#464、#413）、#250（CSP 強制執行）。
+1. #393（Dependabot 安全性警告）：#389、#464 已合併、#47 已關閉（openai 已不是相依套件）；`vitest` 4.1.12 與 `typescript-eslint` 系列的修正在 `fix/dependabot-alerts` 的 PR，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`，產生的鎖檔 npm 10 的 `npm ci` 能裝。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 2. [PLAN-009](plans/PLAN-009-osm-quality-gate.md) 品質關卡（in-progress，父 issue #454，分支 `plan-009-osm-quality-gate`，草稿 PR #460）：用 OSM 替東京、首爾各排一份 5 天行程，跟 Google 版並排給使用者判斷。全日本與韓國已匯入本機 `travel_osm_gate`。景點排序用 Claude 評分（各 1 次，存在 `travel_osm_gate`，重排免費；比較在 #457 的留言）。並排比較頁（#458，`npm run osm-compare`）已跑過真的 Google 一次，使用者判斷**景點、餐廳都通過**（#454 留言），只剩名稱。Wikidata 已全部抓完，正式待翻清單在 `eval-results/osm-names/todo-{jp,kr}.csv`（不進 git）；翻譯由使用者自己的 Gemini 程式做（建議先翻知名地點）。`npm run osm-names -- check` 通過後，把譯名接進比較頁的 OSM 版請使用者判斷名稱（不必再跑 Google），再寫結論（#459）。靜態地點資料放 R2、使用者與行程放 Neon 的決定，以及換 OpenFreeMap 的調整清單在 #454；分享行程是 #461。再次呼叫 Claude、跑 Google 對照組之前都要先問（R1）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439），PR #443 合併時已確認被略過。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 4. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）等品質關卡（#454）的結果再設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
@@ -28,5 +28,4 @@
 - 開發前要先開 Docker Desktop 並 `npm run db:up`。Docker Desktop 卡在關閉中時：結束它、`wsl --shutdown`、再重開。
 - 手動測試 `dev:free`：`TURNSTILE_SECRET_KEY="" npm run dev:free` 略過人機驗證（PowerShell 先 `$env:TURNSTILE_SECRET_KEY=""`）；訪客每人 1 次、同一 IP 每天 2 次。加 `ADMIN_EMAILS=""` 可用一般帳號身分測聊天額度與離題鎖。
 - `main` 上有些舊檔案沒照 Prettier 排版，改一行就會整個檔案重排（#416）；動 Pierce 常改的 UI 檔前先看他的分支。
-- Dependabot PR #170、#47 還開著。本機 `npm run build` 會被 Next.js 版本的安全檢查擋下（編譯與產生頁面都成功，CI 的 build 與 `npm audit` 通過）。
 - 重新規劃時，原本沒有移動日的地方產生的移動日仍有空的餐點（#295，known-limitation）；重新規劃後標題的城市名稱不會跟著改（只改天數，#378）。
