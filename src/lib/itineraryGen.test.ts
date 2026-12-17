@@ -80,7 +80,13 @@ describe("tagWaypointCities", () => {
       {}, // 大阪
     ];
     const tagged = tagWaypointCities(days, "東京");
-    expect(tagged.map((d) => d.waypointCity)).toEqual(["東京", "東京", "京都", "京都", "大阪"]);
+    expect(tagged.map((d) => d.waypointCity)).toEqual([
+      "東京",
+      "東京",
+      "京都",
+      "京都",
+      "大阪",
+    ]);
   });
 });
 
@@ -92,7 +98,12 @@ describe("repairTransitDayDepartureCities", () => {
         isTransitDay: true,
         transitTo: "北竿",
         waypointCity: "馬祖",
-        stops: [{ name: "從南竿前往北竿", description: "從南竿福澳港搭船約 20 分（估計）" }],
+        stops: [
+          {
+            name: "從南竿前往北竿",
+            description: "從南竿福澳港搭船約 20 分（估計）",
+          },
+        ],
       },
     ];
     expect(repairTransitDayDepartureCities(days)).toEqual(days);
@@ -218,8 +229,11 @@ describe("buildFlightTimePrompt / buildSystemPrompt — 國內", () => {
   };
 
   it("talks about leaving home and going back, not flights", async () => {
-    const { buildFlightTimePrompt, buildSystemPrompt } = await import("@/lib/itineraryGen");
-    expect(buildFlightTimePrompt(domestic)).toContain("預計 09:45 抵達目的地（從家裡出發）");
+    const { buildFlightTimePrompt, buildSystemPrompt } =
+      await import("@/lib/itineraryGen");
+    expect(buildFlightTimePrompt(domestic)).toContain(
+      "預計 09:45 抵達目的地（從家裡出發）",
+    );
     const system = buildSystemPrompt(domestic, undefined, 2);
     expect(system).toContain("行程資訊：台灣國內旅遊：從台北出發前往台南");
     // The fare guide still mentions flights between cities; the trip itself has none.

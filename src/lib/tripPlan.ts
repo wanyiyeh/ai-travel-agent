@@ -4,7 +4,11 @@ import { generateObject } from "@/lib/llm";
 import type { FlightInfo, TripPreferences } from "@/lib/schemas";
 import { iataToCity } from "@/lib/iataCity";
 import { mockTripPlanReply } from "@/lib/mockAi";
-import { calcDays, buildFlightTimePrompt, buildPreferencePrompt } from "@/lib/itineraryGen";
+import {
+  calcDays,
+  buildFlightTimePrompt,
+  buildPreferencePrompt,
+} from "@/lib/itineraryGen";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 import { AIRPORTS } from "@/lib/airports";
 import { currencyOf, getIataCoords } from "@/lib/airportIndex";
@@ -50,7 +54,7 @@ export const TripPlanSchema = z.object({
         // city's days exclude a leading transit day (the flight arrival IS
         // day 1), every later city's days include the transit day into it.
         days: z.number().int().min(1),
-      })
+      }),
     )
     .min(1),
 });
@@ -70,15 +74,36 @@ export class FixedEventCityError extends Error {
 }
 
 /** A 固定行程 the route must be in the right city for. */
-export type CityRequirement = { dayNumber: number; date: string; city: string; label: string };
+export type CityRequirement = {
+  dayNumber: number;
+  date: string;
+  city: string;
+  label: string;
+};
 
 /** Fixed events that name a city, with the trip day they fall on. */
-export function cityRequirements(flightInfo: FlightInfo, preferences: TripPreferences | undefined): CityRequirement[] {
+export function cityRequirements(
+  flightInfo: FlightInfo,
+  preferences: TripPreferences | undefined,
+): CityRequirement[] {
   return (preferences?.fixedEvents ?? []).flatMap((event) => {
     const city = event.city?.trim();
     if (!city) return [];
-    const dayNumber = tripDayOfDate(event.date, flightInfo.departureDate, flightInfo.returnDate);
-    return dayNumber ? [{ dayNumber, date: event.date, city, label: FIXED_EVENT_TYPES[event.type].label }] : [];
+    const dayNumber = tripDayOfDate(
+      event.date,
+      flightInfo.departureDate,
+      flightInfo.returnDate,
+    );
+    return dayNumber
+      ? [
+          {
+            dayNumber,
+            date: event.date,
+            city,
+            label: FIXED_EVENT_TYPES[event.type].label,
+          },
+        ]
+      : [];
   });
 }
 
@@ -87,7 +112,10 @@ export function cityRequirements(flightInfo: FlightInfo, preferences: TripPrefer
  * come first, each later city's days start with the transit day into it, and
  * the return day is in the last city.
  */
-export function cityOnDay(cities: TripPlan["cities"], dayNumber: number): string {
+export function cityOnDay(
+  cities: TripPlan["cities"],
+  dayNumber: number,
+): string {
   let lastDay = 0;
   for (const city of cities) {
     lastDay += city.days;
@@ -97,7 +125,11 @@ export function cityOnDay(cities: TripPlan["cities"], dayNumber: number): string
 }
 
 // Names the model and the traveler may write differently (東京 / 東京都).
-const normalizeCity = (name: string) => name.trim().toLowerCase().replace(/[市都府縣县]$/, "");
+const normalizeCity = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/[市都府縣县]$/, "");
 // Two names this close are the same place to stay in.
 const SAME_CITY_KM = 50;
 
@@ -105,8 +137,13 @@ async function isSameCity(a: string, b: string): Promise<boolean> {
   if (normalizeCity(a) === normalizeCity(b)) return true;
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
   if (!apiKey) return false;
-  const [ca, cb] = await Promise.all([getCityCenter(a, apiKey), getCityCenter(b, apiKey)]);
-  return Boolean(ca && cb && haversineKm(ca.lat, ca.lng, cb.lat, cb.lng) <= SAME_CITY_KM);
+  const [ca, cb] = await Promise.all([
+    getCityCenter(a, apiKey),
+    getCityCenter(b, apiKey),
+  ]);
+  return Boolean(
+    ca && cb && haversineKm(ca.lat, ca.lng, cb.lat, cb.lng) <= SAME_CITY_KM,
+  );
 }
 
 /**
@@ -116,18 +153,29 @@ async function isSameCity(a: string, b: string): Promise<boolean> {
  * day 4). Every city keeps at least a day and the total stays the same. A
  * city that isn't on the route at all is left to a retry.
  */
-export function alignCityDays(cities: TripPlan["cities"], requirements: CityRequirement[]): TripPlan["cities"] {
+export function alignCityDays(
+  cities: TripPlan["cities"],
+  requirements: CityRequirement[],
+): TripPlan["cities"] {
   const days = cities.map((c) => c.days);
   for (const r of requirements) {
-    const k = cities.findIndex((c) => normalizeCity(c.name) === normalizeCity(r.city));
+    const k = cities.findIndex(
+      (c) => normalizeCity(c.name) === normalizeCity(r.city),
+    );
     if (k < 0) continue;
     const start = 1 + days.slice(0, k).reduce((a, b) => a + b, 0);
     const end = start + days[k] - 1;
     // Later cities give days to push the city's end out; earlier ones to pull its start in.
-    let need = r.dayNumber > end ? r.dayNumber - end : r.dayNumber < start ? start - r.dayNumber : 0;
-    const donors = r.dayNumber > end
-      ? Array.from({ length: cities.length - k - 1 }, (_, i) => k + 1 + i)
-      : Array.from({ length: k }, (_, i) => k - 1 - i);
+    let need =
+      r.dayNumber > end
+        ? r.dayNumber - end
+        : r.dayNumber < start
+          ? start - r.dayNumber
+          : 0;
+    const donors =
+      r.dayNumber > end
+        ? Array.from({ length: cities.length - k - 1 }, (_, i) => k + 1 + i)
+        : Array.from({ length: k }, (_, i) => k - 1 - i);
     for (const j of donors) {
       if (need === 0) break;
       const give = Math.min(need, days[j] - 1);
@@ -136,18 +184,30 @@ export function alignCityDays(cities: TripPlan["cities"], requirements: CityRequ
       need -= give;
     }
   }
-  return days.every((d, i) => d === cities[i].days) ? cities : cities.map((c, i) => ({ ...c, days: days[i] }));
+  return days.every((d, i) => d === cities[i].days)
+    ? cities
+    : cities.map((c, i) => ({ ...c, days: days[i] }));
 }
 
 /** The requirements a plan misses — the route isn't in the event's city that day. */
-export async function unmetCityRequirements(cities: TripPlan["cities"], requirements: CityRequirement[]): Promise<CityRequirement[]> {
-  const met = await Promise.all(requirements.map((r) => isSameCity(cityOnDay(cities, r.dayNumber), r.city)));
+export async function unmetCityRequirements(
+  cities: TripPlan["cities"],
+  requirements: CityRequirement[],
+): Promise<CityRequirement[]> {
+  const met = await Promise.all(
+    requirements.map((r) => isSameCity(cityOnDay(cities, r.dayNumber), r.city)),
+  );
   return requirements.filter((_, i) => !met[i]);
 }
 
 function describeUnmet(unmet: CityRequirement[]): string {
   return (
-    unmet.map((r) => `第 ${r.dayNumber} 天（${r.date.slice(5).replace("-", "/")}）的${r.label}在${r.city}`).join("、") +
+    unmet
+      .map(
+        (r) =>
+          `第 ${r.dayNumber} 天（${r.date.slice(5).replace("-", "/")}）的${r.label}在${r.city}`,
+      )
+      .join("、") +
     "，排不進這趟路線。請調整固定行程的日期或城市，或行程的進出城市後再試一次。"
   );
 }
@@ -172,7 +232,9 @@ export const RawTripPlanSchema = TripPlanSchema.extend({
  * day to each 0-day city from whichever city currently has the most days.
  * Returns null when there aren't enough days to give every city at least 1.
  */
-export function rebalanceZeroDayCities(cities: TripPlan["cities"]): TripPlan["cities"] | null {
+export function rebalanceZeroDayCities(
+  cities: TripPlan["cities"],
+): TripPlan["cities"] | null {
   const result = cities.map((city) => ({ ...city }));
   for (const city of result) {
     if (city.days >= 1) continue;
@@ -198,7 +260,7 @@ function buildSystemPrompt(
   flightInfo: FlightInfo,
   preferences: TripPreferences | undefined,
   totalDays: number,
-  requirements: CityRequirement[] = []
+  requirements: CityRequirement[] = [],
 ): string {
   const arrivalCityName = iataToCity(flightInfo.arrivalCity);
   const returnCityName = iataToCity(flightInfo.returnDepartureCity);
@@ -221,7 +283,10 @@ function buildSystemPrompt(
 - 第一個和最後一個城市都必須是「${arrivalCityName}」，${leavesFrom}。回到 ${arrivalCityName} 的那一段也要列在 cities 的最後，
   days 至少 1（坐船回來的移動日），也要算進天數加總
 - 中途的島只能從這幾個挑，名稱照抄：${islandGroup.others
-        .map((i) => `${i.name}（從${islandGroup.main.name}坐船約 ${i.ferry!.minutes} 分）`)
+        .map(
+          (i) =>
+            `${i.name}（從${islandGroup.main.name}坐船約 ${i.ferry!.minutes} 分）`,
+        )
         .join("、")}。
   不可以填「${islandGroup.main.name}」——${arrivalCityName}的機場就在${islandGroup.main.name}，那是同一個地方
 - 中途的島 days 填 1 或 2，最多 ${maxLoopTowns(citiesBudget)} 個
@@ -243,7 +308,6 @@ function buildSystemPrompt(
 - 只有旅客的風格描述明確表示只想待在 ${arrivalCityName} 時，才只排這一個城市（cities 長度為 1、
   days 等於 ${citiesBudget}），並且在 JSON 多加 "stayReason" 欄位，照抄旅客說的那句話。
   沒有這樣的描述就一定要繞一圈，不要填 stayReason`;
-
 
   const singleCityConstraint = `\n\n【重要：這是同一城市來回，絕對只能有一個城市】${inAndOut}，這不是開口式多城市行程。cities 陣列的長度必須恰好是 1，
 只能包含「${arrivalCityName}」這一個城市，絕對不可以自己加入同一國家或地區的其他城市
@@ -324,9 +388,15 @@ ${OVERNIGHT_RULE}`;
  * longest stay and add the arrival city at the end. Returns the input
  * unchanged when it already closes, or null when no stay can spare a day.
  */
-export function closeLoop(cities: TripPlan["cities"], arrivalCityName: string): TripPlan["cities"] | null {
+export function closeLoop(
+  cities: TripPlan["cities"],
+  arrivalCityName: string,
+): TripPlan["cities"] | null {
   if (cities[cities.length - 1].name === arrivalCityName) return cities;
-  const donorIdx = cities.reduce((best, c, i) => (c.days > cities[best].days ? i : best), 0);
+  const donorIdx = cities.reduce(
+    (best, c, i) => (c.days > cities[best].days ? i : best),
+    0,
+  );
   if (cities[donorIdx].days < 2) return null;
   return [
     ...cities.map((c, i) => (i === donorIdx ? { ...c, days: c.days - 1 } : c)),
@@ -341,9 +411,18 @@ export function closeLoop(cities: TripPlan["cities"], arrivalCityName: string): 
  * repair it. The missing days become that last stay. Returns the input
  * unchanged when the loop already ends there or nothing is missing.
  */
-export function returnLeg(cities: TripPlan["cities"], arrivalCityName: string, daysToAllocate: number): TripPlan["cities"] {
+export function returnLeg(
+  cities: TripPlan["cities"],
+  arrivalCityName: string,
+  daysToAllocate: number,
+): TripPlan["cities"] {
   const missing = daysToAllocate - cities.reduce((sum, c) => sum + c.days, 0);
-  if (cities.length < 2 || missing < 1 || cities[cities.length - 1].name === arrivalCityName) return cities;
+  if (
+    cities.length < 2 ||
+    missing < 1 ||
+    cities[cities.length - 1].name === arrivalCityName
+  )
+    return cities;
   return [...cities, { name: arrivalCityName, days: missing }];
 }
 
@@ -353,12 +432,20 @@ export function returnLeg(cities: TripPlan["cities"], arrivalCityName: string, d
  * a sound route. The difference goes to or comes off the longest stay, as
  * long as every stay keeps a day. Returns the input unchanged otherwise.
  */
-export function fitLoopDays(cities: TripPlan["cities"], daysToAllocate: number): TripPlan["cities"] {
+export function fitLoopDays(
+  cities: TripPlan["cities"],
+  daysToAllocate: number,
+): TripPlan["cities"] {
   const off = daysToAllocate - cities.reduce((sum, c) => sum + c.days, 0);
   if (off === 0 || cities.length < 2) return cities;
-  const longest = cities.reduce((best, c, i) => (c.days > cities[best].days ? i : best), 0);
+  const longest = cities.reduce(
+    (best, c, i) => (c.days > cities[best].days ? i : best),
+    0,
+  );
   if (cities[longest].days + off < 1) return cities;
-  return cities.map((c, i) => (i === longest ? { ...c, days: c.days + off } : c));
+  return cities.map((c, i) =>
+    i === longest ? { ...c, days: c.days + off } : c,
+  );
 }
 
 /**
@@ -367,12 +454,16 @@ export function fitLoopDays(cities: TripPlan["cities"], daysToAllocate: number):
  * 馬祖's airport is) — except on 馬祖 or 澎湖, whose loop is a neighbouring
  * island (plan/island-trips.md).
  */
-export function loopAllowedFor(flightInfo: FlightInfo, totalDays: number): boolean {
+export function loopAllowedFor(
+  flightInfo: FlightInfo,
+  totalDays: number,
+): boolean {
   const arrival = iataToCity(flightInfo.arrivalCity);
   return (
     arrival === iataToCity(flightInfo.returnDepartureCity) &&
     totalDays - 1 >= LOOP_MIN_DAYS &&
-    (!AIRPORTS[flightInfo.arrivalCity]?.island || Boolean(islandGroupOf(arrival)))
+    (!AIRPORTS[flightInfo.arrivalCity]?.island ||
+      Boolean(islandGroupOf(arrival)))
   );
 }
 
@@ -388,14 +479,25 @@ export function maxLoopTowns(daysToAllocate: number): number {
  * city. Like closeLoop, a repair rather than a retry: the route is otherwise
  * fine. Returns the input unchanged when it's within the limit.
  */
-export function trimLoopTowns(cities: TripPlan["cities"], arrivalCityName: string, daysToAllocate: number): TripPlan["cities"] {
-  const towns = cities.map((c, i) => ({ c, i })).filter(({ c }) => c.name !== arrivalCityName);
+export function trimLoopTowns(
+  cities: TripPlan["cities"],
+  arrivalCityName: string,
+  daysToAllocate: number,
+): TripPlan["cities"] {
+  const towns = cities
+    .map((c, i) => ({ c, i }))
+    .filter(({ c }) => c.name !== arrivalCityName);
   const max = maxLoopTowns(daysToAllocate);
   if (towns.length <= max) return cities;
   const kept = new Set(
-    [...towns].sort((a, b) => b.c.days - a.c.days || a.i - b.i).slice(0, max).map(({ i }) => i)
+    [...towns]
+      .sort((a, b) => b.c.days - a.c.days || a.i - b.i)
+      .slice(0, max)
+      .map(({ i }) => i),
   );
-  const freed = towns.filter(({ i }) => !kept.has(i)).reduce((sum, { c }) => sum + c.days, 0);
+  const freed = towns
+    .filter(({ i }) => !kept.has(i))
+    .reduce((sum, { c }) => sum + c.days, 0);
   const result: TripPlan["cities"] = [];
   cities.forEach((c, i) => {
     if (c.name !== arrivalCityName && !kept.has(i)) return;
@@ -420,30 +522,50 @@ async function keepLoopNearby(
   plan: TripPlan,
   arrivalIata: string,
   arrivalCityName: string,
-  daysToAllocate: number
+  daysToAllocate: number,
 ): Promise<TripPlan> {
   // On 馬祖 or 澎湖, only the group's other islands: 南竿 is 馬祖 itself.
   const group = islandGroupOf(arrivalCityName);
   if (group) {
     const others = new Set(group.others.map((i) => i.name));
-    const strays = plan.cities.filter((c) => c.name !== arrivalCityName && !others.has(c.name)).map((c) => c.name);
+    const strays = plan.cities
+      .filter((c) => c.name !== arrivalCityName && !others.has(c.name))
+      .map((c) => c.name);
     if (strays.length === 0) return plan;
-    console.warn(`[planTrip] loop towns not neighbouring islands of ${arrivalCityName}, staying put:`, strays);
-    return { ...plan, cities: [{ name: arrivalCityName, days: daysToAllocate }] };
+    console.warn(
+      `[planTrip] loop towns not neighbouring islands of ${arrivalCityName}, staying put:`,
+      strays,
+    );
+    return {
+      ...plan,
+      cities: [{ name: arrivalCityName, days: daysToAllocate }],
+    };
   }
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
   const home = getIataCoords(arrivalIata);
   if (!apiKey || !home) return plan;
 
-  const towns = [...new Set(plan.cities.map((c) => c.name).filter((name) => name !== arrivalCityName))];
-  const centers = await Promise.all(towns.map((town) => getCityCenter(town, apiKey).catch(() => null)));
+  const towns = [
+    ...new Set(
+      plan.cities.map((c) => c.name).filter((name) => name !== arrivalCityName),
+    ),
+  ];
+  const centers = await Promise.all(
+    towns.map((town) => getCityCenter(town, apiKey).catch(() => null)),
+  );
   const tooFar = towns.filter((_town, i) => {
     const center = centers[i];
-    return !center || haversineKm(home.lat, home.lng, center.lat, center.lng) > MAX_LOOP_KM;
+    return (
+      !center ||
+      haversineKm(home.lat, home.lng, center.lat, center.lng) > MAX_LOOP_KM
+    );
   });
   if (tooFar.length === 0) return plan;
 
-  console.warn(`[planTrip] loop towns too far from ${arrivalCityName} or not found, staying put:`, tooFar);
+  console.warn(
+    `[planTrip] loop towns too far from ${arrivalCityName} or not found, staying put:`,
+    tooFar,
+  );
   return { ...plan, cities: [{ name: arrivalCityName, days: daysToAllocate }] };
 }
 
@@ -460,7 +582,7 @@ export async function planTrip(
   flightInfo: FlightInfo,
   prompt: string | undefined,
   preferences: TripPreferences | undefined,
-  model: string
+  model: string,
 ): Promise<TripPlan | null> {
   const totalDays = calcDays(flightInfo.departureDate, flightInfo.returnDate);
   // A same-day trip has no days left to allocate once the final day is set
@@ -471,10 +593,16 @@ export async function planTrip(
   if (totalDays <= 1) return null;
 
   const requirements = cityRequirements(flightInfo, preferences);
-  const systemPrompt = buildSystemPrompt(flightInfo, preferences, totalDays, requirements);
+  const systemPrompt = buildSystemPrompt(
+    flightInfo,
+    preferences,
+    totalDays,
+    requirements,
+  );
   let lastUnmet: CityRequirement[] = [];
   const arrivalCityName = iataToCity(flightInfo.arrivalCity);
-  const isRoundTrip = arrivalCityName === iataToCity(flightInfo.returnDepartureCity);
+  const isRoundTrip =
+    arrivalCityName === iataToCity(flightInfo.returnDepartureCity);
   // Same rule as the prompt's: a single island expects no loop, so staying put isn't retried.
   const loopExpected = loopAllowedFor(flightInfo, totalDays);
   // A valid plan that stayed in one city without the traveler asking —
@@ -504,78 +632,141 @@ export async function planTrip(
           }),
       });
 
-      const comingBack = returnLeg(reply.cities, arrivalCityName, totalDays - 1);
+      const comingBack = returnLeg(
+        reply.cities,
+        arrivalCityName,
+        totalDays - 1,
+      );
       if (loopExpected && comingBack !== reply.cities) {
-        console.warn(`[planTrip] attempt ${attempt}: added the way back to ${arrivalCityName}`, reply.cities, "->", comingBack);
+        console.warn(
+          `[planTrip] attempt ${attempt}: added the way back to ${arrivalCityName}`,
+          reply.cities,
+          "->",
+          comingBack,
+        );
         reply.cities = comingBack;
       }
-      const fitted = loopExpected ? fitLoopDays(reply.cities, totalDays - 1) : reply.cities;
+      const fitted = loopExpected
+        ? fitLoopDays(reply.cities, totalDays - 1)
+        : reply.cities;
       if (fitted !== reply.cities) {
-        console.warn(`[planTrip] attempt ${attempt}: fitted the loop's days to ${totalDays - 1}`, reply.cities, "->", fitted);
+        console.warn(
+          `[planTrip] attempt ${attempt}: fitted the loop's days to ${totalDays - 1}`,
+          reply.cities,
+          "->",
+          fitted,
+        );
         reply.cities = fitted;
       }
       const daysSum = reply.cities.reduce((sum, city) => sum + city.days, 0);
       if (daysSum !== totalDays - 1) {
         console.warn(
           `[planTrip] attempt ${attempt}: days sum ${daysSum} !== expected ${totalDays - 1}`,
-          reply
+          reply,
         );
         continue;
       }
 
       const cities = rebalanceZeroDayCities(reply.cities);
       if (!cities) {
-        console.warn(`[planTrip] attempt ${attempt}: too many cities to give each at least 1 day`, reply);
+        console.warn(
+          `[planTrip] attempt ${attempt}: too many cities to give each at least 1 day`,
+          reply,
+        );
         continue;
       }
       if (cities.some((city, i) => city.days !== reply.cities[i].days)) {
-        console.warn(`[planTrip] attempt ${attempt}: rebalanced 0-day cities`, reply.cities, "->", cities);
+        console.warn(
+          `[planTrip] attempt ${attempt}: rebalanced 0-day cities`,
+          reply.cities,
+          "->",
+          cities,
+        );
       }
 
       const parsed = TripPlanSchema.safeParse({ ...reply, cities });
       if (!parsed.success) {
-        console.warn(`[planTrip] attempt ${attempt}: schema validation failed after rebalance`, parsed.error.flatten());
+        console.warn(
+          `[planTrip] attempt ${attempt}: schema validation failed after rebalance`,
+          parsed.error.flatten(),
+        );
         continue;
       }
 
       let plan: TripPlan = parsed.data;
       if (isRoundTrip && parsed.data.cities.length > 1) {
         const names = parsed.data.cities.map((c) => c.name);
-        const loop = loopExpected && names[0] === arrivalCityName
-          ? closeLoop(parsed.data.cities, arrivalCityName)
-          : null;
+        const loop =
+          loopExpected && names[0] === arrivalCityName
+            ? closeLoop(parsed.data.cities, arrivalCityName)
+            : null;
         if (!loop) {
-          console.warn(`[planTrip] attempt ${attempt}: a round trip must stay in or loop back to ${arrivalCityName}`, names);
+          console.warn(
+            `[planTrip] attempt ${attempt}: a round trip must stay in or loop back to ${arrivalCityName}`,
+            names,
+          );
           continue;
         }
         if (loop !== parsed.data.cities) {
-          console.warn(`[planTrip] attempt ${attempt}: closed the loop back to ${arrivalCityName}`, names, "->", loop.map((c) => c.name));
+          console.warn(
+            `[planTrip] attempt ${attempt}: closed the loop back to ${arrivalCityName}`,
+            names,
+            "->",
+            loop.map((c) => c.name),
+          );
         }
         const trimmed = trimLoopTowns(loop, arrivalCityName, totalDays - 1);
         if (trimmed !== loop) {
-          console.warn(`[planTrip] attempt ${attempt}: too many towns for ${totalDays - 1} days`, loop, "->", trimmed);
+          console.warn(
+            `[planTrip] attempt ${attempt}: too many towns for ${totalDays - 1} days`,
+            loop,
+            "->",
+            trimmed,
+          );
         }
-        plan = await keepLoopNearby({ ...parsed.data, cities: trimmed }, flightInfo.arrivalCity, arrivalCityName, totalDays - 1);
+        plan = await keepLoopNearby(
+          { ...parsed.data, cities: trimmed },
+          flightInfo.arrivalCity,
+          arrivalCityName,
+          totalDays - 1,
+        );
       }
 
       const aligned = alignCityDays(plan.cities, requirements);
       if (aligned !== plan.cities) {
-        console.warn(`[planTrip] attempt ${attempt}: moved days so fixed events fall in their city`, plan.cities, "->", aligned);
+        console.warn(
+          `[planTrip] attempt ${attempt}: moved days so fixed events fall in their city`,
+          plan.cities,
+          "->",
+          aligned,
+        );
         plan = { ...plan, cities: aligned };
       }
       const unmet = await unmetCityRequirements(plan.cities, requirements);
       if (unmet.length > 0) {
-        console.warn(`[planTrip] attempt ${attempt}: fixed events in the wrong city`, plan.cities, unmet);
+        console.warn(
+          `[planTrip] attempt ${attempt}: fixed events in the wrong city`,
+          plan.cities,
+          unmet,
+        );
         lastUnmet = unmet;
         continue;
       }
-      if (loopExpected && plan.cities.length === 1 && !reply.stayReason?.trim()) {
+      if (
+        loopExpected &&
+        plan.cities.length === 1 &&
+        !reply.stayReason?.trim()
+      ) {
         if (attempt === 1) {
-          console.warn(`[planTrip] attempt ${attempt}: stayed in ${arrivalCityName} without the traveler asking, retrying for a night away`);
+          console.warn(
+            `[planTrip] attempt ${attempt}: stayed in ${arrivalCityName} without the traveler asking, retrying for a night away`,
+          );
           stayedPut = plan;
           continue;
         }
-        console.warn(`[planTrip] attempt ${attempt}: stayed in ${arrivalCityName} again, keeping it`);
+        console.warn(
+          `[planTrip] attempt ${attempt}: stayed in ${arrivalCityName} again, keeping it`,
+        );
       }
       return plan;
     } catch (err) {
@@ -584,6 +775,7 @@ export async function planTrip(
   }
 
   if (stayedPut) return stayedPut;
-  if (lastUnmet.length > 0) throw new FixedEventCityError(describeUnmet(lastUnmet));
+  if (lastUnmet.length > 0)
+    throw new FixedEventCityError(describeUnmet(lastUnmet));
   return null;
 }

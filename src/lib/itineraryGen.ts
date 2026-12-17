@@ -17,7 +17,11 @@ const LegacyStopSchema = z.object({
   transport_from_prev: z.string(),
   estimated_cost: z.number(),
 });
-const LegacyMealSchema = z.object({ name: z.string(), description: z.string(), estimated_cost: z.number() });
+const LegacyMealSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  estimated_cost: z.number(),
+});
 export const LegacyItineraryReplySchema = z.object({
   title: z.string(),
   currency: z.string(),
@@ -29,9 +33,16 @@ export const LegacyItineraryReplySchema = z.object({
       isTransitDay: z.boolean().optional(),
       transitTo: z.string().optional(),
       stops: z.array(LegacyStopSchema),
-      accommodation: z.object({ area: z.string(), reason: z.string() }).nullable(),
-      meals: z.object({ breakfast: LegacyMealSchema, lunch: LegacyMealSchema, dinner: LegacyMealSchema, snack: LegacyMealSchema }),
-    })
+      accommodation: z
+        .object({ area: z.string(), reason: z.string() })
+        .nullable(),
+      meals: z.object({
+        breakfast: LegacyMealSchema,
+        lunch: LegacyMealSchema,
+        dinner: LegacyMealSchema,
+        snack: LegacyMealSchema,
+      }),
+    }),
   ),
 });
 export type LegacyItineraryReply = z.infer<typeof LegacyItineraryReplySchema>;
@@ -45,9 +56,12 @@ export const paceMap: Record<string, string> = {
 // Must only describe what the budget actually changes (plan/form-preference-
 // wiring.md 1.3) — lodging tier and the per-person lunch/dinner range.
 export const budgetMap: Record<string, string> = {
-  budget: "經濟實惠，住青年旅館，午晚餐以每人約 NT$400 以下的平價小館或外帶為主",
-  moderate: "中等消費，住民宿、三星級或商務旅館，午晚餐以每人約 NT$1,000 以下為主",
-  luxury: "高端奢華，住希爾頓、萬豪等級的國際品牌飯店，午晚餐以每人約 NT$1,000～3,000 為主",
+  budget:
+    "經濟實惠，住青年旅館，午晚餐以每人約 NT$400 以下的平價小館或外帶為主",
+  moderate:
+    "中等消費，住民宿、三星級或商務旅館，午晚餐以每人約 NT$1,000 以下為主",
+  luxury:
+    "高端奢華，住希爾頓、萬豪等級的國際品牌飯店，午晚餐以每人約 NT$1,000～3,000 為主",
 };
 
 export const interestMap: Record<string, string> = {
@@ -68,16 +82,25 @@ export const interestMap: Record<string, string> = {
 export function calcDays(departureDate: string, returnDate: string): number {
   const dep = new Date(departureDate);
   const ret = new Date(returnDate);
-  return Math.max(1, Math.ceil((ret.getTime() - dep.getTime()) / (1000 * 60 * 60 * 24)));
+  return Math.max(
+    1,
+    Math.ceil((ret.getTime() - dep.getTime()) / (1000 * 60 * 60 * 24)),
+  );
 }
 
 export function buildFlightTimePrompt(flightInfo: FlightInfo): string {
   // 國內: no flights — arriving and leaving were worked out from the times at home (domesticTrips.ts).
   if (isDomestic(flightInfo)) {
     const lines = [
-      ...(flightInfo.arrivalTime ? [`預計 ${flightInfo.arrivalTime} 抵達目的地（從家裡出發），第 1 天行程從抵達後開始。`] : []),
+      ...(flightInfo.arrivalTime
+        ? [
+            `預計 ${flightInfo.arrivalTime} 抵達目的地（從家裡出發），第 1 天行程從抵達後開始。`,
+          ]
+        : []),
       ...(flightInfo.returnDepartureTime
-        ? [`最後一天預計 ${flightInfo.returnDepartureTime} 離開，回家；行程必須在這之前結束。`]
+        ? [
+            `最後一天預計 ${flightInfo.returnDepartureTime} 離開，回家；行程必須在這之前結束。`,
+          ]
         : []),
     ];
     return lines.length ? "\n\n時間限制：\n" + lines.join("\n") : "";
@@ -100,7 +123,8 @@ export function buildPreferencePrompt(preferences?: TripPreferences): string {
   if (!preferences) return "";
   const lines: string[] = [];
   if (preferences.pace) lines.push(`行程步調：${paceMap[preferences.pace]}。`);
-  if (preferences.budget) lines.push(`預算級別：${budgetMap[preferences.budget]}。`);
+  if (preferences.budget)
+    lines.push(`預算級別：${budgetMap[preferences.budget]}。`);
   if (preferences.interests?.length) {
     const labels = preferences.interests.map((i) => interestMap[i]).join("、");
     lines.push(`旅遊偏好：以${labels}為主。`);
@@ -120,7 +144,9 @@ export function buildSystemPrompt(
   const routeDesc = routeDescription(flightInfo);
   const domestic = isDomestic(flightInfo);
   // How the last day ends: a flight home, or the way home in Taiwan.
-  const goingHome = domestic ? `從${returnCityName}回家` : `從${returnCityName}搭機返台`;
+  const goingHome = domestic
+    ? `從${returnCityName}回家`
+    : `從${returnCityName}搭機返台`;
 
   const multiCityInstructions = isMultiCity
     ? `\n\n【重要：跨城市移動安排 — 總天數不得超過 ${days} 天】\n回程從${returnCityName}出發。在 ${days} 天的總行程中，預設情況下只需分配其中一天作為從${arrivalCityName}移動到${returnCityName}的移動日（isTransitDay: true）。移動日應安排在行程中段（第 2 天到第 ${days - 1} 天之間），依實際地理路線自然移動的時機決定；絕對不可放在第 ${days} 天——第 ${days} 天是旅客${goingHome}的回程日，不是城際移動日。移動日的出發城市必須是「${arrivalCityName}」，stops 的 name 必須寫「搭乘交通工具從${arrivalCityName}前往${returnCityName}」，description 亦須說明從${arrivalCityName}出發。移動日的 transitTo 欄位填寫「${returnCityName}」（城市名稱，不是機場代碼）。移動日不是額外增加的天數，而是 ${days} 天中的一天。最後一天的景點安排在${returnCityName}。\n\n【多段移動（沿路漸進路線）】若行程本質上是沿同一條路線或區域逐站前進（例如沿海岸公路、鐵路幹線由${arrivalCityName}一路開往${returnCityName}，途中在合理的中途城鎮過夜），可以標記不只一天為移動日（isTransitDay: true）——每次實際換城鎮過夜的當天都標記一次，transitTo 填寫該次移動抵達的城鎮名稱；其中**最後一個**移動日的 transitTo 必須是「${returnCityName}」。這種情況下，中途城鎮不算違規新增的額外目的地（仍嚴禁自行加入路線以外的觀光新城市/國家，見規則 6），但每一天都必須誠實填寫 waypointCity 為當天實際所在城鎮，讓行程真實反映漸進路線。\n\n【移動日時機限制】每一個移動日都必須是旅客**第一次**入住其 transitTo 城鎮的當天——即移動日當晚住宿才開始換到新城鎮，之前的住宿都在上一個城鎮；嚴禁在旅客已連續住在某城鎮之後，於後段天次才出現該城鎮的移動日。`
@@ -248,30 +274,35 @@ export function resolveDayCoords(
 ): { lat: number; lng: number } | null {
   const stops = (day.stops as Record<string, unknown>[]) ?? [];
   const enrichedStops = stops.filter(
-    (s) => typeof s.lat === "number" && typeof s.lng === "number"
+    (s) => typeof s.lat === "number" && typeof s.lng === "number",
   ) as { lat: number; lng: number }[];
 
   if (enrichedStops.length > 0) {
     return {
-      lat: enrichedStops.reduce((sum, s) => sum + s.lat, 0) / enrichedStops.length,
-      lng: enrichedStops.reduce((sum, s) => sum + s.lng, 0) / enrichedStops.length,
+      lat:
+        enrichedStops.reduce((sum, s) => sum + s.lat, 0) / enrichedStops.length,
+      lng:
+        enrichedStops.reduce((sum, s) => sum + s.lng, 0) / enrichedStops.length,
     };
   }
 
-  const waypointCity = typeof day.waypointCity === "string" ? day.waypointCity : undefined;
+  const waypointCity =
+    typeof day.waypointCity === "string" ? day.waypointCity : undefined;
   const sameCityStops = waypointCity
     ? (days
         .filter((d) => d.waypointCity === waypointCity)
         .flatMap((d) => (d.stops as Record<string, unknown>[]) ?? [])
         .filter(
-          (s) => typeof s.lat === "number" && typeof s.lng === "number"
+          (s) => typeof s.lat === "number" && typeof s.lng === "number",
         ) as { lat: number; lng: number }[])
     : [];
 
   if (sameCityStops.length > 0) {
     return {
-      lat: sameCityStops.reduce((sum, s) => sum + s.lat, 0) / sameCityStops.length,
-      lng: sameCityStops.reduce((sum, s) => sum + s.lng, 0) / sameCityStops.length,
+      lat:
+        sameCityStops.reduce((sum, s) => sum + s.lat, 0) / sameCityStops.length,
+      lng:
+        sameCityStops.reduce((sum, s) => sum + s.lng, 0) / sameCityStops.length,
     };
   }
 
@@ -302,7 +333,9 @@ export function tagWaypointCities<
       const departCity = currentCity;
       if (day.transitTo) currentCity = day.transitTo;
       // Transit day starts in departCity — tag it so enrichment uses the right city
-      return { ...day, waypointCity: departCity } as T & { waypointCity?: string };
+      return { ...day, waypointCity: departCity } as T & {
+        waypointCity?: string;
+      };
     }
     // Trust the AI's own declaration when present — this is what lets a
     // progressive/multi-segment route name a genuine intermediate waypoint
@@ -334,8 +367,12 @@ export function repairTransitDayDepartureCities<
     if (!day.isTransitDay || !toCity || !fromCity) return day;
 
     // 馬祖's boat leaves from 南竿 — the island's own name is no mistake (islandGroups.ts).
-    const names = [fromCity, islandNamed(fromCity)?.name].filter((n): n is string => Boolean(n));
-    const mentionsCorrect = day.stops.some((s) => names.some((n) => s.name.includes(n) || s.description.includes(n)));
+    const names = [fromCity, islandNamed(fromCity)?.name].filter(
+      (n): n is string => Boolean(n),
+    );
+    const mentionsCorrect = day.stops.some((s) =>
+      names.some((n) => s.name.includes(n) || s.description.includes(n)),
+    );
     if (mentionsCorrect) return day;
 
     const transportStop = day.stops.find((s) => s.name.includes(toCity));
@@ -345,7 +382,9 @@ export function repairTransitDayDepartureCities<
     if (!match) return day;
 
     const wrongCity = match[1].trim();
-    console.warn(`[Transit Repair] "${wrongCity}" → "${fromCity}" in transit to ${toCity}`);
+    console.warn(
+      `[Transit Repair] "${wrongCity}" → "${fromCity}" in transit to ${toCity}`,
+    );
 
     return {
       ...day,
@@ -379,7 +418,10 @@ export function repairMissingAccommodation<
     // day's (departure-city) hotel — so search forward instead of back.
     const source = day.isTransitDay
       ? days.slice(i + 1).find((d) => d.accommodation)
-      : days.slice(0, i).reverse().find((d) => d.accommodation);
+      : days
+          .slice(0, i)
+          .reverse()
+          .find((d) => d.accommodation);
     if (!source?.accommodation) return day;
 
     console.warn(
@@ -388,4 +430,3 @@ export function repairMissingAccommodation<
     return { ...day, accommodation: { ...source.accommodation } };
   });
 }
-

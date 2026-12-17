@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- a one-off seed script over loosely typed LLM and Places JSON */
 /**
  * AI-powered seed script — generates real itineraries across 9 regions via Claude.
  * All scenarios use open-jaw routing (different arrival/departure cities).
@@ -41,7 +42,10 @@ import { PRICE_LEVEL_MAP } from "@/lib/fetchCityRestaurants";
 import { lookupByQuery, upsertPlace } from "@/lib/placeCache";
 import { validateItinerary } from "@/lib/validateItinerary";
 import { validateGeography } from "@/lib/validateGeography";
-import { estimateLodgingCostPerNight, estimateLodgingCostRange } from "@/lib/priceLevelCost";
+import {
+  estimateLodgingCostPerNight,
+  estimateLodgingCostRange,
+} from "@/lib/priceLevelCost";
 // Load .env (Next.js doesn't inject env vars when running plain node)
 try {
   const envContent = readFileSync(resolve(process.cwd(), ".env"), "utf-8");
@@ -80,8 +84,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-09-01",
       returnDate: "2026-09-08",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["culture", "food"] },
-    prompt: "從名古屋出發探索名古屋城、熱田神宮與在地美食文化，搭新幹線移動至大阪體驗道頓堀美食與關西古都氛圍",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["culture", "food"],
+    },
+    prompt:
+      "從名古屋出發探索名古屋城、熱田神宮與在地美食文化，搭新幹線移動至大阪體驗道頓堀美食與關西古都氛圍",
   },
   {
     continent: "歐洲西歐",
@@ -93,8 +102,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-10-01",
       returnDate: "2026-10-15",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["culture", "shopping"] },
-    prompt: "從巴黎出發深度探索法式藝術、時尚與美食，移動至阿姆斯特丹感受荷蘭運河城市魅力與博物館文化",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["culture", "shopping"],
+    },
+    prompt:
+      "從巴黎出發深度探索法式藝術、時尚與美食，移動至阿姆斯特丹感受荷蘭運河城市魅力與博物館文化",
   },
   {
     continent: "歐洲東歐",
@@ -106,8 +120,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-10-10",
       returnDate: "2026-10-22",
     },
-    preferences: { pace: "moderate", budget: "budget", interests: ["culture", "food"] },
-    prompt: "從維也納的哈布斯堡皇宮與古典音樂文化出發，搭火車移動至布拉格感受波希米亞中世紀古城魅力",
+    preferences: {
+      pace: "moderate",
+      budget: "budget",
+      interests: ["culture", "food"],
+    },
+    prompt:
+      "從維也納的哈布斯堡皇宮與古典音樂文化出發，搭火車移動至布拉格感受波希米亞中世紀古城魅力",
   },
   {
     continent: "歐洲北歐",
@@ -119,8 +138,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-10-20",
       returnDate: "2026-11-03",
     },
-    preferences: { pace: "relaxed", budget: "luxury", interests: ["nature", "culture"] },
-    prompt: "從斯德哥爾摩深度探索北歐設計美學與皇宮群島，移動至哥本哈根感受丹麥的幸福生活哲學與新北歐料理",
+    preferences: {
+      pace: "relaxed",
+      budget: "luxury",
+      interests: ["nature", "culture"],
+    },
+    prompt:
+      "從斯德哥爾摩深度探索北歐設計美學與皇宮群島，移動至哥本哈根感受丹麥的幸福生活哲學與新北歐料理",
   },
   {
     continent: "英國",
@@ -132,8 +156,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-11-10",
       returnDate: "2026-11-22",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["culture", "food"] },
-    prompt: "從倫敦的大英博物館與皇室文化出發，搭高鐵北上蘇格蘭，在愛丁堡深度感受古堡、威士忌與高地風情",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["culture", "food"],
+    },
+    prompt:
+      "從倫敦的大英博物館與皇室文化出發，搭高鐵北上蘇格蘭，在愛丁堡深度感受古堡、威士忌與高地風情",
   },
   {
     continent: "大洋洲",
@@ -145,8 +174,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-11-01",
       returnDate: "2026-11-13",
     },
-    preferences: { pace: "relaxed", budget: "moderate", interests: ["nature", "food"] },
-    prompt: "從伯斯出發探索費里曼圖港口小鎮與羅特尼斯島藍綠海灣，搭機移動至墨爾本，體驗大洋路十二使徒岩壯麗海岸景色、菲利普島企鵝歸巢，最後深度感受墨爾本的咖啡文化與街頭藝術巷弄",
+    preferences: {
+      pace: "relaxed",
+      budget: "moderate",
+      interests: ["nature", "food"],
+    },
+    prompt:
+      "從伯斯出發探索費里曼圖港口小鎮與羅特尼斯島藍綠海灣，搭機移動至墨爾本，體驗大洋路十二使徒岩壯麗海岸景色、菲利普島企鵝歸巢，最後深度感受墨爾本的咖啡文化與街頭藝術巷弄",
   },
   {
     continent: "北美東岸",
@@ -158,8 +192,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-12-01",
       returnDate: "2026-12-16",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["culture", "food", "shopping"] },
-    prompt: "從紐約探索世界頂尖博物館、百老匯與多元街區，沿東岸南下華盛頓、薩凡納，最後至邁阿密享受陽光海灘與拉丁文化",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["culture", "food", "shopping"],
+    },
+    prompt:
+      "從紐約探索世界頂尖博物館、百老匯與多元街區，沿東岸南下華盛頓、薩凡納，最後至邁阿密享受陽光海灘與拉丁文化",
   },
   {
     continent: "北美西岸",
@@ -171,8 +210,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2027-01-05",
       returnDate: "2027-01-17",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["culture", "nature", "food"] },
-    prompt: "從洛杉磯的好萊塢與海灘出發，途經聖巴巴拉、大蘇爾沿太平洋海岸公路北上，在舊金山感受科技與藝術交融的城市氣息",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["culture", "nature", "food"],
+    },
+    prompt:
+      "從洛杉磯的好萊塢與海灘出發，途經聖巴巴拉、大蘇爾沿太平洋海岸公路北上，在舊金山感受科技與藝術交融的城市氣息",
   },
   {
     continent: "非洲",
@@ -184,8 +228,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2027-02-01",
       returnDate: "2027-02-15",
     },
-    preferences: { pace: "relaxed", budget: "moderate", interests: ["nature", "adventure"] },
-    prompt: "從開普敦的桌山、好望角與酒莊出發，深度探索南非壯麗自然景觀，移動至約翰尼斯堡感受非洲都市脈動與近郊野生動物園",
+    preferences: {
+      pace: "relaxed",
+      budget: "moderate",
+      interests: ["nature", "adventure"],
+    },
+    prompt:
+      "從開普敦的桌山、好望角與酒莊出發，深度探索南非壯麗自然景觀，移動至約翰尼斯堡感受非洲都市脈動與近郊野生動物園",
   },
   {
     continent: "北美太平洋西北",
@@ -197,8 +246,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2027-03-01",
       returnDate: "2027-03-11",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["nature", "food", "culture"] },
-    prompt: "以西雅圖為據點，探索派克市場、太空針塔與都會咖啡文化，安排一日雷尼爾山國家公園健行，感受太平洋西北的自然與城市交融氛圍",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["nature", "food", "culture"],
+    },
+    prompt:
+      "以西雅圖為據點，探索派克市場、太空針塔與都會咖啡文化，安排一日雷尼爾山國家公園健行，感受太平洋西北的自然與城市交融氛圍",
   },
   {
     continent: "韓國",
@@ -210,8 +264,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-08-10",
       returnDate: "2026-08-15",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["food", "shopping", "culture"] },
-    prompt: "深度探索首爾的明洞、景福宮、北村韓屋村，感受韓式街頭美食、購物與傳統文化交融的城市魅力",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["food", "shopping", "culture"],
+    },
+    prompt:
+      "深度探索首爾的明洞、景福宮、北村韓屋村，感受韓式街頭美食、購物與傳統文化交融的城市魅力",
   },
   {
     continent: "韓國",
@@ -223,8 +282,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-08-20",
       returnDate: "2026-08-25",
     },
-    preferences: { pace: "relaxed", budget: "moderate", interests: ["food", "nature", "culture"] },
-    prompt: "以釜山為據點，探索海雲台與廣安里海灘、甘川洞文化村，感受港都海鮮美食與悠閒海岸風情",
+    preferences: {
+      pace: "relaxed",
+      budget: "moderate",
+      interests: ["food", "nature", "culture"],
+    },
+    prompt:
+      "以釜山為據點，探索海雲台與廣安里海灘、甘川洞文化村，感受港都海鮮美食與悠閒海岸風情",
   },
   {
     continent: "東南亞",
@@ -236,8 +300,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-08-20",
       returnDate: "2026-08-26",
     },
-    preferences: { pace: "relaxed", budget: "budget", interests: ["food", "nature"] },
-    prompt: "從曼谷探索水上市場美食與臥佛寺文化，飛往普吉島享受安達曼海島度假與浮潛時光",
+    preferences: {
+      pace: "relaxed",
+      budget: "budget",
+      interests: ["food", "nature"],
+    },
+    prompt:
+      "從曼谷探索水上市場美食與臥佛寺文化，飛往普吉島享受安達曼海島度假與浮潛時光",
   },
   {
     continent: "港澳",
@@ -249,8 +318,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-09-15",
       returnDate: "2026-09-19",
     },
-    preferences: { pace: "intensive", budget: "moderate", interests: ["food", "shopping"] },
-    prompt: "快閃香港感受中西合璧街景，深度茶餐廳與米其林美食巡禮，夜遊維多利亞港感受璀璨夜景",
+    preferences: {
+      pace: "intensive",
+      budget: "moderate",
+      interests: ["food", "shopping"],
+    },
+    prompt:
+      "快閃香港感受中西合璧街景，深度茶餐廳與米其林美食巡禮，夜遊維多利亞港感受璀璨夜景",
   },
   {
     continent: "中東",
@@ -262,8 +336,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-09-25",
       returnDate: "2026-10-01",
     },
-    preferences: { pace: "moderate", budget: "luxury", interests: ["adventure", "shopping"] },
-    prompt: "杜拜沙漠越野探險與哈里發塔天際線，深度感受奢華購物中心與阿拉伯傳統文化市集",
+    preferences: {
+      pace: "moderate",
+      budget: "luxury",
+      interests: ["adventure", "shopping"],
+    },
+    prompt:
+      "杜拜沙漠越野探險與哈里發塔天際線，深度感受奢華購物中心與阿拉伯傳統文化市集",
   },
   {
     continent: "日本",
@@ -275,8 +354,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-07-10",
       returnDate: "2026-07-15",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["culture", "food", "shopping"] },
-    prompt: "深度探索東京的淺草寺、澀谷與原宿潮流文化，感受都會美食巡禮與傳統現代交融的城市魅力",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["culture", "food", "shopping"],
+    },
+    prompt:
+      "深度探索東京的淺草寺、澀谷與原宿潮流文化，感受都會美食巡禮與傳統現代交融的城市魅力",
   },
   {
     continent: "日本",
@@ -288,8 +372,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-07-20",
       returnDate: "2026-07-24",
     },
-    preferences: { pace: "relaxed", budget: "budget", interests: ["food", "culture"] },
-    prompt: "探索福岡博多老城與太宰府天滿宮，感受屋台美食文化與九州小城悠閒步調",
+    preferences: {
+      pace: "relaxed",
+      budget: "budget",
+      interests: ["food", "culture"],
+    },
+    prompt:
+      "探索福岡博多老城與太宰府天滿宮，感受屋台美食文化與九州小城悠閒步調",
   },
   {
     continent: "日本",
@@ -301,8 +390,13 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-07-28",
       returnDate: "2026-08-02",
     },
-    preferences: { pace: "relaxed", budget: "moderate", interests: ["nature", "food"] },
-    prompt: "探索沖繩美麗海水族館、國際通與慶良間諸島海島風情，感受琉球文化與湛藍海洋度假氛圍",
+    preferences: {
+      pace: "relaxed",
+      budget: "moderate",
+      interests: ["nature", "food"],
+    },
+    prompt:
+      "探索沖繩美麗海水族館、國際通與慶良間諸島海島風情，感受琉球文化與湛藍海洋度假氛圍",
   },
   {
     continent: "日本",
@@ -314,15 +408,22 @@ const SCENARIOS: Scenario[] = [
       departureDate: "2026-08-05",
       returnDate: "2026-08-10",
     },
-    preferences: { pace: "moderate", budget: "moderate", interests: ["nature", "food", "culture"] },
-    prompt: "探索札幌時計台、小樽運河與富良野花海，感受北國自然景觀與海鮮美食文化",
+    preferences: {
+      pace: "moderate",
+      budget: "moderate",
+      interests: ["nature", "food", "culture"],
+    },
+    prompt:
+      "探索札幌時計台、小樽運河與富良野花海，感受北國自然景觀與海鮮美食文化",
   },
 ];
 
 // ─── generation ───────────────────────────────────────────────────────────────
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function generateItinerary(scenario: Scenario, retries = 3): Promise<any> {
+async function generateItinerary(
+  scenario: Scenario,
+  retries = 3,
+): Promise<any> {
   const { flightInfo, preferences, prompt } = scenario;
   const days = calcDays(flightInfo.departureDate, flightInfo.returnDate);
   const arrivalCityName = iataToCity(flightInfo.arrivalCity);
@@ -331,23 +432,35 @@ async function generateItinerary(scenario: Scenario, retries = 3): Promise<any> 
   // No Google hint lists in the prompt (ADR-0008).
   const systemPrompt = buildSystemPrompt(flightInfo, preferences, days);
   const isMultiCity = arrivalCityName !== returnCityName;
-  const destinationDesc = isMultiCity ? `${arrivalCityName} → ${returnCityName}` : arrivalCityName;
+  const destinationDesc = isMultiCity
+    ? `${arrivalCityName} → ${returnCityName}`
+    : arrivalCityName;
   const userContent = prompt
     ? `請規劃行程，風格描述：${prompt}`
     : `請規劃 ${destinationDesc} ${days} 天行程`;
 
   for (let attempt = 1; attempt <= retries + 1; attempt++) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const parsed: any = await streamObject(
-        { system: systemPrompt, user: userContent, schema: LegacyItineraryReplySchema, maxTokens: SEED_MAX_TOKENS },
+        {
+          system: systemPrompt,
+          user: userContent,
+          schema: LegacyItineraryReplySchema,
+          maxTokens: SEED_MAX_TOKENS,
+        },
         () => {},
       );
-      if (!parsed.days || !Array.isArray(parsed.days) || parsed.days.length === 0) {
+      if (
+        !parsed.days ||
+        !Array.isArray(parsed.days) ||
+        parsed.days.length === 0
+      ) {
         throw new Error(`回傳格式錯誤：days 陣列為空或不存在`);
       }
       if (parsed.days.length !== days) {
-        throw new Error(`天數不符：期望 ${days} 天，實際 ${parsed.days.length} 天`);
+        throw new Error(
+          `天數不符：期望 ${days} 天，實際 ${parsed.days.length} 天`,
+        );
       }
 
       parsed.days = tagWaypointCities(parsed.days, arrivalCityName);
@@ -356,11 +469,19 @@ async function generateItinerary(scenario: Scenario, retries = 3): Promise<any> 
       }
       parsed.days = repairMissingAccommodation(parsed.days);
 
-      const validationResult = validateItinerary(parsed, flightInfo, arrivalCityName, returnCityName);
+      const validationResult = validateItinerary(
+        parsed,
+        flightInfo,
+        arrivalCityName,
+        returnCityName,
+      );
       validationResult.issues.push(...validateGeography(parsed));
       if (validationResult.issues.length > 0) {
-        console.warn(`    ⚠ 行程驗證警告（${validationResult.issues.length} 項）：`);
-        for (const issue of validationResult.issues) console.warn(`      [${issue.code}] ${issue.message}`);
+        console.warn(
+          `    ⚠ 行程驗證警告（${validationResult.issues.length} 項）：`,
+        );
+        for (const issue of validationResult.issues)
+          console.warn(`      [${issue.code}] ${issue.message}`);
         // ACCOMMODATION_MISSING 已由 repairMissingAccommodation 處理，不觸發 retry
         // RESTAURANT_OVERUSED 已由 Google Places 注入改善，偏遠地區（如 Kruger）有限餐廳可接受
         const RETRY_CODES = new Set([
@@ -374,45 +495,51 @@ async function generateItinerary(scenario: Scenario, retries = 3): Promise<any> 
           "TRANSIT_DAY_UNEXPECTED",
           "FINAL_CITY_MISMATCH",
         ]);
-        const retryIssues = validationResult.issues.filter(i => {
+        const retryIssues = validationResult.issues.filter((i) => {
           if (!RETRY_CODES.has(i.code)) return false;
           // 最後一天（回程日）景點少是正常的，不觸發 retry
           if (i.code === "DAY_TOO_FEW_STOPS" && i.day === days) return false;
           return true;
         });
         if (retryIssues.length > 0) {
-          throw new Error(`行程驗證失敗：${retryIssues.map(i => `[${i.code}] ${i.message}`).join("；")}`);
+          throw new Error(
+            `行程驗證失敗：${retryIssues.map((i) => `[${i.code}] ${i.message}`).join("；")}`,
+          );
         }
       }
 
       return parsed;
     } catch (err) {
       if (attempt > retries) throw err;
-      console.warn(`    ⚠ 第 ${attempt} 次嘗試失敗（${(err as Error).message}），重試中...`);
-      await new Promise(r => setTimeout(r, 1000 * attempt));
+      console.warn(
+        `    ⚠ 第 ${attempt} 次嘗試失敗（${(err as Error).message}），重試中...`,
+      );
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
     }
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function addIds(itinerary: any): any {
   return {
     ...itinerary,
     days: (itinerary.days as Record<string, unknown>[]).map((day) => ({
       ...day,
       id: randomUUID(),
-      stops: ((day.stops as Record<string, unknown>[] | undefined) ?? []).map((stop, idx) => ({
-        ...stop,
-        id: randomUUID(),
-        orderIndex: idx,
-      })),
+      stops: ((day.stops as Record<string, unknown>[] | undefined) ?? []).map(
+        (stop, idx) => ({
+          ...stop,
+          id: randomUUID(),
+          orderIndex: idx,
+        }),
+      ),
     })),
   };
 }
 
 // ─── Google Places enrichment ─────────────────────────────────────────────────
 
-const PLACES_TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText";
+const PLACES_TEXT_SEARCH_URL =
+  "https://places.googleapis.com/v1/places:searchText";
 
 interface PlaceEnrichment {
   placeId: string;
@@ -466,7 +593,9 @@ async function searchPlaceForSeed(
       lng: place.location.longitude,
       address: place.formattedAddress,
       rating: place.rating ?? undefined,
-      priceLevel: place.priceLevel ? (PRICE_LEVEL_MAP[place.priceLevel] ?? null) : null,
+      priceLevel: place.priceLevel
+        ? (PRICE_LEVEL_MAP[place.priceLevel] ?? null)
+        : null,
       photoName: place.photos?.[0]?.name ?? null,
     };
   } catch (err) {
@@ -478,12 +607,18 @@ async function searchPlaceForSeed(
 // Mirrors the app's accommodation enrich route (src/app/api/v1/days/[dayId]/accommodation/enrich)
 // so seeded itineraries carry the same real placeId/priceLevel-derived cost range,
 // instead of only the LLM's initial guess.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function enrichAccommodation(accommodation: any, city: string, apiKey: string, currency?: string): Promise<any> {
+async function enrichAccommodation(
+  accommodation: any,
+  city: string,
+  apiKey: string,
+  currency?: string,
+): Promise<any> {
   if (!accommodation) return accommodation;
 
-  const accName = typeof accommodation.name === "string" ? accommodation.name : undefined;
-  const accArea = typeof accommodation.area === "string" ? accommodation.area : undefined;
+  const accName =
+    typeof accommodation.name === "string" ? accommodation.name : undefined;
+  const accArea =
+    typeof accommodation.area === "string" ? accommodation.area : undefined;
   const query = accName
     ? `${accName} ${accArea ?? ""} ${city}`.trim()
     : `hotel ${accArea ?? ""} ${city}`.trim();
@@ -492,18 +627,36 @@ async function enrichAccommodation(accommodation: any, city: string, apiKey: str
   let placeData: PlaceEnrichment | null = null;
 
   if (cached && cached.lat != null && cached.lng != null) {
-    placeData = { placeId: cached.placeId, name: accName ?? accArea ?? "", lat: cached.lat, lng: cached.lng, address: null, rating: undefined, priceLevel: null, photoName: null };
+    placeData = {
+      placeId: cached.placeId,
+      name: accName ?? accArea ?? "",
+      lat: cached.lat,
+      lng: cached.lng,
+      address: null,
+      rating: undefined,
+      priceLevel: null,
+      photoName: null,
+    };
   } else {
-    placeData = await searchPlaceForSeed(query, apiKey, { withPriceLevel: true });
+    placeData = await searchPlaceForSeed(query, apiKey, {
+      withPriceLevel: true,
+    });
     if (placeData) {
-      await upsertPlace(query, { placeId: placeData.placeId, lat: placeData.lat, lng: placeData.lng });
+      await upsertPlace(query, {
+        placeId: placeData.placeId,
+        lat: placeData.lat,
+        lng: placeData.lng,
+      });
     }
-    await new Promise(r => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 150));
   }
 
   if (!placeData) return accommodation;
 
-  const estimatedCost = estimateLodgingCostPerNight(currency, placeData.priceLevel);
+  const estimatedCost = estimateLodgingCostPerNight(
+    currency,
+    placeData.priceLevel,
+  );
   const costRange = estimateLodgingCostRange(currency, placeData.priceLevel);
 
   return {
@@ -516,12 +669,22 @@ async function enrichAccommodation(accommodation: any, city: string, apiKey: str
     priceLevel: placeData.priceLevel ?? null,
     photoName: placeData.photoName ?? null,
     ...(estimatedCost !== undefined ? { estimated_cost: estimatedCost } : {}),
-    ...(costRange !== undefined ? { estimated_cost_low: costRange[0], estimated_cost_high: costRange[1] } : {}),
+    ...(costRange !== undefined
+      ? { estimated_cost_low: costRange[0], estimated_cost_high: costRange[1] }
+      : {}),
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function enrichMeals(meals: any, city: string, apiKey: string): Promise<{ meals: any; enriched: number; cacheHits: number; skipped: number }> {
+async function enrichMeals(
+  meals: any,
+  city: string,
+  apiKey: string,
+): Promise<{
+  meals: any;
+  enriched: number;
+  cacheHits: number;
+  skipped: number;
+}> {
   let enriched = 0;
   let cacheHits = 0;
   let skipped = 0;
@@ -535,28 +698,48 @@ async function enrichMeals(meals: any, city: string, apiKey: string): Promise<{ 
 
     const cached = await lookupByQuery(query);
     if (cached && cached.lat != null && cached.lng != null) {
-      result[mealType] = { ...meal, placeId: cached.placeId, lat: cached.lat, lng: cached.lng };
+      result[mealType] = {
+        ...meal,
+        placeId: cached.placeId,
+        lat: cached.lat,
+        lng: cached.lng,
+      };
       cacheHits++;
       continue;
     }
 
     const placeData = await searchPlaceForSeed(query, apiKey);
     if (placeData) {
-      await upsertPlace(query, { placeId: placeData.placeId, lat: placeData.lat, lng: placeData.lng });
-      result[mealType] = { ...meal, placeId: placeData.placeId, lat: placeData.lat, lng: placeData.lng, address: placeData.address, rating: placeData.rating ?? null, photoName: placeData.photoName ?? null };
+      await upsertPlace(query, {
+        placeId: placeData.placeId,
+        lat: placeData.lat,
+        lng: placeData.lng,
+      });
+      result[mealType] = {
+        ...meal,
+        placeId: placeData.placeId,
+        lat: placeData.lat,
+        lng: placeData.lng,
+        address: placeData.address,
+        rating: placeData.rating ?? null,
+        photoName: placeData.photoName ?? null,
+      };
       enriched++;
     } else {
       skipped++;
     }
 
-    await new Promise(r => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 150));
   }
 
   return { meals: result, enriched, cacheHits, skipped };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function enrichDaysWithPlaces(days: any[], apiKey: string, currency?: string): Promise<any[]> {
+async function enrichDaysWithPlaces(
+  days: any[],
+  apiKey: string,
+  currency?: string,
+): Promise<any[]> {
   let enriched = 0;
   let cacheHits = 0;
   let skipped = 0;
@@ -567,10 +750,11 @@ async function enrichDaysWithPlaces(days: any[], apiKey: string, currency?: stri
     const city: string = day.waypointCity || day.transitTo || "";
     const enrichedStops = [];
 
-    for (const stop of (day.stops ?? [])) {
+    for (const stop of day.stops ?? []) {
       // 交通接駁類 stop（搭乘某交通工具前往某地）不是真實景點，跳過
       const isTransportLeg =
-        (stop.name as string).includes("搭乘") && (stop.name as string).includes("前往");
+        (stop.name as string).includes("搭乘") &&
+        (stop.name as string).includes("前往");
 
       if (isTransportLeg) {
         enrichedStops.push(stop);
@@ -583,7 +767,12 @@ async function enrichDaysWithPlaces(days: any[], apiKey: string, currency?: stri
       // Check DB cache first — skip API call if already known
       const cached = await lookupByQuery(query);
       if (cached && cached.lat != null && cached.lng != null) {
-        enrichedStops.push({ ...stop, placeId: cached.placeId, lat: cached.lat, lng: cached.lng });
+        enrichedStops.push({
+          ...stop,
+          placeId: cached.placeId,
+          lat: cached.lat,
+          lng: cached.lng,
+        });
         cacheHits++;
         continue;
       }
@@ -591,8 +780,20 @@ async function enrichDaysWithPlaces(days: any[], apiKey: string, currency?: stri
       const placeData = await searchPlaceForSeed(query, apiKey);
 
       if (placeData) {
-        await upsertPlace(query, { placeId: placeData.placeId, lat: placeData.lat, lng: placeData.lng });
-        enrichedStops.push({ ...stop, placeId: placeData.placeId, lat: placeData.lat, lng: placeData.lng, address: placeData.address, rating: placeData.rating ?? null, photoName: placeData.photoName ?? null });
+        await upsertPlace(query, {
+          placeId: placeData.placeId,
+          lat: placeData.lat,
+          lng: placeData.lng,
+        });
+        enrichedStops.push({
+          ...stop,
+          placeId: placeData.placeId,
+          lat: placeData.lat,
+          lng: placeData.lng,
+          address: placeData.address,
+          rating: placeData.rating ?? null,
+          photoName: placeData.photoName ?? null,
+        });
         enriched++;
       } else {
         enrichedStops.push(stop);
@@ -600,7 +801,7 @@ async function enrichDaysWithPlaces(days: any[], apiKey: string, currency?: stri
       }
 
       // 避免觸發 Places API rate limit
-      await new Promise(r => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 150));
     }
 
     let enrichedDay = { ...day, stops: enrichedStops };
@@ -612,14 +813,24 @@ async function enrichDaysWithPlaces(days: any[], apiKey: string, currency?: stri
       skipped += mealResult.skipped;
     }
     if (day.accommodation) {
-      enrichedDay = { ...enrichedDay, accommodation: await enrichAccommodation(day.accommodation, city, apiKey, currency) };
+      enrichedDay = {
+        ...enrichedDay,
+        accommodation: await enrichAccommodation(
+          day.accommodation,
+          city,
+          apiKey,
+          currency,
+        ),
+      };
       accommodationEnriched++;
     }
 
     result.push(enrichedDay);
   }
 
-  console.log(`    📍 Places enrichment：${enriched} API，${cacheHits} cache hit，${skipped} 跳過，${accommodationEnriched} 筆住宿`);
+  console.log(
+    `    📍 Places enrichment：${enriched} API，${cacheHits} cache hit，${skipped} 跳過，${accommodationEnriched} 筆住宿`,
+  );
   return result;
 }
 
@@ -632,17 +843,21 @@ async function main() {
 
   const args = process.argv.slice(2);
   const noEnrich = args.includes("--no-enrich");
-  const filter = args.find(a => !a.startsWith("--"))?.trim().toLowerCase();
+  const filter = args
+    .find((a) => !a.startsWith("--"))
+    ?.trim()
+    .toLowerCase();
   const scenarios = filter
-    ? SCENARIOS.filter(s =>
-        s.continent.toLowerCase().includes(filter) ||
-        s.label.toLowerCase().includes(filter),
+    ? SCENARIOS.filter(
+        (s) =>
+          s.continent.toLowerCase().includes(filter) ||
+          s.label.toLowerCase().includes(filter),
       )
     : SCENARIOS;
 
   if (filter && scenarios.length === 0) {
     console.error(`❌ 找不到符合「${filter}」的 scenario`);
-    console.error(`可用選項：${SCENARIOS.map(s => s.continent).join("、")}`);
+    console.error(`可用選項：${SCENARIOS.map((s) => s.continent).join("、")}`);
     process.exit(1);
   }
 
@@ -653,27 +868,37 @@ async function main() {
   await prisma.user.upsert({
     where: { id: DEMO_USER_ID },
     update: {},
-    create: { id: DEMO_USER_ID, email: "demo@ai-travel-agent.dev", name: "Demo User" },
+    create: {
+      id: DEMO_USER_ID,
+      email: "demo@ai-travel-agent.dev",
+      name: "Demo User",
+    },
   });
 
   const existing = await prisma.itinerary.findMany({
     where: { userId: DEMO_USER_ID },
     select: { id: true, title: true },
   });
-  const targetLabels = new Set(scenarios.map(s => `[${s.continent}]`));
-  const toDelete = existing.filter(it =>
-    it.title.startsWith(SEED_MARKER) &&
-    (!filter || [...targetLabels].some(label => it.title.includes(label))),
+  const targetLabels = new Set(scenarios.map((s) => `[${s.continent}]`));
+  const toDelete = existing.filter(
+    (it) =>
+      it.title.startsWith(SEED_MARKER) &&
+      (!filter || [...targetLabels].some((label) => it.title.includes(label))),
   );
   if (toDelete.length > 0) {
-    await prisma.itinerary.deleteMany({ where: { id: { in: toDelete.map(it => it.id) } } });
+    await prisma.itinerary.deleteMany({
+      where: { id: { in: toDelete.map((it) => it.id) } },
+    });
     console.log(`🗑  清除 ${toDelete.length} 筆舊 seed 資料\n`);
   }
 
   const results: { continent: string; label: string; id: string }[] = [];
 
   for (const scenario of scenarios) {
-    const days = calcDays(scenario.flightInfo.departureDate, scenario.flightInfo.returnDate);
+    const days = calcDays(
+      scenario.flightInfo.departureDate,
+      scenario.flightInfo.returnDate,
+    );
     console.log(`🌍 [${scenario.continent}] ${scenario.label}（${days}天）...`);
 
     try {
@@ -683,10 +908,16 @@ async function main() {
       const taggedDays = tagWaypointCities(withIds.days, arrivalCityName);
 
       const googleApiKey = process.env.GOOGLE_PLACES_API_KEY;
-      const finalDays = (googleApiKey && !noEnrich)
-        ? await enrichDaysWithPlaces(taggedDays, googleApiKey, itinerary.currency ?? undefined)
-        : taggedDays;
-      if (noEnrich) console.log("    ⏭  Places enrichment 已跳過（--no-enrich）");
+      const finalDays =
+        googleApiKey && !noEnrich
+          ? await enrichDaysWithPlaces(
+              taggedDays,
+              googleApiKey,
+              itinerary.currency ?? undefined,
+            )
+          : taggedDays;
+      if (noEnrich)
+        console.log("    ⏭  Places enrichment 已跳過（--no-enrich）");
 
       const saved = await prisma.itinerary.create({
         data: {
@@ -706,7 +937,11 @@ async function main() {
         },
       });
 
-      results.push({ continent: scenario.continent, label: scenario.label, id: saved.id });
+      results.push({
+        continent: scenario.continent,
+        label: scenario.label,
+        id: saved.id,
+      });
       console.log(`  ✅ 儲存成功 → http://localhost:3000/view/${saved.id}\n`);
     } catch (err) {
       console.error(`  ❌ 生成失敗：${(err as Error).message}\n`);
@@ -723,5 +958,8 @@ async function main() {
 }
 
 main()
-  .catch(e => { console.error(e); process.exit(1); })
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
   .finally(() => prisma.$disconnect());
