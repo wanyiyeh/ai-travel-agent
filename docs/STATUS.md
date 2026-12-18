@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-18
+更新：2026-12-19
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -14,7 +14,7 @@
 
 ## 下一步
 
-1. 起草 PLAN-010（OSM 實作計畫，`draft`，確認前不寫程式）：正式匯入與打包（匯入 → 翻譯 → 檢查 → 打包 → 上傳）、靜態地點資料放 R2、使用者與行程放 Neon、每份行程記錄自己的來源、OpenFreeMap 地圖、「© OpenStreetMap contributors」標示、名稱要事先全翻還是排進行程才翻。#454 的留言列了要一起處理的排序問題（晴空塔沒排進、皇居重複、連鎖店重複、Claude 評分穩定度、熱門度差距）與 R2 待確認事項；分享行程是 #461。
+1. [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（in-progress，父 issue #470，分支 `plan-010-osm-generation`，草稿 PR #481）：日韓行程改用 OSM，介面方案 B（`PlaceSource` 用自己的詞彙，逐步移除 Google）。任務 2（#472）進行中：`npm run osm-import -- jp kr` 已把 2026-12-17 的 Geofabrik 檔匯入本機 `travel_osm`（日本 385,619、韓國 136,728 筆；下載檔在 `.cache/osm/`，不進 git），Wikidata 也抓完。使用者同意 10 類全部打包；翻譯預算只有 Gemini 儲值的 US$15，所以 `npm run osm-names -- export` 依優先順序匯出（`src/lib/osm/translationPriority.ts`），清單在 `.claude/worktrees/osm-check/eval-results/osm-names/todo-{jp,kr}.csv`。**等使用者用自己的程式 `--dry-run` 估價**（flash 與 flash-lite 比較，建議日韓各 `--max-cost 6`），再決定翻譯；Gemini 優惠價 12/31 截止。之後：任務 1（#471）用匯入的資料量地區檔的載入時間與記憶體、寫兩份 ADR；任務 2 的打包。驗收城市先定東京、首爾、大阪、釜山。
 2. #393（Dependabot 安全性警告）：`vitest` 與 `typescript-eslint` 的修正在 PR #468，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 4. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）可以依品質關卡通過的結果設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
