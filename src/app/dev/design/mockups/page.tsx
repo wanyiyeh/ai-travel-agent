@@ -10,14 +10,8 @@ const PAGES: Mockup[] = [
   {
     slug: "tickets",
     name: "票券",
-    mode: "深色",
-    idea: "每天一張橫向票券：左側票根印日期與當天符號，右側是當天行程。預設瀏覽全部天數，可切成單日看當天摘要；右邊是預算加 AI 助理；拖拉時才出現刪除區，復原提示出現在同一個位置。",
-  },
-  {
-    slug: "cards",
-    name: "卡片",
     mode: "淺色・深色",
-    idea: "每天一張卡片，用設計系統現有的行程元件拼成：左邊聊天、中間行程、右邊花費與垃圾桶資料夾。",
+    idea: "收斂後的票券版（比較頁 converge-2 的優化版）：每天一張票券，桌機三欄（目錄、行程、預算加 AI）；手機與平板用頂部日期列、列上常駐 ⋯ 開底部面板、底部膠囊開 AI 對話，預算在標題下一行。顏色讀設計系統的 token。",
   },
 ];
 
@@ -31,7 +25,15 @@ const PARTS: Mockup[] = [
   },
 ];
 
-function MockupGrid({ title, note, mockups }: { title: string; note: string; mockups: Mockup[] }) {
+function MockupGrid({
+  title,
+  note,
+  mockups,
+}: {
+  title: string;
+  note: string;
+  mockups: Mockup[];
+}) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -47,9 +49,13 @@ function MockupGrid({ title, note, mockups }: { title: string; note: string; moc
           >
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-lg font-semibold">{mockup.name}</span>
-              <span className="text-xs text-muted-foreground">{mockup.mode}</span>
+              <span className="text-xs text-muted-foreground">
+                {mockup.mode}
+              </span>
             </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">{mockup.idea}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {mockup.idea}
+            </p>
           </Link>
         ))}
       </div>
@@ -72,7 +78,11 @@ export default function MockupsIndex() {
           note="完整的行程頁，功能相同：聊天、編輯時在項目旁叫出 AI 輸入框、拖拉換順序與換天、拖進刪除區、刪除後復原、行程動作選單。"
           mockups={PAGES}
         />
-        <MockupGrid title="元件" note="頁面裡的單一部分，拿出來單獨比較排法。" mockups={PARTS} />
+        <MockupGrid
+          title="元件"
+          note="頁面裡的單一部分，拿出來單獨比較排法。"
+          mockups={PARTS}
+        />
       </div>
     </div>
   );
