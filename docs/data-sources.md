@@ -13,17 +13,18 @@
 
 ## 評估過、正式流程還沒使用的來源
 
-[ADR-0020](adr/0020-osm-by-country-after-quality-gate.md) 的方向是依國家整套換成開放資料，通過品質關卡（#454）才切換。條款是我們自己的解讀，不是法律意見；逐項整理在 PR #452 的留言。
+[ADR-0020](adr/0020-osm-by-country-after-quality-gate.md) 的方向是依國家整套換成開放資料。東京、首爾的品質關卡已通過（[PLAN-009](plans/PLAN-009-osm-quality-gate.md)，結論與數字在 #454），切換要等另寫的實作計畫。條款是我們自己的解讀，不是法律意見；逐項整理在 PR #452 的留言。
 
 | 來源                                       | 可能的用途                       | 授權與限制                                                                                                                              |
 | ------------------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | OpenStreetMap                              | 景點、餐廳、車站、住宿           | ODbL：可以儲存，沒有禁止給 LLM 讀；畫面要標示「© OpenStreetMap contributors」；跟自己的資料分開存，避免相同方式分享的義務擴及自己的資料 |
 | Wikidata                                   | 景點熱門度（維基百科語言版本數） | CC0：沒有限制                                                                                                                           |
+| Geofabrik（OpenStreetMap 的國家檔案）      | 依國家下載 OSM 資料              | 資料本身是 ODbL；日本、韓國匯入本機 Postgres 共 156 MB（韓國 44 MB），依檔案大小推估個別國家不準，加國家要實際匯入量（#455）            |
 | Foursquare Open Source Places              | 補餐廳，尚未測試                 | Apache 2.0：可以儲存、給 LLM 讀；要保留授權聲明，下載要申請 token                                                                       |
 | OpenFreeMap、Protomaps                     | 地圖圖磚                         | 資料是 ODbL，要標示出處；OpenFreeMap 免費但不保證服務                                                                                   |
 | Agoda、Booking.com、Klook、KKday、Trip.com | 住宿與活動的聯盟連結             | 個人網站拿不到資料 API；內容不存、不給 LLM 讀                                                                                           |
 
-評估程式在 `src/lib/experimental/` 與 `scripts/eval-place-sources.ts`，正式路徑不引用。
+評估程式在 `src/lib/experimental/`、`scripts/eval-place-sources.ts` 與 `scripts/osm-*.ts`（用法見 README），正式路徑不引用。
 
 ## 產生資料檔用的來源
 

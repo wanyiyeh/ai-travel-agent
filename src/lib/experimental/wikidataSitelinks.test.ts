@@ -6,6 +6,7 @@ import {
   WIKIDATA_USER_AGENT,
   createSitelinkFetcher,
   parseSitelinkCounts,
+  parseWikidataInfo,
   type WikidataDeps,
 } from "./wikidataSitelinks";
 
@@ -150,5 +151,33 @@ describe("createSitelinkFetcher", () => {
     const { deps, requests } = fakeDeps(entitiesFor);
     expect((await createSitelinkFetcher(deps)([]))?.size).toBe(0);
     expect(requests).toHaveLength(0);
+  });
+});
+
+describe("parseWikidataInfo", () => {
+  it("prefers a Traditional label and keeps an unstated one apart", () => {
+    const info = parseWikidataInfo(["Q1", "Q2", "Q3"], {
+      entities: {
+        Q1: {
+          id: "Q1",
+          sitelinks: { zhwiki: {}, enwiki: {} },
+          labels: { "zh-tw": { value: "淺草寺" }, zh: { value: "浅草寺" } },
+        },
+        Q2: { id: "Q2", labels: { zh: { value: "首尔塔" } } },
+        Q3: { id: "Q3", missing: "" },
+      },
+    });
+    expect(info.get("Q1")).toEqual({
+      sitelinks: 2,
+      zhWiki: true,
+      zhHant: "淺草寺",
+      zh: "浅草寺",
+    });
+    expect(info.get("Q2")).toEqual({
+      sitelinks: 0,
+      zhWiki: false,
+      zh: "首尔塔",
+    });
+    expect(info.get("Q3")).toEqual({ sitelinks: 0, zhWiki: false });
   });
 });
