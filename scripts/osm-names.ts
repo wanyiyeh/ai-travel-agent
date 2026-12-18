@@ -2,7 +2,7 @@
  * PLAN-009 (#457): Chinese names for the imported OpenStreetMap places.
  *
  *   npm run osm-names -- wikidata          fetch sitelinks and Chinese labels into
- *                                          travel_osm_gate (free, one request a second,
+ *                                          travel_osm (free, one request a second,
  *                                          skips what's already there)
  *   npm run osm-names -- export            write the places still without a Traditional
  *                                          name, best known first, one CSV per country
@@ -34,14 +34,15 @@ import {
   WIKIDATA_BATCH_SIZE,
 } from "@/lib/experimental/wikidataSitelinks";
 
-const PLACES_DB = "postgresql://travel:travel@localhost:5432/travel_osm_gate";
+import { OSM_DB_URL } from "./lib/osmDb";
+
 const OUT_DIR = join("eval-results", "osm-names");
 const MAX_ERRORS_SHOWN = 50;
 /** Wikidata turns requests away while its replicas lag, which can take a while. */
 const WAIT_MS = 60_000;
 const MAX_WAITS = 60;
 
-const db = new PrismaClient({ datasources: { db: { url: PLACES_DB } } });
+const db = new PrismaClient({ datasources: { db: { url: OSM_DB_URL } } });
 
 async function fetchWikidata() {
   await db.$executeRaw`CREATE TABLE IF NOT EXISTS osm_wikidata (
@@ -78,7 +79,7 @@ async function fetchWikidata() {
 async function exportTasks() {
   const tasks = await db.$queryRaw<NameTask[]>`
     SELECT p.id, p.country,
-      CASE WHEN p.categories && '{sights,worship,market}' OR p.kind ? 'historic' THEN 'sight'
+      CASE WHEN p.categories && '{sights,worship,markets}' THEN 'sight'
            WHEN p.categories && '{lodging}' THEN 'lodging' ELSE 'station' END AS "group",
       COALESCE(w.sitelinks, 0)::int AS sitelinks,
       p.names->>'name' AS name, COALESCE(p.names->>'name:en', '') AS name_en,
@@ -88,7 +89,7 @@ async function exportTasks() {
       p.lat, p.lng
     FROM osm_place p LEFT JOIN osm_wikidata w ON w.id = p.tags->>'wikidata'
     WHERE NOT p.names ?| ARRAY['name:zh-Hant', 'name:zh-TW', 'name:zh-HK']
-      AND (p.categories && '{sights,worship,market,lodging,stations}' OR p.kind ? 'historic')
+      AND p.categories && '{sights,worship,markets,lodging,stations}'
     ORDER BY sitelinks DESC, p.id`;
   mkdirSync(OUT_DIR, { recursive: true });
   for (const country of new Set(tasks.map((t) => t.country))) {

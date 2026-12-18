@@ -45,6 +45,9 @@ yarn-error.log*
 # the template has names and local-only values, never secrets
 !.env.example
 
+# OpenStreetMap extracts and exports (scripts/osm-import.ts)
+/.cache/
+
 # vercel
 .vercel
 
