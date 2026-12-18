@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-009-osm-quality-gate
 issue: 454 # 父 issue
 created: 2026-12-15
