@@ -8,9 +8,9 @@
  *                                          name, best known first, one CSV per country
  *   npm run osm-names -- check <file.csv>  check a finished translation file
  *
- * The lists go to eval-results/osm-names/ (not in git). They leave out
- * restaurants, cafés and shops: their sign is in the local language, and
- * only the few in an itinerary need a name. A translation file has the
+ * The lists go to eval-results/osm-names/ (not in git), in the order to
+ * translate them (src/lib/osm/translationPriority.ts): the budget runs out
+ * before the list does. A translation file has the
  * columns id,name,zh,source,confident (src/lib/experimental/osmNames.ts).
  *
  * No Google, no Claude. Reads and writes only the throwaway local database.
@@ -33,6 +33,10 @@ import {
   createWikidataInfoFetcher,
   WIKIDATA_BATCH_SIZE,
 } from "@/lib/experimental/wikidataSitelinks";
+import {
+  sortForTranslation,
+  UNREADABLE_NAME,
+} from "@/lib/osm/translationPriority";
 
 import { OSM_DB_URL } from "./lib/osmDb";
 
@@ -76,11 +80,18 @@ async function fetchWikidata() {
   console.log("done");
 }
 
+/**
+ * Every packaged place without a Traditional name, in translation order,
+ * except small shrines and neighbourhood parks without a Wikidata entry:
+ * packaged, but hardly ever picked, so not worth translating (#472).
+ */
 async function exportTasks() {
   const tasks = await db.$queryRaw<NameTask[]>`
     SELECT p.id, p.country,
-      CASE WHEN p.categories && '{sights,worship,markets}' THEN 'sight'
-           WHEN p.categories && '{lodging}' THEN 'lodging' ELSE 'station' END AS "group",
+      CASE WHEN p.categories && '{sights,worship,markets,shopping}' THEN 'sight'
+           WHEN p.categories && '{lodging}' THEN 'lodging'
+           WHEN p.categories && '{stations}' THEN 'station'
+           ELSE 'restaurant' END AS "group",
       COALESCE(w.sitelinks, 0)::int AS sitelinks,
       p.names->>'name' AS name, COALESCE(p.names->>'name:en', '') AS name_en,
       COALESCE(p.names->>'name:zh', w.zh_hant, w.zh, '') AS zh_hint,
@@ -89,19 +100,25 @@ async function exportTasks() {
       p.lat, p.lng
     FROM osm_place p LEFT JOIN osm_wikidata w ON w.id = p.tags->>'wikidata'
     WHERE NOT p.names ?| ARRAY['name:zh-Hant', 'name:zh-TW', 'name:zh-HK']
-      AND p.categories && '{sights,worship,markets,lodging,stations}'
-    ORDER BY sitelinks DESC, p.id`;
+      AND NOT (p.categories <@ '{sights,worship}' AND NOT p.tags ? 'wikidata'
+        AND NOT p.kind ? 'tourism'
+        AND (p.kind->>'leisure' IN ('park', 'garden') OR p.categories = '{worship}'))`;
   mkdirSync(OUT_DIR, { recursive: true });
   for (const country of new Set(tasks.map((t) => t.country))) {
-    const rows = tasks.filter((t) => t.country === country);
+    const rows = sortForTranslation(tasks.filter((t) => t.country === country));
     const file = join(OUT_DIR, `todo-${country}.csv`);
-    writeFileSync(file, CSV_BOM + toCsv(rows, NAME_TASK_COLUMNS));
-    const count = (f: (t: NameTask) => boolean) => rows.filter(f).length;
-    console.log(
-      `${file}: ${rows.length} places; well known ${count((t) => t.sitelinks > 0)}, ` +
-        `with a Chinese name to convert ${count((t) => t.zh_hint !== "")}, ` +
-        `distinct names without one ${new Set(rows.filter((t) => !t.zh_hint).map((t) => t.name)).size}`,
-    );
+    writeFileSync(file, CSV_BOM + toCsv(rows, [...NAME_TASK_COLUMNS, "tier"]));
+    console.log(`${file}: ${rows.length} places`);
+    for (let tier = 1; tier <= 6; tier++) {
+      const inTier = rows.filter((t) => t.tier === tier);
+      const ai = inTier.filter(
+        (t) => !t.zh_hint && UNREADABLE_NAME.test(t.name),
+      );
+      console.log(
+        `  tier ${tier}: ${inTier.length} places; needing AI ${ai.length} ` +
+          `(${new Set(ai.map((t) => `${t.group}|${t.name}`)).size} distinct names)`,
+      );
+    }
   }
 }
 
