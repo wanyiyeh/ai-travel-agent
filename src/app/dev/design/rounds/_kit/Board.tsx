@@ -2,13 +2,16 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 
-import type {
-  Deviation,
-  Importance,
-  Round,
-  Variant,
-  WalkStep,
-} from "../registry";
+import styles from "./status.module.css";
+import {
+  type Deviation,
+  type Importance,
+  type Round,
+  type Variant,
+  type WalkStep,
+  type Width,
+  widthsOf,
+} from "./types";
 import {
   bestForTask,
   cost,
@@ -20,12 +23,13 @@ import {
   WEIGHT,
 } from "./walk-score";
 
-type Width = { width: number; height: number; label: string };
 type Mode = "widths" | "all" | "walk";
 
-// The board is deliberately plain grey so it never colours the judgement of the
-// variants it shows. Each variant renders in an iframe at its true width, so
-// media queries behave exactly as on a real device, then is scaled to fit.
+// The board uses only the project's neutral tokens, never its brand color, so
+// it does not color the judgement of the variants it shows. Muted text sits on
+// the page or card background only, where it has enough contrast. Each variant
+// renders in an iframe at its true width, so media queries behave exactly as on
+// a real device, then is scaled to fit.
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -90,13 +94,14 @@ function Stars({ importance }: { importance: Importance }) {
   const n = WEIGHT[importance];
   return (
     <span
-      className="tracking-wider"
+      role="img"
+      className="tracking-wide"
       aria-label={`重要性：${IMPORTANCE_LABEL[importance]}（${n} 顆星）`}
     >
       <span aria-hidden className="text-foreground">
         {"★".repeat(n)}
       </span>
-      <span aria-hidden className="text-muted-foreground">
+      <span aria-hidden className={styles.faint}>
         {"★".repeat(3 - n)}
       </span>
     </span>
@@ -109,17 +114,17 @@ const DEVIATION: Record<
 > = {
   violation: {
     label: "違反",
-    style: "bg-destructive-subtle text-destructive",
+    style: styles.bad,
     order: 0,
   },
   exception: {
     label: "例外成立",
-    style: "bg-warning-subtle text-warning",
+    style: styles.caution,
     order: 1,
   },
   deferred: {
     label: "原型略過",
-    style: "bg-muted text-muted-foreground",
+    style: "bg-muted text-foreground",
     order: 2,
   },
 };
@@ -133,7 +138,7 @@ function Steps({ step, state }: { step?: WalkStep; state: StepState }) {
   const c = cost(step);
   const count =
     c === null
-      ? "text-destructive font-semibold"
+      ? `${styles.badText} font-semibold`
       : state === "best"
         ? "font-semibold text-foreground"
         : state === "other"
@@ -146,21 +151,17 @@ function Steps({ step, state }: { step?: WalkStep; state: StepState }) {
           {step.steps === null ? "做不到" : `${step.steps} 步`}
         </span>
         {step.hard ? (
-          <span className="rounded bg-warning-subtle px-1 text-xs text-warning">
+          <span className={`rounded-sm px-1 text-xs ${styles.caution}`}>
             吃力 +1
           </span>
         ) : null}
         {state === "best" ? (
-          <span className="text-xs font-semibold text-success">✓ 最少</span>
+          <span className={`text-xs font-semibold ${styles.goodText}`}>
+            ✓ 最少
+          </span>
         ) : null}
       </div>
-      <p
-        className={
-          state === "other" ? "text-muted-foreground" : "text-muted-foreground"
-        }
-      >
-        {step.note}
-      </p>
+      <p className="text-muted-foreground">{step.note}</p>
     </div>
   );
 }
@@ -239,8 +240,13 @@ function WalkTable({ round, only }: { round: Round; only?: Variant }) {
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-md border border-border bg-card">
-        <table className="w-full min-w-[640px] border-collapse text-sm">
+      <div
+        className="overflow-x-auto rounded-md border border-border bg-card"
+        tabIndex={0}
+        role="group"
+        aria-label="走查比較表"
+      >
+        <table className="w-full min-w-160 border-collapse text-sm">
           <thead>
             <tr>
               <th className={`${th} w-56`}>任務</th>
@@ -253,7 +259,7 @@ function WalkTable({ round, only }: { round: Round; only?: Variant }) {
           </thead>
           <tbody>
             {DEVICES.map((d) => (
-              <tr key={d.key} className="bg-muted">
+              <tr key={d.key}>
                 <th scope="row" className={rowHead}>
                   {d.label}加權步數
                   <span className="block text-xs font-normal text-muted-foreground">
@@ -266,13 +272,13 @@ function WalkTable({ round, only }: { round: Round; only?: Variant }) {
                   return (
                     <td key={v.id} className={td}>
                       <span
-                        className={`text-lg font-semibold tabular-nums ${win ? "text-success" : ""}`}
+                        className={`text-lg font-semibold tabular-nums ${win ? styles.goodText : ""}`}
                       >
                         {t.weighted}
                       </span>
                       {compare ? (
                         <span
-                          className={`ml-2 text-xs ${win ? "font-semibold text-success" : "text-muted-foreground"}`}
+                          className={`ml-2 text-xs ${win ? `font-semibold ${styles.goodText}` : "text-muted-foreground"}`}
                         >
                           {win ? "最短" : `第 ${t.rank} 名`}
                         </span>
@@ -301,7 +307,7 @@ function WalkTable({ round, only }: { round: Round; only?: Variant }) {
                   const w = v.walk?.[t.id];
                   return (
                     <td key={v.id} className={td}>
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
+                      <dl className={`grid gap-x-2 gap-y-1 ${styles.pair}`}>
                         {DEVICES.map((d) => (
                           <Fragment key={d.key}>
                             <dt className="py-1 text-muted-foreground">
@@ -357,7 +363,7 @@ function WalkTable({ round, only }: { round: Round; only?: Variant }) {
                         .map((d) => (
                           <li key={d.text}>
                             <span
-                              className={`mr-1 rounded px-1 text-xs ${DEVIATION[d.level].style}`}
+                              className={`mr-1 rounded-sm px-1 text-xs ${DEVIATION[d.level].style}`}
                             >
                               {DEVIATION[d.level].label}
                             </span>
@@ -388,15 +394,20 @@ export type BoardView = { v?: string; mode?: string; w?: string };
 
 export function Board({
   round,
-  widths,
   initial,
 }: {
   round: Round;
-  widths: Width[];
   initial: BoardView;
 }) {
+  const widths = widthsOf(round);
+  // One width: the variants fit side by side, so start there.
+  const fallback: Mode = widths.length === 1 ? "all" : "widths";
   const [mode, setMode] = useState<Mode>(
-    initial.mode === "all" || initial.mode === "walk" ? initial.mode : "widths",
+    initial.mode === "all" ||
+      initial.mode === "walk" ||
+      initial.mode === "widths"
+      ? initial.mode
+      : fallback,
   );
   const [active, setActive] = useState(
     round.variants.some((x) => x.id === initial.v)
@@ -448,20 +459,29 @@ export function Board({
   const current = round.variants.find((x) => x.id === active);
 
   const tab = (on: boolean) =>
-    `rounded-md px-3 py-1.5 text-sm ${on ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`;
+    `rounded-md px-3 py-1.5 text-sm ${on ? "bg-foreground text-background" : "text-foreground hover:bg-muted"}`;
 
   return (
-    <div className="min-h-screen bg-muted text-foreground">
-      <header className="sticky top-0 z-10 border-b border-border bg-muted/95 px-4 py-3 backdrop-blur">
+    <main
+      data-page-scroll
+      className="min-h-0 flex-1 overflow-y-auto bg-background text-foreground"
+    >
+      <header className="sticky top-0 z-10 border-b border-border bg-background px-4 py-3">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1 className="text-base font-semibold">{round.title}</h1>
           <p className="text-sm text-muted-foreground">{round.question}</p>
+          {round.widths ? (
+            <p className="text-sm text-muted-foreground">
+              只比{widths.map((w) => w.label).join("、")}
+              {round.widthsReason ? `：${round.widthsReason}` : ""}
+            </p>
+          ) : null}
           <div className="ml-auto flex gap-1">
             <button
               className={tab(mode === "widths")}
               onClick={() => setMode("widths")}
             >
-              單款・三種寬度
+              {widths.length === 1 ? "單款" : `單款・${widths.length} 種寬度`}
             </button>
             <button
               className={tab(mode === "all")}
@@ -582,6 +602,6 @@ export function Board({
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }
