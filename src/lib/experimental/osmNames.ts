@@ -19,6 +19,22 @@ export interface NameTask {
   lng: number;
 }
 
+/** A list's columns, in order; the translation program reads them by name. */
+export const NAME_TASK_COLUMNS = [
+  "id",
+  "country",
+  "group",
+  "sitelinks",
+  "name",
+  "name_en",
+  "zh_hint",
+  "hint_source",
+  "lat",
+  "lng",
+] as const satisfies readonly (keyof NameTask)[];
+/** Excel reads a UTF-8 file as Chinese only with this. */
+export const CSV_BOM = "\uFEFF";
+
 export const TRANSLATION_COLUMNS = [
   "id",
   "name",
@@ -97,6 +113,23 @@ export const simplifiedIn = (text: string): string[] => [
 ];
 const FOREIGN_SCRIPT =
   /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+/**
+ * Name to show by OSM id: confident translations only, and only while the
+ * original name still matches the data (a renamed place needs a new one).
+ */
+export function translatedNames(
+  rows: readonly Partial<Translation>[],
+  places: readonly { id: string; names: Record<string, string> }[],
+): Map<string, string> {
+  const nameOf = new Map(places.map((p) => [p.id, p.names.name]));
+  const out = new Map<string, string>();
+  for (const { id = "", name, zh = "", confident } of rows) {
+    if (confident === "yes" && zh.trim() && nameOf.get(id) === name)
+      out.set(id, zh.trim());
+  }
+  return out;
+}
 
 export interface TranslationReport {
   errors: string[];

@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import type { OsmPlace } from "@/lib/experimental/osmGoogleFetch";
 import {
   comparePage,
   googleNamesOf,
   mapsUrl,
+  osmLocalNameOf,
   tripStats,
+  unreadableOsmPlaces,
+  withTranslatedNames,
   type CityComparison,
   type TripDay,
 } from "@/lib/experimental/tripCompare";
@@ -93,5 +97,60 @@ describe("comparePage", () => {
     expect(comparePage([city()], { fakeGoogle: true })).not.toContain(
       "refresh",
     );
+  });
+});
+
+describe("translated OSM names", () => {
+  const place = (id: string, names: Record<string, string>): OsmPlace => ({
+    id,
+    lat: 0,
+    lng: 0,
+    names,
+    kind: {},
+    tags: {},
+  });
+  const places = [
+    place("n1", { name: "浅草寺" }),
+    place("n2", { name: "すし処", "name:en": "Sushi" }),
+    place("n3", { name: "東京タワー" }),
+  ];
+  const days: TripDay[] = [
+    {
+      stops: [
+        { name: "浅草寺", placeId: "n1" },
+        { name: "東京タワー", placeId: "n3" },
+      ],
+      meals: { lunch: { name: "すし処", placeId: "n2" }, dinner: undefined },
+      accommodation: { name: "浅草寺", placeId: "n1" },
+    },
+  ];
+
+  it("shows translated names on the trip as generated", () => {
+    const shown = withTranslatedNames(
+      days,
+      new Map([
+        ["n1", "淺草寺"],
+        ["n3", "東京鐵塔"],
+      ]),
+    );
+    expect(shown[0].stops?.map((s) => s.name)).toEqual(["淺草寺", "東京鐵塔"]);
+    expect(shown[0].meals?.lunch?.name).toBe("すし処");
+    expect(shown[0].accommodation?.name).toBe("淺草寺");
+    expect(days[0].stops?.[0].name).toBe("浅草寺");
+  });
+
+  it("puts the local name under a translated one only", () => {
+    const localNameOf = osmLocalNameOf(places, new Map([["n1", "淺草寺"]]));
+    expect(localNameOf({ name: "淺草寺", placeId: "n1" })).toBe("浅草寺");
+    // A lodging listed by its area keeps its untranslated hotel unmentioned.
+    expect(localNameOf({ name: "歌舞伎町", placeId: "n3" })).toBeUndefined();
+  });
+
+  it("lists each place still shown in kana or hangul once", () => {
+    const shown = withTranslatedNames(days, new Map([["n1", "淺草寺"]]));
+    expect(unreadableOsmPlaces(shown, places)).toEqual([
+      { place: places[2], group: "sight" },
+      { place: places[1], group: "restaurant" },
+    ]);
   });
 });

@@ -23,6 +23,8 @@ import { PrismaClient } from "@prisma/client";
 
 import {
   checkTranslations,
+  CSV_BOM,
+  NAME_TASK_COLUMNS,
   parseCsv,
   toCsv,
   type NameTask,
@@ -34,20 +36,6 @@ import {
 
 const PLACES_DB = "postgresql://travel:travel@localhost:5432/travel_osm_gate";
 const OUT_DIR = join("eval-results", "osm-names");
-const TASK_COLUMNS = [
-  "id",
-  "country",
-  "group",
-  "sitelinks",
-  "name",
-  "name_en",
-  "zh_hint",
-  "hint_source",
-  "lat",
-  "lng",
-] as const satisfies readonly (keyof NameTask)[];
-/** Excel reads a UTF-8 file as Chinese only with this. */
-const BOM = "﻿";
 const MAX_ERRORS_SHOWN = 50;
 /** Wikidata turns requests away while its replicas lag, which can take a while. */
 const WAIT_MS = 60_000;
@@ -106,7 +94,7 @@ async function exportTasks() {
   for (const country of new Set(tasks.map((t) => t.country))) {
     const rows = tasks.filter((t) => t.country === country);
     const file = join(OUT_DIR, `todo-${country}.csv`);
-    writeFileSync(file, BOM + toCsv(rows, TASK_COLUMNS));
+    writeFileSync(file, CSV_BOM + toCsv(rows, NAME_TASK_COLUMNS));
     const count = (f: (t: NameTask) => boolean) => rows.filter(f).length;
     console.log(
       `${file}: ${rows.length} places; well known ${count((t) => t.sitelinks > 0)}, ` +

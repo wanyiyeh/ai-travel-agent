@@ -6,6 +6,12 @@
  *   npm run osm-compare -- --google     REAL Google, paid: one trip per city
  *   npm run osm-compare -- --city=seoul tokyo or seoul; default both
  *
+ * The OSM version shows translated names (#459) from every translation file
+ * in eval-results/osm-names/zh/ (columns id,name,zh,source,confident), after
+ * the trip is generated, so the places stay the ones already judged. Places
+ * still shown in kana or hangul go to eval-results/osm-names/trip-<city>.csv,
+ * in the same columns as the export, for the next translation run.
+ *
  * --google BILLS Google: confirm before running (CLAUDE.md R1). The Google
  * trips live in this process's memory only (ADR-0004): closing it (Ctrl+C)
  * loses them, and seeing them again means paying again. Their names are
@@ -21,17 +27,34 @@
  */
 
 import { fork } from "child_process";
-import { readFileSync } from "fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "fs";
 import { createServer } from "http";
 import { join, resolve } from "path";
 
 import { CITIES } from "@/lib/experimental/evalCities";
+import type { OsmPlace } from "@/lib/experimental/osmGoogleFetch";
+import {
+  CSV_BOM,
+  NAME_TASK_COLUMNS,
+  parseCsv,
+  toCsv,
+  translatedNames,
+  type NameTask,
+} from "@/lib/experimental/osmNames";
 import {
   comparePage,
   googleNamesOf,
   osmLocalNameOf,
   osmNamesOf,
   tripStats,
+  unreadableOsmPlaces,
+  withTranslatedNames,
   type CityComparison,
   type TripDay,
 } from "@/lib/experimental/tripCompare";
@@ -54,6 +77,9 @@ const CITY_LABEL: Record<string, { title: string; localName: string }> = {
 };
 const LOGOS = ["google-maps-logo-gray.svg", "google-maps-logo-white.svg"];
 const CHILD_FLAG = "--google-child=";
+const NAMES_DIR = join("eval-results", "osm-names");
+const TRANSLATIONS_DIR = join(NAMES_DIR, "zh");
+const COUNTRY: Record<string, string> = { tokyo: "jp", seoul: "kr" };
 
 type ChildReply = { days?: TripDay[]; requests: number; error?: string };
 
@@ -124,6 +150,36 @@ function generateGoogleTrip(
   });
 }
 
+function loadTranslations() {
+  if (!existsSync(TRANSLATIONS_DIR)) return [];
+  return readdirSync(TRANSLATIONS_DIR)
+    .filter((f) => f.endsWith(".csv"))
+    .flatMap((f) => parseCsv(readFileSync(join(TRANSLATIONS_DIR, f), "utf8")));
+}
+
+/** The places still unreadable on a city's trip, as a list to translate. */
+function writeTripTasks(
+  cityKey: string,
+  left: { place: OsmPlace; group: string }[],
+) {
+  const tasks: NameTask[] = left.map(({ place: p, group }) => ({
+    id: p.id,
+    country: COUNTRY[cityKey],
+    group,
+    sitelinks: 0,
+    name: p.names.name ?? "",
+    name_en: p.names["name:en"] ?? "",
+    zh_hint: p.names["name:zh"] ?? "",
+    hint_source: p.names["name:zh"] ? "osm" : "",
+    lat: p.lat,
+    lng: p.lng,
+  }));
+  mkdirSync(NAMES_DIR, { recursive: true });
+  const file = join(NAMES_DIR, `trip-${cityKey}.csv`);
+  writeFileSync(file, CSV_BOM + toCsv(tasks, NAME_TASK_COLUMNS));
+  return file;
+}
+
 async function main() {
   const real = process.argv.includes("--google");
   const only = process.argv
@@ -135,6 +191,8 @@ async function main() {
   if (wanted.length === 0)
     throw new Error(`--city must be one of ${Object.keys(AIRPORT).join(", ")}`);
   setOsmEnvironment();
+  const translations = loadTranslations();
+  console.log(`${translations.length} translated names in ${TRANSLATIONS_DIR}`);
 
   const cities: CityComparison[] = wanted.map((c) => ({
     key: c.key,
@@ -185,13 +243,19 @@ async function main() {
     if (osm.unhandled.length > 0)
       throw new Error(`Unhandled Google requests: ${osm.unhandled.join(", ")}`);
     if (!days) throw new Error(`No OSM itinerary for ${c.key}`);
-    cities[i].localNameOf = osmLocalNameOf(data.places);
+    const zhOf = translatedNames(translations, data.places);
+    const shown = withTranslatedNames(days, zhOf);
+    cities[i].localNameOf = osmLocalNameOf(data.places, zhOf);
     cities[i].osm = {
       state: "ready",
-      days,
-      stats: tripStats(days, c.mustSee, osmNamesOf(data.places)),
+      days: shown,
+      stats: tripStats(shown, c.mustSee, osmNamesOf(data.places)),
     };
-    console.log(`${c.key}: OSM trip ready`);
+    const left = unreadableOsmPlaces(shown, data.places);
+    const file = writeTripTasks(c.key, left);
+    console.log(
+      `${c.key}: OSM trip ready; ${left.length} places still unreadable, listed in ${file}`,
+    );
   }
   for (const [i, c] of wanted.entries()) {
     const { days, requests, error } = await generateGoogleTrip(c.key, real);

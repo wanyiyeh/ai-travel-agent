@@ -5,6 +5,7 @@ import {
   parseCsv,
   simplifiedIn,
   toCsv,
+  translatedNames,
   TRANSLATION_COLUMNS,
 } from "@/lib/experimental/osmNames";
 
@@ -83,5 +84,32 @@ describe("checkTranslations", () => {
     expect(
       simplifiedIn("國立歷史博物館、淺草寺、台北潮州街黃金骨稻赤、筑波山"),
     ).toEqual([]);
+  });
+});
+
+describe("translatedNames", () => {
+  it("keeps confident names whose original still matches the data", () => {
+    const row = (id: string, name: string, zh: string, confident = "yes") => ({
+      id,
+      name,
+      zh,
+      source: "ai",
+      confident,
+    });
+    const zh = translatedNames(
+      [
+        row("n1", "浅草寺", "淺草寺"),
+        row("n2", "すし処", "壽司處", "no"),
+        row("n3", "旧名", "舊名"),
+        row("n4", "公園", ""),
+      ],
+      [
+        { id: "n1", names: { name: "浅草寺" } },
+        { id: "n2", names: { name: "すし処" } },
+        { id: "n3", names: { name: "新名" } },
+        { id: "n4", names: { name: "公園" } },
+      ],
+    );
+    expect([...zh]).toEqual([["n1", "淺草寺"]]);
   });
 });

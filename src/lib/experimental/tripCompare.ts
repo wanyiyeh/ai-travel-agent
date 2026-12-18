@@ -110,12 +110,62 @@ export interface CityComparison {
 
 export function osmLocalNameOf(
   places: OsmPlace[],
+  zhOf: ReadonlyMap<string, string> = new Map(),
 ): CityComparison["localNameOf"] {
   const byId = new Map(places.map((p) => [p.id, p]));
   return (item) => {
     const p = byId.get(item.placeId ?? "");
-    return p && p.names.name !== displayNameOf(p) ? p.names.name : undefined;
+    if (!p) return undefined;
+    // A lodging is listed by its area, so compare with the place, not the item.
+    const shown = zhOf.get(p.id) ?? displayNameOf(p);
+    return p.names.name !== shown ? p.names.name : undefined;
   };
+}
+
+/**
+ * The trip as generated, each OSM place shown under its translated name
+ * (#459). Applied after generation so the places stay the ones judged.
+ */
+export function withTranslatedNames(
+  days: TripDay[],
+  zhOf: ReadonlyMap<string, string>,
+): TripDay[] {
+  const rename = (item: TripItem | undefined) => {
+    const zh = item?.placeId ? zhOf.get(item.placeId) : undefined;
+    return zh ? { ...item, name: zh } : item;
+  };
+  return days.map((d) => ({
+    ...d,
+    ...(d.stops && { stops: d.stops.map((s) => rename(s) ?? s) }),
+    ...(d.meals && {
+      meals: Object.fromEntries(
+        Object.entries(d.meals).map(([k, m]) => [k, rename(m)]),
+      ),
+    }),
+    ...(d.accommodation && { accommodation: rename(d.accommodation) }),
+  }));
+}
+
+/** Places a Taiwanese reader still can't read on the page, each once, in trip order. */
+export function unreadableOsmPlaces(
+  days: TripDay[],
+  places: OsmPlace[],
+): { place: OsmPlace; group: "sight" | "restaurant" | "lodging" }[] {
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const items = [
+    ...days.flatMap((d) => (d.stops ?? []).map((i) => ["sight", i] as const)),
+    ...days.flatMap((d) =>
+      MEALS.map((m) => ["restaurant", d.meals?.[m]] as const),
+    ),
+    ...days.map((d) => ["lodging", d.accommodation] as const),
+  ];
+  const out = new Map<string, ReturnType<typeof unreadableOsmPlaces>[number]>();
+  for (const [group, item] of items) {
+    const place = byId.get(item?.placeId ?? "");
+    if (place && item?.name && UNREADABLE.test(item.name) && !out.has(place.id))
+      out.set(place.id, { place, group });
+  }
+  return [...out.values()];
 }
 
 const ESCAPES: Record<string, string> = {
