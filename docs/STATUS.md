@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-17
+更新：2026-12-18
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -14,7 +14,7 @@
 
 ## 下一步
 
-1. [PLAN-009](plans/PLAN-009-osm-quality-gate.md) 品質關卡（in-progress，父 issue #454，分支 `plan-009-osm-quality-gate`，草稿 PR #460）：用 OSM 替東京、首爾各排一份 5 天行程，跟 Google 版並排給使用者判斷。全日本與韓國已匯入本機 `travel_osm_gate`。景點排序用 Claude 評分（各 1 次，存在 `travel_osm_gate`，重排免費；比較在 #457 的留言）。並排比較頁（#458，`npm run osm-compare`）已跑過真的 Google 一次，使用者判斷**景點、餐廳都通過**（#454 留言），只剩名稱。Wikidata 已全部抓完，正式待翻清單在 `eval-results/osm-names/todo-{jp,kr}.csv`（不進 git）；翻譯由使用者自己的 Gemini 程式做（建議先翻知名地點）。`npm run osm-names -- check` 通過後，把譯名接進比較頁的 OSM 版請使用者判斷名稱（不必再跑 Google），再寫結論（#459）。靜態地點資料放 R2、使用者與行程放 Neon 的決定，以及換 OpenFreeMap 的調整清單在 #454；分享行程是 #461。再次呼叫 Claude、跑 Google 對照組之前都要先問（R1）。
+1. [PLAN-009](plans/PLAN-009-osm-quality-gate.md) 品質關卡（in-progress，父 issue #454，分支 `plan-009-osm-quality-gate`，草稿 PR #460）：用 OSM 替東京、首爾各排一份 5 天行程，跟 Google 版並排給使用者判斷。景點、餐廳使用者已判斷**通過**（#454 留言），只剩名稱。知名地點的譯名已由使用者自己的程式（`C:\Users\whps4\osm-translate`，Gemini，累計約 US$0.72）翻完，輸出在該資料夾的 `output/{jp,kr}.csv`；剩 116 筆待人工確認，Claude 填好的建議在 `output/review-{jp,kr}.suggested.csv`（`check` 欄標「看一下」的 13 筆要先看）。使用者確認後用 `import-review --review <建議檔>` 匯回，模擬結果知名地點 100%、0 錯誤；`check` 的「其他地點 95%」還差很多（日 63.5%、韓 2.1%），品質關卡用不到，之後再決定要不要改門檻或改成用到才翻。下一步把譯名接進比較頁的 OSM 版請使用者判斷名稱（不必再跑 Google），再寫結論（#459）。`osm-names check` 只在這個分支上有。靜態地點資料放 R2、使用者與行程放 Neon 的決定，以及換 OpenFreeMap 的調整清單在 #454；分享行程是 #461。再次呼叫 Claude、跑 Google 對照組之前都要先問（R1）。
 2. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439），PR #443 合併時已確認被略過。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 3. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）等品質關卡（#454）的結果再設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 4. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
