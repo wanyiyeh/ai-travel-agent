@@ -20,7 +20,7 @@
 | [PLAN-007](PLAN-007-chat-change-plan.md)           | 聊天助理的修改計畫（ADR-0016 實作）                         | done        | #404     |
 | [PLAN-008](PLAN-008-place-source-evaluation.md)    | 評估換掉 Google 地點資料與地圖                              | done        | #444     |
 | [PLAN-009](PLAN-009-osm-quality-gate.md)           | OSM 行程的品質關卡                                          | done        | #454     |
-| [PLAN-010](PLAN-010-osm-trip-generation.md)        | 日本、韓國的行程改用 OpenStreetMap 產生                     | draft       |          |
+| [PLAN-010](PLAN-010-osm-trip-generation.md)        | 日本、韓國的行程改用 OpenStreetMap 產生                     | in-progress | #470     |
 
 ## 模板
 
