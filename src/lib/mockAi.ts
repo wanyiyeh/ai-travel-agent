@@ -226,6 +226,17 @@ export function mockDayStopsReply(cityName: string, stayDays: number) {
   };
 }
 
+/** scoreSights (PLAN-009): one middling score per listed place. */
+export function mockSightScoresReply(count: number) {
+  return {
+    places: Array.from({ length: count }, (_, i) => ({
+      n: i + 1,
+      score: 5,
+      sameAs: null,
+    })),
+  };
+}
+
 /** askMealsAndLodging: invented names, as for a city with no candidates. */
 export function mockMealsAndLodgingReply(cityName: string, stayDays: number) {
   const meal = (label: string) => ({
