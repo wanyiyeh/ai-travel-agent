@@ -46,6 +46,7 @@
 | 地點快取       | `Place` / `PlaceQuery`                                 | 查詢字串到 Google 地點的快取                                                             |
 | 地點來源       | `placeSource`                                          | 行程的地點從哪裡來：`google` 或 `osm`（OpenStreetMap）                                   |
 | OSM 地點編號   | `toOsmPlaceId` / `isOsmPlaceId`                        | `osm:` 加 OSM 元素編號的 place ID，表示地點來自 OSM、可以保存（ADR-0024）                |
+| 請求的地點來源 | `runWithTripSources` / `requestPlaceSource`            | 這個請求在做的行程該用哪個地點來源；沒設定就是 Google（ADR-0025）                        |
 | 原文名稱       | `originalName`                                         | OSM 地點在當地的名稱；`name` 是顯示用的繁體中文                                          |
 | 機場查詢模組   | `airportIndex`（`lookupAirport`）                      | 依 IATA 代碼查城市、座標、國家、貨幣；人工清單 `AIRPORTS` 優先，生成資料補上（ADR-0011） |
 | 生成的機場資料 | `airports.generated.json` / `countries.generated.json` | `npm run build-airports` 從開放資料產生的機場與國家資料                                  |

@@ -35,6 +35,7 @@ paths:
 
 - 所有計費的 Google HTTP 呼叫（Text Search、Nearby Search、Routes）都經過 `src/lib/googleFetch.ts`，`MOCK_PLACES` 才能在一個地方把它們換成假資料（`src/lib/mockPlaces.ts`）。照片路由也走 `googleFetch`，key 放在 header；mock 模式在路由裡先回假圖。
 - **新增任何 Google API 呼叫點都要走 `googleFetch.ts`**，否則 mock 模式下照樣計費。
+- **要查地點時用 `requestPlaceSource()`（`src/lib/requestSources.ts`）取得來源**，不要自己用 `googlePlaceSourceFromEnv()` 建 Google 的：OpenStreetMap 行程的請求裡，目前的來源是 OSM，`googleFetch.ts` 會拒絕任何 Google 請求（ADR-0025）。
 - `scripts/*` 還是直接用 `fetch` 呼叫 Google，繞過了這個出口；跑它們一律依 R1 先問。
 
 ## 資料進入的路徑
