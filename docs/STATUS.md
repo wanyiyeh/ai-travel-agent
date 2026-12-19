@@ -14,18 +14,17 @@
 
 ## 下一步
 
-1. [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（in-progress，父 issue #470，分支 `plan-010-osm-generation`，草稿 PR #481）：日韓行程改用 OSM，介面方案 B（`PlaceSource` 用自己的詞彙，逐步移除 Google）。已完成：任務 1（#471，[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)、[ADR-0022](adr/0022-place-source-interface-for-removing-google.md)）、打包腳本 `npm run osm-package`（翻譯沒通過 `osm-names check` 就拒絕，`--draft` 可先試）、任務 5（#475，`src/lib/placeSource.ts`，[ADR-0023](adr/0023-keep-place-type-names-as-own-vocabulary.md)；還自己選 Google 的地方列在 #477 的留言）。本機 `travel_osm` 有 2026-12-17 的日韓資料，待翻清單在 `eval-results/osm-names/todo-{jp,kr}.csv`。驗收城市先定東京、首爾、大阪、釜山。
+1. [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（in-progress，父 issue #470，分支 `plan-010-osm-generation`，草稿 PR #481）：日韓行程改用 OSM，介面方案 B（`PlaceSource` 用自己的詞彙，逐步移除 Google）。已完成：任務 1（#471，[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)、[ADR-0022](adr/0022-place-source-interface-for-removing-google.md)）、打包腳本 `npm run osm-package`（翻譯沒通過 `osm-names check` 就拒絕，`--draft` 可先試）、任務 5（#475，`src/lib/placeSource.ts`，[ADR-0023](adr/0023-keep-place-type-names-as-own-vocabulary.md)；還自己選 Google 的地方列在 #477 的留言）、任務 6（#476，`Itinerary.placeSource` 與 migration；OSM 地點的 `placeId` 用 `toOsmPlaceId()` 產生 `osm:n123`，白名單保留名稱與座標、刪座標跳過，[ADR-0024](adr/0024-osm-place-id-marks-its-source.md)）。打包時同名地點的中文名稱改用最多數的那個（`harmonizeChainNames`，會列出改了哪些）。本機 `travel_osm` 有 2026-12-17 的日韓資料，待翻清單在 `eval-results/osm-names/todo-{jp,kr}.csv`。驗收城市先定東京、首爾、大阪、釜山。
    - **翻譯（使用者在 `C:\Users\whps4\osm-translate` 自己跑，`gemini-3.1-flash-lite`）**：日本跑完大部分，`osm-names check` 知名地點 99.9%、其他 86.9%，只剩 1 個錯誤（`n6433414585`「パン麺 ㋧本屋」譯名留著 ㋧，要補人工譯名）。抽查時發現工具的「同名沿用」會把單一地點的錯誤 `name:zh` 擴散到整個連鎖（サーティワン → 大阪王將 366 家等），已在工具 repo 修正（e0b212f：至少兩家一致才沿用）。日本還剩約 2,222 個名稱（約 US$0.17，`--max-cost 0.2`），等韓國跑完再跑。韓國 2026-12-19 20:11 開始跑 `--max-cost 4.2`（共 8.8 萬個名稱，約翻六成），這輪是修正前開始的，跑完要用新規則 dry-run 看要補多少。
    - **預算**：Gemini 帳號是 NT$150 預付（約 US$4.7，還沒動）加上 Google AI Pro 每月 US$10 抵免額（本月剩 NT$34.63，約 2027-01-16 再發）；之前以為的「US$15」是誤會。翻不完的部分等下個月抵免額再接著跑（快取會接續）。
-   - 翻完後：抽查韓國、跑 `npm run osm-names -- check <csv>`、`npm run osm-package -- <country> <csv>` 正式打包，接著做 #476（`Itinerary.placeSource` 資料模型）。
+   - 翻完後：抽查韓國、跑 `npm run osm-names -- check <csv>`、`npm run osm-package -- <country> <csv>` 正式打包，看它列出的連鎖名稱修正是否合理。
+   - 不等翻譯可以先做：#477（生成走 OSM：開關、`src/lib/osm/` 的 `PlaceSource` 實作、R2 讀取失敗退回 Google）。
 2. #393（Dependabot 安全性警告）：`vitest` 與 `typescript-eslint` 的修正在 PR #468，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 4. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）可以依品質關卡通過的結果設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 5. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
-
-- PLAN-010 待使用者決定：打包時是否加規則「同名地點裡少數的 OSM 中文標籤改用多數的譯名」。例：大阪王将有 20 家各自被標成「大叛王將」，目前打包是 OSM 標籤優先，這些會顯示錯字；單一地點標錯（例如那一家サーティワン標成大阪王將）也是同樣情況。
 
 - 每日 Google 上限 US$3 只夠約 7 次生成，低於 app 的全站每日上限（#213、#255）。
 - 開發時切到地圖模式會用真的 key 計費，連 `dev:free` 也一樣（#239）。
