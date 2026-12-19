@@ -73,6 +73,12 @@ export async function POST(
       });
     }
 
+    // An OpenStreetMap trip's places are found when it's made, from OSM;
+    // looking one up here would ask Google (PLAN-010, ADR-0024).
+    if (itinerary.placeSource === "osm") {
+      return NextResponse.json({ error: "OpenStreetMap trips are not looked up on Google" }, { status: 409 });
+    }
+
     const placeSource = googlePlaceSourceFromEnv();
     if (!placeSource) {
       return NextResponse.json({ error: "GOOGLE_PLACES_API_KEY not configured" }, { status: 503 });

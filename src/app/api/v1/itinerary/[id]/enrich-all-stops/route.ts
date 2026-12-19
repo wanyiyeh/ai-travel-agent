@@ -24,6 +24,12 @@ export async function POST(
     if (!access.ok) return access.response;
     const { itinerary } = access;
 
+    // An OpenStreetMap trip's places are found when it's made, from OSM;
+    // nothing here is looked up from Google (PLAN-010, ADR-0024).
+    if (itinerary.placeSource === "osm") {
+      return NextResponse.json({ success: true, enriched: 0, cached: 0, skipped: 0, failed: 0, suspicious: 0, suspiciousStops: [] });
+    }
+
     const placeSource = googlePlaceSourceFromEnv();
     if (!placeSource) {
       return NextResponse.json({ error: "GOOGLE_PLACES_API_KEY not configured" }, { status: 503 });
