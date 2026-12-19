@@ -15,6 +15,11 @@ export type PriceRange = { currency: string; start?: number; end?: number };
 /** One place a search found, the same shape whichever source found it. */
 export interface PlaceCandidate {
   name: string;
+  /**
+   * The local name, when `name` is a translation of it. Only OpenStreetMap
+   * places have one; their names may be kept (ADR-0024).
+   */
+  originalName?: string;
   /** Only with detail "price" or "kids"; absent when the source has none. */
   rating?: number;
   /** 0 (free) to 4 (very expensive); only with detail "price" or "kids". */

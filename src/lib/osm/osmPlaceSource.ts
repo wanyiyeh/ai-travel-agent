@@ -1,0 +1,238 @@
+// PLAN-010 (#477, ADR-0022): PlaceSource over packaged OpenStreetMap place
+// files (placeFile.ts), searched in memory: no network, no billing. Answers
+// what the quality gate's osmGoogleFetch.ts (src/lib/experimental) answered, in our
+// own types instead of Google's response shapes.
+//
+// OSM has no ratings or price levels, so a search's priceLevels and
+// minRating are not applied and candidates carry no priceLevel; the gate
+// passed the same way (#454). Sights carry a rating from their fame
+// (ranking.ts) for the engine's scoring.
+
+import { haversineKm } from "@/lib/geo";
+import type {
+  FoundStation,
+  NearbyQuery,
+  PlaceCandidate,
+  PlaceDisplay,
+  PlaceSource,
+  ResolvedPlace,
+  TextQuery,
+} from "@/lib/placeSource";
+import {
+  OSM_PLACE_ID_PREFIX,
+  isOsmPlaceId,
+  toOsmPlaceId,
+} from "@/lib/placeStorage";
+
+import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
+import {
+  displayNameOf,
+  findByName,
+  findCity,
+  NAME_SEARCH_MAX_KM,
+} from "./placeSearch";
+import { placeTypesOf } from "./placeTypes";
+import { createOsmRanking } from "./ranking";
+
+/** Grid cell size for the spatial index; about 11 km north to south. */
+const CELL_DEGREES = 0.1;
+/** Keyword searches cover at most this radius, as Google's bias circle does. */
+const MAX_TEXT_RADIUS_M = 50_000;
+const KM_PER_DEGREE_LAT = 111;
+const CITY_TYPES = ["locality", "political"];
+const STATION_TYPE = "train_station";
+
+/** Keyword searches the engine sends that aren't a place's name. */
+const KEYWORD_SEARCHES: Record<string, (types: string[]) => boolean> = {
+  "specialty coffee": (t) => t.includes("coffee_shop") || t[0] === "cafe",
+  "luxury hotel": (t) => t.includes("hotel"),
+  restaurant: (t) => t.includes("restaurant"),
+};
+
+type LatLng = { lat: number; lng: number };
+
+const cellOf = (deg: number) => Math.floor(deg / CELL_DEGREES);
+const cellKey = (row: number, col: number) => `${row}:${col}`;
+
+function addressOf(p: PackagedPlace): string {
+  const tags = p.tags ?? {};
+  if (tags["addr:full"]) return tags["addr:full"];
+  return [
+    "addr:city",
+    "addr:suburb",
+    "addr:quarter",
+    "addr:neighbourhood",
+    "addr:street",
+    "addr:housenumber",
+  ]
+    .map((k) => tags[k])
+    .filter(Boolean)
+    .join(" ");
+}
+
+const elementIdOf = (placeId: string) =>
+  isOsmPlaceId(placeId) ? placeId.slice(OSM_PLACE_ID_PREFIX.length) : undefined;
+
+/** Places and travel answers from the given country files, merged. */
+export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
+  const places = files.flatMap((f) => f.places);
+  const cities = files.flatMap((f) => f.cities);
+  const typesOf = new Map(places.map((p) => [p.id, placeTypesOf(p)]));
+  const placeById = new Map(places.map((p) => [p.id, p]));
+  const cityById = new Map(cities.map((c) => [c.id, c]));
+  const { rank, ratingOf } = createOsmRanking(places);
+
+  const grid = new Map<string, PackagedPlace[]>();
+  for (const p of places) {
+    const key = cellKey(cellOf(p.lat), cellOf(p.lng));
+    const cell = grid.get(key);
+    if (cell) cell.push(p);
+    else grid.set(key, [p]);
+  }
+
+  /** Places within `radiusM` of `center`, from the grid cells the circle touches. */
+  function within(center: LatLng, radiusM: number): PackagedPlace[] {
+    const km = radiusM / 1000;
+    const dLat = km / KM_PER_DEGREE_LAT;
+    const dLng =
+      km /
+      (KM_PER_DEGREE_LAT *
+        Math.max(0.01, Math.cos((center.lat * Math.PI) / 180)));
+    const out: PackagedPlace[] = [];
+    for (
+      let row = cellOf(center.lat - dLat);
+      row <= cellOf(center.lat + dLat);
+      row++
+    ) {
+      for (
+        let col = cellOf(center.lng - dLng);
+        col <= cellOf(center.lng + dLng);
+        col++
+      ) {
+        for (const p of grid.get(cellKey(row, col)) ?? []) {
+          if (haversineKm(center.lat, center.lng, p.lat, p.lng) <= km)
+            out.push(p);
+        }
+      }
+    }
+    return out;
+  }
+
+  const types = (p: PackagedPlace) => typesOf.get(p.id) ?? [];
+
+  function toCandidate(p: PackagedPlace): PlaceCandidate {
+    const rating = ratingOf(p);
+    return {
+      name: displayNameOf(p),
+      ...(p.zh ? { originalName: p.name } : {}),
+      placeId: toOsmPlaceId(p.id),
+      lat: p.lat,
+      lng: p.lng,
+      address: addressOf(p),
+      types: types(p),
+      ...(rating !== undefined ? { rating } : {}),
+    };
+  }
+
+  const cityResolved = (c: PackagedCity): ResolvedPlace => ({
+    placeId: toOsmPlaceId(c.id),
+    lat: c.lat,
+    lng: c.lng,
+    types: CITY_TYPES,
+    address: displayNameOf(c),
+  });
+  const placeResolved = (p: PackagedPlace): ResolvedPlace => ({
+    placeId: toOsmPlaceId(p.id),
+    lat: p.lat,
+    lng: p.lng,
+    types: types(p),
+    address: addressOf(p) || null,
+  });
+
+  return {
+    name: "osm",
+
+    async nearby(q: NearbyQuery) {
+      const matched = within(q.coords, q.radiusM).filter((p) =>
+        q.match === "primary"
+          ? q.types.includes(types(p)[0])
+          : types(p).some((t) => q.types.includes(t)),
+      );
+      return rank(matched, q.coords).slice(0, q.maxCount).map(toCandidate);
+    },
+
+    async searchText(q: TextQuery) {
+      const keyword = KEYWORD_SEARCHES[q.query.trim().toLowerCase()];
+      const found = keyword
+        ? rank(
+            within(q.coords, Math.min(q.radiusM, MAX_TEXT_RADIUS_M)).filter(
+              (p) => keyword(types(p)),
+            ),
+            q.coords,
+          )
+        : findByName(
+            within(q.coords, NAME_SEARCH_MAX_KM * 1000),
+            cities,
+            q.query,
+            q.coords,
+            rank,
+          );
+      const kept = q.type
+        ? found.filter((p) => types(p).includes(q.type!))
+        : found;
+      return kept.map(toCandidate);
+    },
+
+    async nearestStation(coords, radiusM): Promise<FoundStation | null> {
+      const km = (p: PackagedPlace) =>
+        haversineKm(coords.lat, coords.lng, p.lat, p.lng);
+      const station = within(coords, radiusM)
+        .filter((p) => types(p).includes(STATION_TYPE))
+        .sort((a, b) => km(a) - km(b))[0];
+      return station
+        ? { name: displayNameOf(station), lat: station.lat, lng: station.lng }
+        : null;
+    },
+
+    async resolve(query, bias, type) {
+      // Without a bias the engine is looking for a city (getCityCenter).
+      if (type === "locality" || !bias) {
+        const city = findCity(cities, query);
+        return city ? cityResolved(city) : null;
+      }
+      const found = findByName(
+        within(bias, NAME_SEARCH_MAX_KM * 1000),
+        cities,
+        query,
+        bias,
+        rank,
+      );
+      const match = type
+        ? found.find((p) => types(p).includes(type))
+        : found[0];
+      return match ? placeResolved(match) : null;
+    },
+
+    async lookup(placeId) {
+      const id = elementIdOf(placeId);
+      if (!id) return null;
+      const place = placeById.get(id);
+      if (place) return placeResolved(place);
+      const city = cityById.get(id);
+      return city ? cityResolved(city) : null;
+    },
+
+    async display(placeId): Promise<PlaceDisplay | null> {
+      const id = elementIdOf(placeId);
+      const p = id ? (placeById.get(id) ?? cityById.get(id)) : undefined;
+      if (!p) return null;
+      const address = "categories" in p ? addressOf(p) : "";
+      return {
+        name: displayNameOf(p),
+        address: address || null,
+        lat: p.lat,
+        lng: p.lng,
+      };
+    },
+  };
+}
