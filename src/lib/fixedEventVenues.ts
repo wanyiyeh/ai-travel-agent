@@ -69,7 +69,7 @@ export async function restaurantNear(
     getMealPlaceTypes("dinner", context.budget),
     radiusM,
     20,
-    "pro"
+    "basic"
   );
   // The search takes a place with a restaurant type anywhere in its list, so
   // near 東京巨蛋 the most popular "restaurants" were hotels with a dining

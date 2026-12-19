@@ -81,7 +81,7 @@ describe("fetchNearbyPlaceCandidates billing tiers", () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ places }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const [place] = await fetchNearbyPlaceCandidates(coords, "key", ["restaurant"], 5000, 10, "enterprise");
+    const [place] = await fetchNearbyPlaceCandidates(coords, "key", ["restaurant"], 5000, 10, "price");
 
     expect(maskOf(request(fetchMock))).toContain("places.priceRange");
     expect(place.priceRange).toEqual({ currency: "JPY", start: 1000, end: 2000 });
@@ -105,7 +105,7 @@ describe("fetchNearbyPlaceCandidates billing tiers", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const [kid] = await withRequestMemo(async () => {
-      await fetchNearbyPlaceCandidates(coords, "key", ["ramen_restaurant"], 5000, 10, "enterprise");
+      await fetchNearbyPlaceCandidates(coords, "key", ["ramen_restaurant"], 5000, 10, "price");
       return fetchNearbyPlaceCandidates(coords, "key", ["ramen_restaurant"], 5000, 10, "kids");
     });
 
@@ -120,8 +120,8 @@ describe("fetchNearbyPlaceCandidates billing tiers", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const fromPro = await withRequestMemo(async () => {
-      await fetchNearbyPlaceCandidates(coords, "key", ["cafe"], 5000, 10, "enterprise");
-      return fetchNearbyPlaceCandidates(coords, "key", ["cafe"], 5000, 10, "pro");
+      await fetchNearbyPlaceCandidates(coords, "key", ["cafe"], 5000, 10, "price");
+      return fetchNearbyPlaceCandidates(coords, "key", ["cafe"], 5000, 10, "basic");
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -133,8 +133,8 @@ describe("fetchNearbyPlaceCandidates billing tiers", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await withRequestMemo(async () => {
-      await fetchNearbyPlaceCandidates(coords, "key", ["bakery"], 5000, 10, "pro");
-      await fetchNearbyPlaceCandidates(coords, "key", ["bakery"], 5000, 10, "enterprise");
+      await fetchNearbyPlaceCandidates(coords, "key", ["bakery"], 5000, 10, "basic");
+      await fetchNearbyPlaceCandidates(coords, "key", ["bakery"], 5000, 10, "price");
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -375,7 +375,7 @@ describe("fetchNearbyPlaceCandidates matching the main type only", () => {
     const fetchMock = vi.fn(async () => reply());
     vi.stubGlobal("fetch", fetchMock);
 
-    await fetchNearbyPlaceCandidates(coords, "key", ["bar"], 3000, 20, "pro", "primary");
+    await fetchNearbyPlaceCandidates(coords, "key", ["bar"], 3000, 20, "basic", "primary");
 
     const body = JSON.parse(((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string));
     expect(body.includedPrimaryTypes).toEqual(["bar"]);
@@ -388,8 +388,8 @@ describe("fetchNearbyPlaceCandidates matching the main type only", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await withRequestMemo(async () => {
-      await fetchNearbyPlaceCandidates(town, "key", ["bar"], 3000, 20, "pro");
-      await fetchNearbyPlaceCandidates(town, "key", ["bar"], 3000, 20, "pro", "primary");
+      await fetchNearbyPlaceCandidates(town, "key", ["bar"], 3000, 20, "basic");
+      await fetchNearbyPlaceCandidates(town, "key", ["bar"], 3000, 20, "basic", "primary");
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);

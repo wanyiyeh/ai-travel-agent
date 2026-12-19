@@ -97,10 +97,10 @@ export async function findMealCandidates({
   }
 
   const types = getMealPlaceTypes(mealType, budget);
-  // Only lunch/dinner needs Enterprise fields (budget ranking reads
+  // Only lunch/dinner needs price fields (budget ranking reads
   // priceRange); breakfast/snack/小酌 have no budget cap (plan/form-preference-wiring.md 1c-2).
   const isMainMeal = mealType === "lunch" || mealType === "dinner";
-  const tier = isMainMeal ? "enterprise" : "pro";
+  const tier = isMainMeal ? "price" : "basic";
 
   // Form-chosen restrictions only — the free-text parse isn't stored with
   // the itinerary (plan/form-preference-wiring.md 1d).

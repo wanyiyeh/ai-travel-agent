@@ -135,7 +135,7 @@ export async function findCampsite(
   apiKey: string,
   city: string
 ): Promise<PlaceCandidate | undefined> {
-  const byType = await fetchNearbyPlaceCandidates(center, apiKey, ["campground"], CAMPSITE_KM * 1000, 20, "pro").catch(
+  const byType = await fetchNearbyPlaceCandidates(center, apiKey, ["campground"], CAMPSITE_KM * 1000, 20, "basic").catch(
     () => [] as PlaceCandidate[]
   );
   const typed = pickCampsite(byType, center, city);

@@ -1,59 +1,21 @@
 import { haversineKm } from "@/lib/distanceMatrix";
-import { googleFetch } from "@/lib/googleFetch";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
 import { isBudgetLodging, isLuxuryLodging, rankLodgingByBudget } from "@/lib/lodgingTiers";
 import { onSearchIsland } from "@/lib/islandGroups";
 import { CAFE_MEAL_TYPES } from "@/lib/cafeMealSlots";
 import { NIGHTCAP_TYPES } from "@/lib/drinkPlaces";
 import type { MealType } from "@/types/itinerary";
 import { memoizeSuccessInRequest, peekRequestMemo } from "@/lib/requestMemo";
+import type { PlaceCandidate, PlaceDetail, PlaceSource, TypeMatch } from "@/lib/placeSource";
 
-const NEARBY_SEARCH_URL = "https://places.googleapis.com/v1/places:searchNearby";
+// The candidate types live with the source interface (placeSource.ts); kept
+// importable from here, where most callers already get them.
+export type { PlaceCandidate, PlaceDetail, PriceRange, TypeMatch } from "@/lib/placeSource";
+export { cleanPlaceName, PRICE_LEVEL_MAP } from "@/lib/googlePlaceSource";
 
-// Google bills a Places request at the tier of its most expensive field
-// (plan/form-preference-wiring.md 1c-2; same lesson as September's Text
-// Search overspend). Pro: 5,000 free calls/month. Enterprise: 1,000.
-// Only lunch/dinner needs Enterprise — its budget ranking reads priceRange.
-// Nearby Search has no priceLevels filter (only Text Search does): it was
-// silently ignored while still splitting the cache per budget.
-// accessibilityOptions is a Pro field too, for 長輩 (plan 1.5): a wheelchair-
-// accessible entrance scores a sight up. Pools cached before it was asked for
-// lack it until they refresh (30 days).
-// containingPlaces is Pro and only place IDs: the sight a place is part of
-// (箱根神社 for its 和平鳥居), so the pool keeps one of the two (ADR-0008).
-export const PRO_FIELD_MASK =
-  "places.id,places.displayName,places.location,places.formattedAddress,places.photos,places.types,places.accessibilityOptions,places.containingPlaces";
-export const ENTERPRISE_FIELD_MASK = `${PRO_FIELD_MASK},places.rating,places.priceLevel,places.priceRange`;
-// 親子 only (plan/form-preference-wiring.md 1.5): whether a restaurant suits
-// children, an Enterprise + Atmosphere field — the costliest tier, so only
-// a trip with children asks, for lunch and dinner, under its own cache key.
-export const KIDS_FIELD_MASK = `${ENTERPRISE_FIELD_MASK},places.goodForChildren,places.menuForChildren`;
-// 寵物 only (petFriendly.ts): whether a stay takes dogs — Enterprise +
-// Atmosphere too, asked for in the one pet-friendly lodging search. A text
-// search alone returned plain local guesthouses where none take dogs (馬祖).
-export const PETS_FIELD_MASK = `${PRO_FIELD_MASK},places.allowsDogs`;
-const maskFor = (tier: FieldTier) =>
-  tier === "kids"
-    ? KIDS_FIELD_MASK
-    : tier === "pets"
-      ? PETS_FIELD_MASK
-      : tier === "enterprise"
-        ? ENTERPRISE_FIELD_MASK
-        : PRO_FIELD_MASK;
-
-/** Which field set a candidate search asks for — see PRO_FIELD_MASK. */
-export type FieldTier = "pro" | "enterprise" | "kids" | "pets";
 
 export type BudgetLevel = "budget" | "moderate" | "luxury";
 
-// Shared with placesTextSearch's Text Search results — Google reports price
-// level as one of these enum strings from both Nearby Search and Text Search.
-export const PRICE_LEVEL_MAP: Record<string, number> = {
-  PRICE_LEVEL_FREE: 0,
-  PRICE_LEVEL_INEXPENSIVE: 1,
-  PRICE_LEVEL_MODERATE: 2,
-  PRICE_LEVEL_EXPENSIVE: 3,
-  PRICE_LEVEL_VERY_EXPENSIVE: 4,
-};
 
 // Lunch/dinner still centre on `restaurant`, widened per budget so a
 // "budget" trip also surfaces fast_food_restaurant and a "luxury" trip
@@ -98,52 +60,7 @@ export function getLodgingTypes(budget?: BudgetLevel): string[] {
 }
 
 
-export interface PlaceCandidate {
-  name: string;
-  /** Enterprise-tier field — absent on Pro searches. */
-  rating?: number;
-  /** Enterprise-tier field — absent on Pro searches. */
-  priceLevel?: number | null;
-  /**
-   * Per-person price range in local currency (Google Maps' "$1-200"), from
-   * Enterprise searches only. `end` unset means open-ended ("$2,000+").
-   */
-  priceRange?: PriceRange | null;
-  placeId: string;
-  lat: number;
-  lng: number;
-  address: string;
-  photoName?: string | null;
-  // Added for the scheduler rule engine (plan/hybrid-rule-engine-scheduling.md
-  // Phase 3) — mapPlaceTypeToCategory feeds this into duration estimates.
-  // Optional: every other caller here only ever reads the fields above and
-  // ignores this one.
-  types?: string[];
-  /** Kids tier only (KIDS_FIELD_MASK); absent when Google doesn't say. */
-  goodForChildren?: boolean;
-  menuForChildren?: boolean;
-  /** A wheelchair-accessible entrance; absent when Google doesn't say, or the pool predates the field. */
-  accessibleEntrance?: boolean;
-  /** Pets tier only (PETS_FIELD_MASK); absent when Google doesn't say. */
-  allowsDogs?: boolean;
-  /** Place IDs of the places this one lies within (containingPlaces); absent when Google lists none. */
-  containingPlaceIds?: string[];
-}
 
-export type PriceRange = { currency: string; start?: number; end?: number };
-
-type GoogleMoney = { currencyCode?: string; units?: string; nanos?: number };
-
-function moneyAmount(m: GoogleMoney | undefined): number | undefined {
-  if (!m || m.units == null) return undefined;
-  return Number(m.units) + (m.nanos ?? 0) / 1e9;
-}
-
-function parsePriceRange(raw: { startPrice?: GoogleMoney; endPrice?: GoogleMoney } | undefined): PriceRange | null {
-  const currency = raw?.startPrice?.currencyCode ?? raw?.endPrice?.currencyCode;
-  if (!raw || !currency) return null;
-  return { currency, start: moneyAmount(raw.startPrice), end: moneyAmount(raw.endPrice) };
-}
 
 // ~11m precision — coarse enough that a stop's stored lat/lng always rounds
 // the same way across requests, without collapsing genuinely distinct anchors.
@@ -153,30 +70,22 @@ function roundCoord(n: number): string {
 
 // The trailing empty slot used to hold the request's priceLevels; it's kept
 // empty (rather than dropped) so pools cached before the filter was removed
-// still match. Pro pools add a ":pro" suffix since they lack Enterprise
-// fields an Enterprise caller would need.
+// still match. Basic pools add a ":pro" suffix since they lack the price
+// fields a "price" caller would need.
 function buildCandidatesCacheKey(
   coords: { lat: number; lng: number },
   types: string[],
   radius: number,
   maxCount: number,
-  tier: FieldTier,
+  detail: PlaceDetail,
   match: TypeMatch = "any",
 ): string {
   const sortedTypes = [...types].sort().join(",");
   const base = `${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${maxCount}:${sortedTypes}:`;
-  const tiered = tier === "pro" ? `${base}:pro` : tier === "kids" ? `${base}:kids` : base;
+  const tiered = detail === "basic" ? `${base}:pro` : detail === "kids" ? `${base}:kids` : detail === "pets" ? `${base}:pets` : base;
   return match === "primary" ? `${tiered}:primary` : tiered;
 }
 
-/**
- * How Nearby Search matches `types`: "any" (includedTypes) takes a place
- * that lists one of them anywhere, "primary" (includedPrimaryTypes) only a
- * place whose main type is one. A bar search by "any" came back with 2 bars
- * in 20 — the rest were famous places that merely have a bar (a mall,
- * nightclubs, hotels, a burger chain).
- */
-export type TypeMatch = "any" | "primary";
 
 // Nearby Search bills per request, not per result, so every call fetches
 // Google's max and slices locally. Callers asking for different counts
@@ -185,62 +94,18 @@ export type TypeMatch = "any" | "primary";
 // paying for its own.
 const NEARBY_FETCH_COUNT = 20;
 
-// Some businesses put an ad in their Google name: 「花蓮將軍府1936(免預約入園，
-// 加LINE官方好友享優惠)」, 「又一村文創（各店家詳細營業時間請見粉專）」,
-// 「找樂子義式料理（結束營業前90分鐘不再收客）」.
-const PROMO_IN_BRACKETS = /\s*[(（][^()（）]*(優惠|LINE|預約|營業|收客|粉專|官方|折扣|免費)[^()（）]*[)）]/gi;
 
-// Others stuff it with search keywords: 「烏龜島咖啡甜點伴手禮|宜蘭名產|採現場後位…」.
-// One bar can be a branch (「店名 | 信義店」), so only two or more count.
-const KEYWORD_BARS = /[|｜]/g;
-const KEYWORDS_START = /\s*[|｜《]/;
-
-/** A place's name without an advertisement in brackets or a list of keywords. */
-export function cleanPlaceName(name: string): string {
-  const unstuffed = (name.match(KEYWORD_BARS)?.length ?? 0) >= 2 ? name.split(KEYWORDS_START)[0] : name;
-  const cleaned = unstuffed.replace(PROMO_IN_BRACKETS, "").trim();
-  return cleaned || name;
+/** The source behind these searches; one Google source per key for now. */
+function sourceFor(apiKey: string): PlaceSource {
+  return createGooglePlaceSource(apiKey);
 }
-
-/**
- * Where candidate pools come from. Google is the only source today; another
- * one (e.g. open data, PLAN-001) would implement this and replace
- * googlePlaceSource below, leaving the per-request sharing, island filter and
- * every caller unchanged. Both methods resolve to undefined for a failed call
- * and [] for a confirmed empty result, so only the latter is shared.
- */
-export interface PlaceSource {
-  nearby(
-    coords: { lat: number; lng: number },
-    apiKey: string,
-    types: string[],
-    radius: number,
-    maxCount: number,
-    tier: FieldTier,
-    match: TypeMatch,
-  ): Promise<PlaceCandidate[] | undefined>;
-  searchText(
-    query: string,
-    coords: { lat: number; lng: number },
-    apiKey: string,
-    radius: number,
-    includedType: string | undefined,
-    options: { tier: FieldTier; priceLevels?: string[]; minRating?: number },
-  ): Promise<PlaceCandidate[] | undefined>;
-}
-
-const googlePlaceSource: PlaceSource = {
-  nearby: fetchNearbyPlaceCandidatesUncached,
-  searchText: searchTextCandidatesUncached,
-};
-
-const placeSource: PlaceSource = googlePlaceSource;
 
 /**
  * Nearby place search that keeps real geo data (placeId/lat/lng/address).
  * Used to build real, pickable candidate lists (e.g. day stop suggestions,
- * accommodation candidates). `tier` picks the field set and so the billing
- * tier — "pro" unless the caller genuinely needs rating/price data.
+ * accommodation candidates). `detail` picks what is read about each place
+ * and so the billing tier — "basic" unless the caller genuinely needs
+ * rating/price data.
  */
 export async function fetchNearbyPlaceCandidates(
   coords: { lat: number; lng: number },
@@ -248,122 +113,38 @@ export async function fetchNearbyPlaceCandidates(
   types: string[],
   radius: number,
   maxCount = 8,
-  tier: FieldTier = "pro",
+  detail: PlaceDetail = "basic",
   match: TypeMatch = "any",
 ): Promise<PlaceCandidate[]> {
   // Repeats within the request share one pool (requestMemo.ts); nothing is
   // kept past it (ADR-0004).
-  const key = `nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, tier, match)}`;
-  // An Enterprise pool has every Pro field too, so a Pro caller can reuse one
-  // this request already paid for.
-  const enterprise =
-    tier === "pro"
-      ? peekRequestMemo<PlaceCandidate[]>(`nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, "enterprise", match)}`)
+  const key = `nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, detail, match)}`;
+  // A "price" pool has every basic field too, so a basic caller can reuse
+  // one this request already paid for.
+  const pricePool =
+    detail === "basic"
+      ? peekRequestMemo<PlaceCandidate[]>(`nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, "price", match)}`)
       : undefined;
-  // A failed Enterprise call rejects its memo entry; fall back to a Pro search.
-  const fromEnterprise = enterprise ? await enterprise.catch(() => undefined) : undefined;
+  // A failed "price" call rejects its memo entry; fall back to a basic search.
+  const fromPricePool = pricePool ? await pricePool.catch(() => undefined) : undefined;
   const candidates =
-    fromEnterprise ??
-    (await memoizeSuccessInRequest(key, () => placeSource.nearby(coords, apiKey, types, radius, NEARBY_FETCH_COUNT, tier, match))) ??
+    fromPricePool ??
+    (await memoizeSuccessInRequest(key, () =>
+      sourceFor(apiKey).nearby({ coords, types, radiusM: radius, maxCount: NEARBY_FETCH_COUNT, detail, match }),
+    )) ??
     [];
   // On 馬祖 or 澎湖, only the island the search is on (islandGroups.ts).
   return onSearchIsland(coords, candidates).slice(0, maxCount);
 }
 
-type NearbyPlaceResult = {
-  id?: string;
-  displayName?: { text?: string };
-  rating?: number;
-  priceLevel?: string;
-  priceRange?: { startPrice?: GoogleMoney; endPrice?: GoogleMoney };
-  location?: { latitude?: number; longitude?: number };
-  formattedAddress?: string;
-  photos?: { name: string }[];
-  types?: string[];
-  goodForChildren?: boolean;
-  menuForChildren?: boolean;
-  accessibilityOptions?: { wheelchairAccessibleEntrance?: boolean };
-  allowsDogs?: boolean;
-  containingPlaces?: { id?: string }[];
-};
 
-function containingPlaceIds(p: NearbyPlaceResult): { containingPlaceIds?: string[] } {
-  const ids = (p.containingPlaces ?? []).flatMap((c) => (c.id ? [c.id] : []));
-  return ids.length > 0 ? { containingPlaceIds: ids } : {};
-}
-
-async function fetchNearbyPlaceCandidatesUncached(
-  coords: { lat: number; lng: number },
-  apiKey: string,
-  types: string[],
-  radius: number,
-  maxCount: number,
-  tier: FieldTier,
-  match: TypeMatch,
-): Promise<PlaceCandidate[] | undefined> {
-  try {
-    const res = await googleFetch(NEARBY_SEARCH_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": apiKey,
-        "X-Goog-FieldMask": maskFor(tier),
-      },
-      body: JSON.stringify({
-        ...(match === "primary" ? { includedPrimaryTypes: types } : { includedTypes: types }),
-        maxResultCount: maxCount,
-        languageCode: "zh-TW",
-        locationRestriction: {
-          circle: {
-            center: { latitude: coords.lat, longitude: coords.lng },
-            radius,
-          },
-        },
-        rankPreference: "POPULARITY",
-      }),
-    });
-
-    if (!res.ok) {
-      console.warn(`[Places API Candidates] HTTP ${res.status}`);
-      return undefined;
-    }
-
-    const data = await res.json();
-    return (data.places ?? [])
-      .map((p: NearbyPlaceResult) => ({
-        name: cleanPlaceName(p.displayName?.text ?? ""),
-        rating: p.rating,
-        priceLevel: p.priceLevel ? (PRICE_LEVEL_MAP[p.priceLevel] ?? null) : null,
-        priceRange: parsePriceRange(p.priceRange),
-        placeId: p.id ?? "",
-        lat: p.location?.latitude ?? 0,
-        lng: p.location?.longitude ?? 0,
-        address: p.formattedAddress ?? "",
-        photoName: p.photos?.[0]?.name ?? null,
-        types: p.types,
-        ...(p.goodForChildren !== undefined ? { goodForChildren: p.goodForChildren } : {}),
-        ...(p.menuForChildren !== undefined ? { menuForChildren: p.menuForChildren } : {}),
-        ...(p.accessibilityOptions?.wheelchairAccessibleEntrance !== undefined
-          ? { accessibleEntrance: p.accessibilityOptions.wheelchairAccessibleEntrance }
-          : {}),
-        ...containingPlaceIds(p),
-      }))
-      .filter((c: PlaceCandidate) => c.name.length > 0 && c.placeId.length > 0);
-  } catch (err) {
-    console.warn(`[Places API Candidates] fetch failed:`, err);
-    return undefined;
-  }
-}
-
-const TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText";
-const MAX_TEXT_BIAS_RADIUS_M = 50000;
 
 /**
  * Text Search returning a whole candidate list — placesTextSearch.ts only
  * ever keeps the single best match. For what Nearby Search can't express: a
  * place kind with no type ("luxury hotel"), or a price filter — unlike Nearby
  * Search, Text Search applies `priceLevels` server-side. Pro fields unless
- * `tier: "enterprise"` (needed to read prices back). Cached for 30 days in
+ * `detail: "price"` (needed to read prices back). Cached for 30 days in
  * the same table as Nearby pools under a "text:" key.
  */
 export async function searchTextCandidates(
@@ -372,84 +153,24 @@ export async function searchTextCandidates(
   apiKey: string,
   radius: number,
   includedType?: string,
-  { tier = "pro", priceLevels, minRating }: { tier?: FieldTier; priceLevels?: string[]; minRating?: number } = {},
+  { detail = "basic", priceLevels, minRating }: { detail?: PlaceDetail; priceLevels?: number[]; minRating?: number } = {},
 ): Promise<PlaceCandidate[]> {
   const priceKey = priceLevels ? [...priceLevels].sort().join(",") : "";
   const ratingKey = minRating !== undefined ? `:r${minRating}` : "";
-  const memoKey = `text:${query}@${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${includedType ?? ""}:${priceKey}:${tier}${ratingKey}`;
+  const memoKey = `text:${query}@${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${includedType ?? ""}:${priceKey}:${detail}${ratingKey}`;
   const candidates =
     (await memoizeSuccessInRequest(memoKey, () =>
-      placeSource.searchText(query, coords, apiKey, radius, includedType, { tier, priceLevels, minRating }),
+      sourceFor(apiKey).searchText({ query, coords, radiusM: radius, type: includedType, detail, priceLevels, minRating }),
     )) ?? [];
   return onSearchIsland(coords, candidates);
 }
 
-async function searchTextCandidatesUncached(
-  query: string,
-  coords: { lat: number; lng: number },
-  apiKey: string,
-  radius: number,
-  includedType: string | undefined,
-  { tier, priceLevels, minRating }: { tier: FieldTier; priceLevels?: string[]; minRating?: number },
-): Promise<PlaceCandidate[] | undefined> {
-  let candidates: PlaceCandidate[] = [];
-  try {
-    const res = await googleFetch(TEXT_SEARCH_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": apiKey,
-        "X-Goog-FieldMask": maskFor(tier),
-      },
-      body: JSON.stringify({
-        textQuery: query,
-        pageSize: NEARBY_FETCH_COUNT,
-        languageCode: "zh-TW",
-        // Google rejects a bias circle over 50km with a 400 (a car-rental search
-        // at 80km came back empty that way).
-        locationBias: {
-          circle: { center: { latitude: coords.lat, longitude: coords.lng }, radius: Math.min(radius, MAX_TEXT_BIAS_RADIUS_M) },
-        },
-        ...(includedType ? { includedType } : {}),
-        ...(priceLevels ? { priceLevels } : {}),
-        // Filtered by Google, so it needs no rating field (stays Pro).
-        ...(minRating !== undefined ? { minRating } : {}),
-      }),
-    });
-    if (!res.ok) {
-      console.warn(`[Places API Text Candidates] HTTP ${res.status}`);
-      return undefined;
-    }
-    const data = await res.json();
-    candidates = (data.places ?? [])
-      .map((p: NearbyPlaceResult) => ({
-        name: cleanPlaceName(p.displayName?.text ?? ""),
-        rating: p.rating,
-        priceLevel: p.priceLevel ? (PRICE_LEVEL_MAP[p.priceLevel] ?? null) : null,
-        priceRange: parsePriceRange(p.priceRange),
-        placeId: p.id ?? "",
-        lat: p.location?.latitude ?? 0,
-        lng: p.location?.longitude ?? 0,
-        address: p.formattedAddress ?? "",
-        photoName: p.photos?.[0]?.name ?? null,
-        types: p.types,
-        ...(p.allowsDogs !== undefined ? { allowsDogs: p.allowsDogs } : {}),
-        ...containingPlaceIds(p),
-      }))
-      .filter((c: PlaceCandidate) => c.name.length > 0 && c.placeId.length > 0);
-  } catch (err) {
-    console.warn(`[Places API Text Candidates] fetch failed:`, err);
-    return undefined;
-  }
-
-  return candidates;
-}
 
 // Below this many budget-tier places, a budget search also brings in regular lodging.
 const MIN_BUDGET_LODGING = 3;
 
-// Expensive and very expensive by Google's own price level.
-const LUXURY_PRICE_LEVELS = ["PRICE_LEVEL_EXPENSIVE", "PRICE_LEVEL_VERY_EXPENSIVE"];
+// Expensive and very expensive (priceLevel 3 and 4).
+const LUXURY_PRICE_LEVELS = [3, 4];
 
 /**
  * Lunch/dinner candidates a luxury trip should see first. The regular
@@ -471,10 +192,10 @@ export async function fetchLuxuryRestaurants(
   // Sparser, so a little wider than the meal searches.
   const [fineDining, pricey] = await Promise.all([
     searchTextCandidates(currency === "TWD" ? "高級餐廳" : "fine dining", coords, apiKey, Math.max(radius, FINE_DINING_RADIUS_M), "restaurant", {
-      tier: "enterprise",
+      detail: "price",
     }),
     searchTextCandidates("restaurant", coords, apiKey, radius, "restaurant", {
-      tier: "enterprise",
+      detail: "price",
       priceLevels: LUXURY_PRICE_LEVELS,
     }),
   ]);
@@ -535,50 +256,19 @@ export async function findNearestStation(
 ): Promise<NearestStation | null> {
   // A station's name is Google content, so nothing is kept past the request.
   const station = await memoizeSuccessInRequest(`station:${roundCoord(coords.lat)},${roundCoord(coords.lng)}`, () =>
-    findNearestStationUncached(coords, apiKey),
+    findNearestStationUncached(coords, sourceFor(apiKey)),
   );
   return station ?? null;
 }
 
 async function findNearestStationUncached(
   coords: { lat: number; lng: number },
-  apiKey: string,
+  source: PlaceSource,
 ): Promise<NearestStation | null | undefined> {
-  try {
-    const res = await googleFetch(NEARBY_SEARCH_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": apiKey,
-        "X-Goog-FieldMask": "places.displayName,places.location",
-      },
-      body: JSON.stringify({
-        includedTypes: ["subway_station", "train_station", "light_rail_station"],
-        maxResultCount: 1,
-        languageCode: "zh-TW",
-        rankPreference: "DISTANCE",
-        locationRestriction: {
-          circle: {
-            center: { latitude: coords.lat, longitude: coords.lng },
-            radius: STATION_SEARCH_RADIUS_METERS,
-          },
-        },
-      }),
-    });
-
-    if (!res.ok) return undefined;
-
-    const data = await res.json();
-    const station = data.places?.[0];
-    if (!station?.location || !station.displayName?.text) return null;
-
-    return {
-      name: station.displayName.text,
-      distanceMeters: Math.round(
-        haversineKm(coords.lat, coords.lng, station.location.latitude, station.location.longitude) * 1000
-      ),
-    };
-  } catch {
-    return undefined;
-  }
+  const station = await source.nearestStation(coords, STATION_SEARCH_RADIUS_METERS);
+  if (!station) return station;
+  return {
+    name: station.name,
+    distanceMeters: Math.round(haversineKm(coords.lat, coords.lng, station.lat, station.lng) * 1000),
+  };
 }

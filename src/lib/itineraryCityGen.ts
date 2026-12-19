@@ -8,7 +8,7 @@ import { generateObject, llmModel } from "@/lib/llm";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 import { z } from "zod";
 import { getCityCenter, sightAreasFor } from "@/lib/placesTextSearch";
-import { fetchNearbyPlaceCandidates, fetchLodgingCandidates, fetchLuxuryRestaurants, getMealPlaceTypes, searchTextCandidates, type BudgetLevel, type PlaceCandidate, type FieldTier, type TypeMatch } from "@/lib/fetchCityRestaurants";
+import { fetchNearbyPlaceCandidates, fetchLodgingCandidates, fetchLuxuryRestaurants, getMealPlaceTypes, searchTextCandidates, type BudgetLevel, type PlaceCandidate, type PlaceDetail, type TypeMatch } from "@/lib/fetchCityRestaurants";
 import {
   hasAnyCandidates,
   pickAccommodation,
@@ -765,7 +765,7 @@ export async function fetchMealLodgingPools(
   // so those stay on Pro.
   const search = async (
     types: string[],
-    tier: FieldTier,
+    tier: PlaceDetail,
     keep: (p: PlaceCandidate) => boolean = () => true,
     match: TypeMatch = "any"
   ) =>
@@ -787,20 +787,20 @@ export async function fetchMealLodgingPools(
 
   // Breakfast and snack share one café search, split locally (cafeMealSlots.ts).
   const snackDrinks = drinks.filter((d): d is DrinkKey => d !== "alcohol");
-  const mainTier = kids ? "kids" : "enterprise";
+  const mainTier = kids ? "kids" : "price";
   const [cafes, main, dietMain, luxuryMain, stayPool, twdPerUnit, bars, stations, hotSprings, petStays, petMain, ...drinkPools] =
     await Promise.all([
-    search(getMealPlaceTypes("breakfast", budget), "pro", isFoodPlace),
-    search(getMealPlaceTypes("lunch", budget), kids ? "kids" : "enterprise", isFoodPlace),
-    dietTypes.length > 0 ? search(dietTypes, kids ? "kids" : "enterprise", isFoodPlace) : Promise.resolve([]),
+    search(getMealPlaceTypes("breakfast", budget), "basic", isFoodPlace),
+    search(getMealPlaceTypes("lunch", budget), kids ? "kids" : "price", isFoodPlace),
+    dietTypes.length > 0 ? search(dietTypes, kids ? "kids" : "price", isFoodPlace) : Promise.resolve([]),
     budget === "luxury" ? fetchLuxuryRestaurants(coords, apiKey, MEAL_LODGING_RADIUS_M, currency) : Promise.resolve([]),
     fetchLodgingCandidates(coords, apiKey, budget, MEAL_LODGING_RADIUS_M, MEAL_LODGING_MAX_COUNT),
     budget ? getTwdRates() : Promise.resolve({}),
     // Bars and izakaya in one Nearby Search (Pro, popularity-ranked) — Text
     // Search's rating filter would need one query per kind.
-    drinks.includes("alcohol") ? search(NIGHTCAP_TYPES, "pro", isNightcapPlace, "primary") : Promise.resolve([]),
+    drinks.includes("alcohol") ? search(NIGHTCAP_TYPES, "basic", isNightcapPlace, "primary") : Promise.resolve([]),
     // 獨旅: one station search for the whole stay area, not one per hotel.
-    solo ? search(["train_station", "subway_station"], "pro") : Promise.resolve([]),
+    solo ? search(["train_station", "subway_station"], "basic") : Promise.resolve([]),
     // 溫泉: one text search for hot-spring hotels, which can sit outside town (北投, 礁溪).
     hotSpring ? findHotSpringLodging(coords, apiKey) : Promise.resolve([] as PlaceCandidate[]),
     // 寵物: lodging and restaurants that take dogs, one text search each.

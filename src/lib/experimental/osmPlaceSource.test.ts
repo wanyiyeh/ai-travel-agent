@@ -48,15 +48,14 @@ function fakeDeps(responses: Array<Response | Error>) {
 }
 
 const nearby = (deps: OsmDeps, types: string[], maxCount = 20) =>
-  createOsmPlaceSource(deps).nearby(
-    TOKYO,
-    "",
+  createOsmPlaceSource(deps).nearby({
+    coords: TOKYO,
     types,
-    1000,
+    radiusM: 1000,
     maxCount,
-    "pro",
-    "any",
-  );
+    detail: "basic",
+    match: "any",
+  });
 
 describe("buildOverpassQuery", () => {
   it("asks for named nodes, ways and relations around the point", () => {
@@ -239,8 +238,8 @@ describe("createOsmPlaceSource().nearby", () => {
       json({ elements: [] }),
     ]);
     const source = createOsmPlaceSource(deps);
-    await source.nearby(TOKYO, "", ["cafe"], 500, 5, "pro", "any");
-    await source.nearby(TOKYO, "", ["cafe"], 500, 5, "pro", "any");
+    await source.nearby({ coords: TOKYO, types: ["cafe"], radiusM: 500, maxCount: 5, detail: "basic", match: "any" });
+    await source.nearby({ coords: TOKYO, types: ["cafe"], radiusM: 500, maxCount: 5, detail: "basic", match: "any" });
     expect(sleeps).toHaveLength(1);
     expect(sleeps[0]).toBeGreaterThan(0);
   });
@@ -250,14 +249,13 @@ describe("searchText", () => {
   it("answers undefined: OSM has no ranked text search", async () => {
     const { deps, calls } = fakeDeps([]);
     expect(
-      await createOsmPlaceSource(deps).searchText(
-        "ramen",
-        TOKYO,
-        "",
-        1000,
-        "restaurant",
-        { tier: "pro" },
-      ),
+      await createOsmPlaceSource(deps).searchText({
+        query: "ramen",
+        coords: TOKYO,
+        radiusM: 1000,
+        type: "restaurant",
+        detail: "basic",
+      }),
     ).toBeUndefined();
     expect(calls).toHaveLength(0);
   });

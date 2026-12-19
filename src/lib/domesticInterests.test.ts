@@ -116,7 +116,7 @@ describe("camping", () => {
 
     const site = await findCampsite(tainan, "key", "台南");
 
-    expect(nearbyMock.mock.calls[0].slice(2, 6)).toEqual([["campground"], 40000, 20, "pro"]);
+    expect(nearbyMock.mock.calls[0].slice(2, 6)).toEqual([["campground"], 40000, 20, "basic"]);
     expect(site?.name).toBe("梅峰露營區");
     expect(textMock).not.toHaveBeenCalled();
   });

@@ -8,7 +8,7 @@
 // undefined, never [], so a failure isn't taken for "nothing there"
 // (.claude/rules/google-places.md).
 
-import type { PlaceCandidate, PlaceSource } from "@/lib/fetchCityRestaurants";
+import type { PlaceCandidate, PlaceSource } from "@/lib/placeSource";
 
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 /** Generic client name: no personal or project details (CLAUDE.md). */
@@ -279,21 +279,19 @@ export function createOsmFetcher(deps: OsmDeps = defaultDeps) {
 export function createOsmPlaceSource(deps: OsmDeps = defaultDeps): PlaceSource {
   const fetchOsmPlaces = createOsmFetcher(deps);
   return {
-    async nearby(
-      coords,
-      _apiKey: string,
-      types: string[],
-      radius: number,
-      maxCount: number,
-      // tier and match are Google billing and type-matching knobs: OSM
-      // has no tiers and every returned tag already matches a type.
-    ) {
-      const all = await fetchOsmPlaces(coords, types, radius);
+    // detail and match don't apply: OSM has no billing tiers and every
+    // returned tag already matches a type.
+    async nearby({ coords, types, radiusM, maxCount }) {
+      const all = await fetchOsmPlaces(coords, types, radiusM);
       return all && [...all].sort(rankForCut).slice(0, maxCount);
     },
     // OSM has no ranked text search like Google's; the evaluation only
     // compares Nearby pools, so this always answers "couldn't look".
     async searchText() {
+      return undefined;
+    },
+    // Not part of the PLAN-008 evaluation either.
+    async nearestStation() {
       return undefined;
     },
   };

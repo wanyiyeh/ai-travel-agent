@@ -1,0 +1,103 @@
+// PLAN-010 (#475, ADR-0022, ADR-0023): where places come from, in our own
+// terms. Google implements it today (googlePlaceSource.ts); OpenStreetMap
+// will next. Nothing here is tied to one provider: no API key, no billing
+// tier, no response format.
+//
+// Place types keep the names the app has always used (restaurant,
+// tourist_attraction, ...). They match Google Places' type names, but they
+// are our own vocabulary: the rule engine reads them, and an OSM source maps
+// its tags onto the same names (ADR-0023).
+
+export type PriceRange = { currency: string; start?: number; end?: number };
+
+/** One place a search found, the same shape whichever source found it. */
+export interface PlaceCandidate {
+  name: string;
+  /** Only with detail "price" or "kids"; absent when the source has none. */
+  rating?: number;
+  /** 0 (free) to 4 (very expensive); only with detail "price" or "kids". */
+  priceLevel?: number | null;
+  /**
+   * Per-person price range in local currency ("$1-200"), only with detail
+   * "price" or "kids". `end` unset means open-ended ("$2,000+").
+   */
+  priceRange?: PriceRange | null;
+  placeId: string;
+  lat: number;
+  lng: number;
+  address: string;
+  photoName?: string | null;
+  /**
+   * Place types (our vocabulary, see above). The rule engine maps them to a
+   * category for duration estimates (mapPlaceTypeToCategory).
+   */
+  types?: string[];
+  /** Only with detail "kids"; absent when the source doesn't say. */
+  goodForChildren?: boolean;
+  menuForChildren?: boolean;
+  /** A wheelchair-accessible entrance; absent when the source doesn't say. */
+  accessibleEntrance?: boolean;
+  /** Only with detail "pets"; absent when the source doesn't say. */
+  allowsDogs?: boolean;
+  /** IDs of the places this one lies within; absent when there are none. */
+  containingPlaceIds?: string[];
+}
+
+/**
+ * What a search needs to know about each place, beyond name, position and
+ * types. More detail can cost more (Google bills by field), so callers ask
+ * only for what they read: "price" for budget ranking, "kids" adds whether a
+ * restaurant suits children, "pets" whether a stay takes dogs.
+ */
+export type PlaceDetail = "basic" | "price" | "kids" | "pets";
+
+/**
+ * How `types` match: "any" takes a place that has one of them anywhere,
+ * "primary" only a place whose main type is one. A bar search by "any" came
+ * back with 2 bars in 20; the rest were famous places that merely have a bar.
+ */
+export type TypeMatch = "any" | "primary";
+
+export interface NearbyQuery {
+  coords: { lat: number; lng: number };
+  types: string[];
+  radiusM: number;
+  maxCount: number;
+  detail: PlaceDetail;
+  match: TypeMatch;
+}
+
+export interface TextQuery {
+  query: string;
+  /** Results are biased toward, not limited to, this circle. */
+  coords: { lat: number; lng: number };
+  radiusM: number;
+  type?: string;
+  detail: PlaceDetail;
+  /** Only places at these price levels (0-4, as `priceLevel`). */
+  priceLevels?: number[];
+  minRating?: number;
+}
+
+export interface FoundStation {
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * A source of places. Every method resolves to undefined for a failed call
+ * and to an empty result for a confirmed one, so callers share and remember
+ * only the latter (requestMemo.ts).
+ */
+export interface PlaceSource {
+  /** Places of these types within the circle, most popular first. */
+  nearby(query: NearbyQuery): Promise<PlaceCandidate[] | undefined>;
+  /** Places matching free text, best match first. */
+  searchText(query: TextQuery): Promise<PlaceCandidate[] | undefined>;
+  /** The nearest rail station within the radius; null when there is none. */
+  nearestStation(
+    coords: { lat: number; lng: number },
+    radiusM: number,
+  ): Promise<FoundStation | null | undefined>;
+}

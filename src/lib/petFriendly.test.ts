@@ -21,7 +21,7 @@ describe("findPetFriendlyLodging", () => {
 
     const found = await findPetFriendlyLodging(yilan, "key");
 
-    expect(textMock.mock.calls[0]).toEqual(["寵物友善住宿", yilan, "key", 20000, "lodging", { tier: "pets" }]);
+    expect(textMock.mock.calls[0]).toEqual(["寵物友善住宿", yilan, "key", 20000, "lodging", { detail: "pets" }]);
     expect(found.map((p) => p.name)).toEqual(["毛孩民宿", "礁溪寵物旅店"]);
   });
 
@@ -51,7 +51,7 @@ describe("findPetFriendlyRestaurants", () => {
 
     const found = await findPetFriendlyRestaurants(yilan, "key", "kids");
 
-    expect(textMock.mock.calls[0]).toEqual(["寵物友善餐廳", yilan, "key", 5000, "restaurant", { tier: "kids" }]);
+    expect(textMock.mock.calls[0]).toEqual(["寵物友善餐廳", yilan, "key", 5000, "restaurant", { detail: "kids" }]);
     expect(found.map((p) => p.name)).toEqual(["汪汪餐酒館"]); // 羅東 is ~8km away
   });
 });
