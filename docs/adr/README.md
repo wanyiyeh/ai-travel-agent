@@ -29,6 +29,7 @@
 | 0021 | [OSM 地點依國家打包成一個檔放 R2，伺服器在記憶體裡篩選；Neon 只存行程用到的地點](0021-osm-places-as-country-files-on-r2.md)       | Accepted                     | 2026-12-19 |
 | 0022 | [地點與交通時間各有一個用自己詞彙的來源介面，依行程來源切換，逐國移除 Google](0022-place-source-interface-for-removing-google.md) | Accepted（部分被 0023 取代） | 2026-12-19 |
 | 0023 | [地點種類沿用現有的分類名稱，當成自己的分類表；介面只拿掉真正綁著 Google 的部分](0023-keep-place-type-names-as-own-vocabulary.md) | Accepted                     | 2026-12-19 |
+| 0024 | [OSM 地點的 place ID 帶 `osm:` 前綴，存檔與刪座標看地點本身判斷來源](0024-osm-place-id-marks-its-source.md)                       | Accepted                     | 2026-12-19 |
 
 ## 模板
 

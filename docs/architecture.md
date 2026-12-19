@@ -64,6 +64,7 @@ flowchart TD
 - 每日清理：Vercel Cron（`vercel.json`）每天呼叫 `src/app/api/cron/daily/route.ts`，刪除過期訪客、舊使用紀錄、限流舊資料與超過 30 天的座標（`src/lib/housekeeping.ts`），以 `CRON_SECRET` 保護。
 - `Place`/`PlaceQuery`：查詢字串到地點的快取，唯一入口 `src/lib/placeCache.ts`。
 - 行程、候選紀錄、垃圾桶裡的地點座標都附 `coordsFetchedAt`，超過 30 天由 `src/lib/coordsPurge.ts` 刪除，顯示時重新取得（ADR-0006）。
+- `Itinerary.placeSource`：行程的地點來源（`google` 或 `osm`），編輯時向同一個來源查詢。OSM 地點的 `placeId` 帶 `osm:` 前綴，保留名稱與座標，不被刪座標（[ADR-0024](adr/0024-osm-place-id-marks-its-source.md)）。
 - 機場與國家資料不在資料庫：`src/data/*.generated.json` 由 `npm run build-airports` 從開放資料產生並提交進 git，`src/lib/airportIndex.ts`（只在伺服器端）合併人工清單 `src/lib/airports.ts` 後查詢；首頁選單由靜態路由 `/api/v1/airports` 在打開時載入（ADR-0011，見[功能頁](features/airports.md)）。
 - `DeletedStop`/`DeletedDay`：垃圾桶與復原。
 - `ChatMessage`/`ChatProposal`：行程聊天助理的對話與提案卡（[PLAN-004](plans/PLAN-004-itinerary-chat.md)、[ADR-0013](adr/0013-chat-server-side-authorization.md)），隨行程連帶刪除；只存使用者的文字、回覆文字與我們自己的參照，不存 Google 內容。

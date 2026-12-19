@@ -57,7 +57,7 @@ created: 2026-12-18
 
 `src/lib/experimental/osmGoogleFetch.ts` 裡的查詢、排序、合併邏輯搬到正式的 `src/lib/osm/`，拿掉假裝成 Google 格式的部分。
 
-**資料模型**：`Itinerary` 加 `placeSource`（`google` | `osm`，預設 `google`），需要 migration。`placeStorage.ts` 的白名單依來源切換：OSM 行程保留名稱、譯名、座標與 OSM 編號，不加 `coordsFetchedAt`。
+**資料模型**：`Itinerary` 加 `placeSource`（`google` | `osm`，預設 `google`），需要 migration。白名單與刪座標改成看地點本身：OSM 地點的 `placeId` 帶 `osm:` 前綴，保留名稱、原文與座標，不加 `coordsFetchedAt`（[ADR-0024](../adr/0024-osm-place-id-marks-its-source.md)）。
 
 **排序**：Wikidata 知名度加上 Claude 評分。評分在打包時對每個城市的短名單做一次，結果寫進地標檔，生成時不呼叫 Claude。打包時先印出城市數與 token 估算，經同意才跑（R1）。熱門度差距在 OSM 這邊算好，不改規則引擎的正式公式。
 
