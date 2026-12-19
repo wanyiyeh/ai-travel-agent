@@ -57,7 +57,7 @@ import { THEMES, dayThemeKeys, interestWeightsOf, isCoreOfTheme, isOnTheme, popu
 import { dietPromptLine, dietRequiredTypes, excludeByDiet } from "@/lib/dietaryFilter";
 import { TRANSIT_STOP_KIND, withoutZeroFare } from "@/lib/transitStop";
 import type { PlaceSource } from "@/lib/placeSource";
-import { createGooglePlaceSource, googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import { requestPlaceSource, requestPlaceSourceAssumingKey } from "@/lib/requestSources";
 
 // Reply shapes of the calls where the model names places itself (each
 // prompt describes the same fields).
@@ -350,7 +350,7 @@ async function generateTransitDayStopsViaScheduler(
       return [plan.transitStop, ...fixedEventStopsOnly(fixed)];
     }
 
-    const placeSource = createGooglePlaceSource(process.env.GOOGLE_PLACES_API_KEY!);
+    const placeSource = requestPlaceSourceAssumingKey();
     const coords = await getCityCenter(toCity, placeSource);
     if (!coords) return null;
 
@@ -551,7 +551,7 @@ export async function generateDepartureDayStops(
       : dayEvents;
     if (estimatedCount === 0) return fixedEventStopsOnly(fixed);
 
-    const placeSource = createGooglePlaceSource(process.env.GOOGLE_PLACES_API_KEY!);
+    const placeSource = requestPlaceSourceAssumingKey();
     const coords = await getCityCenter(cityName, placeSource);
     if (!coords) return fixedEventStopsOnly(fixed);
 
@@ -753,7 +753,7 @@ export async function fetchMealLodgingPools(
     pets = false,
   }: MealPreferences
 ): Promise<MealLodgingPools | null> {
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   if (!placeSource) return null;
   // In a city with a known stay district for this budget (Tokyo), lodging and
   // meals are searched there rather than around the city center.
@@ -1463,7 +1463,7 @@ async function generateDayStopsViaScheduler(
   ownTitleDays: ReadonlySet<number> = new Set()
 ): Promise<ThemedDayStops | null> {
   try {
-    const placeSource = createGooglePlaceSource(process.env.GOOGLE_PLACES_API_KEY!);
+    const placeSource = requestPlaceSourceAssumingKey();
 
     const coords = await getCityCenter(cityName, placeSource);
     if (!coords) return null;

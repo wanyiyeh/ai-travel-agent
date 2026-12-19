@@ -23,7 +23,7 @@ import { fitsMainMeal } from "@/lib/cafeMealSlots";
 import { excludeByDiet } from "@/lib/dietaryFilter";
 import { estimateSlotCost } from "@/lib/priceLevelCost";
 import { isGlobalChain } from "@/lib/drinkPlaces";
-import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import { requestPlaceSource } from "@/lib/requestSources";
 
 // A venue the traveler typed can be anywhere in or around the city (a
 // stadium in the suburbs), so the bias circle is wide.
@@ -36,7 +36,7 @@ const VENUE_SEARCH_RADIUS_M = 50000;
  * the typed name and generation goes on.
  */
 export async function resolveVenue(name: string, cityName: string): Promise<Venue | undefined> {
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   if (!placeSource) return undefined;
   const center = await getCityCenter(cityName, placeSource);
   if (!center) return undefined;
@@ -62,7 +62,7 @@ export async function restaurantNear(
   description: string,
   radiusM = DINNER_NEAR_VENUE_RADIUS_M
 ): Promise<Record<string, unknown> | undefined> {
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   if (!placeSource) return undefined;
   const places = await fetchNearbyPlaceCandidates(
     { lat: venue.lat, lng: venue.lng },

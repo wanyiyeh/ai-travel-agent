@@ -16,7 +16,7 @@ import { islandGroupOf } from "@/lib/islandGroups";
 import { getCityCenter } from "@/lib/placesTextSearch";
 import { haversineKm } from "@/lib/geo";
 import { FIXED_EVENT_TYPES, tripDayOfDate } from "@/lib/fixedEvents";
-import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import { requestPlaceSource } from "@/lib/requestSources";
 
 // A round-trip flight (same airport in and out) used to be forced to one
 // city, which kept a 7-day Hokkaido trip within 10km of Sapporo. With enough
@@ -136,7 +136,7 @@ const SAME_CITY_KM = 50;
 
 async function isSameCity(a: string, b: string): Promise<boolean> {
   if (normalizeCity(a) === normalizeCity(b)) return true;
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   if (!placeSource) return false;
   const [ca, cb] = await Promise.all([
     getCityCenter(a, placeSource),
@@ -593,7 +593,7 @@ async function keepLoopNearby(
       cities: [{ name: arrivalCityName, days: daysToAllocate }],
     };
   }
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   const home = getIataCoords(arrivalIata);
   if (!placeSource || !home) return plan;
 

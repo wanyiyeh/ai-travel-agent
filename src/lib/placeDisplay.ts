@@ -1,5 +1,6 @@
-import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import { requestPlaceSource } from "@/lib/requestSources";
 import type { PlaceDisplay } from "@/lib/placeSource";
+import { isOsmPlaceId } from "@/lib/placeStorage";
 import { runMetered } from "@/lib/usageMeter";
 
 /**
@@ -27,7 +28,7 @@ const CONCURRENCY = 5;
 export async function fetchPlaceDisplays(placeIds: Iterable<string>): Promise<Map<string, PlaceDisplay | null>> {
   const unique = [...new Set(placeIds)];
   const result = new Map<string, PlaceDisplay | null>();
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   if (!placeSource) {
     for (const id of unique) result.set(id, null);
     return result;
@@ -36,7 +37,10 @@ export async function fetchPlaceDisplays(placeIds: Iterable<string>): Promise<Ma
   const worker = async () => {
     while (next < unique.length) {
       const id = unique[next++];
-      result.set(id, await placeSource.display(id));
+      // An OSM place stores its own name; asking Google about its ID would
+      // be a wasted billed call (ADR-0024).
+      const asks = placeSource.name === "osm" || !isOsmPlaceId(id);
+      result.set(id, asks ? await placeSource.display(id) : null);
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, unique.length) }, worker));

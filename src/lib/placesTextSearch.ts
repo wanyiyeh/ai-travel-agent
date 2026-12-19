@@ -198,6 +198,12 @@ export async function getCityCenter(
   // between 北竿 and 東引 (islandGroups.ts).
   const override = CITY_CENTER_OVERRIDES[cityName] ?? islandNamed(cityName)?.center;
   if (override) return override;
+  // OSM answers from memory for free, and the cache below holds Google
+  // place IDs (ADR-0024), so an OSM source just asks.
+  if (placeSource.name === "osm") {
+    const city = await placeSource.resolve(cityName, null, "locality");
+    return city ? { lat: city.lat, lng: city.lng } : null;
+  }
   const cacheKey = `${CITY_CACHE_PREFIX}${cityName}`;
 
   const cached = await lookupByQuery(cacheKey);

@@ -2,7 +2,7 @@ import { searchTextCandidates } from "@/lib/fetchCityRestaurants";
 import { getIataCoords } from "@/lib/airportIndex";
 import { isInJapan } from "@/lib/transitEstimate";
 import type { DayFixedEvents, Venue } from "@/lib/fixedEvents";
-import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import { requestPlaceSource } from "@/lib/requestSources";
 
 // 自駕 (plan/form-preference-wiring.md 1.7): a car rented at the arrival
 // airport for the whole trip, returned at the departure airport.
@@ -17,7 +17,7 @@ export const RETURN_CAR_MINUTES = 30;
  * that found offices downtown.
  */
 export async function findCarRental(iata: string): Promise<Venue | undefined> {
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   const coords = getIataCoords(iata);
   if (!placeSource || !coords) return undefined;
   // Some airports are well outside the city whose center AIRPORTS holds (新千歲

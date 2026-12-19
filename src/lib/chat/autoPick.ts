@@ -4,7 +4,7 @@ import { findLodgingCandidates } from "@/lib/lodgingCandidates";
 import { findStopCandidates } from "@/lib/stopCandidates";
 import { MEAL_LABELS } from "@/lib/mealRepeats";
 import type { Picker, PickResult, PickStep } from "@/lib/chat/changePlan";
-import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import { requestPlaceSource } from "@/lib/requestSources";
 
 // A change plan's auto-pick (ADR-0016): on confirm, each step that needs a
 // pick takes the first suitable candidate of the same list the picker would
@@ -54,7 +54,7 @@ async function candidatesFor(
   days: Rec[],
   trip: Trip,
 ): Promise<{ list: Rec[] } | { problem: string }> {
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   const mock = getMockMode();
   if (mock === "error") return { problem: "模擬的挑選失敗（MOCK_AI=error）" };
   switch (step.action) {

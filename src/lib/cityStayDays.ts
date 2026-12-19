@@ -35,7 +35,7 @@ import {
   nightMarketDinner,
 } from "@/lib/domesticInterests";
 import type { PlaceSource } from "@/lib/placeSource";
-import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import { requestPlaceSource } from "@/lib/requestSources";
 
 // A city's sightseeing days, with everything the form's preferences add to
 // them: the day's theme, a day trip, the seasonal and film days, booked
@@ -181,7 +181,7 @@ export async function buildStayDays(
   const planSuburbTrip = async (eventCounts: number[]) => {
     const kind: SuburbKind | undefined = suburbKindFor(count);
     const dayIndex = suburbDayIndex(eventCounts);
-    const placeSource = googlePlaceSourceFromEnv();
+    const placeSource = requestPlaceSource();
     if (!kind || dayIndex === undefined || !placeSource) return undefined;
     const center = await getCityCenter(cityName, placeSource).catch(() => null);
     if (!center) return undefined;
@@ -276,7 +276,7 @@ export async function buildStayDays(
   const planSeasonalDay = async (eventCounts: number[]) => {
     if (preferences?.seasonalHighlights === false) return undefined;
     const dayIndex = seasonalDayIndex(eventCounts, suburbTrip?.dayIndex);
-    const placeSource = googlePlaceSourceFromEnv();
+    const placeSource = requestPlaceSource();
     if (dayIndex === undefined || !placeSource) return undefined;
     const center = await getCityCenter(cityName, placeSource).catch(() => null);
     if (!center) return undefined;
@@ -301,7 +301,7 @@ export async function buildStayDays(
   const planFilmDay = async (eventCounts: number[]) => {
     if (!preferences?.interests?.includes("film")) return undefined;
     const dayIndex = seasonalDayIndex(eventCounts, [suburbTrip?.dayIndex, seasonalDay?.dayIndex]);
-    const placeSource = googlePlaceSourceFromEnv();
+    const placeSource = requestPlaceSource();
     if (dayIndex === undefined || !placeSource) return undefined;
     const center = await getCityCenter(cityName, placeSource).catch(() => null);
     if (!center) return undefined;
@@ -328,7 +328,7 @@ export async function buildStayDays(
   // 溫泉 without a hot-spring stay: an early-evening soak, on an evening without a night market.
   // 露營: one night at a campsite instead of the city's lodging.
   let campNight: { dayIndex: number; stay: Record<string, unknown> } | undefined;
-  const placeSourceForInterests = googlePlaceSourceFromEnv();
+  const placeSourceForInterests = requestPlaceSource();
   const interestCenter =
     placeSourceForInterests && (wants("night_market") || wants("hot_spring") || wants("camping"))
       ? await getCityCenter(cityName, placeSourceForInterests).catch(() => null)
@@ -369,7 +369,7 @@ export async function buildStayDays(
   // 日落和天氣 (dayConditions.ts): each day's sunset, and whether the month
   // is hot or rainy, from last year's weather at the city center (cached per month).
   const conditionsByDay = await (async () => {
-    const placeSource = googlePlaceSourceFromEnv();
+    const placeSource = requestPlaceSource();
     const center = placeSource ? await getCityCenter(cityName, placeSource).catch(() => null) : null;
     return Promise.all(
       Array.from({ length: count }, async (_, i) => {
@@ -445,7 +445,7 @@ export async function buildStayDays(
 
 /** A day's sunset, heat and rain in a city (dayConditions.ts) — for the transit and return days. */
 export async function conditionsIn(cityName: string, date: string): Promise<DayConditions | undefined> {
-  const placeSource = googlePlaceSourceFromEnv();
+  const placeSource = requestPlaceSource();
   const center = placeSource ? await getCityCenter(cityName, placeSource).catch(() => null) : null;
   return center ? conditionsOf(await getClimate(center.lat, center.lng, date), date) : undefined;
 }

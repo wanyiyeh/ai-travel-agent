@@ -1,6 +1,6 @@
 import { memoizeSuccessInRequest } from "@/lib/requestMemo";
-import { createGoogleTravelTimeSource } from "@/lib/googleTravelTimeSource";
-import type { RouteEnd, TravelTimeSource } from "@/lib/placeSource";
+import type { RouteEnd } from "@/lib/placeSource";
+import { requestTravelTimeSource } from "@/lib/requestSources";
 import { haversineKm, centroid, SUSPICIOUS_DISTANCE_KM, MAX_PLAUSIBLE_DISTANCE_KM } from "@/lib/geo";
 import { estimateTransit, isInJapan } from "@/lib/transitEstimate";
 
@@ -59,7 +59,7 @@ export async function getDistance(
   // for it (requestMemo.ts).
   // An API error (undefined) isn't kept, even within the request, so a later
   // call retries; a confirmed "no route" (null) is.
-  const travel = travelTimeSourceFromEnv();
+  const travel = requestTravelTimeSource();
   const leg = await memoizeSuccessInRequest(`route:${travel.name}:${cacheKey}`, () => travel.route(origin, destination, mode));
   if (!leg) return null;
   return {
@@ -68,12 +68,6 @@ export async function getDistance(
     durationText: formatDurationText(leg.durationSeconds),
     durationSeconds: leg.durationSeconds,
   };
-}
-
-// Google Routes with GOOGLE_PLACES_API_KEY, as every caller used before the
-// interface. A trip's own source replaces this when OSM trips need it (#477).
-function travelTimeSourceFromEnv(): TravelTimeSource {
-  return createGoogleTravelTimeSource(process.env.GOOGLE_PLACES_API_KEY!);
 }
 
 // Returns distance info for each consecutive pair of stops.
