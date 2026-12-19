@@ -279,6 +279,7 @@ export function createOsmFetcher(deps: OsmDeps = defaultDeps) {
 export function createOsmPlaceSource(deps: OsmDeps = defaultDeps): PlaceSource {
   const fetchOsmPlaces = createOsmFetcher(deps);
   return {
+    name: "osm",
     // detail and match don't apply: OSM has no billing tiers and every
     // returned tag already matches a type.
     async nearby({ coords, types, radiusM, maxCount }) {
@@ -293,6 +294,12 @@ export function createOsmPlaceSource(deps: OsmDeps = defaultDeps): PlaceSource {
     // Not part of the PLAN-008 evaluation either.
     async nearestStation() {
       return undefined;
+    },
+    async resolve() {
+      return null;
+    },
+    async lookup() {
+      return null;
     },
   };
 }

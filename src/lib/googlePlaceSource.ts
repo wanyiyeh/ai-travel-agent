@@ -4,15 +4,18 @@
 // level enum. Every call goes through googleFetch, so MOCK_PLACES swaps it
 // for fake data in one place (.claude/rules/google-places.md).
 
+import { haversineKm } from "@/lib/geo";
 import { googleFetch } from "@/lib/googleFetch";
-import type {
-  FoundStation,
-  NearbyQuery,
-  PlaceCandidate,
-  PlaceDetail,
-  PlaceSource,
-  PriceRange,
-  TextQuery,
+import {
+  PlacesApiError,
+  type FoundStation,
+  type NearbyQuery,
+  type PlaceCandidate,
+  type PlaceDetail,
+  type PlaceSource,
+  type PriceRange,
+  type ResolvedPlace,
+  type TextQuery,
 } from "@/lib/placeSource";
 
 const NEARBY_SEARCH_URL = "https://places.googleapis.com/v1/places:searchNearby";
@@ -262,11 +265,102 @@ async function nearestStation(
   }
 }
 
+// Appending a city name to the query text only nudges Google's text ranking —
+// it isn't a hard geo filter. Vague, non-unique activity names (e.g. "咖啡文化
+// 體驗", "健行路徑") can still out-rank on keyword match alone and resolve to
+// a same-named/keyword place on the other side of the world. locationBias
+// breaks that tie in favor of results near the day's actual city.
+const CITY_BIAS_RADIUS_METERS = 50000;
+
+// locationBias only re-ranks candidates near the circle — it doesn't exclude
+// results outside it. For a query with no real match near the city (e.g. a
+// vague activity description), Google can still return its single global
+// best text match a continent away. Past that distance the bias has clearly
+// lost to a same-keyword homonym, so reject rather than save a wrong-place
+// match.
+export const REJECT_KM_THRESHOLD = 1500;
+
+/** The one best match for `query`, the same way for every single-place lookup. */
+export function textSearchBody(query: string, locationBias?: { lat: number; lng: number } | null, includedType?: string): string {
+  return JSON.stringify({
+    textQuery: query,
+    maxResultCount: 1,
+    languageCode: "zh-TW",
+    ...(locationBias
+      ? {
+          locationBias: {
+            circle: {
+              center: { latitude: locationBias.lat, longitude: locationBias.lng },
+              radius: CITY_BIAS_RADIUS_METERS,
+            },
+          },
+        }
+      : {}),
+    // includedType alone is just a ranking preference — Google can still
+    // return other types. strictTypeFiltering makes it a hard filter, which
+    // is what a city-only search actually needs (see route.ts's city-add path).
+    ...(includedType ? { includedType, strictTypeFiltering: true } : {}),
+  });
+}
+
+// Finding a place without showing Google's name for it (ADR-0004: the name is
+// fetched when shown) takes two cheap calls instead of one Pro Text Search:
+// - Text Search asking for the place ID only: the Essentials (IDs Only)
+//   tier, which the price list has as free and unlimited;
+// - Place Details for location, types and address: the Essentials tier.
+// Field tiers per developers.google.com/maps/documentation/places/web-service/data-fields
+// (2026-10-21).
+const ID_ONLY_FIELD_MASK = "places.id";
+const ESSENTIALS_FIELD_MASK = "location,types,formattedAddress";
+
+async function resolve(
+  apiKey: string,
+  query: string,
+  locationBias?: { lat: number; lng: number } | null,
+  includedType?: string,
+): Promise<ResolvedPlace | null> {
+  const res = await googleFetch(TEXT_SEARCH_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": ID_ONLY_FIELD_MASK },
+    body: textSearchBody(query, locationBias, includedType),
+  });
+  if (!res.ok) throw new PlacesApiError(res.status);
+  const placeId: string | undefined = (await res.json()).places?.[0]?.id;
+  if (!placeId) return null;
+
+  const place = await lookup(apiKey, placeId);
+  if (!place) return null;
+  if (locationBias && haversineKm(place.lat, place.lng, locationBias.lat, locationBias.lng) > REJECT_KM_THRESHOLD) {
+    return null;
+  }
+  return place;
+}
+
+/** Coordinates, types and address of a known place: Place Details at the Essentials tier. */
+async function lookup(apiKey: string, placeId: string): Promise<ResolvedPlace | null> {
+  const res = await googleFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`, {
+    headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": ESSENTIALS_FIELD_MASK },
+  });
+  if (!res.ok) throw new PlacesApiError(res.status);
+  const data = (await res.json()) as { location?: { latitude: number; longitude: number }; types?: string[]; formattedAddress?: string };
+  if (!data.location) return null;
+  return {
+    placeId,
+    lat: data.location.latitude,
+    lng: data.location.longitude,
+    types: data.types ?? [],
+    address: data.formattedAddress ?? null,
+  };
+}
+
 /** Google Places behind PlaceSource, billed to this key. */
 export function createGooglePlaceSource(apiKey: string): PlaceSource {
   return {
+    name: "google",
     nearby: (q) => nearby(apiKey, q),
     searchText: (q) => searchText(apiKey, q),
     nearestStation: (coords, radiusM) => nearestStation(apiKey, coords, radiusM),
+    resolve: (query, bias, type) => resolve(apiKey, query, bias, type),
+    lookup: (placeId) => lookup(apiKey, placeId),
   };
 }

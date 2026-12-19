@@ -79,6 +79,26 @@ export interface TextQuery {
   minRating?: number;
 }
 
+/** Where a found place is: enough to pin it, not to show its name. */
+export interface ResolvedPlace {
+  placeId: string;
+  lat: number;
+  lng: number;
+  types: string[];
+  address: string | null;
+}
+
+// Thrown when the source itself fails (quota exhausted, 5xx, auth issues),
+// as distinct from a legitimate "no such place" result, so callers that show
+// the user a message can tell "try a different name" apart from "the search
+// service is down right now".
+export class PlacesApiError extends Error {
+  constructor(public readonly status: number) {
+    super(`Places API request failed with status ${status}`);
+    this.name = "PlacesApiError";
+  }
+}
+
 export interface FoundStation {
   name: string;
   lat: number;
@@ -91,6 +111,8 @@ export interface FoundStation {
  * only the latter (requestMemo.ts).
  */
 export interface PlaceSource {
+  /** Which source this is; part of every key results are shared under. */
+  readonly name: "google" | "osm";
   /** Places of these types within the circle, most popular first. */
   nearby(query: NearbyQuery): Promise<PlaceCandidate[] | undefined>;
   /** Places matching free text, best match first. */
@@ -100,4 +122,16 @@ export interface PlaceSource {
     coords: { lat: number; lng: number },
     radiusM: number,
   ): Promise<FoundStation | null | undefined>;
+  /**
+   * The one place a query names, near `bias` if given and only of `type` if
+   * given; null when there is none or it is too far from `bias`. Throws
+   * PlacesApiError when the source fails, unlike the searches above.
+   */
+  resolve(
+    query: string,
+    bias?: { lat: number; lng: number } | null,
+    type?: string,
+  ): Promise<ResolvedPlace | null>;
+  /** Where a place this source found before is; throws PlacesApiError on failure. */
+  lookup(placeId: string): Promise<ResolvedPlace | null>;
 }
