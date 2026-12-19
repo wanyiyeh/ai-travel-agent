@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const nearbyMock = vi.fn();
 const textMock = vi.fn();
@@ -53,14 +57,14 @@ describe("findNightMarkets", () => {
       place("六合夜市", 22.632, 120.301), // 高雄, too far
     ]);
 
-    const markets = await findNightMarkets(tainan, "key", 2, new Set(["花園夜市"]));
+    const markets = await findNightMarkets(tainan, placeSource, 2, new Set(["花園夜市"]));
 
-    expect(textMock.mock.calls[0].slice(0, 4)).toEqual(["夜市", tainan, "key", 15000]);
+    expect(textMock.mock.calls[0].slice(0, 4)).toEqual(["夜市", tainan, placeSource, 15000]);
     expect(markets.map((m) => m.name)).toEqual(["大東夜市"]);
   });
 
   it("makes no search for no evenings", async () => {
-    expect(await findNightMarkets(tainan, "key", 0, new Set())).toEqual([]);
+    expect(await findNightMarkets(tainan, placeSource, 0, new Set())).toEqual([]);
     expect(textMock).not.toHaveBeenCalled();
   });
 });
@@ -77,9 +81,9 @@ describe("hot springs", () => {
   it("looks for hot-spring hotels as lodging, out to 20km", async () => {
     textMock.mockResolvedValue([place("北投老爺酒店", 25.137, 121.507, ["hotel", "lodging"]), place("Far Spa Hotel", 24.3, 121.5, ["hotel"])]);
 
-    const found = await findHotSpringLodging({ lat: 25.0478, lng: 121.517 }, "key");
+    const found = await findHotSpringLodging({ lat: 25.0478, lng: 121.517 }, placeSource);
 
-    expect(textMock.mock.calls[0]).toEqual(["溫泉飯店", { lat: 25.0478, lng: 121.517 }, "key", 20000, "lodging"]);
+    expect(textMock.mock.calls[0]).toEqual(["溫泉飯店", { lat: 25.0478, lng: 121.517 }, placeSource, 20000, "lodging"]);
     expect(found.map((p) => p.name)).toEqual(["北投老爺酒店"]);
   });
 
@@ -97,7 +101,7 @@ describe("hot springs", () => {
       place("城裡的湯屋", 23.02, 120.23, ["public_bath"]),
     ]);
 
-    expect((await findHotSpringSoak(tainan, "key", new Set()))?.name).toBe("城裡的湯屋");
+    expect((await findHotSpringSoak(tainan, placeSource, new Set()))?.name).toBe("城裡的湯屋");
   });
 
   it("blocks the early evening for the soak", () => {
@@ -114,7 +118,7 @@ describe("camping", () => {
       { ...place("梅峰露營區", 23.2, 120.4, ["campground"]), address: "台灣台南市楠西區" },
     ]);
 
-    const site = await findCampsite(tainan, "key", "台南");
+    const site = await findCampsite(tainan, placeSource, "台南");
 
     expect(nearbyMock.mock.calls[0].slice(2, 6)).toEqual([["campground"], 40000, 20, "basic"]);
     expect(site?.name).toBe("梅峰露營區");
@@ -125,7 +129,7 @@ describe("camping", () => {
     nearbyMock.mockResolvedValue([]);
     textMock.mockResolvedValue([place("山上露營區", 23.1, 120.3)]);
 
-    expect((await findCampsite(tainan, "key", "台南"))?.name).toBe("山上露營區"); // ~13km, close enough
+    expect((await findCampsite(tainan, placeSource, "台南"))?.name).toBe("山上露營區"); // ~13km, close enough
     expect(textMock.mock.calls[0][0]).toBe("露營區");
   });
 

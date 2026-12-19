@@ -9,6 +9,7 @@ import { MAX_NAME_LENGTH } from "@/lib/inputLimits";
 import { internalErrorResponse } from "@/lib/apiError";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { hydratePlacesMetered } from "@/lib/placeDisplay";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 // `context` (the trip's destination city) becomes part of a Google Text
 // Search query and a city-center lookup, so it's capped like any name.
@@ -72,8 +73,8 @@ export async function POST(
       });
     }
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-    if (!apiKey) {
+    const placeSource = googlePlaceSourceFromEnv();
+    if (!placeSource) {
       return NextResponse.json({ error: "GOOGLE_PLACES_API_KEY not configured" }, { status: 503 });
     }
 
@@ -95,7 +96,7 @@ export async function POST(
     // "咖啡文化體驗") don't resolve to a same-keyword place elsewhere in the
     // world — the city name in `query` alone is only a ranking hint, not a
     // geographic restriction.
-    const cityBias = await getCityCenter(cityHint || context || "", apiKey);
+    const cityBias = await getCityCenter(cityHint || context || "", placeSource);
 
     // The cache keeps the place ID and coordinates only (ADR-0004). A stop
     // that already has a place ID only needs its coordinates back (Place
@@ -109,8 +110,8 @@ export async function POST(
       enriched = { placeId: fresh.placeId, lat: fresh.lat!, lng: fresh.lng! };
     } else {
       const place = targetStop.placeId
-        ? await fetchPlaceEssentials(String(targetStop.placeId), apiKey)
-        : await resolvePlace(query, apiKey, cityBias);
+        ? await fetchPlaceEssentials(String(targetStop.placeId), placeSource)
+        : await resolvePlace(query, placeSource, cityBias);
       if (!place) {
         await markStopNotFound(itineraryId, stopId, query);
         return NextResponse.json({ error: "Place not found on Google Maps" }, { status: 404 });

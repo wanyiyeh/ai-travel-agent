@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectOnlyAsUserData, llmRequests, replyWith } from "@tests/contracts/llm";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const generateObject = vi.fn();
 vi.mock("@/lib/llm", async (importOriginal) => ({
@@ -130,7 +134,7 @@ describe("findSeasonalDay", () => {
     aiReturns(fall);
     textSearchMock.mockImplementation(async (name: string) => [byName[name]]);
 
-    const day = await findSeasonalDay("京都", kyoto, "key", "2026-11-20", "m", new Set());
+    const day = await findSeasonalDay("京都", kyoto, placeSource, "2026-11-20", "m", new Set());
 
     expect(day?.label).toBe("賞楓");
     // 嵐山 is ~9km west of the other two
@@ -138,14 +142,14 @@ describe("findSeasonalDay", () => {
       ["東福寺", false],
       ["永觀堂", true],
     ]);
-    expect(textSearchMock.mock.calls[0].slice(0, 4)).toEqual(["東福寺", kyoto, "key", 30000]);
+    expect(textSearchMock.mock.calls[0].slice(0, 4)).toEqual(["東福寺", kyoto, placeSource, 30000]);
   });
 
   it("keeps one place for the evening and sends the rest by day", async () => {
     aiReturns({ label: "賞櫻", highlights: ["東福寺", "嵐山", "永觀堂"].map((name) => ({ name, night: true })) });
     textSearchMock.mockImplementation(async (name: string) => [byName[name]]);
 
-    const day = await findSeasonalDay("京都", kyoto, "key", "2027-04-01", "m", new Set());
+    const day = await findSeasonalDay("京都", kyoto, placeSource, "2027-04-01", "m", new Set());
 
     expect(day?.highlights.map((h) => h.night)).toEqual([true, false]);
   });
@@ -154,7 +158,7 @@ describe("findSeasonalDay", () => {
     aiReturns(fall);
     textSearchMock.mockImplementation(async (name: string) => (name === "東福寺" ? [tofukuji] : []));
 
-    expect(await findSeasonalDay("京都", kyoto, "key", "2026-11-20", "m", new Set())).toBeUndefined();
+    expect(await findSeasonalDay("京都", kyoto, placeSource, "2026-11-20", "m", new Set())).toBeUndefined();
   });
 
   it("drops a snow sight without last year's snow", async () => {
@@ -162,7 +166,7 @@ describe("findSeasonalDay", () => {
     textSearchMock.mockImplementation(async (name: string) => [byName[name]]);
     climateMock.mockResolvedValue({ avgMaxTempC: 9, avgSnowDepthM: 0 });
 
-    const day = await findSeasonalDay("京都", kyoto, "key", "2027-01-10", "m", new Set());
+    const day = await findSeasonalDay("京都", kyoto, placeSource, "2027-01-10", "m", new Set());
 
     // 嵐山 and 永觀堂 are ~11km apart, so the first listed keeps the day
     expect(day?.highlights.map((h) => h.place.placeId)).toEqual(["嵐山"]);
@@ -173,7 +177,7 @@ describe("findSeasonalDay", () => {
     aiReturns({ ...fall, label: " " });
     textSearchMock.mockImplementation(async (name: string) => [byName[name]]);
 
-    expect((await findSeasonalDay("京都", kyoto, "key", "2026-11-20", "m", new Set()))?.label).toBe("季節限定");
+    expect((await findSeasonalDay("京都", kyoto, placeSource, "2026-11-20", "m", new Set()))?.label).toBe("季節限定");
   });
 });
 

@@ -1,5 +1,4 @@
 import { haversineKm } from "@/lib/distanceMatrix";
-import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
 import { isBudgetLodging, isLuxuryLodging, rankLodgingByBudget } from "@/lib/lodgingTiers";
 import { onSearchIsland } from "@/lib/islandGroups";
 import { CAFE_MEAL_TYPES } from "@/lib/cafeMealSlots";
@@ -95,10 +94,6 @@ function buildCandidatesCacheKey(
 const NEARBY_FETCH_COUNT = 20;
 
 
-/** The source behind these searches; one Google source per key for now. */
-function sourceFor(apiKey: string): PlaceSource {
-  return createGooglePlaceSource(apiKey);
-}
 
 /**
  * Nearby place search that keeps real geo data (placeId/lat/lng/address).
@@ -109,7 +104,7 @@ function sourceFor(apiKey: string): PlaceSource {
  */
 export async function fetchNearbyPlaceCandidates(
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   types: string[],
   radius: number,
   maxCount = 8,
@@ -130,7 +125,7 @@ export async function fetchNearbyPlaceCandidates(
   const candidates =
     fromPricePool ??
     (await memoizeSuccessInRequest(key, () =>
-      sourceFor(apiKey).nearby({ coords, types, radiusM: radius, maxCount: NEARBY_FETCH_COUNT, detail, match }),
+      placeSource.nearby({ coords, types, radiusM: radius, maxCount: NEARBY_FETCH_COUNT, detail, match }),
     )) ??
     [];
   // On 馬祖 or 澎湖, only the island the search is on (islandGroups.ts).
@@ -150,7 +145,7 @@ export async function fetchNearbyPlaceCandidates(
 export async function searchTextCandidates(
   query: string,
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   radius: number,
   includedType?: string,
   { detail = "basic", priceLevels, minRating }: { detail?: PlaceDetail; priceLevels?: number[]; minRating?: number } = {},
@@ -160,7 +155,7 @@ export async function searchTextCandidates(
   const memoKey = `text:${query}@${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${includedType ?? ""}:${priceKey}:${detail}${ratingKey}`;
   const candidates =
     (await memoizeSuccessInRequest(memoKey, () =>
-      sourceFor(apiKey).searchText({ query, coords, radiusM: radius, type: includedType, detail, priceLevels, minRating }),
+      placeSource.searchText({ query, coords, radiusM: radius, type: includedType, detail, priceLevels, minRating }),
     )) ?? [];
   return onSearchIsland(coords, candidates);
 }
@@ -183,7 +178,7 @@ const LUXURY_PRICE_LEVELS = [3, 4];
  */
 export async function fetchLuxuryRestaurants(
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   radius: number,
   currency?: string,
 ): Promise<PlaceCandidate[]> {
@@ -191,10 +186,10 @@ export async function fetchLuxuryRestaurants(
   // its fine dining, so a search for that comes first — in Chinese at home.
   // Sparser, so a little wider than the meal searches.
   const [fineDining, pricey] = await Promise.all([
-    searchTextCandidates(currency === "TWD" ? "高級餐廳" : "fine dining", coords, apiKey, Math.max(radius, FINE_DINING_RADIUS_M), "restaurant", {
+    searchTextCandidates(currency === "TWD" ? "高級餐廳" : "fine dining", coords, placeSource, Math.max(radius, FINE_DINING_RADIUS_M), "restaurant", {
       detail: "price",
     }),
-    searchTextCandidates("restaurant", coords, apiKey, radius, "restaurant", {
+    searchTextCandidates("restaurant", coords, placeSource, radius, "restaurant", {
       detail: "price",
       priceLevels: LUXURY_PRICE_LEVELS,
     }),
@@ -214,21 +209,21 @@ const FINE_DINING_RADIUS_M = 5000;
  */
 export async function fetchLodgingCandidates(
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   budget: BudgetLevel | undefined,
   radius: number,
   maxCount: number,
 ): Promise<PlaceCandidate[]> {
-  let pool = await fetchNearbyPlaceCandidates(coords, apiKey, getLodgingTypes(budget), radius, NEARBY_FETCH_COUNT);
+  let pool = await fetchNearbyPlaceCandidates(coords, placeSource, getLodgingTypes(budget), radius, NEARBY_FETCH_COUNT);
   // A small town may have too few budget places to choose from — then add
   // regular lodging after them rather than offering almost nothing.
   if (budget === "budget" && pool.filter(isBudgetLodging).length < MIN_BUDGET_LODGING) {
-    const extra = await fetchNearbyPlaceCandidates(coords, apiKey, ["lodging"], radius, NEARBY_FETCH_COUNT);
+    const extra = await fetchNearbyPlaceCandidates(coords, placeSource, ["lodging"], radius, NEARBY_FETCH_COUNT);
     const seen = new Set(pool.map((p) => p.placeId));
     pool = [...pool, ...extra.filter((p) => !seen.has(p.placeId))];
   }
   if (budget === "luxury" && !pool.some(isLuxuryLodging)) {
-    const extra = await searchTextCandidates("luxury hotel", coords, apiKey, radius, "lodging");
+    const extra = await searchTextCandidates("luxury hotel", coords, placeSource, radius, "lodging");
     const seen = new Set(pool.map((p) => p.placeId));
     pool = [...extra.filter((p) => !seen.has(p.placeId)), ...pool];
   }
@@ -252,11 +247,11 @@ const STATION_SEARCH_RADIUS_METERS = 1500;
  */
 export async function findNearestStation(
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
 ): Promise<NearestStation | null> {
   // A station's name is Google content, so nothing is kept past the request.
   const station = await memoizeSuccessInRequest(`station:${roundCoord(coords.lat)},${roundCoord(coords.lng)}`, () =>
-    findNearestStationUncached(coords, sourceFor(apiKey)),
+    findNearestStationUncached(coords, placeSource),
   );
   return station ?? null;
 }

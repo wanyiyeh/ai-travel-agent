@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectOnlyAsUserData, llmRequests, replyWith } from "@tests/contracts/llm";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const generateObject = vi.fn();
 vi.mock("@/lib/llm", async (importOriginal) => ({
@@ -104,24 +108,24 @@ describe("findClassicDayTrip", () => {
   it("takes 鎌倉, under 50km as the crow flies but an hour by train", async () => {
     findUniqueMock.mockResolvedValue({ list: JSON.stringify({ trips: [{ town: "鎌倉", sights: ["鶴岡八幡宮", "鎌倉大佛"], interests: [] }] }) });
 
-    expect((await findClassicDayTrip("東京", tokyo, "key", [], "m", new Set()))?.town).toBe("鎌倉");
+    expect((await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set()))?.town).toBe("鎌倉");
   });
 
   it("skips a town too close to count as a day out, and confirms the sights of the next", async () => {
     findUniqueMock.mockResolvedValue({ list: JSON.stringify(list) });
 
-    const trip = await findClassicDayTrip("東京", tokyo, "key", [], "m", new Set());
+    const trip = await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set());
 
     expect(trip?.town).toBe("箱根");
     expect(trip?.km).toBeGreaterThan(70);
     expect(trip?.sights.map((s) => s.placeId)).toEqual(["箱根神社", "大涌谷", "蘆之湖"]);
-    expect(textSearchMock.mock.calls[0].slice(0, 4)).toEqual(["箱根神社", towns["箱根"], "key", 15000]);
+    expect(textSearchMock.mock.calls[0].slice(0, 4)).toEqual(["箱根神社", towns["箱根"], placeSource, 15000]);
   });
 
   it("skips a town the route already stays in", async () => {
     findUniqueMock.mockResolvedValue({ list: JSON.stringify(list) });
 
-    const trip = await findClassicDayTrip("東京", tokyo, "key", [], "m", new Set(), async (town) => town !== towns["箱根"]);
+    const trip = await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set(), async (town) => town !== towns["箱根"]);
 
     expect(trip?.town).toBe("日光");
   });
@@ -129,7 +133,7 @@ describe("findClassicDayTrip", () => {
   it("needs at least 2 sights found, each in season", async () => {
     findUniqueMock.mockResolvedValue({ list: JSON.stringify({ trips: [list.trips[1]] }) });
 
-    const trip = await findClassicDayTrip("東京", tokyo, "key", [], "m", new Set(), undefined, async (p) => p.placeId === "箱根神社");
+    const trip = await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set(), undefined, async (p) => p.placeId === "箱根神社");
 
     expect(trip).toBeUndefined();
   });
@@ -138,7 +142,7 @@ describe("findClassicDayTrip", () => {
     findUniqueMock.mockResolvedValue({ list: JSON.stringify({ trips: [list.trips[2]] }) });
     textSearchMock.mockImplementation(async (name: string) => [sight(name, name === "華嚴瀑布" ? tokyo : towns["日光"])]);
 
-    expect(await findClassicDayTrip("東京", tokyo, "key", [], "m", new Set())).toBeUndefined();
+    expect(await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set())).toBeUndefined();
   });
 });
 

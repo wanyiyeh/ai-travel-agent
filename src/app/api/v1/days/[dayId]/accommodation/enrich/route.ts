@@ -11,6 +11,7 @@ import { MAX_NAME_LENGTH } from "@/lib/inputLimits";
 import { internalErrorResponse } from "@/lib/apiError";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { hydratePlacesMetered } from "@/lib/placeDisplay";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 const RequestSchema = z.object({ itineraryId: z.string().min(1).max(MAX_NAME_LENGTH) });
 
@@ -74,8 +75,8 @@ export async function POST(
     const accName = typeof accommodation.name === "string" ? accommodation.name : undefined;
     const accArea = typeof accommodation.area === "string" ? accommodation.area : undefined;
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-    if (!apiKey) {
+    const placeSource = googlePlaceSourceFromEnv();
+    if (!placeSource) {
       return NextResponse.json({ error: "GOOGLE_PLACES_API_KEY not configured" }, { status: 503 });
     }
 
@@ -101,7 +102,7 @@ export async function POST(
       return NextResponse.json({ error: "Accommodation not found on Google Maps" }, { status: 404 });
     }
 
-    const cityBias = await getCityCenter(cityHint, apiKey);
+    const cityBias = await getCityCenter(cityHint, placeSource);
 
     // The cache keeps the place ID and coordinates only (ADR-0004); anything
     // else comes from resolvePlace's two cheap calls on a miss.
@@ -110,7 +111,7 @@ export async function POST(
     if (cached && cached.lat != null && cached.lng != null) {
       found = { placeId: cached.placeId, lat: cached.lat, lng: cached.lng, address: null };
     } else {
-      const place = await resolvePlace(query, apiKey, cityBias);
+      const place = await resolvePlace(query, placeSource, cityBias);
       if (!place) {
         await markAccommodationNotFound(itineraryId, dayId, query);
         return NextResponse.json(

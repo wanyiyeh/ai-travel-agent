@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const textMock = vi.fn();
 vi.mock("@/lib/fetchCityRestaurants", () => ({
@@ -19,9 +23,9 @@ describe("findPetFriendlyLodging", () => {
   it("searches 寵物友善住宿 as lodging, asking whether each takes dogs, and keeps those within 20km", async () => {
     textMock.mockResolvedValue([place("毛孩民宿", 24.78, 121.75), place("礁溪寵物旅店", 24.83, 121.77), place("台北寵物旅館", 25.05, 121.52)]);
 
-    const found = await findPetFriendlyLodging(yilan, "key");
+    const found = await findPetFriendlyLodging(yilan, placeSource);
 
-    expect(textMock.mock.calls[0]).toEqual(["寵物友善住宿", yilan, "key", 20000, "lodging", { detail: "pets" }]);
+    expect(textMock.mock.calls[0]).toEqual(["寵物友善住宿", yilan, placeSource, 20000, "lodging", { detail: "pets" }]);
     expect(found.map((p) => p.name)).toEqual(["毛孩民宿", "礁溪寵物旅店"]);
   });
 
@@ -34,14 +38,14 @@ describe("findPetFriendlyLodging", () => {
       place("宜蘭寵物友善民宿_柚紫緣", 24.76, 121.76),
     ]);
 
-    const found = await findPetFriendlyLodging(yilan, "key");
+    const found = await findPetFriendlyLodging(yilan, placeSource);
 
     expect(found.map((p) => p.name)).toEqual(["靜隱花間", "宜蘭寵物友善民宿_柚紫緣"]);
   });
 
   it("finds nothing when the search fails", async () => {
     textMock.mockRejectedValue(new Error("HTTP 500"));
-    expect(await findPetFriendlyLodging(yilan, "key")).toEqual([]);
+    expect(await findPetFriendlyLodging(yilan, placeSource)).toEqual([]);
   });
 });
 
@@ -49,9 +53,9 @@ describe("findPetFriendlyRestaurants", () => {
   it("searches 寵物友善餐廳 at the meal tier, within 5km", async () => {
     textMock.mockResolvedValue([place("汪汪餐酒館", 24.76, 121.76), place("羅東狗狗餐廳", 24.68, 121.77)]);
 
-    const found = await findPetFriendlyRestaurants(yilan, "key", "kids");
+    const found = await findPetFriendlyRestaurants(yilan, placeSource, "kids");
 
-    expect(textMock.mock.calls[0]).toEqual(["寵物友善餐廳", yilan, "key", 5000, "restaurant", { detail: "kids" }]);
+    expect(textMock.mock.calls[0]).toEqual(["寵物友善餐廳", yilan, placeSource, 5000, "restaurant", { detail: "kids" }]);
     expect(found.map((p) => p.name)).toEqual(["汪汪餐酒館"]); // 羅東 is ~8km away
   });
 });

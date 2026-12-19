@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { islandNamed } from "@/lib/islandGroups";
 import { haversineKm } from "@/lib/distanceMatrix";
 import { googleFetch } from "@/lib/googleFetch";
-import { createGooglePlaceSource, REJECT_KM_THRESHOLD, textSearchBody } from "@/lib/googlePlaceSource";
+import { REJECT_KM_THRESHOLD, textSearchBody } from "@/lib/googlePlaceSource";
 import { PlacesApiError, type PlaceSource, type ResolvedPlace } from "@/lib/placeSource";
 
 export { PlacesApiError, type ResolvedPlace } from "@/lib/placeSource";
@@ -89,15 +89,14 @@ export function searchPlaceText(
  */
 export function resolvePlace(
   query: string,
-  apiKey: string,
+  placeSource: PlaceSource,
   locationBias?: { lat: number; lng: number } | null,
   includedType?: string,
 ): Promise<ResolvedPlace | null> {
-  const source = sourceFor(apiKey);
-  const key = JSON.stringify(["resolve", source.name, query, locationBias?.lat ?? null, locationBias?.lng ?? null, includedType ?? null]);
+  const key = JSON.stringify(["resolve", placeSource.name, query, locationBias?.lat ?? null, locationBias?.lng ?? null, includedType ?? null]);
   const existing = inFlightResolves.get(key);
   if (existing) return existing;
-  const promise = source.resolve(query, locationBias, includedType).finally(() => {
+  const promise = placeSource.resolve(query, locationBias, includedType).finally(() => {
     inFlightResolves.delete(key);
   });
   inFlightResolves.set(key, promise);
@@ -107,14 +106,10 @@ export function resolvePlace(
 const inFlightResolves = new Map<string, Promise<ResolvedPlace | null>>();
 
 /** Coordinates, types and address of a known place. */
-export function fetchPlaceEssentials(placeId: string, apiKey: string): Promise<ResolvedPlace | null> {
-  return sourceFor(apiKey).lookup(placeId);
+export function fetchPlaceEssentials(placeId: string, placeSource: PlaceSource): Promise<ResolvedPlace | null> {
+  return placeSource.lookup(placeId);
 }
 
-/** The source behind these lookups; one Google source per key for now. */
-function sourceFor(apiKey: string): PlaceSource {
-  return createGooglePlaceSource(apiKey);
-}
 
 async function searchPlaceTextUncached(
   query: string,
@@ -196,7 +191,7 @@ const CITY_MISS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  */
 export async function getCityCenter(
   cityName: string,
-  apiKey: string,
+  placeSource: PlaceSource,
 ): Promise<{ lat: number; lng: number } | null> {
   if (!cityName) return null;
   // An island of 馬祖 or 澎湖: Google gave 馬祖's county center, out at sea
@@ -223,7 +218,7 @@ export async function getCityCenter(
     // As a city first: unrestricted, "Barcelona" matched a Taipei bar called
     // 巴賽隆納俱樂部. Regions and islands (西奈半島, 石垣島) aren't localities,
     // so those fall back to the unrestricted search.
-    place = (await resolvePlace(cityName, apiKey, null, "locality")) ?? (await resolvePlace(cityName, apiKey));
+    place = (await resolvePlace(cityName, placeSource, null, "locality")) ?? (await resolvePlace(cityName, placeSource));
   } catch (err) {
     if (err instanceof PlacesApiError) return null;
     throw err;

@@ -3,6 +3,7 @@ import { haversineKm } from "@/lib/geo";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
 import type { SuburbKind } from "@/lib/suburbKind";
 import type { DayTripTravel } from "@/lib/passengerRail";
+import type { PlaceSource } from "@/lib/placeSource";
 
 export { suburbKindFor, type SuburbKind } from "@/lib/suburbKind";
 
@@ -59,7 +60,7 @@ export const MAX_SUBURB_KM = 50;
  */
 export async function findSuburbPlace(
   center: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   groups: SuburbGroup[],
   maxKm: number,
   usedPlaceIds: Set<string>,
@@ -67,7 +68,7 @@ export async function findSuburbPlace(
 ): Promise<{ place: PlaceCandidate; group: SuburbGroup } | undefined> {
   const pools = await Promise.all(
     groups.map(async (group) => {
-      const places = await fetchNearbyPlaceCandidates(center, apiKey, [...SUBURB_GROUPS[group]], maxKm * 1000, 20).catch(
+      const places = await fetchNearbyPlaceCandidates(center, placeSource, [...SUBURB_GROUPS[group]], maxKm * 1000, 20).catch(
         () => [] as PlaceCandidate[]
       );
       return places

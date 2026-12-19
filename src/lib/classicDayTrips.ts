@@ -9,6 +9,7 @@ import { haversineKm } from "@/lib/geo";
 import { pickHighlightMatch } from "@/lib/seasonalHighlights";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
 import type { DayTripTravel } from "@/lib/passengerRail";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // 經典一日遊 (plan/form-preference-wiring.md 1.4, phase 3c-3): the day trips
 // a city is known for — 鎌倉, 箱根, 日光 from 東京 — which lie beyond Nearby
@@ -103,7 +104,7 @@ export type ClassicDayTrip = { town: string; km: number; sights: PlaceCandidate[
 export async function findClassicDayTrip(
   city: string,
   center: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   interests: string[],
   model: string,
   usedPlaceIds: Set<string>,
@@ -112,7 +113,7 @@ export async function findClassicDayTrip(
 ): Promise<ClassicDayTrip | undefined> {
   const list = await listClassicDayTrips(city, model);
   for (const trip of byInterest(list?.trips ?? [], interests)) {
-    const townCenter = await getCityCenter(trip.town, apiKey).catch(() => null);
+    const townCenter = await getCityCenter(trip.town, placeSource).catch(() => null);
     if (!townCenter) continue;
     const km = haversineKm(center.lat, center.lng, townCenter.lat, townCenter.lng);
     if (km < MIN_CLASSIC_KM || km > MAX_CLASSIC_KM || !(await acceptTown(townCenter))) continue;
@@ -120,7 +121,7 @@ export async function findClassicDayTrip(
     const taken = new Set(usedPlaceIds);
     const sights: PlaceCandidate[] = [];
     for (const name of trip.sights) {
-      const found = await searchTextCandidates(name, townCenter, apiKey, SIGHT_RADIUS_KM * 1000).catch(() => [] as PlaceCandidate[]);
+      const found = await searchTextCandidates(name, townCenter, placeSource, SIGHT_RADIUS_KM * 1000).catch(() => [] as PlaceCandidate[]);
       const place = pickHighlightMatch(
         found.filter((p) => haversineKm(townCenter.lat, townCenter.lng, p.lat, p.lng) <= SIGHT_RADIUS_KM),
         townCenter,

@@ -12,6 +12,7 @@ import { internalErrorResponse } from "@/lib/apiError";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { chargePaidEdit } from "@/lib/quota";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 const RequestSchema = z.object({
   itineraryId: z.string().min(1),
@@ -137,8 +138,8 @@ export async function POST(
     const day = days[dayIndex];
     const stops = (day.stops as Record<string, unknown>[]) ?? [];
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-    if (!apiKey) {
+    const placeSource = googlePlaceSourceFromEnv();
+    if (!placeSource) {
       return NextResponse.json({ error: "GOOGLE_PLACES_API_KEY not configured" }, { status: 503 });
     }
 
@@ -156,8 +157,8 @@ export async function POST(
     if (cached && cached.lat != null && cached.lng != null) {
       resolved = { placeId: cached.placeId, lat: cached.lat, lng: cached.lng, address: null };
     } else {
-      const cityBias = await getCityCenter(cityHint, apiKey);
-      const place = await resolvePlace(query, apiKey, cityBias);
+      const cityBias = await getCityCenter(cityHint, placeSource);
+      const place = await resolvePlace(query, placeSource, cityBias);
       if (!place) {
         return NextResponse.json(
           { error: "在 Google 地圖上找不到這個地點，請確認名稱是否正確" },

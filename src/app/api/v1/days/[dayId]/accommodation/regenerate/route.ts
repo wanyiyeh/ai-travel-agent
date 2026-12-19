@@ -6,6 +6,7 @@ import { findLodgingCandidates } from "@/lib/lodgingCandidates";
 import { internalErrorResponse } from "@/lib/apiError";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { chargePaidEdit } from "@/lib/quota";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 // The 換一家 picker for a day's lodging: the candidates come from src/lib/lodgingCandidates.ts.
 
@@ -58,7 +59,7 @@ export async function POST(
       days: itinerary.days as Record<string, unknown>[],
       dayId,
       config: itinerary.config,
-      googleApiKey: process.env.GOOGLE_PLACES_API_KEY,
+      placeSource: googlePlaceSourceFromEnv(),
     });
     if (!found.ok)
       return NextResponse.json(

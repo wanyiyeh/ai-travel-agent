@@ -2,6 +2,7 @@ import { fetchLodgingCandidates, type BudgetLevel, type PlaceCandidate } from "@
 import { findHotSpringLodging } from "@/lib/domesticInterests";
 import { findPetFriendlyLodging } from "@/lib/petFriendly";
 import type { TripPreferences } from "@/lib/schemas";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // 換一間 (accommodation/regenerate): the same lodging rules as generating the
 // trip (itineraryCityGen.ts fetchMealLodgingPools), so swapping a stay can't
@@ -33,19 +34,19 @@ const SWAP_LODGING_COUNT = 10;
 
 export async function findSwapLodging(
   center: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   budget: BudgetLevel | undefined,
   rules: SwapLodgingRules
 ): Promise<PlaceCandidate[]> {
   const isHotSpring = (p: PlaceCandidate) => /溫泉|温泉|湯/.test(p.name);
   if (rules.pets) {
-    const stays = await findPetFriendlyLodging(center, apiKey);
+    const stays = await findPetFriendlyLodging(center, placeSource);
     const ordered = rules.hotSpring ? [...stays.filter(isHotSpring), ...stays.filter((p) => !isHotSpring(p))] : stays;
     return ordered.slice(0, SWAP_LODGING_COUNT);
   }
   const [hotels, hotSprings] = await Promise.all([
-    fetchLodgingCandidates(center, apiKey, budget, 3000, SWAP_LODGING_COUNT),
-    rules.hotSpring ? findHotSpringLodging(center, apiKey) : Promise.resolve([] as PlaceCandidate[]),
+    fetchLodgingCandidates(center, placeSource, budget, 3000, SWAP_LODGING_COUNT),
+    rules.hotSpring ? findHotSpringLodging(center, placeSource) : Promise.resolve([] as PlaceCandidate[]),
   ]);
   const seen = new Set<string>();
   const merged = [...hotSprings, ...hotels].filter((p) => !seen.has(p.placeId) && seen.add(p.placeId));

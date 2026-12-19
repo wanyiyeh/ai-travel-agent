@@ -12,6 +12,7 @@ import { findStopCandidates } from "@/lib/stopCandidates";
 import { internalErrorResponse } from "@/lib/apiError";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { chargePaidEdit } from "@/lib/quota";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 // The stop pickers' candidates: the search lives in src/lib/stopCandidates.ts.
 
@@ -88,7 +89,7 @@ export async function POST(
       excludeNames,
       context,
       title: itinerary.title,
-      googleApiKey: process.env.GOOGLE_PLACES_API_KEY,
+      placeSource: googlePlaceSourceFromEnv(),
     });
     if (!found.ok)
       return NextResponse.json(

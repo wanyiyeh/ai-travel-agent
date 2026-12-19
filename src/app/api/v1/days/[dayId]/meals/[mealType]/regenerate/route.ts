@@ -8,6 +8,7 @@ import { internalErrorResponse } from "@/lib/apiError";
 import { PICKER_REQUEST_MAX_LENGTH } from "@/lib/inputLimits";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { chargePaidEdit } from "@/lib/quota";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 // The 換一家 picker for a meal: the candidates come from src/lib/mealCandidates.ts.
 
@@ -68,7 +69,7 @@ export async function POST(
       mealType,
       config: itinerary.config,
       wanted,
-      googleApiKey: process.env.GOOGLE_PLACES_API_KEY,
+      placeSource: googlePlaceSourceFromEnv(),
     });
     if (!found.ok)
       return NextResponse.json(

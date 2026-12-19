@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectOnlyAsUserData, llmRequests, replyWith } from "@tests/contracts/llm";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const generateObject = vi.fn();
 vi.mock("@/lib/llm", async (importOriginal) => ({
@@ -75,9 +79,9 @@ describe("findFilmDay", () => {
   it("searches 「<作品> 聖地巡禮」 for each title and titles the day by the one work", async () => {
     textSearchMock.mockResolvedValue(yourName);
 
-    const day = await findFilmDay("東京", tokyo, "key", ["你的名字"], "m", new Set());
+    const day = await findFilmDay("東京", tokyo, placeSource, ["你的名字"], "m", new Set());
 
-    expect(textSearchMock.mock.calls[0].slice(0, 4)).toEqual(["你的名字 聖地巡禮", tokyo, "key", 30000]);
+    expect(textSearchMock.mock.calls[0].slice(0, 4)).toEqual(["你的名字 聖地巡禮", tokyo, placeSource, 30000]);
     expect(day?.label).toBe("《你的名字》");
     expect(day?.locations[0].note).toBe("《你的名字》據說曾在這裡取景，出發前可以查證");
     expect(generateObject).not.toHaveBeenCalled(); // the traveler named it, no need to ask
@@ -85,14 +89,14 @@ describe("findFilmDay", () => {
 
   it("is a day even with one location", async () => {
     textSearchMock.mockResolvedValue(yourName);
-    expect((await findFilmDay("東京", tokyo, "key", ["你的名字"], "m", new Set()))?.locations).toHaveLength(1);
+    expect((await findFilmDay("東京", tokyo, placeSource, ["你的名字"], "m", new Set()))?.locations).toHaveLength(1);
   });
 
   it("asks the model only for the city's famous works when none was given", async () => {
     aiReturns({ works: ["你的名字", "言葉之庭"] });
     textSearchMock.mockImplementation(async (q: string) => (q.startsWith("你的名字") ? yourName : gardenOfWords));
 
-    const day = await findFilmDay("東京", tokyo, "key", [], "m", new Set());
+    const day = await findFilmDay("東京", tokyo, placeSource, [], "m", new Set());
 
     expect(textSearchMock.mock.calls.map((c) => c[0])).toEqual(["你的名字 聖地巡禮", "言葉之庭 聖地巡禮"]);
     expect(day?.label).toBe("影劇朝聖");
@@ -107,7 +111,7 @@ describe("findFilmDay", () => {
 
   it("has no day when nothing is found", async () => {
     textSearchMock.mockResolvedValue([]);
-    expect(await findFilmDay("東京", tokyo, "key", ["你的名字"], "m", new Set())).toBeUndefined();
+    expect(await findFilmDay("東京", tokyo, placeSource, ["你的名字"], "m", new Set())).toBeUndefined();
   });
 });
 

@@ -7,6 +7,7 @@ import { searchTextCandidates, type PlaceCandidate } from "@/lib/fetchCityRestau
 import { haversineKm } from "@/lib/geo";
 import { getClimate, meetsNeed } from "@/lib/climate";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // 季節亮點 (plan/form-preference-wiring.md 1.12, phase 3c-2): one day per
 // city built around what that city is known for in that month every year —
@@ -133,7 +134,7 @@ export function pickHighlightMatch(
 export async function findSeasonalDay(
   city: string,
   center: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   tripDate: string,
   model: string,
   usedPlaceIds: Set<string>
@@ -146,7 +147,7 @@ export async function findSeasonalDay(
     : false;
   const wanted = list.highlights.filter((h) => !h.needsSnow || snowy);
   const matches = await Promise.all(
-    wanted.map((h) => searchTextCandidates(h.name, center, apiKey, MAX_HIGHLIGHT_KM * 1000).catch(() => [] as PlaceCandidate[]))
+    wanted.map((h) => searchTextCandidates(h.name, center, placeSource, MAX_HIGHLIGHT_KM * 1000).catch(() => [] as PlaceCandidate[]))
   );
 
   const taken = new Set(usedPlaceIds);

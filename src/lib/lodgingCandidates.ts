@@ -16,6 +16,7 @@ import {
 import { TripPreferencesSchema } from "@/lib/schemas";
 import type { CandidateFailure } from "@/lib/mealCandidates";
 import type { AccommodationCandidate } from "@/types/itinerary";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // The 換一家 picker's candidates for a day's lodging (swapLodging.ts). Used
 // by the picker's route and by a chat change plan's auto-pick (#414). No
@@ -41,7 +42,7 @@ export interface LodgingCandidatesInput {
   days: Record<string, unknown>[];
   dayId: string;
   config: unknown;
-  googleApiKey: string | undefined;
+  placeSource: PlaceSource | undefined;
 }
 
 export type LodgingCandidates = {
@@ -56,7 +57,7 @@ export async function findLodgingCandidates({
   days,
   dayId,
   config: rawConfig,
-  googleApiKey,
+  placeSource,
 }: LodgingCandidatesInput): Promise<LodgingCandidates | CandidateFailure> {
   const dayIndex = findDayIndex(days, dayId);
 
@@ -78,7 +79,7 @@ export async function findLodgingCandidates({
   const budget = preferences?.budget;
   const rules = swapLodgingRulesOf(preferences);
 
-  if (!googleApiKey) {
+  if (!placeSource) {
     return { ok: false, status: 503, error: "住宿搜尋功能未設定" };
   }
 
@@ -103,7 +104,7 @@ export async function findLodgingCandidates({
   // Pro fields only: lodging tiers by type and brand, not price (plan/form-preference-wiring.md 1.3, 1c-2).
   const hotels = await findSwapLodging(
     snapToGrid(coords, PICKER_SEARCH_GRID_DEG),
-    googleApiKey,
+    placeSource,
     budget,
     rules,
   );
@@ -129,7 +130,7 @@ export async function findLodgingCandidates({
   // entries that get dropped anyway.
   const nearestStations = await Promise.all(
     filteredHotels.map((h) =>
-      findNearestStation({ lat: h.lat, lng: h.lng }, googleApiKey),
+      findNearestStation({ lat: h.lat, lng: h.lng }, placeSource),
     ),
   );
 

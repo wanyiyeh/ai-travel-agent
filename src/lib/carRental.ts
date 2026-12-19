@@ -2,6 +2,7 @@ import { searchTextCandidates } from "@/lib/fetchCityRestaurants";
 import { getIataCoords } from "@/lib/airportIndex";
 import { isInJapan } from "@/lib/transitEstimate";
 import type { DayFixedEvents, Venue } from "@/lib/fixedEvents";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 // 自駕 (plan/form-preference-wiring.md 1.7): a car rented at the arrival
 // airport for the whole trip, returned at the departure airport.
@@ -16,13 +17,13 @@ export const RETURN_CAR_MINUTES = 30;
  * that found offices downtown.
  */
 export async function findCarRental(iata: string): Promise<Venue | undefined> {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+  const placeSource = googlePlaceSourceFromEnv();
   const coords = getIataCoords(iata);
-  if (!apiKey || !coords) return undefined;
+  if (!placeSource || !coords) return undefined;
   // Some airports are well outside the city whose center AIRPORTS holds (新千歲
   // is ~40km from Sapporo); the query names the airport, the bias stays at
   // Google's 50km maximum.
-  const [place] = await searchTextCandidates(`${iata} airport car rental`, coords, apiKey, 50000, "car_rental");
+  const [place] = await searchTextCandidates(`${iata} airport car rental`, coords, placeSource, 50000, "car_rental");
   return place ? { placeId: place.placeId, name: place.name, lat: place.lat, lng: place.lng, address: place.address } : undefined;
 }
 

@@ -23,6 +23,7 @@ import { fitsMainMeal } from "@/lib/cafeMealSlots";
 import { excludeByDiet } from "@/lib/dietaryFilter";
 import { estimateSlotCost } from "@/lib/priceLevelCost";
 import { isGlobalChain } from "@/lib/drinkPlaces";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 // A venue the traveler typed can be anywhere in or around the city (a
 // stadium in the suburbs), so the bias circle is wide.
@@ -35,11 +36,11 @@ const VENUE_SEARCH_RADIUS_M = 50000;
  * the typed name and generation goes on.
  */
 export async function resolveVenue(name: string, cityName: string): Promise<Venue | undefined> {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) return undefined;
-  const center = await getCityCenter(cityName, apiKey);
+  const placeSource = googlePlaceSourceFromEnv();
+  if (!placeSource) return undefined;
+  const center = await getCityCenter(cityName, placeSource);
   if (!center) return undefined;
-  const [place] = await searchTextCandidates(name, center, apiKey, VENUE_SEARCH_RADIUS_M);
+  const [place] = await searchTextCandidates(name, center, placeSource, VENUE_SEARCH_RADIUS_M);
   return place ? { placeId: place.placeId, name: place.name, lat: place.lat, lng: place.lng, address: place.address } : undefined;
 }
 
@@ -61,11 +62,11 @@ export async function restaurantNear(
   description: string,
   radiusM = DINNER_NEAR_VENUE_RADIUS_M
 ): Promise<Record<string, unknown> | undefined> {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) return undefined;
+  const placeSource = googlePlaceSourceFromEnv();
+  if (!placeSource) return undefined;
   const places = await fetchNearbyPlaceCandidates(
     { lat: venue.lat, lng: venue.lng },
-    apiKey,
+    placeSource,
     getMealPlaceTypes("dinner", context.budget),
     radiusM,
     20,

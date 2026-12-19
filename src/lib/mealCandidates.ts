@@ -28,6 +28,7 @@ import {
 } from "@/lib/mealBudget";
 import { findDayIndex } from "@/lib/itineraryDays";
 import type { MealCandidate, MealType } from "@/types/itinerary";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // The 換一家 picker's candidates for one meal slot, found with the same
 // searches as generation (fetchCityRestaurants.ts). Used by the picker's
@@ -50,7 +51,7 @@ export interface MealCandidatesInput {
   config: unknown;
   /** The traveler's own words for what to eat, searched as text and listed first. */
   wanted?: string;
-  googleApiKey: string | undefined;
+  placeSource: PlaceSource | undefined;
 }
 
 /** The slot's current meal first (when it has a name), then up to PICKER_SIZE others. */
@@ -60,7 +61,7 @@ export async function findMealCandidates({
   mealType,
   config: rawConfig,
   wanted,
-  googleApiKey,
+  placeSource,
 }: MealCandidatesInput): Promise<
   { ok: true; candidates: MealCandidate[] } | CandidateFailure
 > {
@@ -82,7 +83,7 @@ export async function findMealCandidates({
   };
   const budget = config.preferences?.budget;
 
-  if (!googleApiKey) {
+  if (!placeSource) {
     return { ok: false, status: 503, error: "餐廳搜尋功能未設定" };
   }
 
@@ -129,7 +130,7 @@ export async function findMealCandidates({
         await searchTextCandidates(
           DRINKS[drink].query,
           center,
-          googleApiKey,
+          placeSource,
           2000,
           undefined,
           {
@@ -145,14 +146,14 @@ export async function findMealCandidates({
   const [wantedPool, pool, dietPool, luxuryPool, ...drinkPools] =
     await Promise.all([
       wanted
-        ? searchTextCandidates(wanted, center, googleApiKey, 2000).then((ps) =>
+        ? searchTextCandidates(wanted, center, placeSource, 2000).then((ps) =>
             ps.filter(isFoodPlace),
           )
         : Promise.resolve([]),
       // 小酌 matches on the main type only — see TypeMatch.
       fetchNearbyPlaceCandidates(
         center,
-        googleApiKey,
+        placeSource,
         types,
         2000,
         20,
@@ -162,7 +163,7 @@ export async function findMealCandidates({
       dietTypes.length > 0
         ? fetchNearbyPlaceCandidates(
             center,
-            googleApiKey,
+            placeSource,
             dietTypes,
             2000,
             20,
@@ -171,7 +172,7 @@ export async function findMealCandidates({
         : Promise.resolve([]),
       // The popularity-ranked pool has few expensive places; see fetchLuxuryRestaurants.
       isMainMeal && budget === "luxury"
-        ? fetchLuxuryRestaurants(center, googleApiKey, 2000)
+        ? fetchLuxuryRestaurants(center, placeSource, 2000)
         : Promise.resolve([]),
       ...snackDrinks.map(searchDrink),
     ]);

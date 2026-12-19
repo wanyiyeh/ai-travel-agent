@@ -56,6 +56,8 @@ import { RETURN_CAR_MINUTES } from "@/lib/carRental";
 import { THEMES, dayThemeKeys, interestWeightsOf, isCoreOfTheme, isOnTheme, popularSlots, themesOf, type ThemeKey } from "@/lib/dayThemes";
 import { dietPromptLine, dietRequiredTypes, excludeByDiet } from "@/lib/dietaryFilter";
 import { TRANSIT_STOP_KIND, withoutZeroFare } from "@/lib/transitStop";
+import type { PlaceSource } from "@/lib/placeSource";
+import { createGooglePlaceSource, googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 // Reply shapes of the calls where the model names places itself (each
 // prompt describes the same fields).
@@ -348,17 +350,17 @@ async function generateTransitDayStopsViaScheduler(
       return [plan.transitStop, ...fixedEventStopsOnly(fixed)];
     }
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY!;
-    const coords = await getCityCenter(toCity, apiKey);
+    const placeSource = createGooglePlaceSource(process.env.GOOGLE_PLACES_API_KEY!);
+    const coords = await getCityCenter(toCity, placeSource);
     if (!coords) return null;
 
-    const places = await fetchCitySights(toCity, coords, apiKey);
+    const places = await fetchCitySights(toCity, coords, placeSource);
     if (places.length === 0) return null;
 
     const lockedIds = new Set(lockedPlaceIds);
     const pool = await withSupplementalAttractions(
       coords,
-      apiKey,
+      placeSource,
       places.filter((p) => !lockedIds.has(p.placeId)),
       lockedIds,
       capacityFor([]),
@@ -385,7 +387,7 @@ async function generateTransitDayStopsViaScheduler(
     if (seed && arrivalGroup.length < count) {
       const aroundSeed = await placesAroundSeeds(
         [seed],
-        apiKey,
+        placeSource,
         new Set([...candidateById.keys(), ...lockedIds]),
         [...pool, ...places.filter((p) => lockedIds.has(p.placeId))],
         conditions ? [conditions.month] : []
@@ -549,21 +551,21 @@ export async function generateDepartureDayStops(
       : dayEvents;
     if (estimatedCount === 0) return fixedEventStopsOnly(fixed);
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY!;
-    const coords = await getCityCenter(cityName, apiKey);
+    const placeSource = createGooglePlaceSource(process.env.GOOGLE_PLACES_API_KEY!);
+    const coords = await getCityCenter(cityName, placeSource);
     if (!coords) return fixedEventStopsOnly(fixed);
 
     // The full pool, not just the top few: the most popular places are the
     // ones earlier days already used, so slicing before excluding them left
     // the return day empty (Stockholm day 14, Sapporo day 7). Same cost — the
     // cache always holds 20.
-    const places = await fetchCitySights(cityName, coords, apiKey);
+    const places = await fetchCitySights(cityName, coords, placeSource);
     if (places.length === 0) return fixedEventStopsOnly(fixed);
 
     const lockedIds = new Set(lockedPlaceIds);
     const pool = await withSupplementalAttractions(
       coords,
-      apiKey,
+      placeSource,
       places.filter((p) => !lockedIds.has(p.placeId)),
       lockedIds,
       estimatedCount,
@@ -751,12 +753,12 @@ export async function fetchMealLodgingPools(
     pets = false,
   }: MealPreferences
 ): Promise<MealLodgingPools | null> {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) return null;
+  const placeSource = googlePlaceSourceFromEnv();
+  if (!placeSource) return null;
   // In a city with a known stay district for this budget (Tokyo), lodging and
   // meals are searched there rather than around the city center.
   const stayArea = stayAreaFor(cityName, budget);
-  const coords = stayArea ? { lat: stayArea.lat, lng: stayArea.lng } : await getCityCenter(cityName, apiKey);
+  const coords = stayArea ? { lat: stayArea.lat, lng: stayArea.lng } : await getCityCenter(cityName, placeSource);
   if (!coords) return null;
 
   // Only lunch/dinner needs Enterprise fields (its budget ranking reads
@@ -769,7 +771,7 @@ export async function fetchMealLodgingPools(
     keep: (p: PlaceCandidate) => boolean = () => true,
     match: TypeMatch = "any"
   ) =>
-    (await fetchNearbyPlaceCandidates(coords, apiKey, types, MEAL_LODGING_RADIUS_M, MEAL_LODGING_MAX_COUNT, tier, match)).filter(
+    (await fetchNearbyPlaceCandidates(coords, placeSource, types, MEAL_LODGING_RADIUS_M, MEAL_LODGING_MAX_COUNT, tier, match)).filter(
       keep
     );
 
@@ -779,7 +781,7 @@ export async function fetchMealLodgingPools(
 
   // One Text Search per chosen drink (Pro fields; minRating is applied by Google).
   const searchDrink = async (drink: DrinkKey) => {
-    const places = await searchTextCandidates(DRINKS[drink].query, coords, apiKey, MEAL_LODGING_RADIUS_M, undefined, {
+    const places = await searchTextCandidates(DRINKS[drink].query, coords, placeSource, MEAL_LODGING_RADIUS_M, undefined, {
       minRating: DRINK_MIN_RATING,
     });
     return selectDrinkPlaces(excludeByDiet(places.filter(isFoodPlace), dietaryRestrictions), drink);
@@ -793,8 +795,8 @@ export async function fetchMealLodgingPools(
     search(getMealPlaceTypes("breakfast", budget), "basic", isFoodPlace),
     search(getMealPlaceTypes("lunch", budget), kids ? "kids" : "price", isFoodPlace),
     dietTypes.length > 0 ? search(dietTypes, kids ? "kids" : "price", isFoodPlace) : Promise.resolve([]),
-    budget === "luxury" ? fetchLuxuryRestaurants(coords, apiKey, MEAL_LODGING_RADIUS_M, currency) : Promise.resolve([]),
-    fetchLodgingCandidates(coords, apiKey, budget, MEAL_LODGING_RADIUS_M, MEAL_LODGING_MAX_COUNT),
+    budget === "luxury" ? fetchLuxuryRestaurants(coords, placeSource, MEAL_LODGING_RADIUS_M, currency) : Promise.resolve([]),
+    fetchLodgingCandidates(coords, placeSource, budget, MEAL_LODGING_RADIUS_M, MEAL_LODGING_MAX_COUNT),
     budget ? getTwdRates() : Promise.resolve({}),
     // Bars and izakaya in one Nearby Search (Pro, popularity-ranked) — Text
     // Search's rating filter would need one query per kind.
@@ -802,10 +804,10 @@ export async function fetchMealLodgingPools(
     // 獨旅: one station search for the whole stay area, not one per hotel.
     solo ? search(["train_station", "subway_station"], "basic") : Promise.resolve([]),
     // 溫泉: one text search for hot-spring hotels, which can sit outside town (北投, 礁溪).
-    hotSpring ? findHotSpringLodging(coords, apiKey) : Promise.resolve([] as PlaceCandidate[]),
+    hotSpring ? findHotSpringLodging(coords, placeSource) : Promise.resolve([] as PlaceCandidate[]),
     // 寵物: lodging and restaurants that take dogs, one text search each.
-    pets ? findPetFriendlyLodging(coords, apiKey) : Promise.resolve([] as PlaceCandidate[]),
-    pets ? findPetFriendlyRestaurants(coords, apiKey, mainTier) : Promise.resolve([] as PlaceCandidate[]),
+    pets ? findPetFriendlyLodging(coords, placeSource) : Promise.resolve([] as PlaceCandidate[]),
+    pets ? findPetFriendlyRestaurants(coords, placeSource, mainTier) : Promise.resolve([] as PlaceCandidate[]),
     ...snackDrinks.map(searchDrink),
   ]);
   // With a dog, only stays that take one — a hot-spring one among them first.
@@ -1132,13 +1134,13 @@ const isMealOrStay = (p: PlaceCandidate) =>
 async function findWantedShops(
   cityName: string,
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   wants: string[],
   usedIds: Set<string>
 ): Promise<PlaceCandidate[]> {
   const found = await Promise.all(
     wants.map((item) =>
-      searchTextCandidates(`${cityName} ${item}`, coords, apiKey, 10000)
+      searchTextCandidates(`${cityName} ${item}`, coords, placeSource, 10000)
         .then((places) =>
           places.find(
             (p) => !usedIds.has(p.placeId) && !isMealOrStay(p) && haversineKm(coords.lat, coords.lng, p.lat, p.lng) <= 10
@@ -1152,7 +1154,7 @@ async function findWantedShops(
 
 async function withSupplementalAttractions(
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   places: PlaceCandidate[],
   usedIds: Set<string>,
   needed: number,
@@ -1162,7 +1164,7 @@ async function withSupplementalAttractions(
   // One sight listed twice (北海坑道 and its 搖櫓) counts once (samePlace.ts).
   const sights = withoutSamePlace(notVisited(places.filter((p) => !isNotADaytimeSight(p)), visited));
   if (sights.length >= needed) return sights;
-  const extra = await fetchNearbyPlaceCandidates(coords, apiKey, SUPPLEMENT_ATTRACTION_TYPES, 10000, 20);
+  const extra = await fetchNearbyPlaceCandidates(coords, placeSource, SUPPLEMENT_ATTRACTION_TYPES, 10000, 20);
   const inPool = new Set(sights.map((p) => p.placeId));
   return withoutSamePlace([
     ...sights,
@@ -1203,11 +1205,11 @@ export function dayOrigin(
 async function fetchCitySights(
   cityName: string,
   coords: { lat: number; lng: number },
-  apiKey: string
+  placeSource: PlaceSource
 ): Promise<PlaceCandidate[]> {
   const areas = sightAreasFor(cityName);
-  if (!areas) return fetchNearbyPlaceCandidates(coords, apiKey, ["tourist_attraction"], 10000, 20);
-  const pools = await Promise.all(areas.map((area) => fetchNearbyPlaceCandidates(area, apiKey, ["tourist_attraction"], 10000, 20)));
+  if (!areas) return fetchNearbyPlaceCandidates(coords, placeSource, ["tourist_attraction"], 10000, 20);
+  const pools = await Promise.all(areas.map((area) => fetchNearbyPlaceCandidates(area, placeSource, ["tourist_attraction"], 10000, 20)));
   return interleavePools(pools);
 }
 
@@ -1241,7 +1243,7 @@ export function interleavePools(pools: PlaceCandidate[][]): PlaceCandidate[] {
  */
 async function placesAroundSeeds(
   seeds: StopCandidate[],
-  apiKey: string,
+  placeSource: PlaceSource,
   knownIds: Set<string>,
   // Places already in the pool or the trip: 北海坑道搖櫓 is 北海坑道 under another id.
   visited: PlaceCandidate[],
@@ -1250,7 +1252,7 @@ async function placesAroundSeeds(
   if (seeds.length === 0) return [];
   const found = await Promise.all(
     seeds.map((seed) =>
-      fetchNearbyPlaceCandidates({ lat: seed.lat, lng: seed.lng }, apiKey, SEED_SUPPLEMENT_TYPES, SEED_SUPPLEMENT_RADIUS_M, 20).catch(
+      fetchNearbyPlaceCandidates({ lat: seed.lat, lng: seed.lng }, placeSource, SEED_SUPPLEMENT_TYPES, SEED_SUPPLEMENT_RADIUS_M, 20).catch(
         () => [] as PlaceCandidate[]
       )
     )
@@ -1461,9 +1463,9 @@ async function generateDayStopsViaScheduler(
   ownTitleDays: ReadonlySet<number> = new Set()
 ): Promise<ThemedDayStops | null> {
   try {
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY!;
+    const placeSource = createGooglePlaceSource(process.env.GOOGLE_PLACES_API_KEY!);
 
-    const coords = await getCityCenter(cityName, apiKey);
+    const coords = await getCityCenter(cityName, placeSource);
     if (!coords) return null;
 
     const dayThemes = dayThemeKeys(themesOf(preferenceIntent.interestBoost), dayCount, firstThemeIndex, ownTitleDays);
@@ -1474,15 +1476,15 @@ async function generateDayStopsViaScheduler(
     // Nearby cache stores 20 regardless, so asking for fewer saves nothing.
     // Each theme used in this city adds its own pool (cached like any other).
     const [places, ...themePools] = await Promise.all([
-      fetchCitySights(cityName, coords, apiKey),
+      fetchCitySights(cityName, coords, placeSource),
       ...cityThemes.map(async (theme) => {
         const { textSearches, searchTypes } = THEMES[theme];
         const [byType, ...byText] = await Promise.all([
-          searchTypes.length > 0 ? fetchNearbyPlaceCandidates(coords, apiKey, searchTypes, 10000, 20) : [],
+          searchTypes.length > 0 ? fetchNearbyPlaceCandidates(coords, placeSource, searchTypes, 10000, 20) : [],
           // Text Search only biases towards the circle (宜蘭's 老街 search came
           // back with 新竹's 湖口老街), so each is held to its own distance.
           ...(textSearches?.(cityName, Boolean(preferenceIntent.domestic)) ?? []).map(({ query, km }) =>
-            searchTextCandidates(query, coords, apiKey, km * 1000)
+            searchTextCandidates(query, coords, placeSource, km * 1000)
               .then((found) =>
                 found.filter((p) => haversineKm(coords.lat, coords.lng, p.lat, p.lng) <= km && !isMealOrStay(p))
               )
@@ -1499,7 +1501,7 @@ async function generateDayStopsViaScheduler(
     const shoppingDay = dayThemes.indexOf("shopping");
     const wanted =
       shoppingDay !== -1 && preferenceIntent.shoppingWants?.length
-        ? await findWantedShops(cityName, coords, apiKey, preferenceIntent.shoppingWants, new Set(lockedPlaceIds))
+        ? await findWantedShops(cityName, coords, placeSource, preferenceIntent.shoppingWants, new Set(lockedPlaceIds))
         : [];
     const reservedByDay = wanted.length
       ? Array.from({ length: dayCount }, (_, i) => (i === shoppingDay ? [...(seasonalByDay[i] ?? []), ...wanted] : seasonalByDay[i]))
@@ -1563,7 +1565,7 @@ async function generateDayStopsViaScheduler(
     );
     const neededStops = capacitiesFor(available).reduce((sum, n) => sum + n, 0);
     const visited = merged.filter((p) => lockedIds.has(p.placeId));
-    const pool = await withSupplementalAttractions(coords, apiKey, available, lockedIds, neededStops, visited);
+    const pool = await withSupplementalAttractions(coords, placeSource, available, lockedIds, neededStops, visited);
 
     const converted = placeCandidatesToStopCandidates(pool);
     const { candidateById } = converted;
@@ -1614,7 +1616,7 @@ async function generateDayStopsViaScheduler(
     );
     const aroundSeeds = await placesAroundSeeds(
       shortSeeds,
-      apiKey,
+      placeSource,
       new Set([...candidateById.keys(), ...lockedIds]),
       [...pool, ...visited],
       stayMonths

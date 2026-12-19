@@ -353,6 +353,15 @@ async function lookup(apiKey: string, placeId: string): Promise<ResolvedPlace | 
   };
 }
 
+/**
+ * Google with GOOGLE_PLACES_API_KEY, or undefined when it isn't set: callers
+ * skip their searches then, as they did when they read the key themselves.
+ */
+export function googlePlaceSourceFromEnv(): PlaceSource | undefined {
+  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+  return apiKey ? createGooglePlaceSource(apiKey) : undefined;
+}
+
 /** Google Places behind PlaceSource, billed to this key. */
 export function createGooglePlaceSource(apiKey: string): PlaceSource {
   return {

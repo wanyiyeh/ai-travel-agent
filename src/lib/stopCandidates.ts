@@ -15,6 +15,7 @@ import { findDayIndex } from "@/lib/itineraryDays";
 import { llmModel } from "@/lib/llm";
 import type { CandidateFailure } from "@/lib/mealCandidates";
 import type { StopCandidate } from "@/types/itinerary";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // The stop pickers' candidates: more stops for a day, or another place for
 // one stop (stopId). Google's nearby attractions when the day can be placed,
@@ -31,7 +32,7 @@ export interface StopCandidatesInput {
   /** Words for the text fallback's prompt; the trip's title when unset. */
   context?: string;
   title: string;
-  googleApiKey: string | undefined;
+  placeSource: PlaceSource | undefined;
   /** Ask the model for text suggestions when Google has none; off for the chat's auto-pick, which can't use them. */
   textFallback?: boolean;
 }
@@ -49,7 +50,7 @@ export async function findStopCandidates({
   excludeNames,
   context,
   title,
-  googleApiKey,
+  placeSource,
   textFallback = true,
 }: StopCandidatesInput): Promise<StopCandidates | CandidateFailure> {
   const dayIndex = findDayIndex(days, dayId);
@@ -121,7 +122,7 @@ export async function findStopCandidates({
 
   let realCandidates: PlaceCandidate[] = [];
 
-  if (googleApiKey && anchor) {
+  if (placeSource && anchor) {
     const coords = { lat: anchor.lat as number, lng: anchor.lng as number };
     const types = ["tourist_attraction", "museum", "park", "amusement_park"];
     const MIN_PER_TYPE = 3;
@@ -200,7 +201,7 @@ export async function findStopCandidates({
       const matches = (
         await fetchNearbyPlaceCandidates(
           searchCenter,
-          googleApiKey,
+          placeSource,
           [type],
           SEARCH_RADIUS_M,
           20,
