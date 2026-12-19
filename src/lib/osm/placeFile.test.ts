@@ -149,6 +149,42 @@ describe("harmonizeChainNames", () => {
     expect(harmonizeChainNames(lone).places).toEqual(lone);
   });
 
+  it("keeps a station's name apart from a same-named sight or restaurant", () => {
+    const station = (id: string): PackagedPlace => ({
+      ...branch(id, "清水站", "清水"),
+      categories: ["stations"],
+      kind: { railway: "station" },
+    });
+    const park = (id: string): PackagedPlace => ({
+      ...branch(id, "清水", "清水"),
+      categories: ["sights"],
+      kind: { leisure: "park" },
+    });
+    const places = [
+      station("n1"),
+      park("n2"),
+      park("n3"),
+      branch("n4", "清水食堂", "清水"),
+    ];
+    expect(harmonizeChainNames(places).fixes).toEqual([]);
+  });
+
+  it("counts a chain's restaurants and fast-food branches together", () => {
+    const fastFood = (id: string, zh: string): PackagedPlace => ({
+      ...branch(id, zh),
+      categories: ["fastFood"],
+      kind: { amenity: "fast_food" },
+    });
+    const { fixes } = harmonizeChainNames([
+      branch("n1", "大阪王將"),
+      fastFood("n2", "大阪王將"),
+      fastFood("n3", "大叛王將"),
+    ]);
+    expect(fixes).toEqual([
+      { name: "大阪王将", from: "大叛王將", to: "大阪王將", count: 1 },
+    ]);
+  });
+
   it("leaves places without a Chinese name, and other local names, alone", () => {
     const { places } = harmonizeChainNames([
       branch("n1", "大阪王將"),

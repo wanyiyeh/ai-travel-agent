@@ -136,6 +136,24 @@ export function toPackagedPlace(
   return out;
 }
 
+/**
+ * The kinds of place a name is shared within, as the translations group them
+ * (loadNameTasks): a station called 清水 is 清水站 while a park of that name
+ * is not, but a chain's restaurants and fast-food branches are one chain.
+ */
+function chainKey(place: PackagedPlace): string {
+  const has = (...cs: PlaceCategory[]) =>
+    cs.some((c) => place.categories.includes(c));
+  const group = has("sights", "worship", "markets", "shopping")
+    ? "sight"
+    : has("lodging")
+      ? "lodging"
+      : has("stations")
+        ? "station"
+        : "food";
+  return `${group}\u0000${place.name}`;
+}
+
 /** One Chinese name harmonizeChainNames replaced, and at how many places. */
 export interface ChainNameFix {
   name: string;
@@ -145,7 +163,8 @@ export interface ChainNameFix {
 }
 
 /**
- * Places with the same local name are mostly one chain's branches. OSM's
+ * Places of one kind with the same local name are mostly one chain's
+ * branches (chainKey). OSM's
  * own Chinese tag wins over a translation (toPackagedPlace), so one mapper's
  * typo shows at every branch they tagged: 20 of 大阪王将's were tagged
  * 「大叛王將」 while the rest read 「大阪王將」. Where at least
@@ -160,22 +179,23 @@ export function harmonizeChainNames(places: readonly PackagedPlace[]): {
   const counts = new Map<string, Map<string, number>>();
   for (const p of places) {
     if (!p.zh) continue;
-    const byZh = counts.get(p.name) ?? new Map<string, number>();
+    const key = chainKey(p);
+    const byZh = counts.get(key) ?? new Map<string, number>();
     byZh.set(p.zh, (byZh.get(p.zh) ?? 0) + 1);
-    counts.set(p.name, byZh);
+    counts.set(key, byZh);
   }
 
   const winners = new Map<string, string>();
-  for (const [name, byZh] of counts) {
+  for (const [key, byZh] of counts) {
     if (byZh.size < 2) continue;
     const [first, second] = [...byZh].sort((a, b) => b[1] - a[1]);
     if (first[1] >= MIN_AGREEING_NAMES && first[1] > second[1])
-      winners.set(name, first[0]);
+      winners.set(key, first[0]);
   }
 
   const fixes = new Map<string, ChainNameFix>();
   const out = places.map((p) => {
-    const to = winners.get(p.name);
+    const to = winners.get(chainKey(p));
     if (!p.zh || !to || p.zh === to) return p;
     const key = `${p.name}\u0000${p.zh}`;
     const fix = fixes.get(key) ?? { name: p.name, from: p.zh, to, count: 0 };
