@@ -17,6 +17,7 @@ import { TripPreferencesSchema } from "@/lib/schemas";
 import type { CandidateFailure } from "@/lib/mealCandidates";
 import type { AccommodationCandidate } from "@/types/itinerary";
 import type { PlaceSource } from "@/lib/placeSource";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // The 換一家 picker's candidates for a day's lodging (swapLodging.ts). Used
 // by the picker's route and by a chat change plan's auto-pick (#414). No
@@ -160,6 +161,7 @@ export async function findLodgingCandidates({
         : {}),
       nearestStation: nearestStations[i],
       photoName: h.photoName ?? null,
+      ...osmFieldsOf(h),
     };
   });
   const newCandidates = rules.solo ? nearStationOrder(found) : found;

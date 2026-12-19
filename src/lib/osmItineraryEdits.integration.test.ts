@@ -60,7 +60,12 @@ const flightInfo = {
   returnDate: "2026-11-13",
 };
 
-type Item = { id?: string; placeId?: string; name?: string };
+type Item = {
+  id?: string;
+  placeId?: string;
+  name?: string;
+  originalName?: string;
+};
 type SavedDay = {
   id: string;
   day: number;
@@ -212,6 +217,39 @@ describe("editing an OpenStreetMap trip", () => {
     expectNoGoogle();
   });
 
+  it("swaps a stop for a suggestion with the new place's local name and details (#479)", async () => {
+    vi.stubEnv("MOCK_AI", "");
+    // The old place's hours must not stay on the new one.
+    const before = await days();
+    const old = before[1].stops.find((s) => s.originalName)!;
+    Object.assign(old, { openingHours: "Mo-Su 09:00-17:00" });
+    await prisma.itinerary.update({
+      where: { id: itineraryId },
+      data: { days: j(before) },
+    });
+    const second = before[1];
+    const res = await suggestionsRoute.POST(post({ itineraryId }), {
+      params: Promise.resolve({ dayId: second.id }),
+    });
+    const { candidates } = await res.json();
+    const pick = candidates.find(
+      (c: Item) => c.originalName && c.originalName !== old.originalName,
+    );
+    const patch = await stopRoute.PATCH(
+      new Request("http://test", {
+        method: "PATCH",
+        // Without the fame score, which the route caps at 5 (#482).
+        body: JSON.stringify({ itineraryId, ...pick, rating: undefined }),
+      }),
+      { params: Promise.resolve({ stopId: old.id! }) },
+    );
+    expect(patch.status).toBe(200);
+    const swapped = (await days())[1].stops.find((s) => s.id === old.id);
+    expect(swapped?.originalName).toBe(pick.originalName);
+    expect(swapped).not.toHaveProperty("openingHours");
+    expectNoGoogle();
+  });
+
   it("finds a stop typed in by name in the file", async () => {
     const [first] = await days();
     const res = await addStopRoute.POST(
@@ -276,6 +314,8 @@ describe("editing an OpenStreetMap trip", () => {
     expect(res.status).toBe(200);
     const [first] = await days();
     expect(first.meals?.lunch?.placeId).toMatch(/^osm:n\d+$/);
+    // The new restaurant's local name and details, not the old one's (#479).
+    expect(first.meals?.lunch?.originalName).toMatch(/^テスト/);
     expectNoGoogle();
   });
 

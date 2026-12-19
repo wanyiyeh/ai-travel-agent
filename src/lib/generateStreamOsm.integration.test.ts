@@ -69,7 +69,14 @@ function generate(ip: string) {
   );
 }
 
-type Item = { placeId?: string; name?: string; lat?: number };
+type Item = {
+  placeId?: string;
+  name?: string;
+  originalName?: string;
+  openingHours?: string;
+  cuisine?: string;
+  lat?: number;
+};
 type SavedDay = {
   stops: Item[];
   meals?: Record<string, Item | null>;
@@ -159,7 +166,14 @@ describe("generate-stream with OpenStreetMap turned on", () => {
       // Kept, unlike a Google place's (ADR-0024).
       expect(item.name).toBeTruthy();
       expect(item.lat).toBeTypeOf("number");
+      // The local name, for the details card and the Google Maps link (#479).
+      expect(item.originalName).toBeTruthy();
     }
+    // The details card's fields come along with a restaurant (#479).
+    expect(days[0].meals?.lunch).toMatchObject({
+      cuisine: "ramen",
+      openingHours: "11:00-22:00",
+    });
   });
 
   it("makes the trip from Google when the place file can't be read", async () => {

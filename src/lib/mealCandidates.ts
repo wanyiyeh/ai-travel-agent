@@ -29,6 +29,7 @@ import {
 import { findDayIndex } from "@/lib/itineraryDays";
 import type { MealCandidate, MealType } from "@/types/itinerary";
 import type { PlaceSource } from "@/lib/placeSource";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // The 換一家 picker's candidates for one meal slot, found with the same
 // searches as generation (fetchCityRestaurants.ts). Used by the picker's
@@ -243,6 +244,7 @@ export async function findMealCandidates({
           ? { estimated_cost_from: true as const }
           : {}),
         photoName: p.photoName ?? null,
+        ...osmFieldsOf(p),
         ...(planned ? { plannedElsewhere: plannedLabel(planned) } : {}),
       };
     })

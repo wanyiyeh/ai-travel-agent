@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isOsmPlaceId,
   keepsName,
+  osmFieldsOf,
   stripCandidates,
   stripDay,
   stripJsonField,
@@ -207,14 +208,19 @@ describe("OpenStreetMap places (ADR-0024)", () => {
     lat: 35.7148,
     lng: 139.7967,
     coordsFetchedAt: "2026-01-01T00:00:00.000Z",
-    openingHours: "6:00–17:00",
+    openingHours: "Mo-Su 06:00-17:00",
+    website: "https://www.senso-ji.jp/",
+    cuisine: "japanese",
   };
 
-  it("keeps the name, original name and coordinates, with no fetch time to expire them", () => {
+  it("keeps the name, original name, details-card fields and coordinates, with no fetch time to expire them", () => {
     expect(stripStop(osmStop)).toEqual({
       id: "s2",
       name: "淺草寺",
       originalName: "浅草寺",
+      openingHours: "Mo-Su 06:00-17:00",
+      website: "https://www.senso-ji.jp/",
+      cuisine: "japanese",
       description: "東京最古老的寺廟。",
       placeId: "osm:w123",
       lat: 35.7148,
@@ -252,7 +258,21 @@ describe("OpenStreetMap places (ADR-0024)", () => {
     };
     expect(stripStop(fake)).not.toHaveProperty("name");
     expect(stripStop(fake)).not.toHaveProperty("originalName");
+    expect(
+      stripStop({ ...fake, openingHours: "6:00–17:00" }),
+    ).not.toHaveProperty("openingHours");
     expect(keepsName({ placeId: "osm:r9", name: "x" })).toBe(true);
+  });
+
+  it("copies only an OSM place's own fields onto the item made from it (#479)", () => {
+    expect(osmFieldsOf({ ...osmStop, rating: 4.5, photoName: "x" })).toEqual({
+      originalName: "浅草寺",
+      openingHours: "Mo-Su 06:00-17:00",
+      website: "https://www.senso-ji.jp/",
+      cuisine: "japanese",
+    });
+    expect(osmFieldsOf({ placeId: "osm:n1", originalName: "" })).toEqual({});
+    expect(osmFieldsOf(googleStop)).toEqual({});
   });
 
   it("builds an OSM place ID only from an OSM element ID", () => {

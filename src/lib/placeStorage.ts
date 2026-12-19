@@ -43,8 +43,34 @@ export function isOsmPlaceId(placeId: unknown): placeId is string {
 }
 
 // Extra fields an OSM place keeps: the name as the place is signed locally,
-// next to `name` (the Traditional Chinese one shown).
-const OSM_FIELDS = ["originalName"] as const;
+// next to `name` (the Traditional Chinese one shown), and what its details
+// card shows, as raw OSM tag values (#479).
+export const OSM_FIELDS = [
+  "originalName",
+  "openingHours",
+  "website",
+  "cuisine",
+] as const;
+
+export type OsmPlaceFields = Partial<
+  Record<(typeof OSM_FIELDS)[number], string>
+>;
+
+/**
+ * The OSM-only fields of a place, to copy from a candidate onto the stop,
+ * meal or lodging made from it. Empty for a Google place, which has none,
+ * so every candidate-to-item copy can spread it unconditionally.
+ */
+export function osmFieldsOf(place: object): OsmPlaceFields {
+  const rec = place as Rec;
+  if (!isOsmPlaceId(rec.placeId)) return {};
+  const out: OsmPlaceFields = {};
+  for (const key of OSM_FIELDS) {
+    const value = rec[key];
+    if (typeof value === "string" && value) out[key] = value;
+  }
+  return out;
+}
 
 // Fields every kind of place item may keep: our own content, the place ID,
 // and coordinates with when they were fetched (purged after 30 days,

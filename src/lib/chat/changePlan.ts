@@ -8,6 +8,7 @@ import {
   type CityPreview,
   type ProposedCity,
 } from "@/lib/chat/restructureProposal";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // A change plan (ADR-0016): the edits of one reply as an ordered list,
 // applied in memory one after another and offered only when every step is
@@ -274,6 +275,7 @@ export function applyPick(
         address: item.address,
         rating: item.rating ?? null,
         photoName: item.photoName ?? null,
+        ...osmFieldsOf(item),
         autoPicked: true,
       };
       // The picker clears a hand-entered cost and the old place's flags.
@@ -296,6 +298,7 @@ export function applyPick(
         lng: item.lng,
         address: item.address,
         rating: item.rating ?? null,
+        ...osmFieldsOf(item),
         autoPicked: true,
       });
       day.stops = stops;

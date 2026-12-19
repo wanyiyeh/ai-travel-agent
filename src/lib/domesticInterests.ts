@@ -1,7 +1,12 @@
-import { fetchNearbyPlaceCandidates, searchTextCandidates, type PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import {
+  fetchNearbyPlaceCandidates,
+  searchTextCandidates,
+  type PlaceCandidate,
+} from "@/lib/fetchCityRestaurants";
 import { haversineKm } from "@/lib/geo";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
 import type { PlaceSource } from "@/lib/placeSource";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // 國內 interests (plan/form-preference-wiring.md 1.10, phase 5b): 夜市, 溫泉,
 // 露營 (老街 is a theme day, dayThemes.ts). Google has no type for a night
@@ -18,7 +23,11 @@ export function nightMarketCount(sightseeingDays: number): number {
 /** Which of a city's sightseeing days get one: the last first, then the first. */
 export function nightMarketDays(sightseeingDays: number): number[] {
   const count = nightMarketCount(sightseeingDays);
-  return count === 2 ? [0, sightseeingDays - 1] : count === 1 ? [sightseeingDays - 1] : [];
+  return count === 2
+    ? [0, sightseeingDays - 1]
+    : count === 1
+      ? [sightseeingDays - 1]
+      : [];
 }
 
 /** The city's night markets (one text search), not used yet, most popular first. */
@@ -26,13 +35,23 @@ export async function findNightMarkets(
   center: { lat: number; lng: number },
   placeSource: PlaceSource,
   count: number,
-  usedPlaceIds: Set<string>
+  usedPlaceIds: Set<string>,
 ): Promise<PlaceCandidate[]> {
   if (count === 0) return [];
-  const found = await searchTextCandidates("夜市", center, placeSource, NIGHT_MARKET_KM * 1000).catch(() => [] as PlaceCandidate[]);
+  const found = await searchTextCandidates(
+    "夜市",
+    center,
+    placeSource,
+    NIGHT_MARKET_KM * 1000,
+  ).catch(() => [] as PlaceCandidate[]);
   return found
-    .filter((p) => NIGHT_MARKET_NAME.test(p.name) && !usedPlaceIds.has(p.placeId))
-    .filter((p) => haversineKm(center.lat, center.lng, p.lat, p.lng) <= NIGHT_MARKET_KM)
+    .filter(
+      (p) => NIGHT_MARKET_NAME.test(p.name) && !usedPlaceIds.has(p.placeId),
+    )
+    .filter(
+      (p) =>
+        haversineKm(center.lat, center.lng, p.lat, p.lng) <= NIGHT_MARKET_KM,
+    )
     .slice(0, count);
 }
 
@@ -40,7 +59,9 @@ export async function findNightMarkets(
  * A night market as the evening's dinner. Each opens on its own weekdays —
  * that's an Enterprise field, so the note asks the traveler to check.
  */
-export function nightMarketDinner(place: PlaceCandidate): Record<string, unknown> {
+export function nightMarketDinner(
+  place: PlaceCandidate,
+): Record<string, unknown> {
   return {
     name: place.name,
     description: "晚上逛夜市吃小吃當晚餐。夜市各有固定營業日，出發前確認",
@@ -50,6 +71,7 @@ export function nightMarketDinner(place: PlaceCandidate): Record<string, unknown
     address: place.address,
     rating: place.rating ?? null,
     photoName: place.photoName ?? null,
+    ...osmFieldsOf(place),
   };
 }
 
@@ -58,11 +80,20 @@ const HOT_SPRING_KM = 20;
 const HOT_SPRING_NAME = /溫泉|温泉|湯/;
 
 /** Hot-spring hotels near the city (one text search for lodging), to stay at first. */
-export async function findHotSpringLodging(center: { lat: number; lng: number }, placeSource: PlaceSource): Promise<PlaceCandidate[]> {
-  const found = await searchTextCandidates("溫泉飯店", center, placeSource, HOT_SPRING_KM * 1000, "lodging").catch(
-    () => [] as PlaceCandidate[]
+export async function findHotSpringLodging(
+  center: { lat: number; lng: number },
+  placeSource: PlaceSource,
+): Promise<PlaceCandidate[]> {
+  const found = await searchTextCandidates(
+    "溫泉飯店",
+    center,
+    placeSource,
+    HOT_SPRING_KM * 1000,
+    "lodging",
+  ).catch(() => [] as PlaceCandidate[]);
+  return found.filter(
+    (p) => haversineKm(center.lat, center.lng, p.lat, p.lng) <= HOT_SPRING_KM,
   );
-  return found.filter((p) => haversineKm(center.lat, center.lng, p.lat, p.lng) <= HOT_SPRING_KM);
 }
 
 /** Whether a lodging's name says it's a hot-spring stay. */
@@ -77,15 +108,20 @@ export function isHotSpringStay(name: unknown): boolean {
 export async function findHotSpringSoak(
   center: { lat: number; lng: number },
   placeSource: PlaceSource,
-  usedPlaceIds: Set<string>
+  usedPlaceIds: Set<string>,
 ): Promise<PlaceCandidate | undefined> {
-  const found = await searchTextCandidates("溫泉", center, placeSource, HOT_SPRING_KM * 1000).catch(() => [] as PlaceCandidate[]);
+  const found = await searchTextCandidates(
+    "溫泉",
+    center,
+    placeSource,
+    HOT_SPRING_KM * 1000,
+  ).catch(() => [] as PlaceCandidate[]);
   return found.find(
     (p) =>
       !usedPlaceIds.has(p.placeId) &&
       !p.types?.includes("lodging") &&
       (p.types?.includes("public_bath") || HOT_SPRING_NAME.test(p.name)) &&
-      haversineKm(center.lat, center.lng, p.lat, p.lng) <= HOT_SPRING_KM
+      haversineKm(center.lat, center.lng, p.lat, p.lng) <= HOT_SPRING_KM,
   );
 }
 
@@ -93,9 +129,14 @@ export async function findHotSpringSoak(
 const SOAK_START_MINUTE = 17 * 60;
 const SOAK_MINUTES = 90;
 
-export function hotSpringSoakEvent(place: PlaceCandidate): DayFixedEvents[number] {
+export function hotSpringSoakEvent(
+  place: PlaceCandidate,
+): DayFixedEvents[number] {
   return {
-    block: { startMinute: SOAK_START_MINUTE, endMinute: SOAK_START_MINUTE + SOAK_MINUTES },
+    block: {
+      startMinute: SOAK_START_MINUTE,
+      endMinute: SOAK_START_MINUTE + SOAK_MINUTES,
+    },
     stop: {
       id: crypto.randomUUID(),
       placeId: place.placeId,
@@ -108,6 +149,7 @@ export function hotSpringSoakEvent(place: PlaceCandidate): DayFixedEvents[number
       address: place.address,
       rating: place.rating ?? null,
       photoName: place.photoName ?? null,
+      ...osmFieldsOf(place),
     },
   };
 }
@@ -123,30 +165,48 @@ const CAMPSITE_ELSEWHERE_KM = 20;
 export function pickCampsite(
   sites: PlaceCandidate[],
   center: { lat: number; lng: number },
-  city: string
+  city: string,
 ): PlaceCandidate | undefined {
-  const km = (p: PlaceCandidate) => haversineKm(center.lat, center.lng, p.lat, p.lng);
-  const sameCounty = (p: PlaceCandidate) => p.address.replace(/臺/g, "台").includes(city);
-  return sites.find((p) => sameCounty(p) && km(p) <= CAMPSITE_KM) ?? sites.find((p) => km(p) <= CAMPSITE_ELSEWHERE_KM);
+  const km = (p: PlaceCandidate) =>
+    haversineKm(center.lat, center.lng, p.lat, p.lng);
+  const sameCounty = (p: PlaceCandidate) =>
+    p.address.replace(/臺/g, "台").includes(city);
+  return (
+    sites.find((p) => sameCounty(p) && km(p) <= CAMPSITE_KM) ??
+    sites.find((p) => km(p) <= CAMPSITE_ELSEWHERE_KM)
+  );
 }
 
 /** A campsite within a drive of the city: Google's campground type, else a text search. */
 export async function findCampsite(
   center: { lat: number; lng: number },
   placeSource: PlaceSource,
-  city: string
+  city: string,
 ): Promise<PlaceCandidate | undefined> {
-  const byType = await fetchNearbyPlaceCandidates(center, placeSource, ["campground"], CAMPSITE_KM * 1000, 20, "basic").catch(
-    () => [] as PlaceCandidate[]
-  );
+  const byType = await fetchNearbyPlaceCandidates(
+    center,
+    placeSource,
+    ["campground"],
+    CAMPSITE_KM * 1000,
+    20,
+    "basic",
+  ).catch(() => [] as PlaceCandidate[]);
   const typed = pickCampsite(byType, center, city);
   if (typed) return typed;
-  const byText = await searchTextCandidates("露營區", center, placeSource, CAMPSITE_KM * 1000).catch(() => [] as PlaceCandidate[]);
+  const byText = await searchTextCandidates(
+    "露營區",
+    center,
+    placeSource,
+    CAMPSITE_KM * 1000,
+  ).catch(() => [] as PlaceCandidate[]);
   return pickCampsite(byText, center, city);
 }
 
 /** A night at a campsite as that night's lodging. */
-export function campsiteStay(place: PlaceCandidate, city: string): Record<string, unknown> {
+export function campsiteStay(
+  place: PlaceCandidate,
+  city: string,
+): Record<string, unknown> {
   return {
     name: place.name,
     area: city,

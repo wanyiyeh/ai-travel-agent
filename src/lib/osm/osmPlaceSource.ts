@@ -31,6 +31,7 @@ import {
   findCity,
   NAME_SEARCH_MAX_KM,
 } from "./placeSearch";
+import { safeWebsite } from "./placeDetails";
 import { placeTypesOf } from "./placeTypes";
 import { createOsmRanking } from "./ranking";
 
@@ -68,6 +69,19 @@ function addressOf(p: PackagedPlace): string {
     .map((k) => tags[k])
     .filter(Boolean)
     .join(" ");
+}
+
+/** The tags the details card shows (#479), only those the place has. */
+function detailsOf(
+  p: PackagedPlace,
+): Pick<PlaceCandidate, "openingHours" | "website" | "cuisine"> {
+  const tags = p.tags ?? {};
+  const website = safeWebsite(tags.website ?? tags["contact:website"]);
+  return {
+    ...(tags.opening_hours ? { openingHours: tags.opening_hours } : {}),
+    ...(website ? { website } : {}),
+    ...(tags.cuisine ? { cuisine: tags.cuisine } : {}),
+  };
 }
 
 const elementIdOf = (placeId: string) =>
@@ -131,6 +145,7 @@ export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
       address: addressOf(p),
       types: types(p),
       ...(rating !== undefined ? { rating } : {}),
+      ...detailsOf(p),
     };
   }
 

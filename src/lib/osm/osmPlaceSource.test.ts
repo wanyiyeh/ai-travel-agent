@@ -102,6 +102,38 @@ describe("createOsmPlaceSource", () => {
     expect(found![0]).not.toHaveProperty("priceLevel");
   });
 
+  it("carries the details card's tags, and a website only when it's http(s) (#479)", async () => {
+    const one = (tags: Record<string, string>) =>
+      createOsmPlaceSource([
+        {
+          ...file,
+          places: [
+            place({ id: "n77", lat: SHINJUKU.lat, lng: SHINJUKU.lng, tags }),
+          ],
+        },
+      ]).nearby({
+        coords: SHINJUKU,
+        types: ["restaurant"],
+        radiusM: 100,
+        maxCount: 1,
+        detail: "basic",
+        match: "any",
+      });
+    const [ramen] = (await one({
+      cuisine: "ramen",
+      opening_hours: "Mo-Fr 11:00-22:00",
+      "contact:website": "https://ramen.example/",
+    }))!;
+    expect(ramen).toMatchObject({
+      cuisine: "ramen",
+      openingHours: "Mo-Fr 11:00-22:00",
+      website: "https://ramen.example/",
+    });
+    const [bare] = (await one({ website: "javascript:alert(1)" }))!;
+    expect(bare).not.toHaveProperty("website");
+    expect(bare).not.toHaveProperty("openingHours");
+  });
+
   it("gives sights a rating from their fame and food none", async () => {
     const [sight] = (await source.nearby({
       coords: TOKYO,

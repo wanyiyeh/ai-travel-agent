@@ -16,6 +16,7 @@ import { llmModel } from "@/lib/llm";
 import type { CandidateFailure } from "@/lib/mealCandidates";
 import type { StopCandidate } from "@/types/itinerary";
 import type { PlaceSource } from "@/lib/placeSource";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // The stop pickers' candidates: more stops for a day, or another place for
 // one stop (stopId). Google's nearby attractions when the day can be placed,
@@ -267,6 +268,7 @@ export async function findStopCandidates({
     address: c.address,
     rating: c.rating ?? null,
     photoName: c.photoName ?? null,
+    ...osmFieldsOf(c),
   }));
 
   const siblings = stops

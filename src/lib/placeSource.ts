@@ -20,6 +20,13 @@ export interface PlaceCandidate {
    * places have one; their names may be kept (ADR-0024).
    */
   originalName?: string;
+  /**
+   * What an OpenStreetMap place's details card shows, as the raw OSM tag
+   * values (opening_hours, website, cuisine); kept with the place (#479).
+   */
+  openingHours?: string;
+  website?: string;
+  cuisine?: string;
   /** Only with detail "price" or "kids"; absent when the source has none. */
   rating?: number;
   /** 0 (free) to 4 (very expensive); only with detail "price" or "kids". */
@@ -107,7 +114,12 @@ export class PlacesApiError extends Error {
 }
 
 /** What a page shows for a place it has only the ID of. */
-export type PlaceDisplay = { name: string; address: string | null; lat?: number; lng?: number };
+export type PlaceDisplay = {
+  name: string;
+  address: string | null;
+  lat?: number;
+  lng?: number;
+};
 
 export interface FoundStation {
   name: string;
@@ -163,5 +175,9 @@ export interface RouteLeg {
  */
 export interface TravelTimeSource {
   readonly name: "google" | "estimate";
-  route(origin: RouteEnd, destination: RouteEnd, mode: TravelMode): Promise<RouteLeg | null | undefined>;
+  route(
+    origin: RouteEnd,
+    destination: RouteEnd,
+    mode: TravelMode,
+  ): Promise<RouteLeg | null | undefined>;
 }
