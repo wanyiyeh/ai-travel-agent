@@ -12,6 +12,7 @@ import {
   type NearbyQuery,
   type PlaceCandidate,
   type PlaceDetail,
+  type PlaceDisplay,
   type PlaceSource,
   type PriceRange,
   type ResolvedPlace,
@@ -353,6 +354,40 @@ async function lookup(apiKey: string, placeId: string): Promise<ResolvedPlace | 
   };
 }
 
+// Name + address is the Place Details Pro tier (displayName is a Pro field).
+// The request also asks for the location: an Essentials field, so it costs
+// nothing extra, and it brings back coordinates the 30-day purge removed
+// (ADR-0006). Ratings, photos and opening hours are not fetched here: the
+// place details view shows them through Places UI Kit (ADR-0005).
+const DISPLAY_FIELD_MASK = "displayName,formattedAddress,location";
+
+async function display(apiKey: string, placeId: string): Promise<PlaceDisplay | null> {
+  try {
+    const url = `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`;
+    const res = await googleFetch(url, { headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": DISPLAY_FIELD_MASK } });
+    if (!res.ok) {
+      console.warn(`[placeDisplay] ${placeId}: HTTP ${res.status}`);
+      return null;
+    }
+    const data = (await res.json()) as {
+      displayName?: { text?: string };
+      formattedAddress?: string;
+      location?: { latitude?: number; longitude?: number };
+    };
+    const name = data.displayName?.text?.trim();
+    if (!name) return null;
+    const { latitude: lat, longitude: lng } = data.location ?? {};
+    return {
+      name,
+      address: data.formattedAddress ?? null,
+      ...(typeof lat === "number" && typeof lng === "number" ? { lat, lng } : {}),
+    };
+  } catch (err) {
+    console.warn(`[placeDisplay] ${placeId}: failed`, err);
+    return null;
+  }
+}
+
 /**
  * Google with GOOGLE_PLACES_API_KEY, or undefined when it isn't set: callers
  * skip their searches then, as they did when they read the key themselves.
@@ -371,5 +406,6 @@ export function createGooglePlaceSource(apiKey: string): PlaceSource {
     nearestStation: (coords, radiusM) => nearestStation(apiKey, coords, radiusM),
     resolve: (query, bias, type) => resolve(apiKey, query, bias, type),
     lookup: (placeId) => lookup(apiKey, placeId),
+    display: (placeId) => display(apiKey, placeId),
   };
 }

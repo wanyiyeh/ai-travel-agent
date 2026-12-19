@@ -1,66 +1,34 @@
-import { googleFetch } from "@/lib/googleFetch";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import type { PlaceDisplay } from "@/lib/placeSource";
 import { runMetered } from "@/lib/usageMeter";
 
 /**
  * Fetches back what may not be stored (ADR-0004): a place's name and
  * address, by its place ID, at the moment it's needed. Nothing here is kept
  * past the request — no cache table, no module-level memo — only repeats
- * within one call are merged.
- *
- * Name + address is the Place Details Pro tier (displayName is a Pro field).
- * The request also asks for the location: an Essentials field, so it costs
- * nothing extra, and it brings back coordinates the 30-day purge removed
- * (ADR-0006).
- * Ratings, photos and opening hours are not fetched here: the place details
- * view shows them through Places UI Kit (ADR-0005).
+ * within one call are merged. The lookup itself is the place source's
+ * (googlePlaceSource.ts says what it costs).
  */
 
-export type PlaceDisplay = { name: string; address: string | null; lat?: number; lng?: number };
+export type { PlaceDisplay } from "@/lib/placeSource";
 
-// Shown in place of a name Google couldn't give us (quota used up, a
+// Shown in place of a name the source couldn't give us (quota used up, a
 // retired place ID); never stored, since the place keeps its ID.
 export const PLACE_UNAVAILABLE_NAME = "（地點資訊暫時無法載入）";
 
-const FIELD_MASK = "displayName,formattedAddress,location";
 const CONCURRENCY = 5;
 
-async function fetchOne(placeId: string, apiKey: string): Promise<PlaceDisplay | null> {
-  try {
-    const url = `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`;
-    const res = await googleFetch(url, { headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": FIELD_MASK } });
-    if (!res.ok) {
-      console.warn(`[placeDisplay] ${placeId}: HTTP ${res.status}`);
-      return null;
-    }
-    const data = (await res.json()) as {
-      displayName?: { text?: string };
-      formattedAddress?: string;
-      location?: { latitude?: number; longitude?: number };
-    };
-    const name = data.displayName?.text?.trim();
-    if (!name) return null;
-    const { latitude: lat, longitude: lng } = data.location ?? {};
-    return {
-      name,
-      address: data.formattedAddress ?? null,
-      ...(typeof lat === "number" && typeof lng === "number" ? { lat, lng } : {}),
-    };
-  } catch (err) {
-    console.warn(`[placeDisplay] ${placeId}: failed`, err);
-    return null;
-  }
-}
 
 /**
  * Name and address for each place ID, fetched a few at a time. A place that
- * couldn't be looked up maps to null; this never throws. With no API key
- * (unit tests) nothing is fetched.
+ * couldn't be looked up maps to null; this never throws. With no source
+ * (no API key, as in unit tests) nothing is fetched.
  */
 export async function fetchPlaceDisplays(placeIds: Iterable<string>): Promise<Map<string, PlaceDisplay | null>> {
   const unique = [...new Set(placeIds)];
   const result = new Map<string, PlaceDisplay | null>();
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) {
+  const placeSource = googlePlaceSourceFromEnv();
+  if (!placeSource) {
     for (const id of unique) result.set(id, null);
     return result;
   }
@@ -68,7 +36,7 @@ export async function fetchPlaceDisplays(placeIds: Iterable<string>): Promise<Ma
   const worker = async () => {
     while (next < unique.length) {
       const id = unique[next++];
-      result.set(id, await fetchOne(id, apiKey));
+      result.set(id, await placeSource.display(id));
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, unique.length) }, worker));

@@ -39,12 +39,14 @@ paths:
 
 ## 資料進入的路徑
 
+地點與交通時間都經過來源介面（`src/lib/placeSource.ts` 的 `PlaceSource`、`TravelTimeSource`，ADR-0022）：Google 的請求、欄位遮罩與計費等級只在 `src/lib/googlePlaceSource.ts`、`src/lib/googleTravelTimeSource.ts`。呼叫端傳的是 `placeSource`，不是 API key；讀 `GOOGLE_PLACES_API_KEY` 的地方用 `googlePlaceSourceFromEnv()` 建立。地點種類沿用 Google 風格的名稱，當成自己的分類表（ADR-0023）。
+
 - `placesTextSearch.ts`：
   - **`resolvePlace`**：只是要「找到地點」時用這個（補資料、城市中心）。Text Search 只取 `places.id`（Essentials IDs Only，免費），再用 Place Details 取 `location,types,formattedAddress`（Essentials）。已知 place ID、只缺座標時直接用 `fetchPlaceEssentials`。
   - **`searchPlaceText`**：要把名稱顯示給使用者時才用（「加景點」的搜尋框），Pro 等級。
   - 欄位計費等級以官方表為準：developers.google.com/maps/documentation/places/web-service/data-fields。兩者都會合併同時間相同的請求。
-- `fetchCityRestaurants.ts`：Nearby Search 與 Text Search，批次取候選，給候選池、`stop-suggestions` 用。實際的查詢在 `PlaceSource` 介面後面（目前只有 `googlePlaceSource`），換資料來源時只換這一處。
-- `placeDisplay.ts`：Place Details，依 place ID 取回名稱、地址與座標（Pro 等級；座標是 Essentials 欄位，不多付錢），給「只存 place ID」的資料補回顯示用的欄位，並補回被清掉的座標；只合併同一次呼叫內的重複，不跨請求保存（ADR-0004、ADR-0006）。
+- `fetchCityRestaurants.ts`：Nearby Search 與 Text Search，批次取候選，給候選池、`stop-suggestions` 用；同一請求內共用與島嶼過濾在這裡，實際的查詢是 `placeSource.nearby`／`searchText`。`detail`（`basic`／`price`／`kids`／`pets`）決定讀哪些欄位，Google 實作換成計費等級。
+- `placeDisplay.ts`：經 `placeSource.display`（Google 是 Place Details），依 place ID 取回名稱、地址與座標（Pro 等級；座標是 Essentials 欄位，不多付錢），給「只存 place ID」的資料補回顯示用的欄位，並補回被清掉的座標；只合併同一次呼叫內的重複，不跨請求保存（ADR-0004、ADR-0006）。
 - `placeCache.ts`：`Place`/`PlaceQuery` 快取的唯一入口。只存 place ID（`PlaceQuery`，永久）與座標（附 `coordsFetchedAt`，超過 `COORDS_MAX_AGE_MS` 視為沒有）。**查詢字串（快取的 key）必須是我們自己的文字**（LLM 寫的名稱、使用者輸入），不可用 Google 回傳的名稱當 key。
 
 ## 同一請求內共用與「記住沒找到」

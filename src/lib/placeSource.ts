@@ -1,5 +1,5 @@
-// PLAN-010 (#475, ADR-0022, ADR-0023): where places come from, in our own
-// terms. Google implements it today (googlePlaceSource.ts); OpenStreetMap
+// PLAN-010 (#475, ADR-0022, ADR-0023): where places and travel times come
+// from, in our own terms. Google implements it today (googlePlaceSource.ts); OpenStreetMap
 // will next. Nothing here is tied to one provider: no API key, no billing
 // tier, no response format.
 //
@@ -7,6 +7,8 @@
 // tourist_attraction, ...). They match Google Places' type names, but they
 // are our own vocabulary: the rule engine reads them, and an OSM source maps
 // its tags onto the same names (ADR-0023).
+
+import type { TravelMode } from "@/lib/travelMode";
 
 export type PriceRange = { currency: string; start?: number; end?: number };
 
@@ -99,6 +101,9 @@ export class PlacesApiError extends Error {
   }
 }
 
+/** What a page shows for a place it has only the ID of. */
+export type PlaceDisplay = { name: string; address: string | null; lat?: number; lng?: number };
+
 export interface FoundStation {
   name: string;
   lat: number;
@@ -134,4 +139,24 @@ export interface PlaceSource {
   ): Promise<ResolvedPlace | null>;
   /** Where a place this source found before is; throws PlacesApiError on failure. */
   lookup(placeId: string): Promise<ResolvedPlace | null>;
+  /** Name, address and position of a place this source found before; null when it can't say, never throws. */
+  display(placeId: string): Promise<PlaceDisplay | null>;
+}
+
+/** A point, or an address the source looks up itself. */
+export type RouteEnd = { lat: number; lng: number } | string;
+
+export interface RouteLeg {
+  distanceMeters: number;
+  durationSeconds: number;
+}
+
+/**
+ * Travel time between two points (ADR-0022 keeps it apart from places).
+ * Resolves to null when the source confirms there is no route, undefined
+ * when it failed, so callers share only the former.
+ */
+export interface TravelTimeSource {
+  readonly name: "google" | "estimate";
+  route(origin: RouteEnd, destination: RouteEnd, mode: TravelMode): Promise<RouteLeg | null | undefined>;
 }

@@ -301,5 +301,8 @@ export function createOsmPlaceSource(deps: OsmDeps = defaultDeps): PlaceSource {
     async lookup() {
       return null;
     },
+    async display() {
+      return null;
+    },
   };
 }
