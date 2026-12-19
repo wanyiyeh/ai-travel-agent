@@ -25,6 +25,11 @@ const COORD_DECIMALS = 5;
 const BROTLI_QUALITY = 11;
 /** OSM's own Traditional Chinese names, preferred over a translation. */
 const TRADITIONAL_NAME_TAGS = ["name:zh-Hant", "name:zh-TW", "name:zh-HK"];
+/**
+ * How many same-named places must share a Chinese name before the others
+ * with that local name are given it (harmonizeChainNames).
+ */
+const MIN_AGREEING_NAMES = 2;
 
 const CATEGORIES = Object.keys(CATEGORY_TAGS) as [
   PlaceCategory,
@@ -129,6 +134,59 @@ export function toPackagedPlace(
   if (place.sitelinks > 0) out.sitelinks = place.sitelinks;
   if (Object.keys(place.tags).length > 0) out.tags = place.tags;
   return out;
+}
+
+/** One Chinese name harmonizeChainNames replaced, and at how many places. */
+export interface ChainNameFix {
+  name: string;
+  from: string;
+  to: string;
+  count: number;
+}
+
+/**
+ * Places with the same local name are mostly one chain's branches. OSM's
+ * own Chinese tag wins over a translation (toPackagedPlace), so one mapper's
+ * typo shows at every branch they tagged: 20 of 大阪王将's were tagged
+ * 「大叛王將」 while the rest read 「大阪王將」. Where at least
+ * MIN_AGREEING_NAMES places agree on a Chinese name and no other is as
+ * common, the others with that local name take it. Places without a Chinese
+ * name are left as they are; a tie changes nothing.
+ */
+export function harmonizeChainNames(places: readonly PackagedPlace[]): {
+  places: PackagedPlace[];
+  fixes: ChainNameFix[];
+} {
+  const counts = new Map<string, Map<string, number>>();
+  for (const p of places) {
+    if (!p.zh) continue;
+    const byZh = counts.get(p.name) ?? new Map<string, number>();
+    byZh.set(p.zh, (byZh.get(p.zh) ?? 0) + 1);
+    counts.set(p.name, byZh);
+  }
+
+  const winners = new Map<string, string>();
+  for (const [name, byZh] of counts) {
+    if (byZh.size < 2) continue;
+    const [first, second] = [...byZh].sort((a, b) => b[1] - a[1]);
+    if (first[1] >= MIN_AGREEING_NAMES && first[1] > second[1])
+      winners.set(name, first[0]);
+  }
+
+  const fixes = new Map<string, ChainNameFix>();
+  const out = places.map((p) => {
+    const to = winners.get(p.name);
+    if (!p.zh || !to || p.zh === to) return p;
+    const key = `${p.name}\u0000${p.zh}`;
+    const fix = fixes.get(key) ?? { name: p.name, from: p.zh, to, count: 0 };
+    fix.count++;
+    fixes.set(key, fix);
+    return { ...p, zh: to };
+  });
+  return {
+    places: out,
+    fixes: [...fixes.values()].sort((a, b) => b.count - a.count),
+  };
 }
 
 /** A packaged city, or undefined for a settlement this app can't use. */

@@ -4,12 +4,14 @@ import type { ImportedCity, ImportedPlace } from "./importFeatures";
 import {
   decodePlaceFile,
   encodePlaceFile,
+  harmonizeChainNames,
   OSM_ATTRIBUTION,
   PLACE_FILE_FORMAT,
   placeFileName,
   placeFileVersion,
   toPackagedCity,
   toPackagedPlace,
+  type PackagedPlace,
   type PlaceFile,
 } from "./placeFile";
 
@@ -103,6 +105,59 @@ describe("toPackagedPlace", () => {
     expect(out).not.toHaveProperty("en");
     expect(out).not.toHaveProperty("sitelinks");
     expect(out).not.toHaveProperty("tags");
+  });
+});
+
+describe("harmonizeChainNames", () => {
+  const branch = (
+    id: string,
+    zh?: string,
+    name = "大阪王将",
+  ): PackagedPlace => ({
+    id,
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 34.7,
+    lng: 135.5,
+    categories: ["restaurants"],
+    kind: { amenity: "restaurant" },
+  });
+
+  it("gives the few branches with another Chinese name the one most share", () => {
+    const { places, fixes } = harmonizeChainNames([
+      branch("n1", "大阪王將"),
+      branch("n2", "大阪王將"),
+      branch("n3", "大阪王將"),
+      branch("n4", "大叛王將"),
+      branch("n5", "大叛王將"),
+    ]);
+    expect(places.map((p) => p.zh)).toEqual(Array(5).fill("大阪王將"));
+    expect(fixes).toEqual([
+      { name: "大阪王将", from: "大叛王將", to: "大阪王將", count: 2 },
+    ]);
+  });
+
+  it("changes nothing on a tie, or when only one place has the leading name", () => {
+    const tie = [
+      branch("n1", "甲"),
+      branch("n2", "甲"),
+      branch("n3", "乙"),
+      branch("n4", "乙"),
+    ];
+    expect(harmonizeChainNames(tie).fixes).toEqual([]);
+    const lone = [branch("n1", "甲"), branch("n2", "乙")];
+    expect(harmonizeChainNames(lone).places).toEqual(lone);
+  });
+
+  it("leaves places without a Chinese name, and other local names, alone", () => {
+    const { places } = harmonizeChainNames([
+      branch("n1", "大阪王將"),
+      branch("n2", "大阪王將"),
+      branch("n3"),
+      branch("n4", "三十一冰淇淋", "サーティワン"),
+    ]);
+    expect(places[2]).not.toHaveProperty("zh");
+    expect(places[3].zh).toBe("三十一冰淇淋");
   });
 });
 

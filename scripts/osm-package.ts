@@ -9,6 +9,8 @@
  * wikidata) and a finished translation file (id,name,zh,source,confident).
  * The translations must pass the same check as `osm-names check`; --draft
  * skips that and names the file *-draft so it can't be uploaded by mistake.
+ * Same-named places whose Chinese names disagree take the most common one
+ * (harmonizeChainNames), and the script lists what it changed.
  * Writes .cache/osm/packages/<country>-<extract date>.json.br (not in git)
  * and reads it back to make sure it decodes.
  *
@@ -29,6 +31,7 @@ import type { ImportedCity, ImportedPlace } from "@/lib/osm/importFeatures";
 import {
   decodePlaceFile,
   encodePlaceFile,
+  harmonizeChainNames,
   OSM_ATTRIBUTION,
   PLACE_FILE_FORMAT,
   placeFileName,
@@ -43,6 +46,7 @@ import { loadNameTasks } from "./lib/osmNameTasks";
 
 const OUT_DIR = join(".cache", "osm", "packages");
 const MAX_ERRORS_SHOWN = 20;
+const MAX_FIXES_SHOWN = 20;
 
 const db = new PrismaClient({ datasources: { db: { url: OSM_DB_URL } } });
 
@@ -89,6 +93,15 @@ async function main() {
     FROM osm_city WHERE country = ${country} ORDER BY id`;
 
   const translated = translatedNames(translations, places);
+  const chains = harmonizeChainNames(
+    places.map((p) => toPackagedPlace(p, translated)),
+  );
+  const fixedCount = chains.fixes.reduce((sum, f) => sum + f.count, 0);
+  console.log(
+    `chain names: ${fixedCount} places took their chain's Chinese name`,
+  );
+  for (const f of chains.fixes.slice(0, MAX_FIXES_SHOWN))
+    console.log(`- ${f.name}: ${f.from} -> ${f.to} (${f.count})`);
   const version = placeFileVersion(meta.extract_timestamp);
   const file = {
     format: PLACE_FILE_FORMAT,
@@ -96,7 +109,7 @@ async function main() {
     version,
     extractTimestamp: meta.extract_timestamp,
     attribution: OSM_ATTRIBUTION,
-    places: places.map((p) => toPackagedPlace(p, translated)),
+    places: chains.places,
     cities: cities
       .map(toPackagedCity)
       .filter((c): c is PackagedCity => c !== undefined),
