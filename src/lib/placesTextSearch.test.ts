@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { fetchPlaceEssentials, resolvePlace, searchPlaceText } from "./placesTextSearch";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const PLACE = {
   id: "p1",
@@ -92,7 +96,7 @@ describe("resolvePlace", () => {
   it("finds a place with an ID-only search, then its location, types and address", async () => {
     google({ location: { latitude: 35.71, longitude: 139.79 }, types: ["tourist_attraction"], formattedAddress: "台東區" });
 
-    expect(await resolvePlace("淺草寺 東京", "key", { lat: 35.68, lng: 139.77 })).toEqual({
+    expect(await resolvePlace("淺草寺 東京", placeSource, { lat: 35.68, lng: 139.77 })).toEqual({
       placeId: "p1",
       lat: 35.71,
       lng: 139.79,
@@ -103,13 +107,13 @@ describe("resolvePlace", () => {
 
   it("gives up without a details call when the search finds nothing", async () => {
     const fetchMock = google(null, []);
-    expect(await resolvePlace("no such place", "key")).toBeNull();
+    expect(await resolvePlace("no such place", placeSource)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("rejects a same-named place a continent away from the city", async () => {
     google({ location: { latitude: -34.6, longitude: -58.38 } }); // Buenos Aires, for a Tokyo day
-    expect(await resolvePlace("Cafe Tortoni 東京", "key", { lat: 35.68, lng: 139.77 })).toBeNull();
+    expect(await resolvePlace("Cafe Tortoni 東京", placeSource, { lat: 35.68, lng: 139.77 })).toBeNull();
   });
 });
 
@@ -122,7 +126,7 @@ describe("fetchPlaceEssentials", () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ location: { latitude: 1, longitude: 2 } }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await fetchPlaceEssentials("p1", "key");
+    await fetchPlaceEssentials("p1", placeSource);
 
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(new Headers(init.headers).get("X-Goog-FieldMask")).toBe("location,types,formattedAddress");

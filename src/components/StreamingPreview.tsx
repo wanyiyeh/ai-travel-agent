@@ -2,7 +2,7 @@
 
 import { formatDuration } from "@/types/itinerary";
 import type { Day } from "@/types/itinerary";
-import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import PlaceAttribution from "@/components/PlaceAttribution";
 
 // Mirrors useStreamingGenerate's TripPlanPreview — the rule-engine path's
 // "plan" SSE event (plan/hybrid-rule-engine-scheduling.md Phase 5(c)),
@@ -23,7 +23,11 @@ interface StreamingPreviewProps {
   liveDays?: Day[];
 }
 
-function StreamingBanner({ retryInfo }: { retryInfo?: { attempt: number; maxAttempts: number } | null }) {
+function StreamingBanner({
+  retryInfo,
+}: {
+  retryInfo?: { attempt: number; maxAttempts: number } | null;
+}) {
   return (
     <div className="flex items-center gap-3 px-4 py-3 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
       <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin shrink-0" />
@@ -33,7 +37,9 @@ function StreamingBanner({ retryInfo }: { retryInfo?: { attempt: number; maxAtte
             ? `AI 發現行程有問題，正在重新生成（第 ${retryInfo.attempt}/${retryInfo.maxAttempts} 次嘗試）`
             : "AI 正在即時生成行程內容"}
         </p>
-        <p className="text-xs text-blue-700 dark:text-blue-300">您可以看到生成過程，請稍候...</p>
+        <p className="text-xs text-blue-700 dark:text-blue-300">
+          您可以看到生成過程，請稍候...
+        </p>
       </div>
     </div>
   );
@@ -47,7 +53,9 @@ function DayCard({ day, idx }: { day: Record<string, unknown>; idx: number }) {
         <div className="text-lg font-bold text-white">
           第 {(day.day as number | undefined) ?? idx + 1} 天
           {typeof day.theme === "string" && day.theme && (
-            <span className="text-sm font-normal ml-2 opacity-90">· {day.theme}</span>
+            <span className="text-sm font-normal ml-2 opacity-90">
+              · {day.theme}
+            </span>
           )}
         </div>
       </div>
@@ -62,8 +70,12 @@ function DayCard({ day, idx }: { day: Record<string, unknown>; idx: number }) {
               📍
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-zinc-900 dark:text-zinc-50">{stop.name as string}</p>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">{stop.description as string}</p>
+              <p className="font-semibold text-zinc-900 dark:text-zinc-50">
+                {stop.name as string}
+              </p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+                {stop.description as string}
+              </p>
               {typeof stop.duration_minutes === "number" && (
                 <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
                   ⏱ {formatDuration(stop.duration_minutes)}
@@ -110,15 +122,21 @@ export default function StreamingPreview({
   // protocol exists for. Real days replace skeleton slots as "day" events
   // arrive, in order (the backend generates cities sequentially).
   if (plan) {
-    const totalPlannedDays = plan.cities.reduce((sum, c) => sum + c.days, 0) + 1; // +1 for the departure day
-    const remainingSkeletonCount = Math.max(0, totalPlannedDays - liveDays.length);
+    const totalPlannedDays =
+      plan.cities.reduce((sum, c) => sum + c.days, 0) + 1; // +1 for the departure day
+    const remainingSkeletonCount = Math.max(
+      0,
+      totalPlannedDays - liveDays.length,
+    );
 
     return (
       <div className="space-y-6">
         <StreamingBanner retryInfo={retryInfo} />
 
         <div className="text-center animate-fade-in space-y-1">
-          <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{plan.title}</h2>
+          <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+            {plan.title}
+          </h2>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
             {plan.cities.map((c) => `${c.name} ${c.days}天`).join(" → ")}
           </p>
@@ -126,13 +144,17 @@ export default function StreamingPreview({
 
         <div className="space-y-4">
           {liveDays.map((day, idx) => (
-            <DayCard key={day.id ?? idx} day={day as unknown as Record<string, unknown>} idx={idx} />
+            <DayCard
+              key={day.id ?? idx}
+              day={day as unknown as Record<string, unknown>}
+              idx={idx}
+            />
           ))}
           {Array.from({ length: remainingSkeletonCount }).map((_, idx) => (
             <SkeletonDayCard key={`skeleton-${idx}`} />
           ))}
           {/* Streamed days carry Google place names. */}
-          {liveDays.length > 0 && <GoogleMapsAttribution />}
+          {liveDays.length > 0 && <PlaceAttribution />}
         </div>
 
         {liveDays.length > 0 && (
@@ -198,7 +220,9 @@ export default function StreamingPreview({
         <div className="space-y-4">
           {parsedData.title && (
             <div className="text-center animate-fade-in">
-              <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{parsedData.title}</h2>
+              <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                {parsedData.title}
+              </h2>
             </div>
           )}
 
@@ -221,7 +245,9 @@ export default function StreamingPreview({
           <summary className="cursor-pointer text-zinc-400 hover:text-zinc-600">
             開發者檢視：即時 JSON 串流
           </summary>
-          <pre className="mt-2 p-3 bg-zinc-900 text-green-400 rounded overflow-x-auto text-xs">{partialData}</pre>
+          <pre className="mt-2 p-3 bg-zinc-900 text-green-400 rounded overflow-x-auto text-xs">
+            {partialData}
+          </pre>
         </details>
       )}
     </div>

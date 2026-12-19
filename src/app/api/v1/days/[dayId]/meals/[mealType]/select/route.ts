@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, j } from "@/lib/db";
-import { MealSchema } from "@/lib/schemas";
+import { MealSchema, OsmPlaceFieldsShape } from "@/lib/schemas";
 import { getMockMode, mockDelay } from "@/lib/mockAi";
 import { isMealType } from "@/types/itinerary";
 import { findDayIndex } from "@/lib/itineraryDays";
@@ -11,12 +11,12 @@ import { unskipMeal } from "@/lib/skippedMeals";
 
 const RequestSchema = z.object({
   itineraryId: z.string().min(1),
-  meal: MealSchema,
+  meal: MealSchema.extend(OsmPlaceFieldsShape),
 });
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ dayId: string; mealType: string }> }
+  { params }: { params: Promise<{ dayId: string; mealType: string }> },
 ) {
   try {
     const { dayId, mealType } = await params;
@@ -30,7 +30,7 @@ export async function POST(
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid request", details: parsed.error.flatten() },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -38,7 +38,10 @@ export async function POST(
 
     const mockMode = getMockMode();
     if (mockMode === "error") {
-      return NextResponse.json({ error: "Mock AI error (MOCK_AI=error)" }, { status: 500 });
+      return NextResponse.json(
+        { error: "Mock AI error (MOCK_AI=error)" },
+        { status: 500 },
+      );
     }
     // No AI/Places calls happen in this route (the candidate was already
     // fetched by /regenerate) — "slow" just adds latency for spinner testing,
@@ -62,18 +65,32 @@ export async function POST(
     // A reservation (固定行程) stands: its price can be edited, not the place.
     // The meal schema has no fixedEvent, so it's carried over from the stored
     // meal — a price edit used to drop it, and 換一家 came back.
-    const current = (day.meals as Record<string, Record<string, unknown> | undefined> | undefined)?.[mealType];
+    const current = (
+      day.meals as
+        Record<string, Record<string, unknown> | undefined> | undefined
+    )?.[mealType];
     const sameMeal = (other: typeof meal) =>
-      current !== undefined && (other.placeId ? other.placeId === current.placeId : other.name === current.name);
+      current !== undefined &&
+      (other.placeId
+        ? other.placeId === current.placeId
+        : other.name === current.name);
     if (current?.fixedEvent && !sameMeal(meal)) {
-      return NextResponse.json({ error: "訂好位的餐廳不能換成別家" }, { status: 400 });
+      return NextResponse.json(
+        { error: "訂好位的餐廳不能換成別家" },
+        { status: 400 },
+      );
     }
-    const saved = current?.fixedEvent ? { ...meal, fixedEvent: current.fixedEvent } : meal;
+    const saved = current?.fixedEvent
+      ? { ...meal, fixedEvent: current.fixedEvent }
+      : meal;
 
     // No cache write here: the query would be Google's own name for the place,
     // and a business name may not be stored, even as a key (ADR-0004).
 
-    const meals = { ...(day.meals as Record<string, unknown> | undefined), [mealType]: saved };
+    const meals = {
+      ...(day.meals as Record<string, unknown> | undefined),
+      [mealType]: saved,
+    };
     // Picking a place for a meal the traveler had deleted brings it back (ADR-0010).
     days[dayIndex] = unskipMeal({ ...day, meals }, mealType);
 
@@ -84,6 +101,10 @@ export async function POST(
 
     return NextResponse.json({ success: true, meal: saved });
   } catch (error) {
-    return internalErrorResponse("Meal Select Error", error, "Failed to select meal");
+    return internalErrorResponse(
+      "Meal Select Error",
+      error,
+      "Failed to select meal",
+    );
   }
 }

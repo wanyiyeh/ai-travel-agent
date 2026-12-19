@@ -5,6 +5,7 @@ import { islandGroupOf, islandNamed, type Island } from "@/lib/islandGroups";
 import type { SuburbKind } from "@/lib/suburbKind";
 import { isNotADaytimeSight } from "@/lib/indoorOutdoor";
 import { withoutSamePlace } from "@/lib/samePlace";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // 坐船一日遊 (plan/island-trips.md, PR 2): on 馬祖 or 澎湖 the day out is a
 // boat to a neighbouring island, not the mainland suburb rule's 「上午在郊區，
@@ -49,13 +50,13 @@ const MIN_SIGHTS = { day: 2, half: 1 } as const;
  */
 export async function findIslandDayTrip(
   cityName: string,
-  apiKey: string,
+  placeSource: PlaceSource,
   kind: SuburbKind,
   usedPlaceIds: Set<string>,
   routeCityNames: string[] = []
 ): Promise<IslandDayTrip | undefined> {
   for (const island of islandDayTripOptions(cityName, kind, routeCityNames)) {
-    const found = await fetchNearbyPlaceCandidates(island.center, apiKey, ["tourist_attraction"], 10000, 20).catch(
+    const found = await fetchNearbyPlaceCandidates(island.center, placeSource, ["tourist_attraction"], 10000, 20).catch(
       () => [] as PlaceCandidate[]
     );
     // Not the pier the boat lands at (北竿白沙港), nor one sight twice.

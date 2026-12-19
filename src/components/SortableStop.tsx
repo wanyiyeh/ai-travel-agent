@@ -5,7 +5,7 @@ import { useSortableItem } from "@/hooks/useSortableItem";
 import { formatDuration } from "@/types/itinerary";
 import type { Stop } from "@/types/itinerary";
 import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
-import { buildPlaceMapsUrl } from "@/lib/googleMapsUrl";
+import { buildItemMapsUrl } from "@/lib/googleMapsUrl";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 import { isBigSight, tourLinks } from "@/lib/tourLinks";
 import { Button } from "@/components/ui/button";
@@ -450,7 +450,7 @@ export function SortableStop({
                 </span>
                 {stop.placeId && (
                   <a
-                    href={buildPlaceMapsUrl(stop.placeId)}
+                    href={buildItemMapsUrl({ ...stop, placeId: stop.placeId })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="shrink-0 text-[11px] text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 transition-colors"
@@ -461,7 +461,11 @@ export function SortableStop({
                 )}
               </div>
             )}
-            <PlaceDetailsButton placeId={stop.placeId} className="mb-1.5" />
+            <PlaceDetailsButton
+              placeId={stop.placeId}
+              place={stop}
+              className="mb-1.5"
+            />
             {stop.fixedEvent ? (
               <p className="text-xs text-blue-600 dark:text-blue-400 font-medium">
                 🕒 {stop.fixedEvent.startTime}～{stop.fixedEvent.endTime}

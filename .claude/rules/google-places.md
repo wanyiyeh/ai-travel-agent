@@ -25,7 +25,8 @@ paths:
 
 ## 出處標示
 
-- 沒有搭配 Google 地圖、卻顯示 Google 地點內容（名稱、地址）的畫面，要放 `src/components/GoogleMapsAttribution.tsx`（官方 Google Maps 標誌，放在內容上方或下方、同一個容器裡）。目前放在行程列表（含列印）、生成預覽、三種候選清單、整天編輯、垃圾桶、重新規劃的必去景點。**新增這類畫面時要一起加**。
+- 沒有搭配 Google 地圖、卻顯示 Google 地點內容（名稱、地址）的畫面，要放 `src/components/PlaceAttribution.tsx`：Google 行程顯示 `GoogleMapsAttribution.tsx`（官方 Google Maps 標誌，放在內容上方或下方、同一個容器裡），OpenStreetMap 行程顯示「© OpenStreetMap contributors」（#479）。來源由頁面用 `PlaceSourceProvider`（`src/components/PlaceSourceContext.tsx`）依 `Itinerary.placeSource` 設定，沒設定時是 Google。目前放在行程列表（含列印）、生成預覽、三種候選清單、整天編輯、垃圾桶、聊天。**新增這類畫面時要一起加**。
+- OSM 行程不載入任何 Google 元件：`PlaceDetailsButton` 改開自己的詳情卡（`OsmPlaceDetailsDialog.tsx`，資料是行程項目存下的 `placeStorage.ts` `OSM_FIELDS`）、地圖模式顯示「這份行程暫時沒有地圖」、「在 Google 地圖開啟」用 `buildItemMapsUrl` 以原文名稱加座標搜尋（不需要 place ID、不呼叫 API）。
 - 地圖本身有 Google 的標示，`ItineraryMap` 裡不用另外加。
 - 標誌檔在 `public/attribution/`，來自官方 Google_Maps_Attribution_Assets.zip，不可修改。
 - 照片：縮圖可以不標作者，因為點縮圖會打開 `src/components/PlaceDetailsDialog.tsx`（Places UI Kit 的 Place Details 元件），裡面內建 Google Maps 標示、照片作者與原始頁面連結。**新增顯示照片的地方要用 `PlacePhotoThumb`**，不要自己畫照片。存好的行程沒有照片名稱，列表上的每個 Google 地點改用 `PlaceDetailsButton`（「照片與詳情」）打開同一個視窗。
@@ -35,16 +36,19 @@ paths:
 
 - 所有計費的 Google HTTP 呼叫（Text Search、Nearby Search、Routes）都經過 `src/lib/googleFetch.ts`，`MOCK_PLACES` 才能在一個地方把它們換成假資料（`src/lib/mockPlaces.ts`）。照片路由也走 `googleFetch`，key 放在 header；mock 模式在路由裡先回假圖。
 - **新增任何 Google API 呼叫點都要走 `googleFetch.ts`**，否則 mock 模式下照樣計費。
+- **要查地點時用 `requestPlaceSource()`（`src/lib/requestSources.ts`）取得來源**，不要自己用 `googlePlaceSourceFromEnv()` 建 Google 的：OpenStreetMap 行程的請求裡，目前的來源是 OSM，`googleFetch.ts` 會拒絕任何 Google 請求（ADR-0025）。
 - `scripts/*` 還是直接用 `fetch` 呼叫 Google，繞過了這個出口；跑它們一律依 R1 先問。
 
 ## 資料進入的路徑
+
+地點與交通時間都經過來源介面（`src/lib/placeSource.ts` 的 `PlaceSource`、`TravelTimeSource`，ADR-0022）：Google 的請求、欄位遮罩與計費等級只在 `src/lib/googlePlaceSource.ts`、`src/lib/googleTravelTimeSource.ts`。呼叫端傳的是 `placeSource`，不是 API key；讀 `GOOGLE_PLACES_API_KEY` 的地方用 `googlePlaceSourceFromEnv()` 建立。地點種類沿用 Google 風格的名稱，當成自己的分類表（ADR-0023）。
 
 - `placesTextSearch.ts`：
   - **`resolvePlace`**：只是要「找到地點」時用這個（補資料、城市中心）。Text Search 只取 `places.id`（Essentials IDs Only，免費），再用 Place Details 取 `location,types,formattedAddress`（Essentials）。已知 place ID、只缺座標時直接用 `fetchPlaceEssentials`。
   - **`searchPlaceText`**：要把名稱顯示給使用者時才用（「加景點」的搜尋框），Pro 等級。
   - 欄位計費等級以官方表為準：developers.google.com/maps/documentation/places/web-service/data-fields。兩者都會合併同時間相同的請求。
-- `fetchCityRestaurants.ts`：Nearby Search 與 Text Search，批次取候選，給候選池、`stop-suggestions` 用。實際的查詢在 `PlaceSource` 介面後面（目前只有 `googlePlaceSource`），換資料來源時只換這一處。
-- `placeDisplay.ts`：Place Details，依 place ID 取回名稱、地址與座標（Pro 等級；座標是 Essentials 欄位，不多付錢），給「只存 place ID」的資料補回顯示用的欄位，並補回被清掉的座標；只合併同一次呼叫內的重複，不跨請求保存（ADR-0004、ADR-0006）。
+- `fetchCityRestaurants.ts`：Nearby Search 與 Text Search，批次取候選，給候選池、`stop-suggestions` 用；同一請求內共用與島嶼過濾在這裡，實際的查詢是 `placeSource.nearby`／`searchText`。`detail`（`basic`／`price`／`kids`／`pets`）決定讀哪些欄位，Google 實作換成計費等級。
+- `placeDisplay.ts`：經 `placeSource.display`（Google 是 Place Details），依 place ID 取回名稱、地址與座標（Pro 等級；座標是 Essentials 欄位，不多付錢），給「只存 place ID」的資料補回顯示用的欄位，並補回被清掉的座標；只合併同一次呼叫內的重複，不跨請求保存（ADR-0004、ADR-0006）。
 - `placeCache.ts`：`Place`/`PlaceQuery` 快取的唯一入口。只存 place ID（`PlaceQuery`，永久）與座標（附 `coordsFetchedAt`，超過 `COORDS_MAX_AGE_MS` 視為沒有）。**查詢字串（快取的 key）必須是我們自己的文字**（LLM 寫的名稱、使用者輸入），不可用 Google 回傳的名稱當 key。
 
 ## 同一請求內共用與「記住沒找到」

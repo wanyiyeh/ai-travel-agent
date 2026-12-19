@@ -10,6 +10,8 @@ import { internalErrorResponse } from "@/lib/apiError";
 import { MEAL_TYPES } from "@/types/itinerary";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { isTransitStop } from "@/lib/transitStop";
+import type { PlaceSource } from "@/lib/placeSource";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 export async function POST(
   _request: Request,
@@ -22,8 +24,14 @@ export async function POST(
     if (!access.ok) return access.response;
     const { itinerary } = access;
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-    if (!apiKey) {
+    // An OpenStreetMap trip's places are found when it's made, from OSM;
+    // nothing here is looked up from Google (PLAN-010, ADR-0024).
+    if (itinerary.placeSource === "osm") {
+      return NextResponse.json({ success: true, enriched: 0, cached: 0, skipped: 0, failed: 0, suspicious: 0, suspiciousStops: [] });
+    }
+
+    const placeSource = googlePlaceSourceFromEnv();
+    if (!placeSource) {
       return NextResponse.json({ error: "GOOGLE_PLACES_API_KEY not configured" }, { status: 503 });
     }
 
@@ -40,17 +48,17 @@ export async function POST(
     // Cache city-center lookups across the whole itinerary so repeat cities
     // (most days) only resolve once instead of once per stop/meal.
     const cityBiasCache = new Map<string, { lat: number; lng: number } | null>();
-    async function biasFor(city: string, key: string): Promise<{ lat: number; lng: number } | null> {
+    async function biasFor(city: string, placeSource: PlaceSource): Promise<{ lat: number; lng: number } | null> {
       if (!city) return null;
       if (!cityBiasCache.has(city)) {
-        cityBiasCache.set(city, await getCityCenter(city, key));
+        cityBiasCache.set(city, await getCityCenter(city, placeSource));
       }
       return cityBiasCache.get(city) ?? null;
     }
 
     for (const day of days) {
       const cityHint = getCityHintForDay(day);
-      const cityBias = await biasFor(cityHint, apiKey);
+      const cityBias = await biasFor(cityHint, placeSource);
 
       const meals = day.meals as Record<string, Record<string, unknown>> | undefined;
 
@@ -114,7 +122,7 @@ export async function POST(
               };
               cachedCount++;
             } else {
-              const place = await resolvePlace(query, apiKey, cityBias);
+              const place = await resolvePlace(query, placeSource, cityBias);
               if (!place) {
                 failedCount++;
                 meals[mealKey] = { ...meal, enrichFailure: enrichFailureMarker(query, "not_found") };
@@ -191,7 +199,7 @@ export async function POST(
           continue;
         }
 
-        const stopBias = stopCityHint === cityHint ? cityBias : await biasFor(stopCityHint, apiKey);
+        const stopBias = stopCityHint === cityHint ? cityBias : await biasFor(stopCityHint, placeSource);
 
         try {
           const cached = await lookupByQuery(query);
@@ -210,7 +218,7 @@ export async function POST(
             };
             cachedCount++;
           } else {
-            const place = await resolvePlace(query, apiKey, stopBias);
+            const place = await resolvePlace(query, placeSource, stopBias);
             if (!place) {
               failedCount++;
               stops[i] = { ...stop, enrichFailure: enrichFailureMarker(query, "not_found") };

@@ -2,15 +2,15 @@
  * PLAN-009 (#457): Chinese names for the imported OpenStreetMap places.
  *
  *   npm run osm-names -- wikidata          fetch sitelinks and Chinese labels into
- *                                          travel_osm_gate (free, one request a second,
+ *                                          travel_osm (free, one request a second,
  *                                          skips what's already there)
  *   npm run osm-names -- export            write the places still without a Traditional
  *                                          name, best known first, one CSV per country
  *   npm run osm-names -- check <file.csv>  check a finished translation file
  *
- * The lists go to eval-results/osm-names/ (not in git). They leave out
- * restaurants, cafés and shops: their sign is in the local language, and
- * only the few in an itinerary need a name. A translation file has the
+ * The lists go to eval-results/osm-names/ (not in git), in the order to
+ * translate them (src/lib/osm/translationPriority.ts): the budget runs out
+ * before the list does. A translation file has the
  * columns id,name,zh,source,confident (src/lib/experimental/osmNames.ts).
  *
  * No Google, no Claude. Reads and writes only the throwaway local database.
@@ -27,21 +27,26 @@ import {
   NAME_TASK_COLUMNS,
   parseCsv,
   toCsv,
-  type NameTask,
 } from "@/lib/experimental/osmNames";
 import {
   createWikidataInfoFetcher,
   WIKIDATA_BATCH_SIZE,
 } from "@/lib/experimental/wikidataSitelinks";
+import {
+  sortForTranslation,
+  UNREADABLE_NAME,
+} from "@/lib/osm/translationPriority";
 
-const PLACES_DB = "postgresql://travel:travel@localhost:5432/travel_osm_gate";
+import { OSM_DB_URL } from "./lib/osmDb";
+import { loadNameTasks } from "./lib/osmNameTasks";
+
 const OUT_DIR = join("eval-results", "osm-names");
 const MAX_ERRORS_SHOWN = 50;
 /** Wikidata turns requests away while its replicas lag, which can take a while. */
 const WAIT_MS = 60_000;
 const MAX_WAITS = 60;
 
-const db = new PrismaClient({ datasources: { db: { url: PLACES_DB } } });
+const db = new PrismaClient({ datasources: { db: { url: OSM_DB_URL } } });
 
 async function fetchWikidata() {
   await db.$executeRaw`CREATE TABLE IF NOT EXISTS osm_wikidata (
@@ -75,32 +80,25 @@ async function fetchWikidata() {
   console.log("done");
 }
 
+/** The translation list, in translation order, one CSV per country. */
 async function exportTasks() {
-  const tasks = await db.$queryRaw<NameTask[]>`
-    SELECT p.id, p.country,
-      CASE WHEN p.categories && '{sights,worship,market}' OR p.kind ? 'historic' THEN 'sight'
-           WHEN p.categories && '{lodging}' THEN 'lodging' ELSE 'station' END AS "group",
-      COALESCE(w.sitelinks, 0)::int AS sitelinks,
-      p.names->>'name' AS name, COALESCE(p.names->>'name:en', '') AS name_en,
-      COALESCE(p.names->>'name:zh', w.zh_hant, w.zh, '') AS zh_hint,
-      CASE WHEN p.names ? 'name:zh' THEN 'osm'
-           WHEN COALESCE(w.zh_hant, w.zh) IS NOT NULL THEN 'wikidata' ELSE '' END AS hint_source,
-      p.lat, p.lng
-    FROM osm_place p LEFT JOIN osm_wikidata w ON w.id = p.tags->>'wikidata'
-    WHERE NOT p.names ?| ARRAY['name:zh-Hant', 'name:zh-TW', 'name:zh-HK']
-      AND (p.categories && '{sights,worship,market,lodging,stations}' OR p.kind ? 'historic')
-    ORDER BY sitelinks DESC, p.id`;
+  const tasks = await loadNameTasks(db);
   mkdirSync(OUT_DIR, { recursive: true });
   for (const country of new Set(tasks.map((t) => t.country))) {
-    const rows = tasks.filter((t) => t.country === country);
+    const rows = sortForTranslation(tasks.filter((t) => t.country === country));
     const file = join(OUT_DIR, `todo-${country}.csv`);
-    writeFileSync(file, CSV_BOM + toCsv(rows, NAME_TASK_COLUMNS));
-    const count = (f: (t: NameTask) => boolean) => rows.filter(f).length;
-    console.log(
-      `${file}: ${rows.length} places; well known ${count((t) => t.sitelinks > 0)}, ` +
-        `with a Chinese name to convert ${count((t) => t.zh_hint !== "")}, ` +
-        `distinct names without one ${new Set(rows.filter((t) => !t.zh_hint).map((t) => t.name)).size}`,
-    );
+    writeFileSync(file, CSV_BOM + toCsv(rows, [...NAME_TASK_COLUMNS, "tier"]));
+    console.log(`${file}: ${rows.length} places`);
+    for (let tier = 1; tier <= 6; tier++) {
+      const inTier = rows.filter((t) => t.tier === tier);
+      const ai = inTier.filter(
+        (t) => !t.zh_hint && UNREADABLE_NAME.test(t.name),
+      );
+      console.log(
+        `  tier ${tier}: ${inTier.length} places; needing AI ${ai.length} ` +
+          `(${new Set(ai.map((t) => `${t.group}|${t.name}`)).size} distinct names)`,
+      );
+    }
   }
 }
 

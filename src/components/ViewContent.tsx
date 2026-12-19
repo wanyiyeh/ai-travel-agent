@@ -19,6 +19,8 @@ import { useAirportOptions } from "@/hooks/useAirportOptions";
 import { ExchangeRateCredit } from "@/components/DataSourceCredits";
 import MoreMenu, { type MoreMenuItem } from "@/components/MoreMenu";
 import ResponsiveDialog from "@/components/ResponsiveDialog";
+import { PlaceSourceProvider } from "@/components/PlaceSourceContext";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import ChatPanel from "@/components/chat/ChatPanel";
 import { useItineraryChat } from "@/hooks/useItineraryChat";
 import type { PickerRequest } from "@/lib/chat/proposals";
@@ -547,261 +549,280 @@ export default function ViewContent({ id }: ViewContentProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 py-6 sm:py-16 px-4">
-      <div className="max-w-7xl mx-auto">
-        {typeof data?.expiresInHours === "number" && !isPublicView && (
-          <GuestNotice expiresInHours={data.expiresInHours} />
-        )}
-        {isPublicView && (
-          <div
-            data-print-hidden
-            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"
-          >
-            <span>這是公開的範例行程，只能瀏覽、不能編輯。</span>
-            <Link href="/" className="font-medium underline underline-offset-4">
-              規劃我自己的行程 →
-            </Link>
-          </div>
-        )}
-        {/* Header: phones get the back link, the list/map toggle and a menu for the rest */}
-        <div
-          className="mb-6 sm:mb-8 flex items-center justify-between gap-2"
-          data-print-hidden
-        >
-          <Link
-            href="/"
-            className="py-3 sm:py-0 text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
-          >
-            ← 新增行程
-          </Link>
-          <div className="flex items-center gap-2 sm:gap-4">
-            {data && (
-              <div className="flex rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden text-sm">
-                <button
-                  onClick={() => setView("list")}
-                  className={`px-3 py-2.5 sm:py-1.5 transition-colors ${
-                    view === "list"
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                      : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-                  }`}
-                >
-                  列表
-                </button>
-                <button
-                  onClick={showMap}
-                  className={`px-3 py-2.5 sm:py-1.5 transition-colors ${
-                    view === "map"
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                      : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-                  }`}
-                >
-                  地圖
-                </button>
-              </div>
-            )}
-            <div className="hidden sm:flex items-center gap-4">
-              {data?.canPublish && (
-                <span className="flex items-center gap-2 text-sm">
-                  <button
-                    type="button"
-                    onClick={togglePublic}
-                    disabled={publishBusy}
-                    title="公開後，任何人都能用這個網址以唯讀方式查看（不顯示風格描述）"
-                    className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4 disabled:opacity-50"
-                  >
-                    {data.isPublic ? "取消公開" : "設為公開範例"}
-                  </button>
-                  {data.isPublic && (
-                    <button
-                      type="button"
-                      onClick={copyPublicLink}
-                      className="rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300"
-                    >
-                      {linkCopied ? "已複製連結" : "已公開・複製連結"}
-                    </button>
-                  )}
-                </span>
-              )}
-              {data && !isPublicView && (
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  title={
-                    isGuestItinerary
-                      ? "登入後即可下載 PDF"
-                      : "用瀏覽器的「另存為 PDF」下載"
-                  }
-                  className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
-                >
-                  {isGuestItinerary ? "登入後下載 PDF" : "下載 PDF"}
-                </button>
-              )}
-              {!isPublicView && (
-                <button
-                  type="button"
-                  onClick={() => setShowTrash(true)}
-                  className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
-                >
-                  垃圾桶
-                </button>
-              )}
+    <PlaceSourceProvider source={data?.placeSource}>
+      <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 py-6 sm:py-16 px-4">
+        <div className="max-w-7xl mx-auto">
+          {typeof data?.expiresInHours === "number" && !isPublicView && (
+            <GuestNotice expiresInHours={data.expiresInHours} />
+          )}
+          {isPublicView && (
+            <div
+              data-print-hidden
+              className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"
+            >
+              <span>這是公開的範例行程，只能瀏覽、不能編輯。</span>
               <Link
-                href="/itineraries"
-                className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
+                href="/"
+                className="font-medium underline underline-offset-4"
               >
-                已儲存的行程
+                規劃我自己的行程 →
               </Link>
             </div>
-            <div className="sm:hidden">
-              <MoreMenu items={headerMenuItems} />
+          )}
+          {/* Header: phones get the back link, the list/map toggle and a menu for the rest */}
+          <div
+            className="mb-6 sm:mb-8 flex items-center justify-between gap-2"
+            data-print-hidden
+          >
+            <Link
+              href="/"
+              className="py-3 sm:py-0 text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
+            >
+              ← 新增行程
+            </Link>
+            <div className="flex items-center gap-2 sm:gap-4">
+              {data && (
+                <div className="flex rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden text-sm">
+                  <button
+                    onClick={() => setView("list")}
+                    className={`px-3 py-2.5 sm:py-1.5 transition-colors ${
+                      view === "list"
+                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                        : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                    }`}
+                  >
+                    列表
+                  </button>
+                  <button
+                    onClick={showMap}
+                    className={`px-3 py-2.5 sm:py-1.5 transition-colors ${
+                      view === "map"
+                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                        : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                    }`}
+                  >
+                    地圖
+                  </button>
+                </div>
+              )}
+              <div className="hidden sm:flex items-center gap-4">
+                {data?.canPublish && (
+                  <span className="flex items-center gap-2 text-sm">
+                    <button
+                      type="button"
+                      onClick={togglePublic}
+                      disabled={publishBusy}
+                      title="公開後，任何人都能用這個網址以唯讀方式查看（不顯示風格描述）"
+                      className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4 disabled:opacity-50"
+                    >
+                      {data.isPublic ? "取消公開" : "設為公開範例"}
+                    </button>
+                    {data.isPublic && (
+                      <button
+                        type="button"
+                        onClick={copyPublicLink}
+                        className="rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300"
+                      >
+                        {linkCopied ? "已複製連結" : "已公開・複製連結"}
+                      </button>
+                    )}
+                  </span>
+                )}
+                {data && !isPublicView && (
+                  <button
+                    type="button"
+                    onClick={handleDownload}
+                    title={
+                      isGuestItinerary
+                        ? "登入後即可下載 PDF"
+                        : "用瀏覽器的「另存為 PDF」下載"
+                    }
+                    className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
+                  >
+                    {isGuestItinerary ? "登入後下載 PDF" : "下載 PDF"}
+                  </button>
+                )}
+                {!isPublicView && (
+                  <button
+                    type="button"
+                    onClick={() => setShowTrash(true)}
+                    className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
+                  >
+                    垃圾桶
+                  </button>
+                )}
+                <Link
+                  href="/itineraries"
+                  className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4"
+                >
+                  已儲存的行程
+                </Link>
+              </div>
+              <div className="sm:hidden">
+                <MoreMenu items={headerMenuItems} />
+              </div>
             </div>
           </div>
+
+          {data && (
+            <>
+              {renderRouteBreadcrumb()}
+
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start print:block">
+                {/* Main content */}
+                <div>
+                  {view === "list" || printing ? (
+                    <EditableItineraryCard
+                      data={data}
+                      travelMode={travelMode}
+                      withPet={withPet}
+                      onUpdate={fetchData}
+                      hideCostSummary
+                      expandAll={printing}
+                      readOnly={isPublicView}
+                      placeNames={placeNames}
+                      onNeedDayNames={loadDayNames}
+                      chatPicker={chatPicker}
+                      onChatPickerDone={chatPickerDone}
+                    />
+                  ) : data.placeSource === "osm" ? (
+                    // No map for an OpenStreetMap trip yet: a Google map would
+                    // show OSM places on Google's tiles (PLAN-010; OpenFreeMap
+                    // is PLAN-011). Each place keeps its 在 Google 地圖開啟 link.
+                    <Alert>
+                      <AlertTitle>這份行程暫時沒有地圖</AlertTitle>
+                      <AlertDescription>
+                        請切回列表，從每個地點的「詳情」在 Google 地圖開啟。
+                      </AlertDescription>
+                    </Alert>
+                  ) : (
+                    <ItineraryMap
+                      itineraryId={data.id}
+                      travelMode={travelMode}
+                      days={withPlaceNames(data.data.days, placeNames)}
+                      context={data.config?.generatedWith}
+                      readOnly={isPublicView}
+                    />
+                  )}
+
+                  {data.config && (
+                    <div className="mt-6 p-4 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs text-zinc-500 dark:text-zinc-400 space-y-1">
+                      {data.config.flightInfo && (
+                        <>
+                          <p>
+                            去程：{data.config.flightInfo.departureCity}
+                            （出發）→ {data.config.flightInfo.arrivalCity}
+                            （抵達）・
+                            {data.config.flightInfo.departureDate}
+                            {data.config.flightInfo.arrivalTime
+                              ? `，落地 ${data.config.flightInfo.arrivalTime}`
+                              : ""}
+                          </p>
+                          <p>
+                            回程：{data.config.flightInfo.returnDepartureCity}
+                            （出發）→ {data.config.flightInfo.departureCity}
+                            （抵達）・{data.config.flightInfo.returnDate}
+                            {data.config.flightInfo.returnDepartureTime
+                              ? `，起飛 ${data.config.flightInfo.returnDepartureTime}`
+                              : ""}
+                          </p>
+                        </>
+                      )}
+                      {data.config.generatedWith && (
+                        <p>風格描述：{data.config.generatedWith}</p>
+                      )}
+                      {data.config.totalDays && (
+                        <p>天數：{data.config.totalDays} 天</p>
+                      )}
+                      {data.createdAt && (
+                        <p>
+                          建立於：
+                          {new Date(data.createdAt).toLocaleDateString(
+                            "zh-TW",
+                            {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            },
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sidebar */}
+                <div className="space-y-4 lg:sticky lg:top-4 max-h-screen lg:overflow-y-auto lg:pb-4 print:static print:max-h-none print:overflow-visible print:mt-6">
+                  {renderCostSummary()}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
-        {data && (
-          <>
-            {renderRouteBreadcrumb()}
-
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start print:block">
-              {/* Main content */}
-              <div>
-                {view === "list" || printing ? (
-                  <EditableItineraryCard
-                    data={data}
-                    travelMode={travelMode}
-                    withPet={withPet}
-                    onUpdate={fetchData}
-                    hideCostSummary
-                    expandAll={printing}
-                    readOnly={isPublicView}
-                    placeNames={placeNames}
-                    onNeedDayNames={loadDayNames}
-                    chatPicker={chatPicker}
-                    onChatPickerDone={chatPickerDone}
-                  />
-                ) : (
-                  <ItineraryMap
-                    itineraryId={data.id}
-                    travelMode={travelMode}
-                    days={withPlaceNames(data.data.days, placeNames)}
-                    context={data.config?.generatedWith}
-                    readOnly={isPublicView}
-                  />
-                )}
-
-                {data.config && (
-                  <div className="mt-6 p-4 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs text-zinc-500 dark:text-zinc-400 space-y-1">
-                    {data.config.flightInfo && (
-                      <>
-                        <p>
-                          去程：{data.config.flightInfo.departureCity}（出發）→{" "}
-                          {data.config.flightInfo.arrivalCity}（抵達）・
-                          {data.config.flightInfo.departureDate}
-                          {data.config.flightInfo.arrivalTime
-                            ? `，落地 ${data.config.flightInfo.arrivalTime}`
-                            : ""}
-                        </p>
-                        <p>
-                          回程：{data.config.flightInfo.returnDepartureCity}
-                          （出發）→ {data.config.flightInfo.departureCity}
-                          （抵達）・{data.config.flightInfo.returnDate}
-                          {data.config.flightInfo.returnDepartureTime
-                            ? `，起飛 ${data.config.flightInfo.returnDepartureTime}`
-                            : ""}
-                        </p>
-                      </>
-                    )}
-                    {data.config.generatedWith && (
-                      <p>風格描述：{data.config.generatedWith}</p>
-                    )}
-                    {data.config.totalDays && (
-                      <p>天數：{data.config.totalDays} 天</p>
-                    )}
-                    {data.createdAt && (
-                      <p>
-                        建立於：
-                        {new Date(data.createdAt).toLocaleDateString("zh-TW", {
-                          year: "numeric",
-                          month: "long",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Sidebar */}
-              <div className="space-y-4 lg:sticky lg:top-4 max-h-screen lg:overflow-y-auto lg:pb-4 print:static print:max-h-none print:overflow-visible print:mt-6">
-                {renderCostSummary()}
-              </div>
+        {/* The chat assistant: a button, then a panel (full screen on a phone). */}
+        {data &&
+          showChat &&
+          !printing &&
+          (chatOpen ? (
+            <div
+              role="dialog"
+              aria-label="行程助理"
+              className="fixed inset-0 z-40 sm:inset-auto sm:right-4 sm:bottom-4 sm:w-[380px] sm:h-[min(640px,calc(100vh-2rem))] sm:rounded-xl sm:border sm:border-zinc-200 dark:sm:border-zinc-700 sm:shadow-xl overflow-hidden"
+              data-print-hidden
+            >
+              <ChatPanel
+                itineraryId={id}
+                chat={chat}
+                days={withPlaceNames(data.data.days, placeNames)}
+                onClose={() => setChatOpen(false)}
+                onOpenPicker={openChatPicker}
+                onTripChanged={chatChangedTrip}
+              />
             </div>
-          </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setChatOpen(true)}
+              data-print-hidden
+              className="fixed right-4 bottom-4 z-30 flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:bg-blue-700"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M8 10h8M8 14h5m-9 6l3-3h11a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v14z"
+                />
+              </svg>
+              {isPublicView ? "看示範對話" : "問助理"}
+            </button>
+          ))}
+
+        {showTrash && data && (
+          <ResponsiveDialog
+            label="垃圾桶"
+            onClose={closeTrash}
+            align="top"
+            showCloseButton={false}
+            panelClassName="sm:max-w-3xl bg-zinc-50! dark:bg-zinc-950!"
+          >
+            <TrashView
+              itineraryId={id}
+              onClose={closeTrash}
+              onChange={fetchData}
+            />
+          </ResponsiveDialog>
         )}
       </div>
-
-      {/* The chat assistant: a button, then a panel (full screen on a phone). */}
-      {data &&
-        showChat &&
-        !printing &&
-        (chatOpen ? (
-          <div
-            role="dialog"
-            aria-label="行程助理"
-            className="fixed inset-0 z-40 sm:inset-auto sm:right-4 sm:bottom-4 sm:w-[380px] sm:h-[min(640px,calc(100vh-2rem))] sm:rounded-xl sm:border sm:border-zinc-200 dark:sm:border-zinc-700 sm:shadow-xl overflow-hidden"
-            data-print-hidden
-          >
-            <ChatPanel
-              itineraryId={id}
-              chat={chat}
-              days={withPlaceNames(data.data.days, placeNames)}
-              onClose={() => setChatOpen(false)}
-              onOpenPicker={openChatPicker}
-              onTripChanged={chatChangedTrip}
-            />
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setChatOpen(true)}
-            data-print-hidden
-            className="fixed right-4 bottom-4 z-30 flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:bg-blue-700"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M8 10h8M8 14h5m-9 6l3-3h11a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v14z"
-              />
-            </svg>
-            {isPublicView ? "看示範對話" : "問助理"}
-          </button>
-        ))}
-
-      {showTrash && data && (
-        <ResponsiveDialog
-          label="垃圾桶"
-          onClose={closeTrash}
-          align="top"
-          showCloseButton={false}
-          panelClassName="sm:max-w-3xl bg-zinc-50! dark:bg-zinc-950!"
-        >
-          <TrashView
-            itineraryId={id}
-            onClose={closeTrash}
-            onChange={fetchData}
-          />
-        </ResponsiveDialog>
-      )}
-    </div>
+    </PlaceSourceProvider>
   );
 }

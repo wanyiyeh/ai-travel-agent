@@ -1,7 +1,12 @@
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import type { MealType } from "@/types/itinerary";
-import { estimateSlotCost, estimateLodgingCostPerNight, estimateLodgingCostRange } from "@/lib/priceLevelCost";
+import {
+  estimateSlotCost,
+  estimateLodgingCostPerNight,
+  estimateLodgingCostRange,
+} from "@/lib/priceLevelCost";
 import { estimateFromPriceRange, isPriceFloor } from "@/lib/mealBudget";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // Real Nearby Search candidates for one city's meals and accommodation,
 // picked by rule. Each pool is already in the order to pick from: budget,
@@ -34,10 +39,23 @@ const POOL_FOR_MEAL: Record<MealType, PoolKey> = {
   snack: "snack",
   nightcap: "nightcap",
 };
-const MEAL_KEYS: MealType[] = ["breakfast", "lunch", "dinner", "snack", "nightcap"];
+const MEAL_KEYS: MealType[] = [
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "nightcap",
+];
 
 // Primary types too broad to say two places serve the same food.
-const GENERIC_FOOD_TYPES = new Set(["restaurant", "food", "meal_takeaway", "meal_delivery", "point_of_interest", "establishment"]);
+const GENERIC_FOOD_TYPES = new Set([
+  "restaurant",
+  "food",
+  "meal_takeaway",
+  "meal_delivery",
+  "point_of_interest",
+  "establishment",
+]);
 
 export function hasAnyCandidates(pools: MealLodgingPools): boolean {
   return Object.values(pools).some((p) => p.length > 0);
@@ -82,7 +100,11 @@ export function pickHistoryAfter(placeIds: Iterable<string>): PickHistory {
  * and preferences already. `area` is the city, our own words: Google's
  * address may not be stored (ADR-0004), and it's looked up again for display.
  */
-export function pickAccommodation(pools: MealLodgingPools, currency: string, cityName: string): Record<string, unknown> {
+export function pickAccommodation(
+  pools: MealLodgingPools,
+  currency: string,
+  cityName: string,
+): Record<string, unknown> {
   const hotel = pools.lodging[0];
   if (!hotel) return {};
   const range = estimateLodgingCostRange(currency, hotel.priceLevel);
@@ -97,8 +119,11 @@ export function pickAccommodation(pools: MealLodgingPools, currency: string, cit
     rating: hotel.rating ?? null,
     priceLevel: hotel.priceLevel ?? null,
     photoName: hotel.photoName ?? null,
+    ...osmFieldsOf(hotel),
     ...(perNight !== undefined ? { estimated_cost: perNight } : {}),
-    ...(range ? { estimated_cost_low: range[0], estimated_cost_high: range[1] } : {}),
+    ...(range
+      ? { estimated_cost_low: range[0], estimated_cost_high: range[1] }
+      : {}),
   };
 }
 
@@ -109,19 +134,33 @@ export function pickAccommodation(pools: MealLodgingPools, currency: string, cit
  * the day and slot. Always taking the longest-unused one made a whole day
  * copy day 1's. Undefined when nothing qualifies.
  */
-function pickForSlot(pool: PlaceCandidate[], day: number, slotIndex: number, history: PickHistory): PlaceCandidate | undefined {
+function pickForSlot(
+  pool: PlaceCandidate[],
+  day: number,
+  slotIndex: number,
+  history: PickHistory,
+): PlaceCandidate | undefined {
   const unused = pool.find((c) => !history.lastDay.has(c.placeId));
   if (unused) return unused;
-  const spaced = (c: PlaceCandidate) => day - (history.lastDay.get(c.placeId) ?? -Infinity) >= MIN_REPEAT_GAP_DAYS;
+  const spaced = (c: PlaceCandidate) =>
+    day - (history.lastDay.get(c.placeId) ?? -Infinity) >= MIN_REPEAT_GAP_DAYS;
   const eligible = pool.filter(spaced);
   if (eligible.length === 0) return undefined;
-  const fewest = Math.min(...eligible.map((c) => history.visits.get(c.placeId) ?? 0));
-  const leastVisited = eligible.filter((c) => (history.visits.get(c.placeId) ?? 0) === fewest);
-  return leastVisited[(day * MEAL_KEYS.length + slotIndex) % leastVisited.length];
+  const fewest = Math.min(
+    ...eligible.map((c) => history.visits.get(c.placeId) ?? 0),
+  );
+  const leastVisited = eligible.filter(
+    (c) => (history.visits.get(c.placeId) ?? 0) === fewest,
+  );
+  return leastVisited[
+    (day * MEAL_KEYS.length + slotIndex) % leastVisited.length
+  ];
 }
 
 /** A place's own kind of food (ramen_restaurant), or undefined when Google only says "restaurant". */
-function specificFoodType(place: PlaceCandidate | undefined): string | undefined {
+function specificFoodType(
+  place: PlaceCandidate | undefined,
+): string | undefined {
   const primary = place?.types?.[0];
   return primary && !GENERIC_FOOD_TYPES.has(primary) ? primary : undefined;
 }
@@ -146,11 +185,17 @@ export function pickMeals(
     MEAL_KEYS.forEach((mealKey, slotIndex) => {
       const pool = pools[POOL_FOR_MEAL[mealKey]];
       const rotation = mealKey === "snack" ? pools.snackRotation : undefined;
-      const dayPool = rotation?.length ? rotation[dayOfStay % rotation.length] : undefined;
-      const lunchType = mealKey === "dinner" ? specificFoodType(lunchPlace) : undefined;
+      const dayPool = rotation?.length
+        ? rotation[dayOfStay % rotation.length]
+        : undefined;
+      const lunchType =
+        mealKey === "dinner" ? specificFoodType(lunchPlace) : undefined;
       // Only an unused place of another kind: a repeat doesn't beat a fresh one.
       const freshOtherKind = lunchType
-        ? pool.find((c) => c.types?.[0] !== lunchType && !history.lastDay.has(c.placeId))
+        ? pool.find(
+            (c) =>
+              c.types?.[0] !== lunchType && !history.lastDay.has(c.placeId),
+          )
         : undefined;
       const place =
         (dayPool && pickForSlot(dayPool, dayOfStay, slotIndex, history)) ??
@@ -160,20 +205,27 @@ export function pickMeals(
       if (mealKey === "lunch") lunchPlace = place;
 
       history.lastDay.set(place.placeId, dayOfStay);
-      history.visits.set(place.placeId, (history.visits.get(place.placeId) ?? 0) + 1);
+      history.visits.set(
+        place.placeId,
+        (history.visits.get(place.placeId) ?? 0) + 1,
+      );
       // Google's real per-person range beats the priceLevel lookup table.
       const estimated =
-        estimateFromPriceRange(place.priceRange, currency) ?? estimateSlotCost(currency, mealKey, place.priceLevel);
+        estimateFromPriceRange(place.priceRange, currency) ??
+        estimateSlotCost(currency, mealKey, place.priceLevel);
       meals[mealKey] = {
         name: place.name,
         ...(estimated !== undefined ? { estimated_cost: estimated } : {}),
-        ...(isPriceFloor(place.priceRange, currency) ? { estimated_cost_from: true } : {}),
+        ...(isPriceFloor(place.priceRange, currency)
+          ? { estimated_cost_from: true }
+          : {}),
         placeId: place.placeId,
         lat: place.lat,
         lng: place.lng,
         address: place.address,
         rating: place.rating ?? null,
         photoName: place.photoName ?? null,
+        ...osmFieldsOf(place),
       };
     });
     return meals;

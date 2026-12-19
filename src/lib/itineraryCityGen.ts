@@ -8,7 +8,17 @@ import { generateObject, llmModel } from "@/lib/llm";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 import { z } from "zod";
 import { getCityCenter, sightAreasFor } from "@/lib/placesTextSearch";
-import { fetchNearbyPlaceCandidates, fetchLodgingCandidates, fetchLuxuryRestaurants, getMealPlaceTypes, searchTextCandidates, type BudgetLevel, type PlaceCandidate, type FieldTier, type TypeMatch } from "@/lib/fetchCityRestaurants";
+import {
+  fetchNearbyPlaceCandidates,
+  fetchLodgingCandidates,
+  fetchLuxuryRestaurants,
+  getMealPlaceTypes,
+  searchTextCandidates,
+  type BudgetLevel,
+  type PlaceCandidate,
+  type PlaceDetail,
+  type TypeMatch,
+} from "@/lib/fetchCityRestaurants";
 import {
   hasAnyCandidates,
   pickAccommodation,
@@ -18,25 +28,52 @@ import {
 } from "@/lib/mealLodgingPicks";
 import { placeCandidatesToStopCandidates } from "@/lib/scheduler/placeCandidatesToStopCandidates";
 import type { StopCandidate } from "@/lib/scheduler/selectAndOrderStops";
-import { distributeStopsPerDay, fillShortDays, partitionCandidatesWithSeeds } from "@/lib/scheduler/partitionCandidatesByDay";
-import { buildDaySkeleton, type SkeletonStop } from "@/lib/scheduler/buildDaySkeleton";
+import {
+  distributeStopsPerDay,
+  fillShortDays,
+  partitionCandidatesWithSeeds,
+} from "@/lib/scheduler/partitionCandidatesByDay";
+import {
+  buildDaySkeleton,
+  type SkeletonStop,
+} from "@/lib/scheduler/buildDaySkeleton";
 import { computeDepartureDayBudget } from "@/lib/scheduler/departureDayBudget";
 import { estimateStopCapacity } from "@/lib/scheduler/stopCapacity";
-import { LAST_STOP_NOTE, buildStopCopy, type StopCopy } from "@/lib/skeletonCopy";
-import { NEUTRAL_PREFERENCE_INTENT, type PreferenceIntent } from "@/lib/schemas";
-import { getDistancesForStopPairs, pickModeForDistance, describeTransport, modePickerFor } from "@/lib/distanceMatrix";
+import {
+  LAST_STOP_NOTE,
+  buildStopCopy,
+  type StopCopy,
+} from "@/lib/skeletonCopy";
+import {
+  NEUTRAL_PREFERENCE_INTENT,
+  type PreferenceIntent,
+} from "@/lib/schemas";
+import {
+  getDistancesForStopPairs,
+  pickModeForDistance,
+  describeTransport,
+  modePickerFor,
+} from "@/lib/distanceMatrix";
 import { forSoloTraveler, nearStationFirst } from "@/lib/soloTravel";
 import { haversineKm } from "@/lib/geo";
 import { findHotSpringLodging, isHotSpringStay } from "@/lib/domesticInterests";
 import { crossingBetween, isIslandCity, islandNamed } from "@/lib/islandGroups";
 import { isBloomOutOfSeason } from "@/lib/bloomSeasons";
 import { notVisited, withoutSamePlace } from "@/lib/samePlace";
-import { findPetFriendlyLodging, findPetFriendlyRestaurants, noPetLodging } from "@/lib/petFriendly";
+import {
+  findPetFriendlyLodging,
+  findPetFriendlyRestaurants,
+  noPetLodging,
+} from "@/lib/petFriendly";
 import { estimateAttractionCost } from "@/lib/priceLevelCost";
 import { isFoodPlace } from "@/lib/foodPlace";
 import { getTwdRates } from "@/lib/exchangeRate";
 import { rankMainMealsByBudget } from "@/lib/mealBudget";
-import { fitsCafeMealSlot, fitsMainMeal, splitCafePool } from "@/lib/cafeMealSlots";
+import {
+  fitsCafeMealSlot,
+  fitsMainMeal,
+  splitCafePool,
+} from "@/lib/cafeMealSlots";
 import { stayAreaFor } from "@/lib/stayAreas";
 import {
   DRINKS,
@@ -49,13 +86,36 @@ import {
   type DrinkChoice,
   type DrinkKey,
 } from "@/lib/drinkPlaces";
-import { exposureOf, indoorFirstPool, isNotADaytimeSight } from "@/lib/indoorOutdoor";
+import {
+  exposureOf,
+  indoorFirstPool,
+  isNotADaytimeSight,
+} from "@/lib/indoorOutdoor";
 import type { DayConditions } from "@/lib/dayConditions";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
 import { RETURN_CAR_MINUTES } from "@/lib/carRental";
-import { THEMES, dayThemeKeys, interestWeightsOf, isCoreOfTheme, isOnTheme, popularSlots, themesOf, type ThemeKey } from "@/lib/dayThemes";
-import { dietPromptLine, dietRequiredTypes, excludeByDiet } from "@/lib/dietaryFilter";
+import {
+  THEMES,
+  dayThemeKeys,
+  interestWeightsOf,
+  isCoreOfTheme,
+  isOnTheme,
+  popularSlots,
+  themesOf,
+  type ThemeKey,
+} from "@/lib/dayThemes";
+import {
+  dietPromptLine,
+  dietRequiredTypes,
+  excludeByDiet,
+} from "@/lib/dietaryFilter";
 import { TRANSIT_STOP_KIND, withoutZeroFare } from "@/lib/transitStop";
+import type { PlaceSource } from "@/lib/placeSource";
+import {
+  requestPlaceSource,
+  requestPlaceSourceAssumingKey,
+} from "@/lib/requestSources";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // Reply shapes of the calls where the model names places itself (each
 // prompt describes the same fields).
@@ -79,14 +139,30 @@ const LlmStopSchema = z.object({
   transport_from_prev: z.string(),
   estimated_cost: z.number(),
 });
-export const TransitDayStopsReplySchema = z.object({ stops: z.array(LlmStopSchema) });
-export const TransitPlanReplySchema = z.object({ transitStop: LlmStopSchema, arrivalTime: z.string() });
-export const DayStopsReplySchema = z.object({ days: z.array(z.object({ stops: z.array(LlmStopSchema) })) });
-const LlmMealSchema = z.object({ name: z.string(), description: z.string(), estimated_cost: z.number() });
+export const TransitDayStopsReplySchema = z.object({
+  stops: z.array(LlmStopSchema),
+});
+export const TransitPlanReplySchema = z.object({
+  transitStop: LlmStopSchema,
+  arrivalTime: z.string(),
+});
+export const DayStopsReplySchema = z.object({
+  days: z.array(z.object({ stops: z.array(LlmStopSchema) })),
+});
+const LlmMealSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  estimated_cost: z.number(),
+});
 export const MealsAndLodgingReplySchema = z.object({
   accommodation: z.object({ name: z.string(), area: z.string() }),
   meals: z.array(
-    z.object({ breakfast: LlmMealSchema, lunch: LlmMealSchema, dinner: LlmMealSchema, snack: LlmMealSchema })
+    z.object({
+      breakfast: LlmMealSchema,
+      lunch: LlmMealSchema,
+      dinner: LlmMealSchema,
+      snack: LlmMealSchema,
+    }),
   ),
 });
 
@@ -101,7 +177,7 @@ export const MealsAndLodgingReplySchema = z.object({
 async function generateTransitDayStopsWithLLM(
   fromCity: string,
   toCity: string,
-  currency: string
+  currency: string,
 ): Promise<Array<Record<string, unknown>>> {
   const reply = await generateObject({
     system: `你是專業的旅遊規劃專家。請為旅行者規劃一個從出發城市前往目的地城市的移動日行程（兩個城市名稱在使用者訊息裡）。
@@ -197,7 +273,11 @@ transport_from_prev 寫開車時間，arrivalTime 依開車時間推算。`;
 const ISLAND_BOARDING_MINUTES = 30;
 
 /** An island hop's transit day: the morning boat, then the day on the new island. */
-export function islandHopPlan(fromCity: string, toCity: string, dayStartMinute: number): TransitPlan | null {
+export function islandHopPlan(
+  fromCity: string,
+  toCity: string,
+  dayStartMinute: number,
+): TransitPlan | null {
   const crossing = crossingBetween(fromCity, toCity);
   if (!crossing) return null;
   const from = islandNamed(fromCity)?.name ?? fromCity;
@@ -228,18 +308,23 @@ export function islandHopPlan(fromCity: string, toCity: string, dayStartMinute: 
 function weatherOptions(
   conditions: DayConditions | undefined,
   interestWeights: Record<string, number>,
-  candidateById: Map<string, PlaceCandidate>
+  candidateById: Map<string, PlaceCandidate>,
 ): {
   interestWeights: Record<string, number>;
   isOutdoor?: (c: { id: string }) => boolean;
   sunsetMinute?: number;
   isOutdoorInDark?: (c: { id: string }) => boolean;
 } {
-  const outdoorOf = (c: { id: string }) => exposureOf(candidateById.get(c.id)?.types) === "outdoor";
+  const outdoorOf = (c: { id: string }) =>
+    exposureOf(candidateById.get(c.id)?.types) === "outdoor";
   return {
-    interestWeights: conditions?.rainy ? withIndoorBoost(interestWeights) : interestWeights,
+    interestWeights: conditions?.rainy
+      ? withIndoorBoost(interestWeights)
+      : interestWeights,
     ...(conditions?.hot ? { isOutdoor: outdoorOf } : {}),
-    ...(conditions ? { sunsetMinute: conditions.sunsetMinute, isOutdoorInDark: outdoorOf } : {}),
+    ...(conditions
+      ? { sunsetMinute: conditions.sunsetMinute, isOutdoorInDark: outdoorOf }
+      : {}),
   };
 }
 
@@ -249,7 +334,7 @@ async function planTransitDay(
   currency: string,
   model: string,
   selfDrive = false,
-  domestic = false
+  domestic = false,
 ): Promise<TransitPlan | null> {
   try {
     const reply = await generateObject({
@@ -287,7 +372,11 @@ async function planTransitDay(
     });
 
     return {
-      transitStop: withoutZeroFare({ ...reply.transitStop, id: crypto.randomUUID(), kind: TRANSIT_STOP_KIND }),
+      transitStop: withoutZeroFare({
+        ...reply.transitStop,
+        id: crypto.randomUUID(),
+        kind: TRANSIT_STOP_KIND,
+      }),
       arrivalMinute: parseTimeString(reply.arrivalTime, DEFAULT_ARRIVAL_MINUTE),
     };
   } catch (err) {
@@ -313,7 +402,7 @@ async function generateTransitDayStopsViaScheduler(
   preferenceIntent: PreferenceIntent,
   lockedPlaceIds: string[],
   fixed: DayFixedEvents,
-  conditions?: DayConditions
+  conditions?: DayConditions,
 ): Promise<Array<Record<string, unknown>> | null> {
   try {
     // Between two islands of 馬祖 or 澎湖, the boat from the group's data:
@@ -326,7 +415,7 @@ async function generateTransitDayStopsViaScheduler(
         currency,
         llmModel(),
         preferenceIntent.selfDrive,
-        preferenceIntent.domestic
+        preferenceIntent.domestic,
       ));
     if (!plan) return null;
 
@@ -348,27 +437,29 @@ async function generateTransitDayStopsViaScheduler(
       return [plan.transitStop, ...fixedEventStopsOnly(fixed)];
     }
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY!;
-    const coords = await getCityCenter(toCity, apiKey);
+    const placeSource = requestPlaceSourceAssumingKey();
+    const coords = await getCityCenter(toCity, placeSource);
     if (!coords) return null;
 
-    const places = await fetchCitySights(toCity, coords, apiKey);
+    const places = await fetchCitySights(toCity, coords, placeSource);
     if (places.length === 0) return null;
 
     const lockedIds = new Set(lockedPlaceIds);
     const pool = await withSupplementalAttractions(
       coords,
-      apiKey,
+      placeSource,
       places.filter((p) => !lockedIds.has(p.placeId)),
       lockedIds,
       capacityFor([]),
-      places.filter((p) => lockedIds.has(p.placeId))
+      places.filter((p) => lockedIds.has(p.placeId)),
     );
     const { candidates, candidateById } = placeCandidatesToStopCandidates(pool);
     if (candidates.length === 0) return null;
 
     const shelter = shelterFor(preferenceIntent, candidateById);
-    const interestWeights = shelter.weights(interestWeightsOf(preferenceIntent.interestBoost));
+    const interestWeights = shelter.weights(
+      interestWeightsOf(preferenceIntent.interestBoost),
+    );
     const count = capacityFor(candidates.map((c) => c.type));
     // The arrival stops bend to the weather like a sightseeing day's (dayConditions.ts).
     const weather = weatherOptions(conditions, interestWeights, candidateById);
@@ -377,29 +468,36 @@ async function generateTransitDayStopsViaScheduler(
     // apart, and topped up around the first one when short. Back from 箱根, an intensive
     // day's 6 arrival stops went 皇居 → 台場 → 東京巨蛋 → 合羽橋 → teamLab
     // Planets → 東京鐵塔, up to 8.7km a leg (plan/attraction-candidate-pool.md).
-    const firstPass = partitionCandidatesWithSeeds(shelter.pool(candidates, count), [count], weather.interestWeights, coords, {
-      maxApartKm: DAY_APART_KM,
-    });
+    const firstPass = partitionCandidatesWithSeeds(
+      shelter.pool(candidates, count),
+      [count],
+      weather.interestWeights,
+      coords,
+      {
+        maxApartKm: DAY_APART_KM,
+      },
+    );
     let [arrivalGroup] = firstPass.days;
     const [seed] = firstPass.seeds;
     if (seed && arrivalGroup.length < count) {
       const aroundSeed = await placesAroundSeeds(
         [seed],
-        apiKey,
+        placeSource,
         new Set([...candidateById.keys(), ...lockedIds]),
         [...pool, ...places.filter((p) => lockedIds.has(p.placeId))],
-        conditions ? [conditions.month] : []
+        conditions ? [conditions.month] : [],
       );
       if (aroundSeed.length > 0) {
         const extra = placeCandidatesToStopCandidates(aroundSeed);
-        for (const [id, place] of extra.candidateById) candidateById.set(id, place);
+        for (const [id, place] of extra.candidateById)
+          candidateById.set(id, place);
         [arrivalGroup] = fillShortDays(
           firstPass.days,
           firstPass.seeds,
           [count],
           shelter.pool(extra.candidates, count - arrivalGroup.length),
           weather.interestWeights,
-          { maxApartKm: DAY_APART_KM }
+          { maxApartKm: DAY_APART_KM },
         );
       }
     }
@@ -418,7 +516,7 @@ async function generateTransitDayStopsViaScheduler(
         ...(shelter.isOutdoor ? { isOutdoor: shelter.isOutdoor } : {}),
         fixedBlocks,
       }),
-      dayEndMinute
+      dayEndMinute,
     );
 
     // Arrival stops and the day's events, in time order (stopsWithFixedEvents).
@@ -430,11 +528,14 @@ async function generateTransitDayStopsViaScheduler(
       currency,
       shelter.pickMode,
       preferenceIntent.selfDrive,
-      isIslandCity(toCity)
+      isIslandCity(toCity),
     );
     return [plan.transitStop, ...arrivalStops];
   } catch (err) {
-    console.warn("[generateTransitDayStopsViaScheduler] falling back to LLM:", err);
+    console.warn(
+      "[generateTransitDayStopsViaScheduler] falling back to LLM:",
+      err,
+    );
     return null;
   }
 }
@@ -456,7 +557,7 @@ export async function generateTransitDayStops(
   // Only the pure-LLM fallback still plans that morning.
   visitedInFromCity: string[] = [],
   // The day's sunset, heat and rain in toCity (dayConditions.ts).
-  conditions?: DayConditions
+  conditions?: DayConditions,
 ): Promise<Array<Record<string, unknown>>> {
   const scheduled = await generateTransitDayStopsViaScheduler(
     fromCity,
@@ -466,27 +567,40 @@ export async function generateTransitDayStops(
     preferenceIntent,
     lockedPlaceIds,
     fixed,
-    conditions
+    conditions,
   );
   if (scheduled) return scheduled;
   // The fallback can't plan around them, but the booked events still show.
-  const llmStops = await generateTransitDayStopsWithLLM(fromCity, toCity, currency);
-  return [...withoutRevisits(llmStops, visitedInFromCity), ...fixedEventStopsOnly(fixed)];
+  const llmStops = await generateTransitDayStopsWithLLM(
+    fromCity,
+    toCity,
+    currency,
+  );
+  return [
+    ...withoutRevisits(llmStops, visitedInFromCity),
+    ...fixedEventStopsOnly(fixed),
+  ];
 }
 
-const normalizeName = (name: string) => name.replace(/[\s・·()（）「」]/g, "").toLowerCase();
+const normalizeName = (name: string) =>
+  name.replace(/[\s・·()（）「」]/g, "").toLowerCase();
 
 /**
  * Stops not already visited, judged by name since the model's morning stops
  * have no placeId: 「小樽運河散步」 contains 「小樽運河」. Names under 2
  * characters aren't compared — they'd match too much.
  */
-export function withoutRevisits<T extends Record<string, unknown>>(stops: T[], visited: string[]): T[] {
+export function withoutRevisits<T extends Record<string, unknown>>(
+  stops: T[],
+  visited: string[],
+): T[] {
   const seen = visited.map(normalizeName).filter((n) => n.length >= 2);
   if (seen.length === 0) return stops;
   return stops.filter((stop) => {
     const name = typeof stop.name === "string" ? normalizeName(stop.name) : "";
-    return name.length < 2 || !seen.some((v) => name.includes(v) || v.includes(name));
+    return (
+      name.length < 2 || !seen.some((v) => name.includes(v) || v.includes(name))
+    );
   });
 }
 
@@ -528,7 +642,7 @@ export async function generateDepartureDayStops(
   // Of that, the way out to the airport (airportTransfer.ts) — the car goes back after it.
   transferMinutes = 0,
   // The day's sunset, heat and rain (dayConditions.ts).
-  conditions?: DayConditions
+  conditions?: DayConditions,
 ): Promise<Array<Record<string, unknown>>> {
   let fixed = dayEvents;
   try {
@@ -540,52 +654,66 @@ export async function generateDepartureDayStops(
       returnDepartureMinute,
       dayStartMinute,
       carReturn ? RETURN_CAR_MINUTES : 0,
-      departureBufferMinutes
+      departureBufferMinutes,
     );
     // The car goes back at the airport, after the drive out to it.
     const returnMinute = cutoffMinute + transferMinutes;
     fixed = carReturn
-      ? [...dayEvents, { block: { startMinute: returnMinute, endMinute: returnMinute + RETURN_CAR_MINUTES }, stop: carReturn(returnMinute) }]
+      ? [
+          ...dayEvents,
+          {
+            block: {
+              startMinute: returnMinute,
+              endMinute: returnMinute + RETURN_CAR_MINUTES,
+            },
+            stop: carReturn(returnMinute),
+          },
+        ]
       : dayEvents;
     if (estimatedCount === 0) return fixedEventStopsOnly(fixed);
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY!;
-    const coords = await getCityCenter(cityName, apiKey);
+    const placeSource = requestPlaceSourceAssumingKey();
+    const coords = await getCityCenter(cityName, placeSource);
     if (!coords) return fixedEventStopsOnly(fixed);
 
     // The full pool, not just the top few: the most popular places are the
     // ones earlier days already used, so slicing before excluding them left
     // the return day empty (Stockholm day 14, Sapporo day 7). Same cost — the
     // cache always holds 20.
-    const places = await fetchCitySights(cityName, coords, apiKey);
+    const places = await fetchCitySights(cityName, coords, placeSource);
     if (places.length === 0) return fixedEventStopsOnly(fixed);
 
     const lockedIds = new Set(lockedPlaceIds);
     const pool = await withSupplementalAttractions(
       coords,
-      apiKey,
+      placeSource,
       places.filter((p) => !lockedIds.has(p.placeId)),
       lockedIds,
       estimatedCount,
-      places.filter((p) => lockedIds.has(p.placeId))
+      places.filter((p) => lockedIds.has(p.placeId)),
     );
     const { candidates, candidateById } = placeCandidatesToStopCandidates(pool);
     if (candidates.length === 0) return fixedEventStopsOnly(fixed);
 
     const anchor = lodging ?? coords;
     const shelter = shelterFor(preferenceIntent, candidateById);
-    const interestWeights = shelter.weights(interestWeightsOf(preferenceIntent.interestBoost));
-    const skeleton = buildDaySkeleton(shelter.pool(candidates, estimatedCount), {
-      count: estimatedCount,
-      pace: preferenceIntent.pace ?? undefined,
-      dayStartMinute,
-      dayEndMinute: cutoffMinute,
-      ...weatherOptions(conditions, interestWeights, candidateById),
-      anchor,
-      origin: anchor,
-      ...(shelter.isOutdoor ? { isOutdoor: shelter.isOutdoor } : {}),
-      fixedBlocks: fixed.map((e) => e.block),
-    });
+    const interestWeights = shelter.weights(
+      interestWeightsOf(preferenceIntent.interestBoost),
+    );
+    const skeleton = buildDaySkeleton(
+      shelter.pool(candidates, estimatedCount),
+      {
+        count: estimatedCount,
+        pace: preferenceIntent.pace ?? undefined,
+        dayStartMinute,
+        dayEndMinute: cutoffMinute,
+        ...weatherOptions(conditions, interestWeights, candidateById),
+        anchor,
+        origin: anchor,
+        ...(shelter.isOutdoor ? { isOutdoor: shelter.isOutdoor } : {}),
+        fixedBlocks: fixed.map((e) => e.block),
+      },
+    );
 
     // assignTimeSlots schedules strictly in order, so filtering by cutoff
     // only ever trims a trailing overrun — never leaves a gap mid-day.
@@ -600,7 +728,7 @@ export async function generateDepartureDayStops(
       currency,
       shelter.pickMode,
       preferenceIntent.selfDrive,
-      isIslandCity(cityName)
+      isIslandCity(cityName),
     );
   } catch (err) {
     console.warn("[generateDepartureDayStops] returning no extra stops:", err);
@@ -613,7 +741,8 @@ export async function generateDepartureDayStops(
 const MEAL_LODGING_RADIUS_M = 3000;
 const MEAL_LODGING_MAX_COUNT = 20;
 
-const isBrunchPlace = (p: PlaceCandidate) => p.types?.[0] === "brunch_restaurant";
+const isBrunchPlace = (p: PlaceCandidate) =>
+  p.types?.[0] === "brunch_restaurant";
 
 function uniqueByPlaceId(places: PlaceCandidate[]): PlaceCandidate[] {
   const seen = new Set<string>();
@@ -645,7 +774,10 @@ export type MealPreferences = {
  * none. A trip with children has no 小酌, whatever the request says: the
  * form hides 酒 for 親子, and this holds even if it's sent anyway.
  */
-export function mealPreferencesOf(intent: PreferenceIntent, drinks?: DrinkChoice[]): MealPreferences {
+export function mealPreferencesOf(
+  intent: PreferenceIntent,
+  drinks?: DrinkChoice[],
+): MealPreferences {
   return {
     dietaryRestrictions: intent.dietaryRestrictions,
     startTimePreference: intent.startTimePreference,
@@ -662,7 +794,8 @@ export function mealPreferencesOf(intent: PreferenceIntent, drinks?: DrinkChoice
 // Ramen is fine with children when the soup is mild: chicken (鶏白湯) or
 // tonkotsu. Google has no broth field, so it's read from the name — 一蘭 and
 // 一風堂 are tonkotsu chains; a spicy name (辣麻味噌, 担々) isn't for children.
-const MILD_RAMEN_NAME = /鶏|雞|鸡|白湯|豚骨|tonkotsu|toripaitan|chicken|一蘭|ichiran|一風堂|ippudo/i;
+const MILD_RAMEN_NAME =
+  /鶏|雞|鸡|白湯|豚骨|tonkotsu|toripaitan|chicken|一蘭|ichiran|一風堂|ippudo/i;
 const SPICY_NAME = /辣|激辛|担々|擔擔|担担|麻辣|spicy|tantan/i;
 
 /**
@@ -673,11 +806,17 @@ const SPICY_NAME = /辣|激辛|担々|擔擔|担担|麻辣|spicy|tantan/i;
  * bar marked that way was a 親子 return-day lunch), and spicy-sounding ones.
  */
 export function childFriendlyFirst(places: PlaceCandidate[]): PlaceCandidate[] {
-  const isRamen = (p: PlaceCandidate) => Boolean(p.types?.includes("ramen_restaurant"));
-  const mildRamen = (p: PlaceCandidate) => isRamen(p) && MILD_RAMEN_NAME.test(p.name);
-  const suits = (p: PlaceCandidate) => p.goodForChildren === true || p.menuForChildren === true || mildRamen(p);
+  const isRamen = (p: PlaceCandidate) =>
+    Boolean(p.types?.includes("ramen_restaurant"));
+  const mildRamen = (p: PlaceCandidate) =>
+    isRamen(p) && MILD_RAMEN_NAME.test(p.name);
+  const suits = (p: PlaceCandidate) =>
+    p.goodForChildren === true || p.menuForChildren === true || mildRamen(p);
   const ruledOut = (p: PlaceCandidate) =>
-    SPICY_NAME.test(p.name) || (p.goodForChildren === false && p.menuForChildren !== true && !mildRamen(p));
+    SPICY_NAME.test(p.name) ||
+    (p.goodForChildren === false &&
+      p.menuForChildren !== true &&
+      !mildRamen(p));
   const kept = places.filter((p) => !ruledOut(p));
   return [...kept.filter(suits), ...kept.filter((p) => !suits(p))];
 }
@@ -685,12 +824,25 @@ export function childFriendlyFirst(places: PlaceCandidate[]): PlaceCandidate[] {
 // 親子: a maid or concept café is a grown-up's Tokyo experience, and Google
 // types it as a plain café (at-home cafe 秋葉原本店: [cafe, food]), so only
 // the name gives it away. Everyone else still gets it.
-const CONCEPT_CAFE_NAME = /maid|メイド|めいど|女僕|at-?home ?cafe|@ほぉ|maidreamin/i;
+const CONCEPT_CAFE_NAME =
+  /maid|メイド|めいど|女僕|at-?home ?cafe|@ほぉ|maidreamin/i;
 // Sweets a child wants for the afternoon snack.
-const SWEETS_TYPES = new Set(["dessert_shop", "ice_cream_shop", "bakery", "pastry_shop", "cake_shop", "donut_shop", "chocolate_shop", "confectionery"]);
+const SWEETS_TYPES = new Set([
+  "dessert_shop",
+  "ice_cream_shop",
+  "bakery",
+  "pastry_shop",
+  "cake_shop",
+  "donut_shop",
+  "chocolate_shop",
+  "confectionery",
+]);
 
 /** For a trip with children: no maid or concept cafés; for the snack, sweets first. */
-export function forChildren<T extends { name: string; types?: string[] }>(places: T[], sweetsFirst = false): T[] {
+export function forChildren<T extends { name: string; types?: string[] }>(
+  places: T[],
+  sweetsFirst = false,
+): T[] {
   const kept = places.filter((p) => !CONCEPT_CAFE_NAME.test(p.name));
   if (!sweetsFirst) return kept;
   const sweets = (p: T) => Boolean(p.types?.some((t) => SWEETS_TYPES.has(t)));
@@ -727,11 +879,19 @@ const MAIN_MEAL_PRIMARY_TYPES = [
 const DRINK_DRIVE_NOTE = "開車的話請不要喝酒，可以把車留在住宿";
 
 /** A self-driver's 小酌 keeps its place, with a reminder not to drive after it. */
-function withDrinkDriveNote(meals: Record<string, unknown>): Record<string, unknown> {
+function withDrinkDriveNote(
+  meals: Record<string, unknown>,
+): Record<string, unknown> {
   const nightcap = meals.nightcap as Record<string, unknown> | undefined;
   if (!nightcap) return meals;
-  const description = typeof nightcap.description === "string" && nightcap.description ? `${nightcap.description}。` : "";
-  return { ...meals, nightcap: { ...nightcap, description: `${description}${DRINK_DRIVE_NOTE}` } };
+  const description =
+    typeof nightcap.description === "string" && nightcap.description
+      ? `${nightcap.description}。`
+      : "";
+  return {
+    ...meals,
+    nightcap: { ...nightcap, description: `${description}${DRINK_DRIVE_NOTE}` },
+  };
 }
 
 // Exported for tests: what each meal slot picks from, in order.
@@ -749,14 +909,16 @@ export async function fetchMealLodgingPools(
     solo = false,
     hotSpring = false,
     pets = false,
-  }: MealPreferences
+  }: MealPreferences,
 ): Promise<MealLodgingPools | null> {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) return null;
+  const placeSource = requestPlaceSource();
+  if (!placeSource) return null;
   // In a city with a known stay district for this budget (Tokyo), lodging and
   // meals are searched there rather than around the city center.
   const stayArea = stayAreaFor(cityName, budget);
-  const coords = stayArea ? { lat: stayArea.lat, lng: stayArea.lng } : await getCityCenter(cityName, apiKey);
+  const coords = stayArea
+    ? { lat: stayArea.lat, lng: stayArea.lng }
+    : await getCityCenter(cityName, placeSource);
   if (!coords) return null;
 
   // Only lunch/dinner needs Enterprise fields (its budget ranking reads
@@ -765,13 +927,21 @@ export async function fetchMealLodgingPools(
   // so those stay on Pro.
   const search = async (
     types: string[],
-    tier: FieldTier,
+    tier: PlaceDetail,
     keep: (p: PlaceCandidate) => boolean = () => true,
-    match: TypeMatch = "any"
+    match: TypeMatch = "any",
   ) =>
-    (await fetchNearbyPlaceCandidates(coords, apiKey, types, MEAL_LODGING_RADIUS_M, MEAL_LODGING_MAX_COUNT, tier, match)).filter(
-      keep
-    );
+    (
+      await fetchNearbyPlaceCandidates(
+        coords,
+        placeSource,
+        types,
+        MEAL_LODGING_RADIUS_M,
+        MEAL_LODGING_MAX_COUNT,
+        tier,
+        match,
+      )
+    ).filter(keep);
 
   // A vegetarian/vegan/halal traveler gets one extra search for restaurants
   // of exactly that type, put first — a real filter, not just a prompt hint.
@@ -779,64 +949,147 @@ export async function fetchMealLodgingPools(
 
   // One Text Search per chosen drink (Pro fields; minRating is applied by Google).
   const searchDrink = async (drink: DrinkKey) => {
-    const places = await searchTextCandidates(DRINKS[drink].query, coords, apiKey, MEAL_LODGING_RADIUS_M, undefined, {
-      minRating: DRINK_MIN_RATING,
-    });
-    return selectDrinkPlaces(excludeByDiet(places.filter(isFoodPlace), dietaryRestrictions), drink);
+    const places = await searchTextCandidates(
+      DRINKS[drink].query,
+      coords,
+      placeSource,
+      MEAL_LODGING_RADIUS_M,
+      undefined,
+      {
+        minRating: DRINK_MIN_RATING,
+      },
+    );
+    return selectDrinkPlaces(
+      excludeByDiet(places.filter(isFoodPlace), dietaryRestrictions),
+      drink,
+    );
   };
 
   // Breakfast and snack share one café search, split locally (cafeMealSlots.ts).
   const snackDrinks = drinks.filter((d): d is DrinkKey => d !== "alcohol");
-  const mainTier = kids ? "kids" : "enterprise";
-  const [cafes, main, dietMain, luxuryMain, stayPool, twdPerUnit, bars, stations, hotSprings, petStays, petMain, ...drinkPools] =
-    await Promise.all([
-    search(getMealPlaceTypes("breakfast", budget), "pro", isFoodPlace),
-    search(getMealPlaceTypes("lunch", budget), kids ? "kids" : "enterprise", isFoodPlace),
-    dietTypes.length > 0 ? search(dietTypes, kids ? "kids" : "enterprise", isFoodPlace) : Promise.resolve([]),
-    budget === "luxury" ? fetchLuxuryRestaurants(coords, apiKey, MEAL_LODGING_RADIUS_M, currency) : Promise.resolve([]),
-    fetchLodgingCandidates(coords, apiKey, budget, MEAL_LODGING_RADIUS_M, MEAL_LODGING_MAX_COUNT),
+  const mainTier = kids ? "kids" : "price";
+  const [
+    cafes,
+    main,
+    dietMain,
+    luxuryMain,
+    stayPool,
+    twdPerUnit,
+    bars,
+    stations,
+    hotSprings,
+    petStays,
+    petMain,
+    ...drinkPools
+  ] = await Promise.all([
+    search(getMealPlaceTypes("breakfast", budget), "basic", isFoodPlace),
+    search(
+      getMealPlaceTypes("lunch", budget),
+      kids ? "kids" : "price",
+      isFoodPlace,
+    ),
+    dietTypes.length > 0
+      ? search(dietTypes, kids ? "kids" : "price", isFoodPlace)
+      : Promise.resolve([]),
+    budget === "luxury"
+      ? fetchLuxuryRestaurants(
+          coords,
+          placeSource,
+          MEAL_LODGING_RADIUS_M,
+          currency,
+        )
+      : Promise.resolve([]),
+    fetchLodgingCandidates(
+      coords,
+      placeSource,
+      budget,
+      MEAL_LODGING_RADIUS_M,
+      MEAL_LODGING_MAX_COUNT,
+    ),
     budget ? getTwdRates() : Promise.resolve({}),
     // Bars and izakaya in one Nearby Search (Pro, popularity-ranked) — Text
     // Search's rating filter would need one query per kind.
-    drinks.includes("alcohol") ? search(NIGHTCAP_TYPES, "pro", isNightcapPlace, "primary") : Promise.resolve([]),
+    drinks.includes("alcohol")
+      ? search(NIGHTCAP_TYPES, "basic", isNightcapPlace, "primary")
+      : Promise.resolve([]),
     // 獨旅: one station search for the whole stay area, not one per hotel.
-    solo ? search(["train_station", "subway_station"], "pro") : Promise.resolve([]),
+    solo
+      ? search(["train_station", "subway_station"], "basic")
+      : Promise.resolve([]),
     // 溫泉: one text search for hot-spring hotels, which can sit outside town (北投, 礁溪).
-    hotSpring ? findHotSpringLodging(coords, apiKey) : Promise.resolve([] as PlaceCandidate[]),
+    hotSpring
+      ? findHotSpringLodging(coords, placeSource)
+      : Promise.resolve([] as PlaceCandidate[]),
     // 寵物: lodging and restaurants that take dogs, one text search each.
-    pets ? findPetFriendlyLodging(coords, apiKey) : Promise.resolve([] as PlaceCandidate[]),
-    pets ? findPetFriendlyRestaurants(coords, apiKey, mainTier) : Promise.resolve([] as PlaceCandidate[]),
+    pets
+      ? findPetFriendlyLodging(coords, placeSource)
+      : Promise.resolve([] as PlaceCandidate[]),
+    pets
+      ? findPetFriendlyRestaurants(coords, placeSource, mainTier)
+      : Promise.resolve([] as PlaceCandidate[]),
     ...snackDrinks.map(searchDrink),
   ]);
   // With a dog, only stays that take one — a hot-spring one among them first.
   const lodging = pets
-    ? [...petStays.filter((p) => isHotSpringStay(p.name) && hotSpring), ...petStays.filter((p) => !(isHotSpringStay(p.name) && hotSpring))]
+    ? [
+        ...petStays.filter((p) => isHotSpringStay(p.name) && hotSpring),
+        ...petStays.filter((p) => !(isHotSpringStay(p.name) && hotSpring)),
+      ]
     : hotSpring
       ? uniqueByPlaceId([...hotSprings, ...stayPool])
       : stayPool;
   // One breakfast and one snack per day of the stay.
-  const split = splitCafePool(excludeByDiet(cafes, dietaryRestrictions), stayDays);
+  const split = splitCafePool(
+    excludeByDiet(cafes, dietaryRestrictions),
+    stayDays,
+  );
   // Getting up late means brunch, so brunch places lead the breakfast list.
   const breakfast =
     startTimePreference === "late"
-      ? [...split.breakfast.filter(isBrunchPlace), ...split.breakfast.filter((p) => !isBrunchPlace(p))]
+      ? [
+          ...split.breakfast.filter(isBrunchPlace),
+          ...split.breakfast.filter((p) => !isBrunchPlace(p)),
+        ]
       : split.breakfast;
 
   // Diet-specific places first (the stronger constraint), then price-filtered
   // luxury places, then the regular popularity pool; budget ranking below
   // still orders them by fit.
-  const kidsOnly = <T extends PlaceCandidate>(list: T[], sweetsFirst = false) => (kids ? forChildren(list, sweetsFirst) : list);
+  const kidsOnly = <T extends PlaceCandidate>(
+    list: T[],
+    sweetsFirst = false,
+  ) => (kids ? forChildren(list, sweetsFirst) : list);
   const usableMain = (found: PlaceCandidate[]) => {
-    const all = excludeByDiet(uniqueByPlaceId(found), dietaryRestrictions).filter(isFoodPlace).filter(fitsMainMeal);
+    const all = excludeByDiet(uniqueByPlaceId(found), dietaryRestrictions)
+      .filter(isFoodPlace)
+      .filter(fitsMainMeal);
     // Lunch + dinner each day draw from the same pool.
-    const budgetRanked = rankMainMealsByBudget(all, budget, currency, twdPerUnit, stayDays * 2);
-    return { all, ranked: kids ? childFriendlyFirst(budgetRanked) : solo ? forSoloTraveler(budgetRanked) : budgetRanked };
+    const budgetRanked = rankMainMealsByBudget(
+      all,
+      budget,
+      currency,
+      twdPerUnit,
+      stayDays * 2,
+    );
+    return {
+      all,
+      ranked: kids
+        ? childFriendlyFirst(budgetRanked)
+        : solo
+          ? forSoloTraveler(budgetRanked)
+          : budgetRanked,
+    };
   };
   let mainPools = [...dietMain, ...petMain, ...luxuryMain, ...main];
   let { all: allMain, ranked: rankedMain } = usableMain(mainPools);
   // Not enough for every lunch and dinner: one more search, real restaurants only.
   if (rankedMain.length < stayDays * 2) {
-    const more = await search(MAIN_MEAL_PRIMARY_TYPES, mainTier, isFoodPlace, "primary");
+    const more = await search(
+      MAIN_MEAL_PRIMARY_TYPES,
+      mainTier,
+      isFoodPlace,
+      "primary",
+    );
     mainPools = [...mainPools, ...more];
     ({ all: allMain, ranked: rankedMain } = usableMain(mainPools));
   }
@@ -844,31 +1097,49 @@ export async function fetchMealLodgingPools(
   // drink with no places in this city just drops out. A coffee lover's
   // breakfast also starts with the coffee places that serve one.
   const seenDrink = new Set<string>();
-  const drinkLists = drinkPools.map((pool) => pool.filter((p) => !seenDrink.has(p.placeId) && seenDrink.add(p.placeId)));
+  const drinkLists = drinkPools.map((pool) =>
+    pool.filter((p) => !seenDrink.has(p.placeId) && seenDrink.add(p.placeId)),
+  );
   const snackRotation = drinkLists.filter((pool) => pool.length > 0);
-  const coffee = snackDrinks.includes("coffee") ? drinkLists[snackDrinks.indexOf("coffee")] : [];
-  const coffeeBreakfast = coffee.filter((p) => fitsCafeMealSlot(p, "breakfast"));
+  const coffee = snackDrinks.includes("coffee")
+    ? drinkLists[snackDrinks.indexOf("coffee")]
+    : [];
+  const coffeeBreakfast = coffee.filter((p) =>
+    fitsCafeMealSlot(p, "breakfast"),
+  );
   // Pick history is keyed by object, so a café both searches found must be
   // one object, or it could be breakfast and snack on the same day.
   const drinkById = new Map(drinkLists.flat().map((p) => [p.placeId, p]));
-  const canonical = (list: PlaceCandidate[]) => list.map((p) => drinkById.get(p.placeId) ?? p);
+  const canonical = (list: PlaceCandidate[]) =>
+    list.map((p) => drinkById.get(p.placeId) ?? p);
   return {
-    breakfast: kidsOnly(uniqueByPlaceId([...coffeeBreakfast, ...canonical(breakfast)])),
+    breakfast: kidsOnly(
+      uniqueByPlaceId([...coffeeBreakfast, ...canonical(breakfast)]),
+    ),
     main: rankedMain,
-    snack: kidsOnly(uniqueByPlaceId([...interleave(snackRotation), ...canonical(split.snack)]), true),
+    snack: kidsOnly(
+      uniqueByPlaceId([
+        ...interleave(snackRotation),
+        ...canonical(split.snack),
+      ]),
+      true,
+    ),
     // Families and older travelers stay in a guest house rather than a hostel dorm (plan 1.5).
-    lodging: kids || seniors
-      ? lodging.filter((p) => !p.types?.includes("hostel"))
-      : solo
-        ? nearStationFirst(lodging, stations)
-        : lodging,
+    lodging:
+      kids || seniors
+        ? lodging.filter((p) => !p.types?.includes("hostel"))
+        : solo
+          ? nearStationFirst(lodging, stations)
+          : lodging,
     // An izakaya can come up in the dinner search too; it's dinner then, not
     // a second visit the same evening.
     nightcap: barsFirst(
       bars.filter((p) => !allMain.some((m) => m.placeId === p.placeId)),
-      stayDays
+      stayDays,
     ),
-    ...(snackRotation.length > 0 ? { snackRotation: snackRotation.map((pool) => kidsOnly(pool)) } : {}),
+    ...(snackRotation.length > 0
+      ? { snackRotation: snackRotation.map((pool) => kidsOnly(pool)) }
+      : {}),
   };
 }
 
@@ -890,7 +1161,11 @@ export async function generateMealsAndAccommodation(
     extraDays = 0,
     earlierDays = 0,
     usedPlaceIds = [],
-  }: { extraDays?: number; earlierDays?: number; usedPlaceIds?: Iterable<string> } = {},
+  }: {
+    extraDays?: number;
+    earlierDays?: number;
+    usedPlaceIds?: Iterable<string>;
+  } = {},
 ): Promise<{
   accommodation: Record<string, unknown>;
   mealsByDay: Array<Record<string, unknown>>;
@@ -899,41 +1174,73 @@ export async function generateMealsAndAccommodation(
   // Real candidates, picked by rule (mealLodgingPicks.ts): no Google name
   // goes to the model (ADR-0008). Only when the city has none at all does
   // the model name places of its own, which enrich then looks up.
-  const pools = await fetchMealLodgingPools(cityName, budget, currency, stayDays, preferences).catch(() => null);
+  const pools = await fetchMealLodgingPools(
+    cityName,
+    budget,
+    currency,
+    stayDays,
+    preferences,
+  ).catch(() => null);
   if (pools === null || !hasAnyCandidates(pools)) {
-    const parsed = await askMealsAndLodging(llmModel(), cityName, stayDays, currency, mealPreferenceRules(preferences));
+    const parsed = await askMealsAndLodging(
+      llmModel(),
+      cityName,
+      stayDays,
+      currency,
+      mealPreferenceRules(preferences),
+    );
     return {
       accommodation: parsed.accommodation ?? {},
-      mealsByDay: Array.from({ length: stayDays }, (_, i) => parsed.meals?.[i] ?? {}),
+      mealsByDay: Array.from(
+        { length: stayDays },
+        (_, i) => parsed.meals?.[i] ?? {},
+      ),
     };
   }
 
   // With a dog and no stay that takes one, none is suggested.
   const accommodation =
-    preferences.pets && pools.lodging.length === 0 ? noPetLodging(cityName) : pickAccommodation(pools, currency, cityName);
+    preferences.pets && pools.lodging.length === 0
+      ? noPetLodging(cityName)
+      : pickAccommodation(pools, currency, cityName);
   // 獨旅: the 小酌 only within a walk of the lodging (plan 1.5), once the lodging is known.
-  const mealPools = preferences.solo ? withNightcapNear(pools, accommodation) : pools;
+  const mealPools = preferences.solo
+    ? withNightcapNear(pools, accommodation)
+    : pools;
   // pickMeals goes day by day, so extra days leave the stay's own days
   // exactly as they'd be without them.
-  const picked = pickMeals(mealPools, earlierDays + stayDays + extraDays, currency, pickHistoryAfter(usedPlaceIds)).slice(
-    earlierDays
-  );
+  const picked = pickMeals(
+    mealPools,
+    earlierDays + stayDays + extraDays,
+    currency,
+    pickHistoryAfter(usedPlaceIds),
+  ).slice(earlierDays);
   // None that close: no 小酌 that night.
   const finished = (days: Array<Record<string, unknown>>) => {
-    const meals = preferences.solo && mealPools.nightcap.length === 0 ? days.map(withoutNightcapSlot) : days;
+    const meals =
+      preferences.solo && mealPools.nightcap.length === 0
+        ? days.map(withoutNightcapSlot)
+        : days;
     return preferences.selfDrive ? meals.map(withDrinkDriveNote) : meals;
   };
   return {
     accommodation,
     mealsByDay: finished(picked.slice(0, stayDays)),
-    ...(extraDays > 0 ? { extraMealsByDay: finished(picked.slice(stayDays)) } : {}),
+    ...(extraDays > 0
+      ? { extraMealsByDay: finished(picked.slice(stayDays)) }
+      : {}),
   };
 }
 
 /** The traveler's preferences as prompt lines, for the model naming places itself. */
 function mealPreferenceRules(preferences: MealPreferences): string {
-  const lateRiser = preferences.startTimePreference === "late" ? "\n- 旅客晚起（約 11:00 出門），早餐請選早午餐" : "";
-  const hotSpring = preferences.hotSpring ? "\n- 旅客想泡溫泉：住宿選溫泉飯店" : "";
+  const lateRiser =
+    preferences.startTimePreference === "late"
+      ? "\n- 旅客晚起（約 11:00 出門），早餐請選早午餐"
+      : "";
+  const hotSpring = preferences.hotSpring
+    ? "\n- 旅客想泡溫泉：住宿選溫泉飯店"
+    : "";
   const kids = preferences.kids
     ? "\n- 有小孩同行：午餐、晚餐選適合兒童的店，避開居酒屋、酒吧；拉麵可以，優先雞湯系或豚骨，避開辣的"
     : "";
@@ -941,19 +1248,36 @@ function mealPreferenceRules(preferences: MealPreferences): string {
     ? "\n- 一個人旅行：午餐、晚餐選一個人吃也自在的店（拉麵、壽司、定食、有吧檯座位的店），避開雙人套餐、大份量火鍋、燒肉吃到飽；住宿選離車站近的"
     : "";
   const pets = preferences.pets ? "\n- 帶狗同行：午餐、晚餐選寵物友善餐廳" : "";
-  return dietPromptLine(preferences.dietaryRestrictions ?? []) + lateRiser + kids + solo + hotSpring + pets;
+  return (
+    dietPromptLine(preferences.dietaryRestrictions ?? []) +
+    lateRiser +
+    kids +
+    solo +
+    hotSpring +
+    pets
+  );
 }
 
 // A walk back to the lodging after a drink, for someone on their own.
 const SOLO_NIGHTCAP_KM = 1;
 
-function withNightcapNear(pools: MealLodgingPools, accommodation: Record<string, unknown>): MealLodgingPools {
+function withNightcapNear(
+  pools: MealLodgingPools,
+  accommodation: Record<string, unknown>,
+): MealLodgingPools {
   const { lat, lng } = accommodation;
   if (typeof lat !== "number" || typeof lng !== "number") return pools;
-  return { ...pools, nightcap: pools.nightcap.filter((p) => haversineKm(lat, lng, p.lat, p.lng) <= SOLO_NIGHTCAP_KM) };
+  return {
+    ...pools,
+    nightcap: pools.nightcap.filter(
+      (p) => haversineKm(lat, lng, p.lat, p.lng) <= SOLO_NIGHTCAP_KM,
+    ),
+  };
 }
 
-function withoutNightcapSlot(meals: Record<string, unknown>): Record<string, unknown> {
+function withoutNightcapSlot(
+  meals: Record<string, unknown>,
+): Record<string, unknown> {
   const rest = { ...meals };
   delete rest.nightcap;
   return rest;
@@ -1004,7 +1328,7 @@ async function askMealsAndLodging(
 async function generateDayStopsWithLLM(
   cityName: string,
   stayDays: number,
-  currency: string
+  currency: string,
 ): Promise<Array<Array<Record<string, unknown>>>> {
   const reply = await generateObject({
     system: `你是專業的旅遊規劃專家。請為旅行者規劃在這座城市停留期間的景點行程；城市名稱與停留天數在使用者訊息裡。
@@ -1043,7 +1367,9 @@ async function generateDayStopsWithLLM(
   return Array.from({ length: stayDays }, (_, i) => {
     const stops = aiDays[i]?.stops;
     if (!stops || stops.length === 0) {
-      console.warn(`[generateDayStopsWithLLM] ${cityName} day ${i + 1}/${stayDays} came back with no stops`);
+      console.warn(
+        `[generateDayStopsWithLLM] ${cityName} day ${i + 1}/${stayDays} came back with no stops`,
+      );
       return [];
     }
     return stops.map((stop) => ({ ...stop, id: crypto.randomUUID() }));
@@ -1053,7 +1379,10 @@ async function generateDayStopsWithLLM(
 // When a sightseeing day starts, by the form's 出門時間 (plan/form-preference-
 // wiring.md 1.6): early = out before 8:00, normal = 9:00, late = after 11:00.
 // "normal" is also the default when nothing was chosen.
-const START_TIME_MINUTE: Record<NonNullable<PreferenceIntent["startTimePreference"]>, number> = {
+const START_TIME_MINUTE: Record<
+  NonNullable<PreferenceIntent["startTimePreference"]>,
+  number
+> = {
   early: 7 * 60 + 30,
   normal: 9 * 60,
   late: 11 * 60,
@@ -1070,7 +1399,9 @@ export const SIGHTSEEING_DAY_END_MINUTE = 18 * 60;
 const KIDS_DAY_END_MINUTE = 17 * 60;
 
 export function dayEndFor(preferenceIntent: PreferenceIntent): number {
-  return preferenceIntent.kids || preferenceIntent.seniors ? KIDS_DAY_END_MINUTE : SIGHTSEEING_DAY_END_MINUTE;
+  return preferenceIntent.kids || preferenceIntent.seniors
+    ? KIDS_DAY_END_MINUTE
+    : SIGHTSEEING_DAY_END_MINUTE;
 }
 
 // 長輩 (plan 1.5): an accessible entrance scores a sight up — not a filter,
@@ -1078,8 +1409,15 @@ export function dayEndFor(preferenceIntent: PreferenceIntent): number {
 const ACCESSIBLE_BOOST = 1.3;
 const SENIORS_SPREAD_KM = 1.5;
 
-function withAccessibleBoost(candidates: StopCandidate[], candidateById: Map<string, PlaceCandidate>): StopCandidate[] {
-  return candidates.map((c) => (candidateById.get(c.id)?.accessibleEntrance ? { ...c, boost: ACCESSIBLE_BOOST } : c));
+function withAccessibleBoost(
+  candidates: StopCandidate[],
+  candidateById: Map<string, PlaceCandidate>,
+): StopCandidate[] {
+  return candidates.map((c) =>
+    candidateById.get(c.id)?.accessibleEntrance
+      ? { ...c, boost: ACCESSIBLE_BOOST }
+      : c,
+  );
 }
 
 // How far past SIGHTSEEING_DAY_END_MINUTE the last stop may still end — dinner
@@ -1093,7 +1431,13 @@ const DAY_END_GRACE_MINUTES = 30;
 // a 14-day Stockholm trip had 1 stop a day from day 8 and an empty return
 // day. Nearby Search has no paging, so this asks for a different mix of
 // types instead (Pro fields, cached like any pool).
-const SUPPLEMENT_ATTRACTION_TYPES = ["museum", "art_gallery", "park", "historical_landmark", "observation_deck"];
+const SUPPLEMENT_ATTRACTION_TYPES = [
+  "museum",
+  "art_gallery",
+  "park",
+  "historical_landmark",
+  "observation_deck",
+];
 
 // How far apart any two of a day's places may be (partitionCandidatesByDay's
 // maxApartKm). Simulated on cached pools: 4km from the first place still let
@@ -1110,7 +1454,10 @@ const SUBURB_HIGHLIGHT_KM = 15;
 
 // A day short of its capacity looks again around its own first place, for
 // any kind of sight, so what's added is in that day's area.
-const SEED_SUPPLEMENT_TYPES = ["tourist_attraction", ...SUPPLEMENT_ATTRACTION_TYPES];
+const SEED_SUPPLEMENT_TYPES = [
+  "tourist_attraction",
+  ...SUPPLEMENT_ATTRACTION_TYPES,
+];
 const SEED_SUPPLEMENT_RADIUS_M = 3000;
 
 /**
@@ -1125,50 +1472,72 @@ const SEED_SUPPLEMENT_RADIUS_M = 3000;
 // A restaurant or a hotel among a theme's text results (「購物商圈」 brings
 // both). Not a café: 銀座 伊東屋, the stationery store, is typed one first.
 const isMealOrStay = (p: PlaceCandidate) =>
-  Boolean(p.types?.includes("lodging")) || /(^|_)restaurant$/.test(p.types?.[0] ?? "");
+  Boolean(p.types?.includes("lodging")) ||
+  /(^|_)restaurant$/.test(p.types?.[0] ?? "");
 
 // The shop to go to for each thing the traveler wants to buy (「家電」 →
 // Bic Camera): the first Text Search result within 10km, not one used yet.
 async function findWantedShops(
   cityName: string,
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   wants: string[],
-  usedIds: Set<string>
+  usedIds: Set<string>,
 ): Promise<PlaceCandidate[]> {
   const found = await Promise.all(
     wants.map((item) =>
-      searchTextCandidates(`${cityName} ${item}`, coords, apiKey, 10000)
+      searchTextCandidates(`${cityName} ${item}`, coords, placeSource, 10000)
         .then((places) =>
           places.find(
-            (p) => !usedIds.has(p.placeId) && !isMealOrStay(p) && haversineKm(coords.lat, coords.lng, p.lat, p.lng) <= 10
-          )
+            (p) =>
+              !usedIds.has(p.placeId) &&
+              !isMealOrStay(p) &&
+              haversineKm(coords.lat, coords.lng, p.lat, p.lng) <= 10,
+          ),
         )
-        .catch(() => undefined)
-    )
+        .catch(() => undefined),
+    ),
   );
-  return uniqueByPlaceId(found.filter((p): p is PlaceCandidate => p !== undefined));
+  return uniqueByPlaceId(
+    found.filter((p): p is PlaceCandidate => p !== undefined),
+  );
 }
 
 async function withSupplementalAttractions(
   coords: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   places: PlaceCandidate[],
   usedIds: Set<string>,
   needed: number,
   // The trip's places so far, as listed: 北海坑道搖櫓 is 北海坑道 under another id.
-  visited: PlaceCandidate[] = []
+  visited: PlaceCandidate[] = [],
 ): Promise<PlaceCandidate[]> {
   // One sight listed twice (北海坑道 and its 搖櫓) counts once (samePlace.ts).
-  const sights = withoutSamePlace(notVisited(places.filter((p) => !isNotADaytimeSight(p)), visited));
+  const sights = withoutSamePlace(
+    notVisited(
+      places.filter((p) => !isNotADaytimeSight(p)),
+      visited,
+    ),
+  );
   if (sights.length >= needed) return sights;
-  const extra = await fetchNearbyPlaceCandidates(coords, apiKey, SUPPLEMENT_ATTRACTION_TYPES, 10000, 20);
+  const extra = await fetchNearbyPlaceCandidates(
+    coords,
+    placeSource,
+    SUPPLEMENT_ATTRACTION_TYPES,
+    10000,
+    20,
+  );
   const inPool = new Set(sights.map((p) => p.placeId));
   return withoutSamePlace([
     ...sights,
     ...notVisited(
-      extra.filter((p) => !inPool.has(p.placeId) && !usedIds.has(p.placeId) && !isNotADaytimeSight(p)),
-      visited
+      extra.filter(
+        (p) =>
+          !inPool.has(p.placeId) &&
+          !usedIds.has(p.placeId) &&
+          !isNotADaytimeSight(p),
+      ),
+      visited,
     ),
   ]);
 }
@@ -1184,7 +1553,7 @@ async function withSupplementalAttractions(
 export function dayOrigin(
   group: StopCandidate[],
   isReserved: (c: StopCandidate) => boolean,
-  anchor: { lat: number; lng: number }
+  anchor: { lat: number; lng: number },
 ): { lat: number; lng: number } {
   const far = group
     .filter((c) => isReserved(c))
@@ -1203,11 +1572,28 @@ export function dayOrigin(
 async function fetchCitySights(
   cityName: string,
   coords: { lat: number; lng: number },
-  apiKey: string
+  placeSource: PlaceSource,
 ): Promise<PlaceCandidate[]> {
   const areas = sightAreasFor(cityName);
-  if (!areas) return fetchNearbyPlaceCandidates(coords, apiKey, ["tourist_attraction"], 10000, 20);
-  const pools = await Promise.all(areas.map((area) => fetchNearbyPlaceCandidates(area, apiKey, ["tourist_attraction"], 10000, 20)));
+  if (!areas)
+    return fetchNearbyPlaceCandidates(
+      coords,
+      placeSource,
+      ["tourist_attraction"],
+      10000,
+      20,
+    );
+  const pools = await Promise.all(
+    areas.map((area) =>
+      fetchNearbyPlaceCandidates(
+        area,
+        placeSource,
+        ["tourist_attraction"],
+        10000,
+        20,
+      ),
+    ),
+  );
   return interleavePools(pools);
 }
 
@@ -1241,26 +1627,31 @@ export function interleavePools(pools: PlaceCandidate[][]): PlaceCandidate[] {
  */
 async function placesAroundSeeds(
   seeds: StopCandidate[],
-  apiKey: string,
+  placeSource: PlaceSource,
   knownIds: Set<string>,
   // Places already in the pool or the trip: 北海坑道搖櫓 is 北海坑道 under another id.
   visited: PlaceCandidate[],
-  stayMonths: number[]
+  stayMonths: number[],
 ): Promise<PlaceCandidate[]> {
   if (seeds.length === 0) return [];
   const found = await Promise.all(
     seeds.map((seed) =>
-      fetchNearbyPlaceCandidates({ lat: seed.lat, lng: seed.lng }, apiKey, SEED_SUPPLEMENT_TYPES, SEED_SUPPLEMENT_RADIUS_M, 20).catch(
-        () => [] as PlaceCandidate[]
-      )
-    )
+      fetchNearbyPlaceCandidates(
+        { lat: seed.lat, lng: seed.lng },
+        placeSource,
+        SEED_SUPPLEMENT_TYPES,
+        SEED_SUPPLEMENT_RADIUS_M,
+        20,
+      ).catch(() => [] as PlaceCandidate[]),
+    ),
   );
   const fresh = uniqueByPlaceId(found.flat()).filter(
     (p) =>
       !knownIds.has(p.placeId) &&
       !isNotADaytimeSight(p) &&
       !isMealOrStay(p) &&
-      (stayMonths.length === 0 || stayMonths.some((m) => !isBloomOutOfSeason(p.name, m)))
+      (stayMonths.length === 0 ||
+        stayMonths.some((m) => !isBloomOutOfSeason(p.name, m))),
   );
   return withoutSamePlace(notVisited(fresh, visited));
 }
@@ -1270,8 +1661,13 @@ async function placesAroundSeeds(
 // whatever still ends past the day's end plus DAY_END_GRACE_MINUTES.
 // assignTimeSlots schedules strictly in order, so this only ever trims
 // trailing stops, never leaves a gap mid-day.
-function withinDayEnd(skeleton: SkeletonStop[], dayEndMinute: number): SkeletonStop[] {
-  return skeleton.filter((s) => s.endMinute <= dayEndMinute + DAY_END_GRACE_MINUTES);
+function withinDayEnd(
+  skeleton: SkeletonStop[],
+  dayEndMinute: number,
+): SkeletonStop[] {
+  return skeleton.filter(
+    (s) => s.endMinute <= dayEndMinute + DAY_END_GRACE_MINUTES,
+  );
 }
 
 /**
@@ -1293,9 +1689,14 @@ type Shelter = {
 // observation decks). Without the boost, places Google gives no telling type
 // — 新宿黃金街, the Shibuya crossing — took most of a Shinjuku stay's slots:
 // known-indoor places went from 3 of 8 stops to 5 of 8 with it.
-const INDOOR_CATEGORY_BOOST: Record<string, number> = { museum: 1.5, viewpoint: 1.5 };
+const INDOOR_CATEGORY_BOOST: Record<string, number> = {
+  museum: 1.5,
+  viewpoint: 1.5,
+};
 
-function withIndoorBoost(interestWeights: Record<string, number>): Record<string, number> {
+function withIndoorBoost(
+  interestWeights: Record<string, number>,
+): Record<string, number> {
   const merged = { ...interestWeights };
   for (const [category, boost] of Object.entries(INDOOR_CATEGORY_BOOST)) {
     merged[category] = Math.max(merged[category] ?? 1, boost);
@@ -1303,18 +1704,30 @@ function withIndoorBoost(interestWeights: Record<string, number>): Record<string
   return merged;
 }
 
-function shelterFor(preferenceIntent: PreferenceIntent, candidateById: Map<string, PlaceCandidate>): Shelter {
+function shelterFor(
+  preferenceIntent: PreferenceIntent,
+  candidateById: Map<string, PlaceCandidate>,
+): Shelter {
   if (!preferenceIntent.indoorFirst) {
-    return { pool: (candidates) => candidates, weights: (w) => w, pickMode: modePickerFor(preferenceIntent) };
+    return {
+      pool: (candidates) => candidates,
+      weights: (w) => w,
+      pickMode: modePickerFor(preferenceIntent),
+    };
   }
-  const isOutdoor = (c: { id: string }) => exposureOf(candidateById.get(c.id)?.types) === "outdoor";
+  const isOutdoor = (c: { id: string }) =>
+    exposureOf(candidateById.get(c.id)?.types) === "outdoor";
   const wantsOutdoor =
     themesOf(preferenceIntent.interestBoost).includes("nature") ||
-    ["water", "land", "adventure"].some((tag) => preferenceIntent.interestBoost.includes(tag));
+    ["water", "land", "adventure"].some((tag) =>
+      preferenceIntent.interestBoost.includes(tag),
+    );
   return {
     isOutdoor,
     pool: <T extends { id: string }>(candidates: T[], needed: number) =>
-      wantsOutdoor ? candidates : indoorFirstPool(candidates, needed, isOutdoor),
+      wantsOutdoor
+        ? candidates
+        : indoorFirstPool(candidates, needed, isOutdoor),
     weights: withIndoorBoost,
     pickMode: modePickerFor(preferenceIntent),
   };
@@ -1329,7 +1742,7 @@ function assembleScheduledStops(
   candidateById: Map<string, PlaceCandidate>,
   copy: StopCopy,
   distances: Awaited<ReturnType<typeof getDistancesForStopPairs>>,
-  currency: string
+  currency: string,
 ): Array<Record<string, unknown>> {
   return skeleton.map((s, i) => {
     const place = candidateById.get(s.id)!;
@@ -1346,17 +1759,25 @@ function assembleScheduledStops(
       description,
       duration_minutes: s.estimatedDurationMinutes,
       time_of_day: s.time_of_day,
-      ...(dist ? { transport_from_prev: describeTransport(dist.mode, dist.durationSeconds, dist.estimated) } : {}),
+      ...(dist
+        ? {
+            transport_from_prev: describeTransport(
+              dist.mode,
+              dist.durationSeconds,
+              dist.estimated,
+            ),
+          }
+        : {}),
       estimated_cost: estimateAttractionCost(currency, place.priceLevel),
       lat: s.lat,
       lng: s.lng,
       address: place.address,
       rating: place.rating ?? null,
       photoName: place.photoName ?? null,
+      ...osmFieldsOf(place),
     };
   });
 }
-
 
 /**
  * A day's scheduled stops with its fixed-event stops (固定行程) slotted in by
@@ -1372,36 +1793,63 @@ async function stopsWithFixedEvents(
   pickMode: (km: number) => ReturnType<typeof pickModeForDistance>,
   selfDrive = false,
   // On an island (islandGroups.ts) the bus barely runs: past a walk, a taxi.
-  onIsland = false
+  onIsland = false,
 ): Promise<Array<Record<string, unknown>>> {
   const islandTaxi = onIsland && !selfDrive;
-  const legMode = islandTaxi ? (km: number) => (pickMode(km) === "transit" ? "driving" : pickMode(km)) : pickMode;
-  type Item = { start: number; point: { id: string; lat?: number; lng?: number }; skeletonIndex?: number; stop?: Record<string, unknown> };
+  const legMode = islandTaxi
+    ? (km: number) => (pickMode(km) === "transit" ? "driving" : pickMode(km))
+    : pickMode;
+  type Item = {
+    start: number;
+    point: { id: string; lat?: number; lng?: number };
+    skeletonIndex?: number;
+    stop?: Record<string, unknown>;
+  };
   const items: Item[] = [
-    ...skeleton.map((s, skeletonIndex) => ({ start: s.startMinute, point: { id: s.id, lat: s.lat, lng: s.lng }, skeletonIndex })),
+    ...skeleton.map((s, skeletonIndex) => ({
+      start: s.startMinute,
+      point: { id: s.id, lat: s.lat, lng: s.lng },
+      skeletonIndex,
+    })),
     ...events.flatMap((e) =>
       e.stop
-        ? [{
-            start: e.block.startMinute,
-            point: { id: String(e.stop.id), lat: e.stop.lat as number | undefined, lng: e.stop.lng as number | undefined },
-            stop: e.stop,
-          }]
-        : []
+        ? [
+            {
+              start: e.block.startMinute,
+              point: {
+                id: String(e.stop.id),
+                lat: e.stop.lat as number | undefined,
+                lng: e.stop.lng as number | undefined,
+              },
+              stop: e.stop,
+            },
+          ]
+        : [],
     ),
   ].sort((a, b) => a.start - b.start);
 
   const legsAlong = async (along: Item[]) => {
-    const walkOrRide = await getDistancesForStopPairs(along.map((i) => i.point), legMode);
+    const walkOrRide = await getDistancesForStopPairs(
+      along.map((i) => i.point),
+      legMode,
+    );
     // A self-driver walks a hop under 1km as the crow flies, but on 南竿's
     // winding roads one came out 「步行約 29 分鐘」: drive those instead —
     // and on an island, a taxi for anyone without a car (「步行約 39 分鐘」).
     return selfDrive || islandTaxi
       ? Promise.all(
           walkOrRide.map(async (dist, k) =>
-            dist && dist.mode === "walking" && dist.durationSeconds > SELF_DRIVE_LONGEST_WALK_SECONDS
-              ? ((await getDistancesForStopPairs([along[k].point, along[k + 1].point], () => "driving"))[0] ?? dist)
-              : dist
-          )
+            dist &&
+            dist.mode === "walking" &&
+            dist.durationSeconds > SELF_DRIVE_LONGEST_WALK_SECONDS
+              ? ((
+                  await getDistancesForStopPairs(
+                    [along[k].point, along[k + 1].point],
+                    () => "driving",
+                  )
+                )[0] ?? dist)
+              : dist,
+          ),
         )
       : walkOrRide;
   };
@@ -1409,18 +1857,38 @@ async function stopsWithFixedEvents(
   // An event after the last scheduled stop (an evening seasonal sight, #311)
   // makes that stop no longer the day's last.
   const lastSkeletonId = skeleton.at(-1)?.id;
-  const endsWithEvent = items.length > 0 && items[items.length - 1].skeletonIndex === undefined;
+  const endsWithEvent =
+    items.length > 0 && items[items.length - 1].skeletonIndex === undefined;
   const dayCopy =
     endsWithEvent && lastSkeletonId && copy[lastSkeletonId] === LAST_STOP_NOTE
-      ? Object.fromEntries(Object.entries(copy).filter(([id]) => id !== lastSkeletonId))
+      ? Object.fromEntries(
+          Object.entries(copy).filter(([id]) => id !== lastSkeletonId),
+        )
       : copy;
-  const scheduled = assembleScheduledStops(skeleton, candidateById, dayCopy, skeleton.map(() => null), currency);
+  const scheduled = assembleScheduledStops(
+    skeleton,
+    candidateById,
+    dayCopy,
+    skeleton.map(() => null),
+    currency,
+  );
   return items.map((item, k) => {
     const dist = k > 0 ? distances[k - 1] : null;
-    const base = item.skeletonIndex !== undefined ? scheduled[item.skeletonIndex] : { ...item.stop };
+    const base =
+      item.skeletonIndex !== undefined
+        ? scheduled[item.skeletonIndex]
+        : { ...item.stop };
     delete base.transport_from_prev;
     return dist
-      ? { ...base, transport_from_prev: describeTransport(dist.mode, dist.durationSeconds, dist.estimated, selfDrive) }
+      ? {
+          ...base,
+          transport_from_prev: describeTransport(
+            dist.mode,
+            dist.durationSeconds,
+            dist.estimated,
+            selfDrive,
+          ),
+        }
       : base;
   });
 }
@@ -1429,7 +1897,9 @@ async function stopsWithFixedEvents(
 const SELF_DRIVE_LONGEST_WALK_SECONDS = 15 * 60;
 
 /** Just the day's fixed-event stops, for a day with no room or no pool for anything else. */
-function fixedEventStopsOnly(events: DayFixedEvents): Array<Record<string, unknown>> {
+function fixedEventStopsOnly(
+  events: DayFixedEvents,
+): Array<Record<string, unknown>> {
   return events
     .filter((e) => e.stop)
     .sort((a, b) => a.block.startMinute - b.block.startMinute)
@@ -1458,35 +1928,56 @@ async function generateDayStopsViaScheduler(
   fixedByDay: DayFixedEvents[],
   seasonalByDay: (PlaceCandidate[] | undefined)[] = [],
   conditionsByDay: (DayConditions | undefined)[] = [],
-  ownTitleDays: ReadonlySet<number> = new Set()
+  ownTitleDays: ReadonlySet<number> = new Set(),
 ): Promise<ThemedDayStops | null> {
   try {
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY!;
+    const placeSource = requestPlaceSourceAssumingKey();
 
-    const coords = await getCityCenter(cityName, apiKey);
+    const coords = await getCityCenter(cityName, placeSource);
     if (!coords) return null;
 
-    const dayThemes = dayThemeKeys(themesOf(preferenceIntent.interestBoost), dayCount, firstThemeIndex, ownTitleDays);
-    const cityThemes = [...new Set(dayThemes.filter((t): t is ThemeKey => t !== undefined))];
+    const dayThemes = dayThemeKeys(
+      themesOf(preferenceIntent.interestBoost),
+      dayCount,
+      firstThemeIndex,
+      ownTitleDays,
+    );
+    const cityThemes = [
+      ...new Set(dayThemes.filter((t): t is ThemeKey => t !== undefined)),
+    ];
 
     // Always the full pool: how many stops a day gets now depends on pace and
     // candidate types (estimateStopCapacity), not a fixed count, and the
     // Nearby cache stores 20 regardless, so asking for fewer saves nothing.
     // Each theme used in this city adds its own pool (cached like any other).
     const [places, ...themePools] = await Promise.all([
-      fetchCitySights(cityName, coords, apiKey),
+      fetchCitySights(cityName, coords, placeSource),
       ...cityThemes.map(async (theme) => {
         const { textSearches, searchTypes } = THEMES[theme];
         const [byType, ...byText] = await Promise.all([
-          searchTypes.length > 0 ? fetchNearbyPlaceCandidates(coords, apiKey, searchTypes, 10000, 20) : [],
+          searchTypes.length > 0
+            ? fetchNearbyPlaceCandidates(
+                coords,
+                placeSource,
+                searchTypes,
+                10000,
+                20,
+              )
+            : [],
           // Text Search only biases towards the circle (宜蘭's 老街 search came
           // back with 新竹's 湖口老街), so each is held to its own distance.
-          ...(textSearches?.(cityName, Boolean(preferenceIntent.domestic)) ?? []).map(({ query, km }) =>
-            searchTextCandidates(query, coords, apiKey, km * 1000)
+          ...(
+            textSearches?.(cityName, Boolean(preferenceIntent.domestic)) ?? []
+          ).map(({ query, km }) =>
+            searchTextCandidates(query, coords, placeSource, km * 1000)
               .then((found) =>
-                found.filter((p) => haversineKm(coords.lat, coords.lng, p.lat, p.lng) <= km && !isMealOrStay(p))
+                found.filter(
+                  (p) =>
+                    haversineKm(coords.lat, coords.lng, p.lat, p.lng) <= km &&
+                    !isMealOrStay(p),
+                ),
               )
-              .catch(() => [] as PlaceCandidate[])
+              .catch(() => [] as PlaceCandidate[]),
           ),
         ]);
         return uniqueByPlaceId([...byType, ...byText.flat()]);
@@ -1499,10 +1990,20 @@ async function generateDayStopsViaScheduler(
     const shoppingDay = dayThemes.indexOf("shopping");
     const wanted =
       shoppingDay !== -1 && preferenceIntent.shoppingWants?.length
-        ? await findWantedShops(cityName, coords, apiKey, preferenceIntent.shoppingWants, new Set(lockedPlaceIds))
+        ? await findWantedShops(
+            cityName,
+            coords,
+            placeSource,
+            preferenceIntent.shoppingWants,
+            new Set(lockedPlaceIds),
+          )
         : [];
     const reservedByDay = wanted.length
-      ? Array.from({ length: dayCount }, (_, i) => (i === shoppingDay ? [...(seasonalByDay[i] ?? []), ...wanted] : seasonalByDay[i]))
+      ? Array.from({ length: dayCount }, (_, i) =>
+          i === shoppingDay
+            ? [...(seasonalByDay[i] ?? []), ...wanted]
+            : seasonalByDay[i],
+        )
       : seasonalByDay;
     // Each place's best rank in a search it came from — Google ranks by
     // popularity — counting only places that are what one of the city's
@@ -1513,18 +2014,28 @@ async function generateDayStopsViaScheduler(
     const popularityRank = new Map<string, number>();
     [places, ...themePools].forEach((pool, poolIdx) => {
       pool
-        .filter((p) => cityThemes.some((theme) => isCoreOfTheme(p.types, theme, p.name)))
+        .filter((p) =>
+          cityThemes.some((theme) => isCoreOfTheme(p.types, theme, p.name)),
+        )
         .forEach((p, i) => {
           const rank = poolIdx === 0 ? i : i + 0.5;
-          popularityRank.set(p.placeId, Math.min(popularityRank.get(p.placeId) ?? Infinity, rank));
+          popularityRank.set(
+            p.placeId,
+            Math.min(popularityRank.get(p.placeId) ?? Infinity, rank),
+          );
         });
     });
     const merged = [...places];
     const themeOnlyIds = new Set<string>();
     // A seasonal day's highlights (seasonalHighlights.ts) join the pool, kept for that day only.
     const seasonalDayOf = new Map<string, number>();
-    reservedByDay.forEach((highlights, dayIdx) => highlights?.forEach((p) => seasonalDayOf.set(p.placeId, dayIdx)));
-    for (const place of [...themePools.flat(), ...reservedByDay.flatMap((h) => h ?? [])]) {
+    reservedByDay.forEach((highlights, dayIdx) =>
+      highlights?.forEach((p) => seasonalDayOf.set(p.placeId, dayIdx)),
+    );
+    for (const place of [
+      ...themePools.flat(),
+      ...reservedByDay.flatMap((h) => h ?? []),
+    ]) {
       if (merged.some((p) => p.placeId === place.placeId)) continue;
       merged.push(place);
       themeOnlyIds.add(place.placeId);
@@ -1535,16 +2046,19 @@ async function generateDayStopsViaScheduler(
     const dayStartMinute = dayStartFor(preferenceIntent);
     const dayEndMinute = dayEndFor(preferenceIntent);
     const dayStarts = Array.from({ length: dayCount }, (_, dayIdx) =>
-      dayIdx === 0 ? (firstDayStartMinute ?? dayStartMinute) : dayStartMinute
+      dayIdx === 0 ? (firstDayStartMinute ?? dayStartMinute) : dayStartMinute,
     );
     // Estimated without the theme pools: a culture pool is mostly 3-hour
     // museums, which cut the estimate to 2 stops a day, while the places
     // actually picked near the lodging were 2-hour sights — culture days ended
     // by 15:00. Longer days than estimated get trimmed at the day's end anyway.
-    const blocksOf = (dayIdx: number) => (fixedByDay[dayIdx] ?? []).map((e) => e.block);
+    const blocksOf = (dayIdx: number) =>
+      (fixedByDay[dayIdx] ?? []).map((e) => e.block);
     const capacitiesFor = (pool: PlaceCandidate[]) => {
       const estimateFrom = pool.filter((p) => !themeOnlyIds.has(p.placeId));
-      const candidateTypes = placeCandidatesToStopCandidates(estimateFrom).candidates.map((c) => c.type);
+      const candidateTypes = placeCandidatesToStopCandidates(
+        estimateFrom,
+      ).candidates.map((c) => c.type);
       return dayStarts.map((start, dayIdx) =>
         estimateStopCapacity({
           pace,
@@ -1552,85 +2066,142 @@ async function generateDayStopsViaScheduler(
           dayEndMinute,
           candidateTypes,
           fixedBlocks: blocksOf(dayIdx),
-        })
+        }),
       );
     };
 
     // A flower place out of bloom for the whole stay (bloomSeasons.ts): a kapok avenue in November.
-    const stayMonths = [...new Set(conditionsByDay.flatMap((c) => (c ? [c.month] : [])))];
+    const stayMonths = [
+      ...new Set(conditionsByDay.flatMap((c) => (c ? [c.month] : []))),
+    ];
     const available = merged.filter(
-      (p) => !lockedIds.has(p.placeId) && (stayMonths.length === 0 || stayMonths.some((m) => !isBloomOutOfSeason(p.name, m)))
+      (p) =>
+        !lockedIds.has(p.placeId) &&
+        (stayMonths.length === 0 ||
+          stayMonths.some((m) => !isBloomOutOfSeason(p.name, m))),
     );
     const neededStops = capacitiesFor(available).reduce((sum, n) => sum + n, 0);
     const visited = merged.filter((p) => lockedIds.has(p.placeId));
-    const pool = await withSupplementalAttractions(coords, apiKey, available, lockedIds, neededStops, visited);
+    const pool = await withSupplementalAttractions(
+      coords,
+      placeSource,
+      available,
+      lockedIds,
+      neededStops,
+      visited,
+    );
 
     const converted = placeCandidatesToStopCandidates(pool);
     const { candidateById } = converted;
-    const candidates = preferenceIntent.seniors ? withAccessibleBoost(converted.candidates, candidateById) : converted.candidates;
+    const candidates = preferenceIntent.seniors
+      ? withAccessibleBoost(converted.candidates, candidateById)
+      : converted.candidates;
     if (candidates.length === 0) return null;
 
     const shelter = shelterFor(preferenceIntent, candidateById);
-    const baseWeights = shelter.weights(interestWeightsOf(preferenceIntent.interestBoost));
+    const baseWeights = shelter.weights(
+      interestWeightsOf(preferenceIntent.interestBoost),
+    );
     // A rainy month (dayConditions.ts) scores indoor places up, as 室內行程為主 does; outdoor ones still come.
-    const interestWeights = conditionsByDay.some((c) => c?.rainy) ? withIndoorBoost(baseWeights) : baseWeights;
-    const outdoorOf = (c: { id: string }) => exposureOf(candidateById.get(c.id)?.types) === "outdoor";
+    const interestWeights = conditionsByDay.some((c) => c?.rainy)
+      ? withIndoorBoost(baseWeights)
+      : baseWeights;
+    const outdoorOf = (c: { id: string }) =>
+      exposureOf(candidateById.get(c.id)?.types) === "outdoor";
     const capacities = capacitiesFor(pool);
 
     // rating × preference × distance from where the traveler sleeps (the
     // city center when the lodging isn't known), and each day's route starts
     // there too.
     const anchor = lodging ?? coords;
-    const sheltered = shelter.pool(candidates, capacities.reduce((sum, n) => sum + n, 0));
+    const sheltered = shelter.pool(
+      candidates,
+      capacities.reduce((sum, n) => sum + n, 0),
+    );
     // Highlights stay even on an indoor-first trip: the traveler kept 季節限定 on.
-    const dayCandidates = [...sheltered, ...candidates.filter((c) => seasonalDayOf.has(c.id) && !sheltered.includes(c))];
+    const dayCandidates = [
+      ...sheltered,
+      ...candidates.filter(
+        (c) => seasonalDayOf.has(c.id) && !sheltered.includes(c),
+      ),
+    ];
     const counts = distributeStopsPerDay(dayCandidates.length, capacities);
     const onTheme = (theme: ThemeKey) => (c: { id: string }) => {
       const place = candidateById.get(c.id);
       return isOnTheme(place?.types, theme, place?.name);
     };
     const spreadKm = preferenceIntent.seniors ? SENIORS_SPREAD_KM : undefined;
-    const firstPass = partitionCandidatesWithSeeds(dayCandidates, counts, interestWeights, anchor, {
-      themes: dayThemes.map((theme, dayIdx) => {
-        const highlights = reservedByDay[dayIdx];
-        if (highlights?.length) {
-          const ids = new Set(highlights.map((p) => p.placeId));
-          return { onTheme: (c: { id: string }) => ids.has(c.id), themeCount: Math.min(ids.size, counts[dayIdx]) };
-        }
-        return theme ? { onTheme: onTheme(theme), themeCount: counts[dayIdx] - popularSlots(counts[dayIdx]) } : undefined;
-      }),
-      isPopular: (c) => popularIds.has(c.id),
-      popularityRank: (c) => popularityRank.get(c.id),
-      reservedDay: (c) => seasonalDayOf.get(c.id),
-      ...(spreadKm !== undefined ? { spreadKm } : {}),
-      maxApartKm: DAY_APART_KM,
-      suburbReservedKm: SUBURB_HIGHLIGHT_KM,
-    });
+    const firstPass = partitionCandidatesWithSeeds(
+      dayCandidates,
+      counts,
+      interestWeights,
+      anchor,
+      {
+        themes: dayThemes.map((theme, dayIdx) => {
+          const highlights = reservedByDay[dayIdx];
+          if (highlights?.length) {
+            const ids = new Set(highlights.map((p) => p.placeId));
+            return {
+              onTheme: (c: { id: string }) => ids.has(c.id),
+              themeCount: Math.min(ids.size, counts[dayIdx]),
+            };
+          }
+          return theme
+            ? {
+                onTheme: onTheme(theme),
+                themeCount: counts[dayIdx] - popularSlots(counts[dayIdx]),
+              }
+            : undefined;
+        }),
+        isPopular: (c) => popularIds.has(c.id),
+        popularityRank: (c) => popularityRank.get(c.id),
+        reservedDay: (c) => seasonalDayOf.get(c.id),
+        ...(spreadKm !== undefined ? { spreadKm } : {}),
+        maxApartKm: DAY_APART_KM,
+        suburbReservedKm: SUBURB_HIGHLIGHT_KM,
+      },
+    );
 
     // A day left short of its capacity, by the reach limit or a pool that ran
     // out, looks again around its own seed and tops up from there.
     const shortSeeds = firstPass.seeds.filter(
-      (seed, dayIdx): seed is StopCandidate => seed !== undefined && firstPass.days[dayIdx].length < capacities[dayIdx]
+      (seed, dayIdx): seed is StopCandidate =>
+        seed !== undefined &&
+        firstPass.days[dayIdx].length < capacities[dayIdx],
     );
     const aroundSeeds = await placesAroundSeeds(
       shortSeeds,
-      apiKey,
+      placeSource,
       new Set([...candidateById.keys(), ...lockedIds]),
       [...pool, ...visited],
-      stayMonths
+      stayMonths,
     );
     let dayGroups = firstPass.days;
     if (aroundSeeds.length > 0) {
       const extra = placeCandidatesToStopCandidates(aroundSeeds);
-      for (const [id, place] of extra.candidateById) candidateById.set(id, place);
-      const extraCandidates = preferenceIntent.seniors ? withAccessibleBoost(extra.candidates, candidateById) : extra.candidates;
-      const shortfall = firstPass.days.reduce((sum, day, dayIdx) => sum + Math.max(0, capacities[dayIdx] - day.length), 0);
-      dayGroups = fillShortDays(firstPass.days, firstPass.seeds, capacities, shelter.pool(extraCandidates, shortfall), interestWeights, {
-        ...(spreadKm !== undefined ? { spreadKm } : {}),
-        maxApartKm: DAY_APART_KM,
-        // A day's seasonal highlight may be far off; the top-up keeps to the rest.
-        reservedDay: (c) => seasonalDayOf.get(c.id),
-      });
+      for (const [id, place] of extra.candidateById)
+        candidateById.set(id, place);
+      const extraCandidates = preferenceIntent.seniors
+        ? withAccessibleBoost(extra.candidates, candidateById)
+        : extra.candidates;
+      const shortfall = firstPass.days.reduce(
+        (sum, day, dayIdx) =>
+          sum + Math.max(0, capacities[dayIdx] - day.length),
+        0,
+      );
+      dayGroups = fillShortDays(
+        firstPass.days,
+        firstPass.seeds,
+        capacities,
+        shelter.pool(extraCandidates, shortfall),
+        interestWeights,
+        {
+          ...(spreadKm !== undefined ? { spreadKm } : {}),
+          maxApartKm: DAY_APART_KM,
+          // A day's seasonal highlight may be far off; the top-up keeps to the rest.
+          reservedDay: (c) => seasonalDayOf.get(c.id),
+        },
+      );
     }
 
     const skeletonsByDay: SkeletonStop[][] = dayGroups.map((group, dayIdx) =>
@@ -1643,22 +2214,30 @@ async function generateDayStopsViaScheduler(
               dayEndMinute,
               interestWeights,
               anchor,
-              origin: dayOrigin(group, (c) => seasonalDayOf.get(c.id) === dayIdx, anchor),
+              origin: dayOrigin(
+                group,
+                (c) => seasonalDayOf.get(c.id) === dayIdx,
+                anchor,
+              ),
               // A hot month keeps outdoor places off midday too, without narrowing the pool.
-              isOutdoor: shelter.isOutdoor ?? (conditionsByDay[dayIdx]?.hot ? outdoorOf : undefined),
+              isOutdoor:
+                shelter.isOutdoor ??
+                (conditionsByDay[dayIdx]?.hot ? outdoorOf : undefined),
               fixedBlocks: blocksOf(dayIdx),
               sunsetMinute: conditionsByDay[dayIdx]?.sunsetMinute,
               isOutdoorInDark: outdoorOf,
             }),
-            dayEndMinute
+            dayEndMinute,
           )
-        : []
+        : [],
     );
 
     // A day only claims its theme when it actually got an on-theme stop.
     const themeByDay = skeletonsByDay.map((skeleton, dayIdx) => {
       // A seasonal day is titled by its highlights, not the rotation.
-      const theme = seasonalByDay[dayIdx]?.length ? undefined : dayThemes[dayIdx];
+      const theme = seasonalByDay[dayIdx]?.length
+        ? undefined
+        : dayThemes[dayIdx];
       return theme && skeleton.some(onTheme(theme)) ? theme : undefined;
     });
     const stopsByDay = await Promise.all(
@@ -1666,14 +2245,17 @@ async function generateDayStopsViaScheduler(
         stopsWithFixedEvents(
           skeleton,
           fixedByDay[dayIdx] ?? [],
-          buildStopCopy(skeleton, { themeLabel: themeByDay[dayIdx] && THEMES[themeByDay[dayIdx]].label, markLast: true }),
+          buildStopCopy(skeleton, {
+            themeLabel: themeByDay[dayIdx] && THEMES[themeByDay[dayIdx]].label,
+            markLast: true,
+          }),
           candidateById,
           currency,
           shelter.pickMode,
           preferenceIntent.selfDrive,
-          isIslandCity(cityName)
-        )
-      )
+          isIslandCity(cityName),
+        ),
+      ),
     );
 
     return {
@@ -1738,7 +2320,7 @@ export async function generateThemedDayStops(
   // Each day's sunset, heat and rain (dayConditions.ts).
   conditionsByDay: (DayConditions | undefined)[] = [],
   // Days titled by something else (a day trip, a seasonal or film day): no theme, and the rotation skips them.
-  ownTitleDays: ReadonlySet<number> = new Set()
+  ownTitleDays: ReadonlySet<number> = new Set(),
 ): Promise<ThemedDayStops> {
   const scheduled = await generateDayStopsViaScheduler(
     cityName,
@@ -1753,12 +2335,15 @@ export async function generateThemedDayStops(
     fixedByDay,
     seasonalByDay,
     conditionsByDay,
-    ownTitleDays
+    ownTitleDays,
   );
   if (scheduled) return scheduled;
   const llmDays = await generateDayStopsWithLLM(cityName, stayDays, currency);
   // The fallback can't plan around them, but the booked events still show.
-  const stopsByDay = llmDays.map((stops, dayIdx) => [...stops, ...fixedEventStopsOnly(fixedByDay[dayIdx] ?? [])]);
+  const stopsByDay = llmDays.map((stops, dayIdx) => [
+    ...stops,
+    ...fixedEventStopsOnly(fixedByDay[dayIdx] ?? []),
+  ]);
   return { stopsByDay, themeByDay: stopsByDay.map(() => undefined) };
 }
 

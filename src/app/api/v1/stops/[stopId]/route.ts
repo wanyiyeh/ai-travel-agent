@@ -4,6 +4,8 @@ import { prisma, j } from "@/lib/db";
 import { findStopAcrossDays } from "@/lib/itineraryDays";
 import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/inputLimits";
 import { authorizeItinerary } from "@/lib/auth/ownership";
+import { OSM_FIELDS, osmFieldsOf } from "@/lib/placeStorage";
+import { OsmPlaceFieldsShape } from "@/lib/schemas";
 
 const id = z.string().min(1).max(MAX_NAME_LENGTH);
 
@@ -28,6 +30,7 @@ const PatchSchema = z.object({
   address: z.string().max(MAX_TEXT_LENGTH).nullable().optional(),
   rating: z.number().min(0).max(5).nullable().optional(),
   photoName: z.string().max(MAX_TEXT_LENGTH).nullable().optional(),
+  ...OsmPlaceFieldsShape,
 });
 
 const DeleteSchema = z.object({ itineraryId: id });
@@ -99,7 +102,10 @@ export async function PATCH(
     // A swapped-in place invalidates whatever suspicious/geo flags were
     // attached to the previous place at this slot.
     if (isPlaceSwap) {
+      // The old place's original name and details never describe the new one.
+      for (const key of OSM_FIELDS) delete updatedStop[key];
       if (placeId) {
+        Object.assign(updatedStop, osmFieldsOf(parsed.data));
         updatedStop.placeId = placeId;
         updatedStop.lat = lat;
         updatedStop.lng = lng;

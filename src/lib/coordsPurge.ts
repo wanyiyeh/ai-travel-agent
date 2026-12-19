@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import { COORDS_MAX_AGE_MS } from "@/lib/placeStorage";
+import { COORDS_MAX_AGE_MS, isOsmPlaceId } from "@/lib/placeStorage";
 
 /**
  * Deletes Google coordinates older than COORDS_MAX_AGE_MS (ADR-0006): from
@@ -8,8 +8,9 @@ import { COORDS_MAX_AGE_MS } from "@/lib/placeStorage";
  * shown placeDisplay.ts fetches them again.
  *
  * Coordinates with no fetch time are treated as expired: they were stored
- * before times were recorded. Only items with a place ID are touched; a stop
- * without one (an airport, a train ride) has coordinates that are ours.
+ * before times were recorded. Only items with a Google place ID are touched;
+ * a stop without one (an airport, a train ride) has coordinates that are
+ * ours, and an OpenStreetMap place's may be kept (ADR-0024).
  *
  * Takes a plain PrismaClient so a script (no Next.js module graph) can run
  * it; JSON columns are handled as strings or parsed objects alike.
@@ -33,7 +34,7 @@ function isRec(value: unknown): value is Rec {
 
 /** Drops one place item's coordinates if they're expired; true when it changed. */
 export function dropExpiredCoords(item: unknown, cutoff: number): boolean {
-  if (!isRec(item) || typeof item.placeId !== "string") return false;
+  if (!isRec(item) || typeof item.placeId !== "string" || isOsmPlaceId(item.placeId)) return false;
   if (item.lat == null && item.lng == null) return false;
   const fetchedAt = typeof item.coordsFetchedAt === "string" ? Date.parse(item.coordsFetchedAt) : NaN;
   if (fetchedAt >= cutoff) return false;

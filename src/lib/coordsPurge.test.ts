@@ -30,6 +30,12 @@ describe("dropExpiredCoords", () => {
     expect(airport).toHaveProperty("lat");
   });
 
+  it("leaves an OpenStreetMap place alone: its coordinates may be kept (ADR-0024)", () => {
+    const osm = { placeId: "osm:n1", name: "淺草寺", lat: 35.71, lng: 139.79 };
+    expect(dropExpiredCoords(osm, cutoff)).toBe(false);
+    expect(osm).toMatchObject({ lat: 35.71, lng: 139.79 });
+  });
+
   it("reports no change for a place that already has no coordinates", () => {
     expect(dropExpiredCoords({ placeId: "ChIJ-a" }, cutoff)).toBe(false);
   });

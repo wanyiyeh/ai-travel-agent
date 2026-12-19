@@ -13,6 +13,8 @@ import { timeOfDayBetweenMeals, type MealPositions, type TimeOfDay } from "@/lib
 import { transitStopIndex } from "@/lib/transitStop";
 import { internalErrorResponse } from "@/lib/apiError";
 import { authorizeItinerary } from "@/lib/auth/ownership";
+import { loadItinerarySources } from "@/lib/osm/itinerarySources";
+import { enterTripSources } from "@/lib/requestSourceContext";
 
 const RequestSchema = z.object({
   itineraryId: z.string().min(1),
@@ -36,6 +38,10 @@ export async function POST(
     const access = await authorizeItinerary(itineraryId);
     if (!access.ok) return access.response;
     const { itinerary } = access;
+    // An OpenStreetMap trip edits from its own place files (PLAN-010, ADR-0025).
+    const sources = await loadItinerarySources(itinerary);
+    if (sources instanceof NextResponse) return sources;
+    if (sources) enterTripSources(sources);
 
     const days = itinerary.days as Record<string, unknown>[];
     const dayIndex = findDayIndex(days, dayId);

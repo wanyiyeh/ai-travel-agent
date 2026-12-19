@@ -9,6 +9,12 @@ import {
   restructureItinerary,
 } from "@/lib/restructureItinerary";
 import { retitleForDayCount } from "@/lib/tripTitle";
+import {
+  citiesOutsideOsmTrip,
+  loadItinerarySources,
+  OSM_NEW_CITY_LIMIT,
+} from "@/lib/osm/itinerarySources";
+import { enterTripSources } from "@/lib/requestSourceContext";
 
 // Rebuilds the entire itinerary from a user-declared list of cities
 // (src/lib/restructureItinerary.ts). Runs as a single read-modify-write so
@@ -34,9 +40,18 @@ export async function POST(
     const access = await authorizeItinerary(itineraryId);
     if (!access.ok) return access.response;
     const { itinerary } = access;
+    // An OpenStreetMap trip edits from its own place files (PLAN-010, ADR-0025).
+    const sources = await loadItinerarySources(itinerary);
+    if (sources instanceof NextResponse) return sources;
+    if (sources) enterTripSources(sources);
     // A booked day is always kept, so a request that drops one is refused — before it's charged.
     const dropped = droppedBookedDay(itinerary.days, itinerary.config, cities);
     if (dropped) return NextResponse.json({ error: dropped }, { status: 400 });
+    const outside = await citiesOutsideOsmTrip(
+      cities.filter((c) => c.isNew).map((c) => c.name),
+    );
+    if (outside.length > 0)
+      return NextResponse.json({ error: OSM_NEW_CITY_LIMIT }, { status: 400 });
     // Paid edit: counts against the caller's daily quota (plan/access-control.md §2).
     const charged = await chargePaidEdit(request, access.actor, itineraryId);
     if (charged) return charged;

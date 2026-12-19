@@ -1,0 +1,291 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  SHINJUKU,
+  TOKYO,
+  syntheticJapanFile,
+} from "@tests/fixtures/osmPlaceFile";
+import {
+  estimateLeg,
+  estimateTravelTimeSource,
+} from "@/lib/estimateTravelTimeSource";
+import { googleFetch } from "@/lib/googleFetch";
+import { runWithTripSources } from "@/lib/requestSourceContext";
+
+import { createOsmPlaceSource } from "./osmPlaceSource";
+import type { PackagedPlace, PlaceFile } from "./placeFile";
+import { findCity, foldName } from "./placeSearch";
+import { placeTypesOf } from "./placeTypes";
+import { createOsmRanking, sightScore } from "./ranking";
+
+const file = syntheticJapanFile();
+const source = createOsmPlaceSource([file]);
+
+function place(overrides: Partial<PackagedPlace>): PackagedPlace {
+  return {
+    id: "n1",
+    name: "x",
+    lat: TOKYO.lat,
+    lng: TOKYO.lng,
+    categories: ["restaurants"],
+    kind: { amenity: "restaurant" },
+    ...overrides,
+  };
+}
+
+describe("placeTypesOf", () => {
+  it("puts the cuisine first and the plain type after it", () => {
+    expect(placeTypesOf(place({ tags: { cuisine: "ramen;sushi" } }))).toEqual([
+      "ramen_restaurant",
+      "sushi_restaurant",
+      "restaurant",
+    ]);
+  });
+
+  it("counts a temple as a sight only with a Wikidata entry", () => {
+    const temple = {
+      kind: { amenity: "place_of_worship" },
+      tags: { religion: "buddhist" },
+    };
+    expect(placeTypesOf(temple)).not.toContain("tourist_attraction");
+    expect(
+      placeTypesOf({ ...temple, tags: { ...temple.tags, wikidata: "Q1" } }),
+    ).toContain("tourist_attraction");
+  });
+});
+
+describe("placeSearch", () => {
+  it("folds Japanese and Taiwanese spellings together", () => {
+    expect(foldName("浅草寺")).toBe(foldName("淺草寺"));
+  });
+
+  it("finds a city by its name with or without 市", () => {
+    const cities = [
+      { id: "n9", place: "city" as const, name: "京都市", lat: 35, lng: 135.7 },
+    ];
+    expect(findCity(cities, "京都")?.id).toBe("n9");
+  });
+});
+
+describe("ranking", () => {
+  it("rates the famous far above the merely known", () => {
+    expect(sightScore(60)).toBe(10);
+    expect(sightScore(0)).toBe(2);
+    expect(sightScore(30)).toBeLessThan(5);
+  });
+
+  it("keeps one branch of a chain", () => {
+    const branches = [1, 2, 3, 4].map((i) =>
+      place({ id: `n${i}`, name: "大阪王将", lat: TOKYO.lat + i / 100 }),
+    );
+    const { rank } = createOsmRanking(branches);
+    expect(rank(branches, TOKYO)).toHaveLength(1);
+  });
+});
+
+describe("createOsmPlaceSource", () => {
+  it("finds nearby places of a type, with OSM place IDs, Chinese names and the local name kept", async () => {
+    const found = await source.nearby({
+      coords: SHINJUKU,
+      types: ["restaurant"],
+      radiusM: 2000,
+      maxCount: 5,
+      detail: "price",
+      match: "any",
+    });
+    expect(found).toHaveLength(5);
+    expect(found![0]).toMatchObject({
+      placeId: expect.stringMatching(/^osm:n\d+$/),
+      name: expect.stringContaining("（中）"),
+    });
+    expect(found![0].originalName).toMatch(/^テストラーメン/);
+    expect(found![0]).not.toHaveProperty("priceLevel");
+  });
+
+  it("carries the details card's tags, and a website only when it's http(s) (#479)", async () => {
+    const one = (tags: Record<string, string>) =>
+      createOsmPlaceSource([
+        {
+          ...file,
+          places: [
+            place({ id: "n77", lat: SHINJUKU.lat, lng: SHINJUKU.lng, tags }),
+          ],
+        },
+      ]).nearby({
+        coords: SHINJUKU,
+        types: ["restaurant"],
+        radiusM: 100,
+        maxCount: 1,
+        detail: "basic",
+        match: "any",
+      });
+    const [ramen] = (await one({
+      cuisine: "ramen",
+      opening_hours: "Mo-Fr 11:00-22:00",
+      "contact:website": "https://ramen.example/",
+    }))!;
+    expect(ramen).toMatchObject({
+      cuisine: "ramen",
+      openingHours: "Mo-Fr 11:00-22:00",
+      website: "https://ramen.example/",
+    });
+    const [bare] = (await one({ website: "javascript:alert(1)" }))!;
+    expect(bare).not.toHaveProperty("website");
+    expect(bare).not.toHaveProperty("openingHours");
+  });
+
+  it("gives sights a rating from their fame and food none", async () => {
+    const [sight] = (await source.nearby({
+      coords: TOKYO,
+      types: ["tourist_attraction"],
+      radiusM: 5000,
+      maxCount: 1,
+      detail: "basic",
+      match: "any",
+    }))!;
+    expect(sight.rating).toBeGreaterThan(2);
+    const [food] = (await source.nearby({
+      coords: TOKYO,
+      types: ["cafe"],
+      radiusM: 5000,
+      maxCount: 1,
+      detail: "basic",
+      match: "any",
+    }))!;
+    expect(food.rating).toBeUndefined();
+  });
+
+  it("matches only the main type when asked to", async () => {
+    const primary = await source.nearby({
+      coords: TOKYO,
+      types: ["coffee_shop"],
+      radiusM: 5000,
+      maxCount: 50,
+      detail: "basic",
+      match: "primary",
+    });
+    expect(primary!.length).toBeGreaterThan(0);
+    expect(primary!.every((p) => p.types![0] === "coffee_shop")).toBe(true);
+  });
+
+  it("searches by name, ignoring a city name in the query", async () => {
+    const [hit] = (await source.searchText({
+      query: "テスト美術館3 東京",
+      coords: TOKYO,
+      radiusM: 10_000,
+      detail: "basic",
+    }))!;
+    expect(hit.originalName).toBe("テスト美術館3");
+  });
+
+  it("answers the engine's keyword searches", async () => {
+    const hotels = await source.searchText({
+      query: "luxury hotel",
+      coords: TOKYO,
+      radiusM: 10_000,
+      detail: "basic",
+    });
+    expect(hotels!.length).toBeGreaterThan(0);
+    expect(hotels!.every((h) => h.types!.includes("hotel"))).toBe(true);
+  });
+
+  it("resolves a city without a bias, and a place near one", async () => {
+    expect(await source.resolve("東京", null, "locality")).toMatchObject({
+      placeId: "osm:r1",
+      lat: TOKYO.lat,
+    });
+    expect(await source.resolve("テスト駅2", TOKYO)).toMatchObject({
+      types: expect.arrayContaining(["train_station"]),
+    });
+    expect(await source.resolve("存在しない場所", TOKYO)).toBeNull();
+  });
+
+  it("finds the nearest station", async () => {
+    const station = await source.nearestStation(TOKYO, 5000);
+    expect(station?.name).toMatch(/^テスト駅/);
+    expect(await source.nearestStation({ lat: 0, lng: 0 }, 5000)).toBeNull();
+  });
+
+  it("looks up and shows a place it found, and nothing for another source's ID", async () => {
+    const [p] = (await source.nearby({
+      coords: TOKYO,
+      types: ["hotel"],
+      radiusM: 5000,
+      maxCount: 1,
+      detail: "basic",
+      match: "any",
+    }))!;
+    expect(await source.lookup(p.placeId)).toMatchObject({
+      lat: p.lat,
+      lng: p.lng,
+    });
+    expect(await source.display(p.placeId)).toMatchObject({ name: p.name });
+    expect(await source.lookup("ChIJ-google")).toBeNull();
+    expect(await source.display("ChIJ-google")).toBeNull();
+  });
+
+  it("searches two countries' files as one", async () => {
+    const korea: PlaceFile = {
+      ...file,
+      country: "kr",
+      places: [
+        place({
+          id: "n99",
+          name: "명동교자",
+          zh: "明洞餃子",
+          lat: 37.5636,
+          lng: 126.9857,
+        }),
+      ],
+      cities: [],
+    };
+    const both = createOsmPlaceSource([file, korea]);
+    const found = await both.nearby({
+      coords: { lat: 37.5636, lng: 126.9857 },
+      types: ["restaurant"],
+      radiusM: 1000,
+      maxCount: 5,
+      detail: "basic",
+      match: "any",
+    });
+    expect(found!.map((p) => p.name)).toEqual(["明洞餃子"]);
+  });
+});
+
+describe("estimateTravelTimeSource", () => {
+  const shinjuku = { lat: 35.6896, lng: 139.7006 };
+  it("estimates transit and walking from distance", () => {
+    expect(
+      estimateLeg(TOKYO, shinjuku, "transit").durationSeconds,
+    ).toBeGreaterThan(estimateLeg(TOKYO, TOKYO, "transit").durationSeconds);
+    expect(
+      estimateLeg(TOKYO, shinjuku, "walking").durationSeconds,
+    ).toBeGreaterThan(estimateLeg(TOKYO, shinjuku, "driving").durationSeconds);
+  });
+
+  it("can't estimate an address, and says it failed", async () => {
+    expect(
+      await estimateTravelTimeSource.route("東京駅", shinjuku, "transit"),
+    ).toBeUndefined();
+  });
+});
+
+describe("googleFetch in an OpenStreetMap trip", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("refuses before anything leaves the server", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(
+      runWithTripSources(
+        { place: source, travel: estimateTravelTimeSource },
+        () =>
+          googleFetch("https://places.googleapis.com/v1/places:searchText", {
+            method: "POST",
+          }),
+      ),
+    ).rejects.toThrow(/OpenStreetMap/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

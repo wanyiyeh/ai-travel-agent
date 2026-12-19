@@ -1,6 +1,10 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { getCityCenter } from "./placesTextSearch";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 // Story: a day's waypointCity is something Google can't resolve as a city.
 // Every page open's auto-enrich calls getCityCenter for it — a confirmed
@@ -21,8 +25,8 @@ describe("getCityCenter remembers confirmed misses", () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ places: [] }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await getCityCenter(missing, "key")).toBeNull();
-    expect(await getCityCenter(missing, "key")).toBeNull();
+    expect(await getCityCenter(missing, placeSource)).toBeNull();
+    expect(await getCityCenter(missing, placeSource)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -30,8 +34,8 @@ describe("getCityCenter remembers confirmed misses", () => {
     const fetchMock = vi.fn(async () => new Response("", { status: 500 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await getCityCenter(erroring, "key")).toBeNull();
-    expect(await getCityCenter(erroring, "key")).toBeNull();
+    expect(await getCityCenter(erroring, placeSource)).toBeNull();
+    expect(await getCityCenter(erroring, placeSource)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -43,7 +47,7 @@ describe("getCityCenter remembers confirmed misses", () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ places: [] }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await getCityCenter(missing, "key");
+    await getCityCenter(missing, placeSource);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
@@ -78,7 +82,7 @@ describe("getCityCenter finds where a visitor actually stays", () => {
     const fetchMock = vi.fn(async (url: string) => at(41.38, 2.17)(url));
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await getCityCenter(city, "key")).toEqual({ lat: 41.38, lng: 2.17 });
+    expect(await getCityCenter(city, placeSource)).toEqual({ lat: 41.38, lng: 2.17 });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(bodyOf(fetchMock, 0)).toMatchObject({ includedType: "locality", strictTypeFiltering: true });
     expect(maskOf(fetchMock, 0)).toBe("places.id");
@@ -92,7 +96,7 @@ describe("getCityCenter finds where a visitor actually stays", () => {
       .mockImplementation(async (url: string) => at(29.5, 34)(url));
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await getCityCenter(region, "key")).toEqual({ lat: 29.5, lng: 34 });
+    expect(await getCityCenter(region, placeSource)).toEqual({ lat: 29.5, lng: 34 });
     expect(bodyOf(fetchMock, 1)).not.toHaveProperty("includedType");
   });
 
@@ -100,8 +104,8 @@ describe("getCityCenter finds where a visitor actually stays", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await getCityCenter("東京", "key")).toEqual({ lat: 35.6812, lng: 139.7671 });
-    expect(await getCityCenter("沖繩", "key")).toEqual({ lat: 26.2124, lng: 127.6809 });
+    expect(await getCityCenter("東京", placeSource)).toEqual({ lat: 35.6812, lng: 139.7671 });
+    expect(await getCityCenter("沖繩", placeSource)).toEqual({ lat: 26.2124, lng: 127.6809 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

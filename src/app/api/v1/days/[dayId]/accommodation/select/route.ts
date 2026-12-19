@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, j } from "@/lib/db";
-import { AccommodationSchema } from "@/lib/schemas";
+import { AccommodationSchema, OsmPlaceFieldsShape } from "@/lib/schemas";
 import { getMockMode, mockDelay } from "@/lib/mockAi";
 import { findDayIndex } from "@/lib/itineraryDays";
 import { internalErrorResponse } from "@/lib/apiError";
@@ -9,12 +9,12 @@ import { authorizeItinerary } from "@/lib/auth/ownership";
 
 const RequestSchema = z.object({
   itineraryId: z.string().min(1),
-  accommodation: AccommodationSchema,
+  accommodation: AccommodationSchema.extend(OsmPlaceFieldsShape),
 });
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ dayId: string }> }
+  { params }: { params: Promise<{ dayId: string }> },
 ) {
   try {
     const { dayId } = await params;
@@ -24,7 +24,7 @@ export async function POST(
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid request", details: parsed.error.flatten() },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -36,7 +36,10 @@ export async function POST(
 
     const mockMode = getMockMode();
     if (mockMode === "error") {
-      return NextResponse.json({ error: "Mock AI error (MOCK_AI=error)" }, { status: 500 });
+      return NextResponse.json(
+        { error: "Mock AI error (MOCK_AI=error)" },
+        { status: 500 },
+      );
     }
     // No AI/Places calls happen in this route (the candidate was already
     // fetched by /regenerate) — "slow" just adds latency for spinner testing,
@@ -64,6 +67,10 @@ export async function POST(
 
     return NextResponse.json({ success: true, accommodation });
   } catch (error) {
-    return internalErrorResponse("Accommodation Select Error", error, "Failed to select accommodation");
+    return internalErrorResponse(
+      "Accommodation Select Error",
+      error,
+      "Failed to select accommodation",
+    );
   }
 }

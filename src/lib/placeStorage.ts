@@ -8,6 +8,10 @@
  *
  * Lists of what to keep, not what to drop: a field added later is left out
  * until it's added here, so new Google data can't slip into the database.
+ *
+ * OpenStreetMap places (PLAN-010, ADR-0024) carry an "osm:" place ID. OSM
+ * data may be kept, so they keep their name, original name and coordinates
+ * with no fetch time, and the 30-day purge leaves them alone.
  */
 
 type Rec = Record<string, unknown>;
@@ -15,6 +19,58 @@ type Rec = Record<string, unknown>;
 // How long coordinates may be kept (Service Specific Terms 14.3, 19.3).
 // Lives here, with no database import, so scripts can share it.
 export const COORDS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Where a trip's places come from (`Itinerary.placeSource`). */
+export type PlaceSourceName = "google" | "osm";
+
+// An OSM place ID is this prefix and the OSM element ("n123", "w45", "r6"),
+// so any stored item says by itself where it came from (ADR-0024).
+export const OSM_PLACE_ID_PREFIX = "osm:";
+const OSM_ELEMENT_ID = /^[nwr]\d+$/;
+
+export function toOsmPlaceId(elementId: string): string {
+  if (!OSM_ELEMENT_ID.test(elementId))
+    throw new Error(`Not an OSM element ID: ${elementId}`);
+  return OSM_PLACE_ID_PREFIX + elementId;
+}
+
+export function isOsmPlaceId(placeId: unknown): placeId is string {
+  return (
+    typeof placeId === "string" &&
+    placeId.startsWith(OSM_PLACE_ID_PREFIX) &&
+    OSM_ELEMENT_ID.test(placeId.slice(OSM_PLACE_ID_PREFIX.length))
+  );
+}
+
+// Extra fields an OSM place keeps: the name as the place is signed locally,
+// next to `name` (the Traditional Chinese one shown), and what its details
+// card shows, as raw OSM tag values (#479).
+export const OSM_FIELDS = [
+  "originalName",
+  "openingHours",
+  "website",
+  "cuisine",
+] as const;
+
+export type OsmPlaceFields = Partial<
+  Record<(typeof OSM_FIELDS)[number], string>
+>;
+
+/**
+ * The OSM-only fields of a place, to copy from a candidate onto the stop,
+ * meal or lodging made from it. Empty for a Google place, which has none,
+ * so every candidate-to-item copy can spread it unconditionally.
+ */
+export function osmFieldsOf(place: object): OsmPlaceFields {
+  const rec = place as Rec;
+  if (!isOsmPlaceId(rec.placeId)) return {};
+  const out: OsmPlaceFields = {};
+  for (const key of OSM_FIELDS) {
+    const value = rec[key];
+    if (typeof value === "string" && value) out[key] = value;
+  }
+  return out;
+}
 
 // Fields every kind of place item may keep: our own content, the place ID,
 // and coordinates with when they were fetched (purged after 30 days,
@@ -68,12 +124,16 @@ const CANDIDATE_FIELDS = new Set<string>([
 ]);
 
 /**
- * A place's name is Google's once it has a place ID; without one it's the
- * model's or the traveler's own words (a train ride, a stop they typed), and
- * a 固定行程 is always the traveler's own.
+ * A place's name is Google's once it has a Google place ID; without one it's
+ * the model's or the traveler's own words (a train ride, a stop they typed),
+ * a 固定行程 is always the traveler's own, and an OSM place's may be kept.
  */
 export function keepsName(item: Rec): boolean {
-  return typeof item.placeId !== "string" || item.fixedEvent != null;
+  return (
+    typeof item.placeId !== "string" ||
+    item.fixedEvent != null ||
+    isOsmPlaceId(item.placeId)
+  );
 }
 
 function strip(item: unknown, fields: Set<string>): unknown {
@@ -84,6 +144,12 @@ function strip(item: unknown, fields: Set<string>): unknown {
     if (fields.has(key)) kept[key] = value;
   }
   if (keepsName(rec) && "name" in rec) kept.name = rec.name;
+  if (isOsmPlaceId(rec.placeId)) {
+    for (const key of OSM_FIELDS) if (key in rec) kept[key] = rec[key];
+    // OSM coordinates don't expire, so they carry no fetch time.
+    delete kept.coordsFetchedAt;
+    return kept;
+  }
   stampCoords(kept);
   return kept;
 }

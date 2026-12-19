@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { internalErrorResponse } from "@/lib/apiError";
 import { decideProposal, ProposalDecisionSchema } from "@/lib/chat/proposals";
+import { loadItinerarySources } from "@/lib/osm/itinerarySources";
+import { enterTripSources } from "@/lib/requestSourceContext";
 
 // Confirm, cancel, or report the pick for one chat proposal (PLAN-004).
 // Logic lives in src/lib/chat/proposals.ts.
@@ -28,6 +30,10 @@ export async function POST(
         { status: 403 },
       );
     }
+    // An OpenStreetMap trip edits from its own place files (PLAN-010, ADR-0025).
+    const sources = await loadItinerarySources(access.itinerary);
+    if (sources instanceof NextResponse) return sources;
+    if (sources) enterTripSources(sources);
     return await decideProposal(
       access.itinerary,
       proposalId,

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
-import { authorizeItinerary, authorizeItineraryRead } from "@/lib/auth/ownership";
+import {
+  authorizeItinerary,
+  authorizeItineraryRead,
+} from "@/lib/auth/ownership";
 import { currencyOf } from "@/lib/airportIndex";
 
 function inferCurrency(flightInfo: unknown): string | undefined {
@@ -13,7 +16,7 @@ function inferCurrency(flightInfo: unknown): string | undefined {
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await params;
@@ -33,13 +36,16 @@ export async function DELETE(
 function daysToHydrate(request: Request): number[] | "all" {
   const param = new URL(request.url).searchParams.get("days");
   if (!param) return "all";
-  const days = param.split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  const days = param
+    .split(",")
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0);
   return days.length > 0 ? days : "all";
 }
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await params;
@@ -50,29 +56,43 @@ export async function GET(
     const { itinerary } = access;
     const isOwner = access.access === "owner";
 
-    const rawConfig = (itinerary.config && typeof itinerary.config === "object"
-      ? itinerary.config
-      : {}) as Record<string, unknown>;
+    const rawConfig = (
+      itinerary.config && typeof itinerary.config === "object"
+        ? itinerary.config
+        : {}
+    ) as Record<string, unknown>;
     // The style blurb is whatever the owner typed when generating; it's not
     // part of the trip itself, so a public viewer doesn't get it.
     const config = isOwner
       ? rawConfig
-      : Object.fromEntries(Object.entries(rawConfig).filter(([key]) => key !== "generatedWith"));
+      : Object.fromEntries(
+          Object.entries(rawConfig).filter(([key]) => key !== "generatedWith"),
+        );
     return NextResponse.json({
       success: true,
       id: itinerary.id,
       data: {
         title: itinerary.title,
-        currency: (config.currency as string | null | undefined) ?? inferCurrency(config.flightInfo) ?? undefined,
+        currency:
+          (config.currency as string | null | undefined) ??
+          inferCurrency(config.flightInfo) ??
+          undefined,
         days: itinerary.days,
       },
       config,
+      // OpenStreetMap trips show OSM's attribution and details, not Google's (#479).
+      placeSource: itinerary.placeSource,
       createdAt: itinerary.createdAt,
       // Set only for guest itineraries; the page shows a "sign in to keep it"
       // notice. Hours left is computed here so the client render stays pure.
       expiresAt: itinerary.expiresAt,
       expiresInHours: itinerary.expiresAt
-        ? Math.max(0, Math.ceil((itinerary.expiresAt.getTime() - Date.now()) / (60 * 60 * 1000)))
+        ? Math.max(
+            0,
+            Math.ceil(
+              (itinerary.expiresAt.getTime() - Date.now()) / (60 * 60 * 1000),
+            ),
+          )
         : null,
       // "public" → the page renders read-only (no edit controls, no
       // auto-enrich); the write routes would refuse a non-owner anyway.
@@ -92,19 +112,27 @@ const PatchSchema = z.object({ isPublic: z.boolean() });
 // the admin's own itineraries (plan/access-control.md §8).
 export async function PATCH(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await params;
-    const parsed = PatchSchema.safeParse(await request.json().catch(() => null));
+    const parsed = PatchSchema.safeParse(
+      await request.json().catch(() => null),
+    );
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid request", details: parsed.error.flatten() },
+        { status: 400 },
+      );
     }
 
     const access = await authorizeItinerary(id);
     if (!access.ok) return access.response;
     if (!access.actor.isAdmin) {
-      return NextResponse.json({ error: "只有管理者可以公開行程" }, { status: 403 });
+      return NextResponse.json(
+        { error: "只有管理者可以公開行程" },
+        { status: 403 },
+      );
     }
 
     const updated = await prisma.itinerary.update({

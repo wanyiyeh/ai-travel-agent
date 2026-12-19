@@ -41,6 +41,10 @@ export {
   CHAT_MESSAGE_MAX_LENGTH,
   SUGGESTED_QUESTIONS,
 } from "@/lib/chat/constants";
+import {
+  citiesOutsideOsmTrip,
+  OSM_NEW_CITY_LIMIT,
+} from "@/lib/osm/itinerarySources";
 // Each earlier message is cut to this length in the model's input.
 const HISTORY_MESSAGE_MAX_LENGTH = 300;
 const CLASSIFY_MAX_TOKENS = 1000;
@@ -364,6 +368,14 @@ export async function answerChatMessage(
     return fixed(
       category,
       `沒辦法照這個要求修改：${plan.problem}。可以換個說法再試一次。`,
+    );
+  const outside = await citiesOutsideOsmTrip(
+    (cities ?? []).filter((c) => c.isNew).map((c) => c.name.trim()),
+  );
+  if (outside.length > 0)
+    return fixed(
+      category,
+      `沒辦法加入${outside.map((c) => `「${c}」`).join("、")}：${OSM_NEW_CITY_LIMIT}。`,
     );
   return {
     ...answer,

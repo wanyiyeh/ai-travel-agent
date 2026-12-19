@@ -3,10 +3,15 @@ import { getMockMode } from "@/lib/mockAi";
 import { generateObject } from "@/lib/llm";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 import { prisma } from "@/lib/db";
-import { searchTextCandidates, type PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import {
+  searchTextCandidates,
+  type PlaceCandidate,
+} from "@/lib/fetchCityRestaurants";
 import { haversineKm } from "@/lib/geo";
 import { getClimate, meetsNeed } from "@/lib/climate";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
+import type { PlaceSource } from "@/lib/placeSource";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // 季節亮點 (plan/form-preference-wiring.md 1.12, phase 3c-2): one day per
 // city built around what that city is known for in that month every year —
@@ -30,7 +35,7 @@ export const HighlightListSchema = z.object({
         needsSnow: z.boolean().default(false),
         /** A cautious word on timing: 「通常在 11 月中下旬最美」. */
         note: z.string().default(""),
-      })
+      }),
     )
     .default([]),
 });
@@ -64,14 +69,20 @@ function systemPrompt(month: number): string {
  * month — an empty list too, since "nothing special this month" is an
  * answer. A failed call isn't cached, so it retries next time.
  */
-export async function listSeasonalHighlights(city: string, month: number, model: string): Promise<HighlightList | undefined> {
+export async function listSeasonalHighlights(
+  city: string,
+  month: number,
+  model: string,
+): Promise<HighlightList | undefined> {
   const cacheKey = `${city}|${month}`;
   // MOCK_AI: an empty list, never read from or written to the cache, which
   // would otherwise pin "nothing this month" on a real city.
   const mock = getMockMode();
   if (mock) return mock === "error" ? undefined : { label: "", highlights: [] };
   try {
-    const cached = await prisma.seasonalHighlightCache.findUnique({ where: { cacheKey } });
+    const cached = await prisma.seasonalHighlightCache.findUnique({
+      where: { cacheKey },
+    });
     if (cached) return HighlightListSchema.parse(JSON.parse(cached.list));
 
     const reply = await generateObject({
@@ -81,7 +92,10 @@ export async function listSeasonalHighlights(city: string, month: number, model:
       user: `${wrapUntrusted(city)}\n${month} 月`,
       schema: HighlightListSchema,
     });
-    const list = { ...reply, highlights: reply.highlights.slice(0, MAX_LISTED) };
+    const list = {
+      ...reply,
+      highlights: reply.highlights.slice(0, MAX_LISTED),
+    };
     await prisma.seasonalHighlightCache.upsert({
       where: { cacheKey },
       create: { cacheKey, list: JSON.stringify(list) },
@@ -94,7 +108,11 @@ export async function listSeasonalHighlights(city: string, month: number, model:
   }
 }
 
-export type SeasonalHighlight = { place: PlaceCandidate; night: boolean; note: string };
+export type SeasonalHighlight = {
+  place: PlaceCandidate;
+  night: boolean;
+  note: string;
+};
 export type SeasonalDay = { label: string; highlights: SeasonalHighlight[] };
 
 // The prompt asks for 30km; a match further out is a same-named place elsewhere.
@@ -103,7 +121,17 @@ const MAX_HIGHLIGHT_KM = 30;
 // or on an area: 「箕面公園」 came back as Minookoen, the 箕面 neighbourhood
 // (sublocality, political), not the park. 嵐山 and 目黑川 are scenic_spot and
 // river, so leaving areas out doesn't lose them.
-const NOT_A_SIGHT = ["lodging", "hotel", "restaurant", "food", "cafe", "bar", "store", "meal_takeaway", "political"];
+const NOT_A_SIGHT = [
+  "lodging",
+  "hotel",
+  "restaurant",
+  "food",
+  "cafe",
+  "bar",
+  "store",
+  "meal_takeaway",
+  "political",
+];
 // Fewer than this and it's not a day's theme.
 const MIN_HIGHLIGHTS = 2;
 // How far apart a seasonal day's places may be — the same limit as any
@@ -115,13 +143,13 @@ const HIGHLIGHTS_APART_KM = 5;
 export function pickHighlightMatch(
   candidates: PlaceCandidate[],
   center: { lat: number; lng: number },
-  usedPlaceIds: Set<string>
+  usedPlaceIds: Set<string>,
 ): PlaceCandidate | undefined {
   return candidates.find(
     (c) =>
       !usedPlaceIds.has(c.placeId) &&
       !c.types?.some((t) => NOT_A_SIGHT.includes(t)) &&
-      haversineKm(center.lat, center.lng, c.lat, c.lng) <= MAX_HIGHLIGHT_KM
+      haversineKm(center.lat, center.lng, c.lat, c.lng) <= MAX_HIGHLIGHT_KM,
   );
 }
 
@@ -133,12 +161,16 @@ export function pickHighlightMatch(
 export async function findSeasonalDay(
   city: string,
   center: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   tripDate: string,
   model: string,
-  usedPlaceIds: Set<string>
+  usedPlaceIds: Set<string>,
 ): Promise<SeasonalDay | undefined> {
-  const list = await listSeasonalHighlights(city, Number(tripDate.slice(5, 7)), model);
+  const list = await listSeasonalHighlights(
+    city,
+    Number(tripDate.slice(5, 7)),
+    model,
+  );
   if (!list || list.highlights.length < MIN_HIGHLIGHTS) return undefined;
 
   const snowy = list.highlights.some((h) => h.needsSnow)
@@ -146,7 +178,14 @@ export async function findSeasonalDay(
     : false;
   const wanted = list.highlights.filter((h) => !h.needsSnow || snowy);
   const matches = await Promise.all(
-    wanted.map((h) => searchTextCandidates(h.name, center, apiKey, MAX_HIGHLIGHT_KM * 1000).catch(() => [] as PlaceCandidate[]))
+    wanted.map((h) =>
+      searchTextCandidates(
+        h.name,
+        center,
+        placeSource,
+        MAX_HIGHLIGHT_KM * 1000,
+      ).catch(() => [] as PlaceCandidate[]),
+    ),
   );
 
   const taken = new Set(usedPlaceIds);
@@ -164,7 +203,10 @@ export async function findSeasonalDay(
   // unrelated sights. The rest are worth seeing by day anyway.
   const highlights: SeasonalHighlight[] = [];
   for (const h of nearbyHighlights(found)) {
-    highlights.push({ ...h, night: h.night && !highlights.some((x) => x.night) });
+    highlights.push({
+      ...h,
+      night: h.night && !highlights.some((x) => x.night),
+    });
   }
   return { label: list.label.trim() || "季節限定", highlights };
 }
@@ -177,15 +219,27 @@ export async function findSeasonalDay(
  * the traveler asked for shouldn't vanish over it — 箕面 then has the day,
  * 大阪城 stays in the city's pool for another one.
  */
-export function nearbyHighlights<T extends { place: { lat: number; lng: number } }>(found: T[]): T[] {
+export function nearbyHighlights<
+  T extends { place: { lat: number; lng: number } },
+>(found: T[]): T[] {
   let best: number[] = found.length > 0 ? [0] : [];
   // At most MAX_LISTED places, so every subset is few enough to check.
   for (let mask = 1; mask < 1 << found.length; mask++) {
     const group = found.map((_, i) => i).filter((i) => mask & (1 << i));
-    const earlier = group.length > best.length || (group.length === best.length && isEarlier(group, best));
+    const earlier =
+      group.length > best.length ||
+      (group.length === best.length && isEarlier(group, best));
     if (!earlier) continue;
     const close = group.every((a) =>
-      group.every((b) => haversineKm(found[a].place.lat, found[a].place.lng, found[b].place.lat, found[b].place.lng) <= HIGHLIGHTS_APART_KM)
+      group.every(
+        (b) =>
+          haversineKm(
+            found[a].place.lat,
+            found[a].place.lng,
+            found[b].place.lat,
+            found[b].place.lng,
+          ) <= HIGHLIGHTS_APART_KM,
+      ),
     );
     if (close) best = group;
   }
@@ -203,9 +257,14 @@ const NIGHT_START_MINUTE = 18 * 60 + 30;
 const NIGHT_MINUTES = 90;
 
 /** A night highlight as an evening block, like a booked show. */
-export function nightHighlightEvent(h: SeasonalHighlight): DayFixedEvents[number] {
+export function nightHighlightEvent(
+  h: SeasonalHighlight,
+): DayFixedEvents[number] {
   return {
-    block: { startMinute: NIGHT_START_MINUTE, endMinute: NIGHT_START_MINUTE + NIGHT_MINUTES },
+    block: {
+      startMinute: NIGHT_START_MINUTE,
+      endMinute: NIGHT_START_MINUTE + NIGHT_MINUTES,
+    },
     stop: {
       id: crypto.randomUUID(),
       placeId: h.place.placeId,
@@ -218,6 +277,7 @@ export function nightHighlightEvent(h: SeasonalHighlight): DayFixedEvents[number
       address: h.place.address,
       rating: h.place.rating ?? null,
       photoName: h.place.photoName ?? null,
+      ...osmFieldsOf(h.place),
     },
   };
 }
@@ -227,8 +287,13 @@ export function nightHighlightEvent(h: SeasonalHighlight): DayFixedEvents[number
  * free of fixed events and of `taken` days (the day trip, another theme),
  * the arrival day last.
  */
-export function seasonalDayIndex(dayEventCounts: number[], taken: number | undefined | (number | undefined)[]): number | undefined {
+export function seasonalDayIndex(
+  dayEventCounts: number[],
+  taken: number | undefined | (number | undefined)[],
+): number | undefined {
   const takenDays = Array.isArray(taken) ? taken : [taken];
-  const free = dayEventCounts.map((n, i) => i).filter((i) => dayEventCounts[i] === 0 && !takenDays.includes(i));
+  const free = dayEventCounts
+    .map((n, i) => i)
+    .filter((i) => dayEventCounts[i] === 0 && !takenDays.includes(i));
   return free.find((i) => i > 0) ?? free[0];
 }

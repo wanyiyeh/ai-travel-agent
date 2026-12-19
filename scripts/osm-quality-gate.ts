@@ -10,9 +10,9 @@
  * Free: Claude is faked (MOCK_AI=1) and Google is never called. The API key
  * is replaced too, so a request that slipped through couldn't bill.
  *
- * Needs two throwaway local databases: travel_osm_gate with the imported
- * places (#455), and travel_osm_gate_app with the app's own tables, for the
- * caches generation writes:
+ * Needs two local databases: travel_osm with the imported places
+ * (npm run osm-import), and the throwaway travel_osm_gate_app with the app's
+ * own tables, for the caches generation writes:
  *   DATABASE_URL=postgresql://travel:travel@localhost:5432/travel_osm_gate_app npx prisma migrate deploy
  * Neither is the development database, and nothing is written elsewhere.
  */

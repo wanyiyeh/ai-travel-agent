@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const lodgingMock = vi.fn();
 const petMock = vi.fn();
@@ -36,18 +40,18 @@ describe("swapLodgingRulesOf", () => {
 
 describe("findSwapLodging", () => {
   it("offers only stays that take dogs on a trip with one, a hot-spring one first", async () => {
-    const found = await findSwapLodging(center, "key", undefined, { ...none, pets: true, hotSpring: true });
+    const found = await findSwapLodging(center, placeSource, undefined, { ...none, pets: true, hotSpring: true });
     expect(found.map((p) => p.name)).toEqual(["礁溪溫泉寵物會館", "毛孩民宿"]);
     expect(lodgingMock).not.toHaveBeenCalled();
   });
 
   it("leaves hostels out for children or older travelers", async () => {
-    const found = await findSwapLodging(center, "key", "budget", { ...none, noHostels: true });
+    const found = await findSwapLodging(center, placeSource, "budget", { ...none, noHostels: true });
     expect(found.map((p) => p.name)).toEqual(["City Hotel"]);
   });
 
   it("puts hot-spring hotels first", async () => {
-    const found = await findSwapLodging(center, "key", undefined, { ...none, hotSpring: true });
+    const found = await findSwapLodging(center, placeSource, undefined, { ...none, hotSpring: true });
     expect(found.map((p) => p.name)).toEqual(["村却國際溫泉酒店", "City Hotel", "背包客棧"]);
   });
 });

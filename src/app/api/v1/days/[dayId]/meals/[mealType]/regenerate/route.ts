@@ -8,6 +8,9 @@ import { internalErrorResponse } from "@/lib/apiError";
 import { PICKER_REQUEST_MAX_LENGTH } from "@/lib/inputLimits";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { chargePaidEdit } from "@/lib/quota";
+import { requestPlaceSource } from "@/lib/requestSources";
+import { loadItinerarySources } from "@/lib/osm/itinerarySources";
+import { enterTripSources } from "@/lib/requestSourceContext";
 
 // The 換一家 picker for a meal: the candidates come from src/lib/mealCandidates.ts.
 
@@ -43,6 +46,10 @@ export async function POST(
     const access = await authorizeItinerary(itineraryId);
     if (!access.ok) return access.response;
     const { itinerary } = access;
+    // An OpenStreetMap trip edits from its own place files (PLAN-010, ADR-0025).
+    const sources = await loadItinerarySources(itinerary);
+    if (sources instanceof NextResponse) return sources;
+    if (sources) enterTripSources(sources);
     // Paid edit: counts against the caller's daily quota (plan/access-control.md §2).
     const charged = await chargePaidEdit(request, access.actor, itineraryId);
     if (charged) return charged;
@@ -68,7 +75,7 @@ export async function POST(
       mealType,
       config: itinerary.config,
       wanted,
-      googleApiKey: process.env.GOOGLE_PLACES_API_KEY,
+      placeSource: requestPlaceSource(),
     });
     if (!found.ok)
       return NextResponse.json(

@@ -1,0 +1,248 @@
+// PLAN-010 (#472): turns the GeoJSON features osmium exports from a
+// Geofabrik extract into the rows of the local OSM working database. Pure,
+// so the import script only streams files and writes rows.
+
+/** The OSM keys whose value says what a place is. */
+export const KIND_KEYS = [
+  "tourism",
+  "leisure",
+  "amenity",
+  "shop",
+  "railway",
+  "historic",
+] as const;
+
+/**
+ * Our own place categories, and the OSM tags that put a place in each. A
+ * place can be in several. The same values feed the osmium filter, so a tag
+ * missing here is never imported.
+ */
+export const CATEGORY_TAGS = {
+  restaurants: { amenity: ["restaurant"] },
+  fastFood: { amenity: ["fast_food"] },
+  cafes: { amenity: ["cafe", "ice_cream"], shop: ["bakery"] },
+  bars: { amenity: ["bar", "pub"] },
+  sights: {
+    tourism: [
+      "attraction",
+      "viewpoint",
+      "museum",
+      "gallery",
+      "theme_park",
+      "zoo",
+      "aquarium",
+    ],
+    leisure: ["park", "garden"],
+    historic: ["castle", "monument"],
+  },
+  worship: { amenity: ["place_of_worship"] },
+  markets: { amenity: ["marketplace"] },
+  shopping: { shop: ["mall", "department_store"] },
+  lodging: { tourism: ["hotel", "guest_house", "hostel"] },
+  stations: { railway: ["station"] },
+} as const satisfies Record<
+  string,
+  Partial<Record<(typeof KIND_KEYS)[number], readonly string[]>>
+>;
+
+export type PlaceCategory = keyof typeof CATEGORY_TAGS;
+
+/** Settlements a trip's city name is looked up in. */
+export const CITY_PLACE_VALUES = ["city", "town", "village"] as const;
+
+/**
+ * Tags kept besides names and kind: what ranking, details cards and
+ * deduplication read. Everything else stays in the extract.
+ */
+const KEPT_TAGS = new Set([
+  "wikidata",
+  "cuisine",
+  "opening_hours",
+  "website",
+  "contact:website",
+  "religion",
+  "brand",
+  "brand:wikidata",
+  "diet:vegan",
+  "diet:vegetarian",
+  "diet:halal",
+  "addr:full",
+  "addr:city",
+  "addr:suburb",
+  "addr:quarter",
+  "addr:neighbourhood",
+  "addr:street",
+  "addr:housenumber",
+]);
+
+type Position = [number, number];
+type Geometry =
+  | { type: "Point"; coordinates: Position }
+  | { type: "LineString"; coordinates: Position[] }
+  | { type: "MultiLineString"; coordinates: Position[][] }
+  | { type: "Polygon"; coordinates: Position[][] }
+  | { type: "MultiPolygon"; coordinates: Position[][][] };
+
+/** One line of `osmium export -f geojsonseq --attributes type,id`. */
+export interface ExportedFeature {
+  type: "Feature";
+  geometry: Geometry | null;
+  properties: Record<string, string | number>;
+}
+
+export interface ImportedPlace {
+  id: string;
+  lat: number;
+  lng: number;
+  names: Record<string, string>;
+  kind: Record<string, string>;
+  tags: Record<string, string>;
+  categories: PlaceCategory[];
+}
+
+export interface ImportedCity {
+  id: string;
+  place: string;
+  lat: number;
+  lng: number;
+  names: Record<string, string>;
+  population: string | null;
+}
+
+/** The osmium tags-filter expressions for everything this module reads. */
+export function osmiumFilterExpressions(): string[] {
+  const byKey = new Map<string, Set<string>>();
+  for (const tags of Object.values(CATEGORY_TAGS)) {
+    for (const [key, values] of Object.entries(tags)) {
+      const set = byKey.get(key) ?? new Set<string>();
+      for (const v of values as readonly string[]) set.add(v);
+      byKey.set(key, set);
+    }
+  }
+  return [
+    ...[...byKey].map(([key, values]) => `nwr/${key}=${[...values].join(",")}`),
+    `nwr/place=${CITY_PLACE_VALUES.join(",")}`,
+  ];
+}
+
+export function categoriesOf(kind: Record<string, string>): PlaceCategory[] {
+  return (Object.keys(CATEGORY_TAGS) as PlaceCategory[]).filter((category) =>
+    Object.entries(CATEGORY_TAGS[category]).some(([key, values]) =>
+      (values as readonly string[]).includes(kind[key]),
+    ),
+  );
+}
+
+/** Signed area and centroid of a closed ring, by the shoelace formula. */
+function ringCentroid(ring: Position[]): { area: number; at: Position } {
+  let area = 0;
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [x0, y0] = ring[i];
+    const [x1, y1] = ring[i + 1];
+    const cross = x0 * y1 - x1 * y0;
+    area += cross;
+    x += (x0 + x1) * cross;
+    y += (y0 + y1) * cross;
+  }
+  area /= 2;
+  if (area === 0) return { area: 0, at: vertexAverage(ring) };
+  return { area, at: [x / (6 * area), y / (6 * area)] };
+}
+
+function vertexAverage(points: Position[]): Position {
+  const n = points.length;
+  return [
+    points.reduce((s, p) => s + p[0], 0) / n,
+    points.reduce((s, p) => s + p[1], 0) / n,
+  ];
+}
+
+/**
+ * One point for a place: the point itself, the centroid of an area's outer
+ * ring (the largest part of a multipolygon: a park in several pieces is
+ * shown at its main piece), or the middle vertex of a line.
+ */
+export function representativePoint(geometry: Geometry): Position | undefined {
+  switch (geometry.type) {
+    case "Point":
+      return geometry.coordinates;
+    case "LineString":
+      return geometry.coordinates[Math.floor(geometry.coordinates.length / 2)];
+    case "MultiLineString": {
+      const longest = [...geometry.coordinates].sort(
+        (a, b) => b.length - a.length,
+      )[0];
+      return longest?.[Math.floor(longest.length / 2)];
+    }
+    case "Polygon":
+      return ringCentroid(geometry.coordinates[0]).at;
+    case "MultiPolygon": {
+      const parts = geometry.coordinates.map((p) => ringCentroid(p[0]));
+      return parts.sort((a, b) => Math.abs(b.area) - Math.abs(a.area))[0]?.at;
+    }
+  }
+}
+
+const TYPE_PREFIX: Record<string, string> = {
+  node: "n",
+  way: "w",
+  relation: "r",
+};
+
+function split(properties: ExportedFeature["properties"]) {
+  const names: Record<string, string> = {};
+  const kind: Record<string, string> = {};
+  const tags: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(properties)) {
+    if (key.startsWith("@")) continue;
+    const value = String(raw);
+    if (key === "name" || key.startsWith("name:")) names[key] = value;
+    else if ((KIND_KEYS as readonly string[]).includes(key)) kind[key] = value;
+    else if (KEPT_TAGS.has(key)) tags[key] = value;
+  }
+  return { names, kind, tags };
+}
+
+export type ImportedRow =
+  { table: "place"; row: ImportedPlace } | { table: "city"; row: ImportedCity };
+
+/**
+ * A row for an exported feature, or undefined for one this app can't use:
+ * no name, no geometry, or only there because a way referenced it.
+ */
+export function featureToRow(
+  feature: ExportedFeature,
+): ImportedRow | undefined {
+  const type = TYPE_PREFIX[String(feature.properties["@type"])];
+  const osmId = feature.properties["@id"];
+  if (!type || osmId === undefined || !feature.geometry) return undefined;
+  const point = representativePoint(feature.geometry);
+  if (!point || !point.every(Number.isFinite)) return undefined;
+  const { names, kind, tags } = split(feature.properties);
+  if (!names.name) return undefined;
+  const id = `${type}${osmId}`;
+  const [lng, lat] = point;
+  const place = String(feature.properties.place ?? "");
+  if ((CITY_PLACE_VALUES as readonly string[]).includes(place)) {
+    const population = feature.properties.population;
+    return {
+      table: "city",
+      row: {
+        id,
+        place,
+        lat,
+        lng,
+        names,
+        population: population === undefined ? null : String(population),
+      },
+    };
+  }
+  const categories = categoriesOf(kind);
+  if (categories.length === 0) return undefined;
+  return {
+    table: "place",
+    row: { id, lat, lng, names, kind, tags, categories },
+  };
+}

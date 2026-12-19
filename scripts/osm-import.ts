@@ -1,0 +1,261 @@
+/**
+ * PLAN-010 (#472): import Japan's and Korea's OpenStreetMap places into the
+ * local working database travel_osm, the start of the packaging flow
+ * (import → translate → check → package → upload).
+ *
+ *   npm run osm-import -- jp kr     download (if changed), filter, import
+ *   npm run osm-import -- stats     places per category, for choosing what to package
+ *
+ * Needs Docker Desktop and the local Postgres (npm run db:up). osmium-tool runs
+ * in the image built from docker/osmium/. Downloads go to .cache/osm/ (not in
+ * git) and are checked against Geofabrik's md5. Free: Geofabrik only, no
+ * Google, no Claude. Importing a country replaces its rows.
+ */
+
+import { execFileSync } from "child_process";
+import { createHash } from "crypto";
+import { createReadStream, createWriteStream, existsSync, mkdirSync } from "fs";
+import { resolve } from "path";
+import { createInterface } from "readline";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
+
+import { PrismaClient } from "@prisma/client";
+
+import {
+  CATEGORY_TAGS,
+  featureToRow,
+  osmiumFilterExpressions,
+  type ExportedFeature,
+  type ImportedCity,
+  type ImportedPlace,
+} from "@/lib/osm/importFeatures";
+
+import { LOCAL_POSTGRES, OSM_DB_NAME, OSM_DB_URL } from "./lib/osmDb";
+
+const GEOFABRIK = "https://download.geofabrik.de";
+const EXTRACTS: Record<string, string> = {
+  jp: "asia/japan",
+  kr: "asia/south-korea",
+};
+const CACHE_DIR = resolve(".cache", "osm");
+const IMAGE = "ai-travel-agent-osmium";
+/** Generic client name: no personal or project details (CLAUDE.md). */
+const USER_AGENT = "osm-extract-import/0.1";
+/** Rows per INSERT: one jsonb parameter each, well under Postgres limits. */
+const INSERT_BATCH = 2_000;
+
+function osmium(...args: string[]): string {
+  return execFileSync(
+    "docker",
+    ["run", "--rm", "-v", `${CACHE_DIR}:/data`, IMAGE, ...args],
+    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  ).trim();
+}
+
+async function md5Of(file: string): Promise<string> {
+  const hash = createHash("md5");
+  await pipeline(createReadStream(file), hash);
+  return hash.digest("hex");
+}
+
+/** The extract, downloaded again only when Geofabrik's md5 no longer matches. */
+async function download(country: string): Promise<string> {
+  const base = `${EXTRACTS[country]}-latest.osm.pbf`;
+  const file = resolve(CACHE_DIR, `${country}.osm.pbf`);
+  const headers = { "User-Agent": USER_AGENT };
+  const md5Res = await fetch(`${GEOFABRIK}/${base}.md5`, { headers });
+  if (!md5Res.ok) throw new Error(`md5 for ${country}: HTTP ${md5Res.status}`);
+  const expected = (await md5Res.text()).split(/\s+/)[0];
+  if (existsSync(file) && (await md5Of(file)) === expected) {
+    console.log(`${country}: extract unchanged`);
+    return file;
+  }
+  console.log(`${country}: downloading ${base}`);
+  const res = await fetch(`${GEOFABRIK}/${base}`, { headers });
+  if (!res.ok || !res.body) throw new Error(`${base}: HTTP ${res.status}`);
+  await pipeline(
+    Readable.fromWeb(res.body as import("stream/web").ReadableStream),
+    createWriteStream(file),
+  );
+  const actual = await md5Of(file);
+  if (actual !== expected)
+    throw new Error(`${base}: md5 ${actual}, expected ${expected}`);
+  return file;
+}
+
+async function ensureDatabase() {
+  const admin = new PrismaClient({
+    datasources: { db: { url: `${LOCAL_POSTGRES}/postgres` } },
+  });
+  try {
+    const found = await admin.$queryRaw<unknown[]>`
+      SELECT 1 FROM pg_database WHERE datname = ${OSM_DB_NAME}`;
+    if (found.length === 0)
+      await admin.$executeRawUnsafe(`CREATE DATABASE ${OSM_DB_NAME}`);
+  } finally {
+    await admin.$disconnect();
+  }
+  const db = new PrismaClient({
+    datasources: { db: { url: OSM_DB_URL } },
+  });
+  await db.$executeRaw`CREATE TABLE IF NOT EXISTS osm_place (
+    id text PRIMARY KEY, country text NOT NULL, lat double precision NOT NULL,
+    lng double precision NOT NULL, names jsonb NOT NULL, kind jsonb NOT NULL,
+    tags jsonb NOT NULL, categories text[] NOT NULL)`;
+  await db.$executeRaw`CREATE INDEX IF NOT EXISTS osm_place_lat_lng ON osm_place (lat, lng)`;
+  await db.$executeRaw`CREATE INDEX IF NOT EXISTS osm_place_categories ON osm_place USING gin (categories)`;
+  await db.$executeRaw`CREATE TABLE IF NOT EXISTS osm_city (
+    id text PRIMARY KEY, country text NOT NULL, place text NOT NULL,
+    lat double precision NOT NULL, lng double precision NOT NULL,
+    names jsonb NOT NULL, population text)`;
+  await db.$executeRaw`CREATE TABLE IF NOT EXISTS osm_import (
+    country text PRIMARY KEY, extract_timestamp text NOT NULL,
+    imported_at timestamptz NOT NULL DEFAULT now())`;
+  return db;
+}
+
+async function insertPlaces(
+  db: PrismaClient,
+  country: string,
+  rows: ImportedPlace[],
+) {
+  const json = JSON.stringify(rows.map((r) => ({ ...r, country })));
+  await db.$executeRaw`INSERT INTO osm_place
+    SELECT id, country, lat, lng, names, kind, tags, categories
+    FROM jsonb_to_recordset(${json}::jsonb) AS x(id text, country text,
+      lat double precision, lng double precision, names jsonb, kind jsonb,
+      tags jsonb, categories text[])
+    ON CONFLICT (id) DO NOTHING`;
+}
+
+async function insertCities(
+  db: PrismaClient,
+  country: string,
+  rows: ImportedCity[],
+) {
+  const json = JSON.stringify(rows.map((r) => ({ ...r, country })));
+  await db.$executeRaw`INSERT INTO osm_city
+    SELECT id, country, place, lat, lng, names, population
+    FROM jsonb_to_recordset(${json}::jsonb) AS x(id text, country text,
+      place text, lat double precision, lng double precision, names jsonb,
+      population text)
+    ON CONFLICT (id) DO NOTHING`;
+}
+
+async function importCountry(db: PrismaClient, country: string) {
+  if (!EXTRACTS[country]) throw new Error(`Unknown country: ${country}`);
+  await download(country);
+  const timestamp = osmium(
+    "fileinfo",
+    "-g",
+    "header.option.osmosis_replication_timestamp",
+    `${country}.osm.pbf`,
+  );
+  console.log(`${country}: extract of ${timestamp}; filtering`);
+  osmium(
+    "tags-filter",
+    "--overwrite",
+    "-o",
+    `${country}-filtered.osm.pbf`,
+    `${country}.osm.pbf`,
+    ...osmiumFilterExpressions(),
+  );
+  console.log(`${country}: exporting`);
+  osmium(
+    "export",
+    "--overwrite",
+    "-f",
+    "geojsonseq",
+    "--attributes",
+    "type,id",
+    "-o",
+    `${country}.geojsonseq`,
+    `${country}-filtered.osm.pbf`,
+  );
+
+  await db.$executeRaw`DELETE FROM osm_place WHERE country = ${country}`;
+  await db.$executeRaw`DELETE FROM osm_city WHERE country = ${country}`;
+  let places: ImportedPlace[] = [];
+  let cities: ImportedCity[] = [];
+  let read = 0;
+  const lines = createInterface({
+    input: createReadStream(resolve(CACHE_DIR, `${country}.geojsonseq`)),
+    crlfDelay: Infinity,
+  });
+  for await (const raw of lines) {
+    // GeoJSON text sequences start each record with an RS character.
+    const line = raw.replace(/^\x1e/, "").trim();
+    if (!line) continue;
+    read++;
+    const row = featureToRow(JSON.parse(line) as ExportedFeature);
+    if (row?.table === "place") places.push(row.row);
+    else if (row?.table === "city") cities.push(row.row);
+    if (places.length >= INSERT_BATCH) {
+      await insertPlaces(db, country, places);
+      places = [];
+    }
+    if (cities.length >= INSERT_BATCH) {
+      await insertCities(db, country, cities);
+      cities = [];
+    }
+  }
+  if (places.length) await insertPlaces(db, country, places);
+  if (cities.length) await insertCities(db, country, cities);
+  await db.$executeRaw`INSERT INTO osm_import (country, extract_timestamp) VALUES (${country}, ${timestamp})
+    ON CONFLICT (country) DO UPDATE SET extract_timestamp = EXCLUDED.extract_timestamp, imported_at = now()`;
+  const [{ count }] = await db.$queryRaw<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM osm_place WHERE country = ${country}`;
+  console.log(`${country}: ${read} features read, ${count} places imported`);
+}
+
+async function stats(db: PrismaClient) {
+  const rows = await db.$queryRaw<
+    {
+      country: string;
+      category: string;
+      places: number;
+      wikidata: number;
+      traditional: number;
+      any_chinese: number;
+    }[]
+  >`
+    SELECT country, category, count(*)::int AS places,
+      count(*) FILTER (WHERE tags ? 'wikidata')::int AS wikidata,
+      count(*) FILTER (WHERE names ?| ARRAY['name:zh-Hant','name:zh-TW','name:zh-HK'])::int AS traditional,
+      count(*) FILTER (WHERE names ?| ARRAY['name:zh-Hant','name:zh-TW','name:zh-HK','name:zh'])::int AS any_chinese
+    FROM osm_place, unnest(categories) AS category
+    GROUP BY country, category ORDER BY country, places DESC`;
+  console.log(
+    "country | category | places | with wikidata | Traditional name | any Chinese name",
+  );
+  for (const r of rows)
+    console.log(
+      `${r.country} | ${r.category} | ${r.places} | ${r.wikidata} | ${r.traditional} | ${r.any_chinese}`,
+    );
+  const totals = await db.$queryRaw<{ country: string; places: number }[]>`
+    SELECT country, count(*)::int AS places FROM osm_place GROUP BY country ORDER BY country`;
+  for (const t of totals)
+    console.log(`${t.country}: ${t.places} places in all`);
+  const known = Object.keys(CATEGORY_TAGS).join(", ");
+  console.log(`categories: ${known}`);
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.length === 0)
+    throw new Error("Usage: osm-import <jp|kr>... | stats");
+  mkdirSync(CACHE_DIR, { recursive: true });
+  const db = await ensureDatabase();
+  try {
+    if (args[0] === "stats") await stats(db);
+    else for (const country of args) await importCountry(db, country);
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

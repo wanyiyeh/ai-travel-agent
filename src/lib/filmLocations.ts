@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { searchTextCandidates, type PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import { pickHighlightMatch } from "@/lib/seasonalHighlights";
 import { haversineKm } from "@/lib/geo";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // 影劇追星 (plan/form-preference-wiring.md 1.3, phase 4): one day per city at
 // places films and series were shot.
@@ -111,7 +112,7 @@ export function locationsFrom(
 export async function findFilmDay(
   city: string,
   center: { lat: number; lng: number },
-  apiKey: string,
+  placeSource: PlaceSource,
   titles: string[],
   model: string,
   usedPlaceIds: Set<string>
@@ -121,7 +122,7 @@ export async function findFilmDay(
 
   const results = await Promise.all(
     works.map((work) =>
-      searchTextCandidates(`${work} 聖地巡禮`, center, apiKey, SEARCH_RADIUS_KM * 1000).catch(() => [] as PlaceCandidate[])
+      searchTextCandidates(`${work} 聖地巡禮`, center, placeSource, SEARCH_RADIUS_KM * 1000).catch(() => [] as PlaceCandidate[])
     )
   );
   const taken = new Set(usedPlaceIds);

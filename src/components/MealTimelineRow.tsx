@@ -4,7 +4,7 @@ import type { HTMLAttributes } from "react";
 import type { Meal, MealType } from "@/types/itinerary";
 import { InlinePriceEditor } from "@/components/InlinePriceEditor";
 import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
-import { buildPlaceMapsUrl } from "@/lib/googleMapsUrl";
+import { buildItemMapsUrl } from "@/lib/googleMapsUrl";
 import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 
@@ -138,7 +138,7 @@ export function MealTimelineRow({
                 </span>
                 {meal.placeId && (
                   <a
-                    href={buildPlaceMapsUrl(meal.placeId)}
+                    href={buildItemMapsUrl({ ...meal, placeId: meal.placeId })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="shrink-0 text-xs text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 transition-colors"
@@ -149,7 +149,11 @@ export function MealTimelineRow({
                 )}
               </div>
             )}
-            <PlaceDetailsButton placeId={meal.placeId} className="mt-1" />
+            <PlaceDetailsButton
+              placeId={meal.placeId}
+              place={meal}
+              className="mt-1"
+            />
             {editable && (
               <p className="mt-1">
                 <InlinePriceEditor
