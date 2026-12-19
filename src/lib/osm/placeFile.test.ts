@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+
+import type { ImportedCity, ImportedPlace } from "./importFeatures";
+import {
+  decodePlaceFile,
+  encodePlaceFile,
+  OSM_ATTRIBUTION,
+  PLACE_FILE_FORMAT,
+  placeFileName,
+  placeFileVersion,
+  toPackagedCity,
+  toPackagedPlace,
+  type PlaceFile,
+} from "./placeFile";
+
+const place = (
+  over: Partial<ImportedPlace & { sitelinks: number }> = {},
+): ImportedPlace & { sitelinks: number } => ({
+  id: "r5501517",
+  lat: 37.579887654,
+  lng: 126.976812345,
+  names: { name: "경복궁", "name:en": "Gyeongbokgung" },
+  kind: { tourism: "attraction" },
+  tags: { wikidata: "Q485181" },
+  categories: ["sights"],
+  sitelinks: 60,
+  ...over,
+});
+
+const city = (over: Partial<ImportedCity> = {}): ImportedCity => ({
+  id: "n2297418",
+  place: "city",
+  lat: 37.5666791,
+  lng: 126.9782914,
+  names: { name: "서울", "name:zh-Hant": "首爾", "name:en": "Seoul" },
+  population: "9,586,195",
+  ...over,
+});
+
+const file = (over: Partial<PlaceFile> = {}): PlaceFile => ({
+  format: PLACE_FILE_FORMAT,
+  country: "kr",
+  version: "2026-12-17",
+  extractTimestamp: "2026-12-17T21:20:51Z",
+  attribution: OSM_ATTRIBUTION,
+  places: [toPackagedPlace(place(), new Map())],
+  cities: [toPackagedCity(city())!],
+  ...over,
+});
+
+describe("placeFileVersion / placeFileName", () => {
+  it("names the file after the country and the extract date", () => {
+    const version = placeFileVersion("2026-12-17T21:20:51Z");
+    expect(version).toBe("2026-12-17");
+    expect(placeFileName("jp", version)).toBe("jp-2026-12-17.json.br");
+  });
+
+  it("marks a draft so it can't replace a real file", () => {
+    expect(placeFileName("jp", "2026-12-17", { draft: true })).toBe(
+      "jp-2026-12-17-draft.json.br",
+    );
+  });
+
+  it("rejects something that is not a timestamp", () => {
+    expect(() => placeFileVersion("")).toThrow();
+  });
+});
+
+describe("toPackagedPlace", () => {
+  it("keeps the fields the app reads and rounds coordinates to 5 decimals", () => {
+    expect(toPackagedPlace(place(), new Map())).toEqual({
+      id: "r5501517",
+      name: "경복궁",
+      en: "Gyeongbokgung",
+      lat: 37.57989,
+      lng: 126.97681,
+      categories: ["sights"],
+      kind: { tourism: "attraction" },
+      sitelinks: 60,
+      tags: { wikidata: "Q485181" },
+    });
+  });
+
+  it("uses the translation by OSM id", () => {
+    const out = toPackagedPlace(place(), new Map([["r5501517", "景福宮"]]));
+    expect(out.zh).toBe("景福宮");
+  });
+
+  it("prefers OSM's own Traditional name over a translation", () => {
+    const out = toPackagedPlace(
+      place({ names: { name: "경복궁", "name:zh-TW": "景福宮" } }),
+      new Map([["r5501517", "景福宮殿"]]),
+    );
+    expect(out.zh).toBe("景福宮");
+  });
+
+  it("leaves out empty optional fields", () => {
+    const out = toPackagedPlace(
+      place({ names: { name: "작은 카페" }, tags: {}, sitelinks: 0 }),
+      new Map(),
+    );
+    expect(out).not.toHaveProperty("zh");
+    expect(out).not.toHaveProperty("en");
+    expect(out).not.toHaveProperty("sitelinks");
+    expect(out).not.toHaveProperty("tags");
+  });
+});
+
+describe("toPackagedCity", () => {
+  it("keeps names and a numeric population", () => {
+    expect(toPackagedCity(city())).toEqual({
+      id: "n2297418",
+      place: "city",
+      name: "서울",
+      zh: "首爾",
+      en: "Seoul",
+      lat: 37.56668,
+      lng: 126.97829,
+      population: 9586195,
+    });
+  });
+
+  it("drops a population that is not a plain number", () => {
+    expect(
+      toPackagedCity(city({ population: "about 3000" })),
+    ).not.toHaveProperty("population");
+  });
+
+  it("skips settlements without a name or of another kind", () => {
+    expect(toPackagedCity(city({ names: {} }))).toBeUndefined();
+    expect(toPackagedCity(city({ place: "hamlet" }))).toBeUndefined();
+  });
+});
+
+describe("encodePlaceFile / decodePlaceFile", () => {
+  it("round-trips a file", () => {
+    const original = file();
+    expect(decodePlaceFile(encodePlaceFile(original))).toEqual(original);
+  });
+
+  it("refuses to write an invalid file", () => {
+    const bad = file({
+      places: [{ ...toPackagedPlace(place(), new Map()), categories: [] }],
+    });
+    expect(() => encodePlaceFile(bad)).toThrow();
+  });
+
+  it("refuses a file in another format", async () => {
+    const { brotliCompressSync } = await import("zlib");
+    const newer = brotliCompressSync(
+      JSON.stringify({ ...file(), format: PLACE_FILE_FORMAT + 1 }),
+    );
+    expect(() => decodePlaceFile(newer)).toThrow();
+  });
+
+  it("refuses a damaged file", () => {
+    expect(() => decodePlaceFile(Buffer.from("not brotli"))).toThrow();
+  });
+});

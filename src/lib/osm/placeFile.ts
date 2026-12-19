@@ -1,0 +1,171 @@
+// PLAN-010 (#472, ADR-0021): the per-country place file. The packaging script
+// builds it from the local OSM working database and the finished name
+// translations; the server downloads it from R2 once per instance and filters
+// it in memory. Pure, so both sides share the format and its validation.
+
+import { brotliCompressSync, brotliDecompressSync, constants } from "zlib";
+
+import { z } from "zod";
+
+import {
+  CATEGORY_TAGS,
+  CITY_PLACE_VALUES,
+  type ImportedCity,
+  type ImportedPlace,
+  type PlaceCategory,
+} from "./importFeatures";
+
+/** Bumped when a field changes meaning, so an old reader refuses a new file. */
+export const PLACE_FILE_FORMAT = 1;
+/** ODbL: every screen showing these places carries this line. */
+export const OSM_ATTRIBUTION = "© OpenStreetMap contributors";
+/** Five decimals is about a metre: enough to place a pin, and much smaller. */
+const COORD_DECIMALS = 5;
+/** Smallest file; packaging is a one-off, so the slow setting is fine. */
+const BROTLI_QUALITY = 11;
+/** OSM's own Traditional Chinese names, preferred over a translation. */
+const TRADITIONAL_NAME_TAGS = ["name:zh-Hant", "name:zh-TW", "name:zh-HK"];
+
+const CATEGORIES = Object.keys(CATEGORY_TAGS) as [
+  PlaceCategory,
+  ...PlaceCategory[],
+];
+
+const packagedPlaceSchema = z.object({
+  id: z.string().regex(/^[nwr]\d+$/),
+  /** The name in the local language, as OSM has it. */
+  name: z.string().min(1),
+  /** Traditional Chinese; absent when there is no confident one. */
+  zh: z.string().min(1).optional(),
+  en: z.string().min(1).optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  categories: z.array(z.enum(CATEGORIES)).min(1),
+  /** What the place is, by OSM key, e.g. { tourism: "museum" }. */
+  kind: z.record(z.string(), z.string()),
+  /** Wikipedia language editions about the place: how well known it is. */
+  sitelinks: z.number().int().positive().optional(),
+  /** The kept OSM tags (opening hours, website, cuisine, ...). */
+  tags: z.record(z.string(), z.string()).optional(),
+});
+
+const packagedCitySchema = z.object({
+  id: z.string().regex(/^[nwr]\d+$/),
+  place: z.enum(CITY_PLACE_VALUES),
+  name: z.string().min(1),
+  zh: z.string().min(1).optional(),
+  en: z.string().min(1).optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  population: z.number().int().nonnegative().optional(),
+});
+
+const placeFileSchema = z.object({
+  format: z.literal(PLACE_FILE_FORMAT),
+  country: z.string().regex(/^[a-z]{2}$/),
+  version: z.string().min(1),
+  /** When Geofabrik cut the extract the places come from. */
+  extractTimestamp: z.string().min(1),
+  attribution: z.literal(OSM_ATTRIBUTION),
+  places: z.array(packagedPlaceSchema),
+  cities: z.array(packagedCitySchema),
+});
+
+export type PackagedPlace = z.infer<typeof packagedPlaceSchema>;
+export type PackagedCity = z.infer<typeof packagedCitySchema>;
+export type PlaceFile = z.infer<typeof placeFileSchema>;
+
+/** The data date, so a new extract gives a new version: "2026-12-17". */
+export function placeFileVersion(extractTimestamp: string): string {
+  const date = /^\d{4}-\d{2}-\d{2}/.exec(extractTimestamp)?.[0];
+  if (!date) throw new Error(`Not a timestamp: ${extractTimestamp}`);
+  return date;
+}
+
+/**
+ * "jp-2026-12-17.json.br". A draft (translations not finished) gets its own
+ * name, so it can't be uploaded in place of a real file by mistake.
+ */
+export function placeFileName(
+  country: string,
+  version: string,
+  { draft = false } = {},
+): string {
+  return `${country}-${version}${draft ? "-draft" : ""}.json.br`;
+}
+
+const roundCoord = (n: number) => Number(n.toFixed(COORD_DECIMALS));
+const nonEmpty = (s: string | undefined | null) => s?.trim() || undefined;
+
+function traditionalName(names: Record<string, string>): string | undefined {
+  for (const tag of TRADITIONAL_NAME_TAGS) {
+    const name = nonEmpty(names[tag]);
+    if (name) return name;
+  }
+  return undefined;
+}
+
+/**
+ * A packaged place. The Chinese name is OSM's own Traditional name if it has
+ * one, else the translation by OSM id (`translated` holds confident ones whose
+ * original still matches, see translatedNames in the names script).
+ */
+export function toPackagedPlace(
+  place: ImportedPlace & { sitelinks: number },
+  translated: ReadonlyMap<string, string>,
+): PackagedPlace {
+  const out: PackagedPlace = {
+    id: place.id,
+    name: place.names.name,
+    lat: roundCoord(place.lat),
+    lng: roundCoord(place.lng),
+    categories: place.categories,
+    kind: place.kind,
+  };
+  const zh = traditionalName(place.names) ?? translated.get(place.id);
+  if (zh) out.zh = zh;
+  const en = nonEmpty(place.names["name:en"]);
+  if (en) out.en = en;
+  if (place.sitelinks > 0) out.sitelinks = place.sitelinks;
+  if (Object.keys(place.tags).length > 0) out.tags = place.tags;
+  return out;
+}
+
+/** A packaged city, or undefined for a settlement this app can't use. */
+export function toPackagedCity(city: ImportedCity): PackagedCity | undefined {
+  const name = nonEmpty(city.names.name);
+  const place = CITY_PLACE_VALUES.find((p) => p === city.place);
+  if (!name || !place) return undefined;
+  const out: PackagedCity = {
+    id: city.id,
+    place,
+    name,
+    lat: roundCoord(city.lat),
+    lng: roundCoord(city.lng),
+  };
+  const zh = traditionalName(city.names);
+  if (zh) out.zh = zh;
+  const en = nonEmpty(city.names["name:en"]);
+  if (en) out.en = en;
+  // OSM population is free text ("12,345", "about 3000"); keep plain numbers.
+  const population = Number(city.population?.replace(/[,\s]/g, ""));
+  if (city.population && Number.isInteger(population) && population >= 0)
+    out.population = population;
+  return out;
+}
+
+export function encodePlaceFile(file: PlaceFile): Buffer {
+  const json = JSON.stringify(placeFileSchema.parse(file));
+  return brotliCompressSync(json, {
+    params: {
+      [constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY,
+      [constants.BROTLI_PARAM_SIZE_HINT]: Buffer.byteLength(json),
+    },
+  });
+}
+
+/** Throws on a damaged file or one in another format: callers fall back. */
+export function decodePlaceFile(data: Buffer): PlaceFile {
+  const json: unknown = JSON.parse(brotliDecompressSync(data).toString("utf8"));
+  return placeFileSchema.parse(json);
+}

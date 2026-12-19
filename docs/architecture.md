@@ -52,6 +52,10 @@ flowchart TD
 - 聊天助理（[功能頁](features/itinerary-chat.md)）：`GET`／`POST /api/v1/itinerary/[id]/chat`，邏輯在 `src/lib/chat/conversation.ts`（額度、存對話）；提案卡的確認、取消、回報挑選走 `POST /api/v1/itinerary/[id]/chat/proposals/[proposalId]`（`src/lib/chat/proposals.ts`，規則在 `proposalRules.ts`）：一步完成的修改直接套用，要挑選的打開既有的候選清單；改城市由 `src/lib/chat/restructureProposal.ts` 換成重新規劃的輸入（城市分組與保留哪幾天沿用精靈的 `src/lib/restructureCities.ts`），放在修改計畫裡，確認時在伺服器用 `restructureItinerary` 重建、與其他步驟一次寫入（[ADR-0014](adr/0014-restructure-via-chat.md)、[ADR-0016](adr/0016-chat-change-plan.md)）。`src/lib/chat/assistant.ts` 先分類訊息：行程相關的訊息只再呼叫一次助理（總覽、航班與唯讀工具），回覆可以帶資訊卡與零或一份修改計畫；離題與旅遊知識回固定文字（[ADR-0016](adr/0016-chat-change-plan.md)）。LLM 只看到 `src/lib/chat/context.ts` 組的行程摘要；旅客打的地點名稱先換成「第N天第K站」。公開範例的對話用 `authorizeItineraryRead` 唯讀給其他人看（示範對話），送訊息與確認提案仍只限擁有者。
 - 單日編輯：`stops/[stopId]/regenerate`、`days/[dayId]/stop-suggestions`、三餐與住宿的 `regenerate`／`select`。每一批顯示給使用者的候選都寫進 `*CandidateLog`。
 
+## OpenStreetMap 地點檔（PLAN-010，還沒接進正式流程）
+
+日韓的地點依國家打包成一個檔放 R2，伺服器載入後在記憶體篩選（[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)）。打包在本機做：`npm run osm-import` 匯入工作資料庫 `travel_osm` → `osm-names` 抓 Wikidata、匯出待翻清單 → 使用者自己的翻譯程式 → `osm-names check` → `osm-package` 產生檔案。格式與驗證在 `src/lib/osm/placeFile.ts`，匯入的轉換在 `src/lib/osm/importFeatures.ts`。
+
 ## 資料模型
 
 - `Itinerary.days`、`Itinerary.config` 是 JSON 字串；`src/lib/db.ts` 的 extension 自動 parse/stringify（`scripts/` 不經過它）。`days` 的形狀見 `src/types/itinerary.ts` 的 `Day`。

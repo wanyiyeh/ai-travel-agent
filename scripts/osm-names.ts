@@ -27,7 +27,6 @@ import {
   NAME_TASK_COLUMNS,
   parseCsv,
   toCsv,
-  type NameTask,
 } from "@/lib/experimental/osmNames";
 import {
   createWikidataInfoFetcher,
@@ -39,6 +38,7 @@ import {
 } from "@/lib/osm/translationPriority";
 
 import { OSM_DB_URL } from "./lib/osmDb";
+import { loadNameTasks } from "./lib/osmNameTasks";
 
 const OUT_DIR = join("eval-results", "osm-names");
 const MAX_ERRORS_SHOWN = 50;
@@ -80,29 +80,9 @@ async function fetchWikidata() {
   console.log("done");
 }
 
-/**
- * Every packaged place without a Traditional name, in translation order,
- * except small shrines and neighbourhood parks without a Wikidata entry:
- * packaged, but hardly ever picked, so not worth translating (#472).
- */
+/** The translation list, in translation order, one CSV per country. */
 async function exportTasks() {
-  const tasks = await db.$queryRaw<NameTask[]>`
-    SELECT p.id, p.country,
-      CASE WHEN p.categories && '{sights,worship,markets,shopping}' THEN 'sight'
-           WHEN p.categories && '{lodging}' THEN 'lodging'
-           WHEN p.categories && '{stations}' THEN 'station'
-           ELSE 'restaurant' END AS "group",
-      COALESCE(w.sitelinks, 0)::int AS sitelinks,
-      p.names->>'name' AS name, COALESCE(p.names->>'name:en', '') AS name_en,
-      COALESCE(p.names->>'name:zh', w.zh_hant, w.zh, '') AS zh_hint,
-      CASE WHEN p.names ? 'name:zh' THEN 'osm'
-           WHEN COALESCE(w.zh_hant, w.zh) IS NOT NULL THEN 'wikidata' ELSE '' END AS hint_source,
-      p.lat, p.lng
-    FROM osm_place p LEFT JOIN osm_wikidata w ON w.id = p.tags->>'wikidata'
-    WHERE NOT p.names ?| ARRAY['name:zh-Hant', 'name:zh-TW', 'name:zh-HK']
-      AND NOT (p.categories <@ '{sights,worship}' AND NOT p.tags ? 'wikidata'
-        AND NOT p.kind ? 'tourism'
-        AND (p.kind->>'leisure' IN ('park', 'garden') OR p.categories = '{worship}'))`;
+  const tasks = await loadNameTasks(db);
   mkdirSync(OUT_DIR, { recursive: true });
   for (const country of new Set(tasks.map((t) => t.country))) {
     const rows = sortForTranslation(tasks.filter((t) => t.country === country));
