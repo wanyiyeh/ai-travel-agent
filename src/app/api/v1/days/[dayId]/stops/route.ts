@@ -12,7 +12,9 @@ import { internalErrorResponse } from "@/lib/apiError";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { chargePaidEdit } from "@/lib/quota";
-import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
+import { requestPlaceSource } from "@/lib/requestSources";
+import { loadItinerarySources } from "@/lib/osm/itinerarySources";
+import { enterTripSources } from "@/lib/requestSourceContext";
 
 const RequestSchema = z.object({
   itineraryId: z.string().min(1),
@@ -123,6 +125,10 @@ export async function POST(
     const access = await authorizeItinerary(itineraryId);
     if (!access.ok) return access.response;
     const { itinerary } = access;
+    // An OpenStreetMap trip edits from its own place files (PLAN-010, ADR-0025).
+    const sources = await loadItinerarySources(itinerary);
+    if (sources instanceof NextResponse) return sources;
+    if (sources) enterTripSources(sources);
     // Adding a stop by name calls Google + Claude (the batch path above
     // doesn't), so only this path counts as a paid edit.
     const charged = await chargePaidEdit(request, access.actor, itineraryId);
@@ -138,7 +144,7 @@ export async function POST(
     const day = days[dayIndex];
     const stops = (day.stops as Record<string, unknown>[]) ?? [];
 
-    const placeSource = googlePlaceSourceFromEnv();
+    const placeSource = requestPlaceSource();
     if (!placeSource) {
       return NextResponse.json({ error: "GOOGLE_PLACES_API_KEY not configured" }, { status: 503 });
     }

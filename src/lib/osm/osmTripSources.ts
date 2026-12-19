@@ -33,12 +33,23 @@ export function osmCountriesFor(
   if (!isAdmin) return undefined;
   const enabled = enabledCountries();
   if (enabled.size === 0) return undefined;
-  const countries = airports.map((code) =>
-    lookupAirport(code)?.country?.toUpperCase(),
-  );
-  if (countries.length === 0 || countries.some((c) => !c || !enabled.has(c)))
+  const countries = countriesOf(airports);
+  if (!countries || countries.some((c) => !enabled.has(c.toUpperCase())))
     return undefined;
-  return [...new Set(countries as string[])].map((c) => c.toLowerCase());
+  return countries;
+}
+
+/** The countries (lower case) of these airports, or undefined when one has none. */
+export function countriesOf(
+  airports: readonly unknown[],
+): string[] | undefined {
+  const countries = airports.map((code) =>
+    typeof code === "string" && code
+      ? lookupAirport(code)?.country?.toLowerCase()
+      : undefined,
+  );
+  if (countries.length === 0 || countries.some((c) => !c)) return undefined;
+  return [...new Set(countries as string[])];
 }
 
 /**

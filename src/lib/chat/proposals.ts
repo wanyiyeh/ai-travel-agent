@@ -22,6 +22,10 @@ import { chargePaidEdits } from "@/lib/quota";
 import type { Actor } from "@/lib/auth/actor";
 import type { ChatProposalDraft } from "@/lib/chat/assistant";
 import type { MealType } from "@/types/itinerary";
+import {
+  citiesOutsideOsmTrip,
+  OSM_NEW_CITY_LIMIT,
+} from "@/lib/osm/itinerarySources";
 
 // Confirming or cancelling a chat proposal (PLAN-004, ADR-0013).
 //
@@ -206,6 +210,10 @@ async function confirmChangePlan(
   if (params.cities?.length) {
     const plan = planRestructure(applied.days, itinerary.config, params.cities);
     if (!plan.ok) return giveUp("stale", plan.problem);
+    const outside = await citiesOutsideOsmTrip(
+      params.cities.filter((c) => c.isNew).map((c) => c.name.trim()),
+    );
+    if (outside.length > 0) return giveUp("stale", OSM_NEW_CITY_LIMIT);
     const dropped = droppedBookedDay(
       applied.days,
       itinerary.config,

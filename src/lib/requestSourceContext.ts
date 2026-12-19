@@ -23,6 +23,17 @@ export function runWithTripSources<T>(
   return storage.run(sources, fn);
 }
 
+/**
+ * Sets these sources for the rest of the calling function and everything it
+ * awaits from here on, where wrapping the rest in runWithTripSources would
+ * re-indent a whole route. Call it in the route's own body (not from a
+ * function it awaits, whose context ends when it returns); it doesn't reach
+ * the route's caller or another request.
+ */
+export function enterTripSources(sources: TripSources): void {
+  storage.enterWith(sources);
+}
+
 /** The sources set for this request, if any. */
 export function tripSourcesInRequest(): TripSources | undefined {
   return storage.getStore();
