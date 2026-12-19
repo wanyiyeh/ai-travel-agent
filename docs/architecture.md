@@ -54,7 +54,7 @@ flowchart TD
 
 ## OpenStreetMap 地點檔（PLAN-010，只開給管理者）
 
-日韓的地點依國家打包成一個檔放 R2，伺服器載入後在記憶體篩選（[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)）。生成時 `src/lib/osm/osmTripSources.ts` 決定這份行程用不用 OSM（`OSM_PLACE_COUNTRIES` 加管理者身分），載入地點檔（`placeFileStore.ts`，目前讀本機資料夾）後用 `runWithTripSources` 把這個請求的地點來源換成 `osmPlaceSource.ts`、交通時間換成估算（`src/lib/estimateTravelTimeSource.ts`）；各處用 `requestPlaceSource()` 取得目前的來源，`googleFetch.ts` 在 OSM 請求裡一律拒絕（[ADR-0025](adr/0025-request-scoped-place-source.md)）。讀不到地點檔就整份用 Google。打包在本機做：`npm run osm-import` 匯入工作資料庫 `travel_osm` → `osm-names` 抓 Wikidata、匯出待翻清單 → 使用者自己的翻譯程式 → `osm-names check` → `osm-package` 產生檔案。格式與驗證在 `src/lib/osm/placeFile.ts`，匯入的轉換在 `src/lib/osm/importFeatures.ts`。
+日韓的地點依國家打包成一個檔放 R2，伺服器載入後在記憶體篩選（[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)）。生成時 `src/lib/osm/osmTripSources.ts` 決定這份行程用不用 OSM（`OSM_PLACE_COUNTRIES` 加管理者身分），載入地點檔（`placeFileStore.ts`，目前讀本機資料夾）後用 `runWithTripSources` 把這個請求的地點來源換成 `osmPlaceSource.ts`、交通時間換成估算（`src/lib/estimateTravelTimeSource.ts`）；各處用 `requestPlaceSource()` 取得目前的來源，`googleFetch.ts` 在 OSM 請求裡一律拒絕（[ADR-0025](adr/0025-request-scoped-place-source.md)）。讀不到地點檔就整份用 Google。編輯已存的 OSM 行程時（換餐廳、換住宿、景點建議、加景點、重算交通、重新規劃、聊天與它的提案），路由入口用 `src/lib/osm/itinerarySources.ts` 依 `Itinerary.placeSource` 載入地點檔並以 `enterTripSources` 設定這個請求的來源，跟開關無關；讀不到地點檔回 503，不退回 Google。OSM 行程只能加入它地點檔裡有的城市（`citiesOutsideOsmTrip`）。打包在本機做：`npm run osm-import` 匯入工作資料庫 `travel_osm` → `osm-names` 抓 Wikidata、匯出待翻清單 → 使用者自己的翻譯程式 → `osm-names check` → `osm-package` 產生檔案。格式與驗證在 `src/lib/osm/placeFile.ts`，匯入的轉換在 `src/lib/osm/importFeatures.ts`。
 
 ## 資料模型
 

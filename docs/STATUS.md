@@ -19,7 +19,8 @@
    - **預算**：Gemini 帳號的 NT$150 預付（約 US$4.7）已用完加上 Google AI Pro 每月 US$10 抵免額（本月剩 NT$34.63，約 2027-01-16 再發）；之前以為的「US$15」是誤會。翻不完的部分等下個月抵免額再接著跑（快取會接續）。
    - 翻完後：抽查韓國、跑 `npm run osm-names -- check <csv>`、`npm run osm-package -- <country> <csv>` 正式打包，看它列出的連鎖名稱修正是否合理。
    - 任務 7（#477）的程式完成：`OSM_PLACE_COUNTRIES=JP,KR` 加管理者身分、抵達與回程機場都在這些國家時，生成改用 `src/lib/osm/osmPlaceSource.ts` 與估算的交通時間，存成 `placeSource: "osm"`；讀不到地點檔就整份用 Google。來源由請求範圍決定（`runWithTripSources`／`requestPlaceSource`，[ADR-0025](adr/0025-request-scoped-place-source.md)），`googleFetch.ts` 在 OSM 請求裡一律拒絕。地點檔目前讀本機 `.cache/osm/packages/`（`OSM_PLACE_FILE_DRAFTS=1` 才讀 draft），讀 R2 放在 #480。整合測試 `src/lib/generateStreamOsm.integration.test.ts` 用假的日本檔產生東京行程，0 個 Google 請求、每天都有午晚餐。還沒用真的地點檔跑過 `dev:free`（等翻譯完、正式打包後）。
-   - 下一步：#478（編輯操作走 OSM：在各路由入口依 `Itinerary.placeSource` 包 `runWithTripSources`）。景點、餐廳存了 `name` 但 `originalName` 還沒從候選複製到行程項目，留給 #479（約 30 處把候選轉成項目，見 #479 的留言）。
+   - 任務 8（#478）的程式完成：換餐廳、換住宿、景點建議、加景點、重算交通、重新規劃、聊天與確認提案的路由，入口依 `Itinerary.placeSource` 載入地點檔（`src/lib/osm/itinerarySources.ts`，用 `enterTripSources`），OSM 行程讀不到地點檔回 503；開關關掉後已存的 OSM 行程仍用 OSM 編輯。OSM 行程只能加入地點檔裡有的城市，所以只有日本檔的行程加不了首爾（比計畫的「只能加日韓」更嚴）。測試 `src/lib/osmItineraryEdits.integration.test.ts`：11 個操作都 0 個 Google 請求。
+   - 下一步：#479（畫面：OSM 詳情卡、出處標示、地圖模式的「暫時沒有地圖」、隱私權頁；要先把 `originalName` 從候選帶到行程項目，見 #479 留言）。
 2. #393（Dependabot 安全性警告）：`vitest` 與 `typescript-eslint` 的修正在 PR #468，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 4. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）可以依品質關卡通過的結果設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
