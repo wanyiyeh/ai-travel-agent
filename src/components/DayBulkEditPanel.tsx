@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatDuration } from "@/types/itinerary";
 import type { StopCandidate } from "@/types/itinerary";
-import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import PlaceAttribution from "@/components/PlaceAttribution";
 
 interface ReusableStop {
   dayNumber: number;
@@ -25,7 +25,8 @@ type PoolItem = {
 };
 
 const normalizeName = (s: string) => s.toLowerCase().trim();
-const newItemKey = (c: StopCandidate) => `new-${c.placeId ?? normalizeName(c.name)}`;
+const newItemKey = (c: StopCandidate) =>
+  `new-${c.placeId ?? normalizeName(c.name)}`;
 const BATCH_SIZE = 4;
 const DURATION_STEP = 15;
 const DURATION_PRESETS = [60, 120, 180, 240, 360, 480];
@@ -73,20 +74,32 @@ export function DayBulkEditPanel({
     let cancelled = false;
     // Other days' stops already appear in the reuse pool above — never
     // re-suggest them as "new" candidates too.
-    const reuseNames = new Set(reusableStops.map(({ candidate }) => normalizeName(candidate.name)));
+    const reuseNames = new Set(
+      reusableStops.map(({ candidate }) => normalizeName(candidate.name)),
+    );
     (async () => {
       setLoading(true);
       setError(null);
       try {
-        const { candidates: fetched } = await fetchBatch(Array.from(reuseNames));
+        const { candidates: fetched } = await fetchBatch(
+          Array.from(reuseNames),
+        );
         if (cancelled) return;
-        const candidates = fetched.filter((c) => !reuseNames.has(normalizeName(c.name)));
+        const candidates = fetched.filter(
+          (c) => !reuseNames.has(normalizeName(c.name)),
+        );
         setPool(candidates);
         setPoolCursor(Math.min(BATCH_SIZE, candidates.length));
         setNewCandidates(candidates.slice(0, BATCH_SIZE));
-        setSeenNewNames(new Set([...reuseNames, ...candidates.map((c) => normalizeName(c.name))]));
+        setSeenNewNames(
+          new Set([
+            ...reuseNames,
+            ...candidates.map((c) => normalizeName(c.name)),
+          ]),
+        );
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "取得建議失敗");
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : "取得建議失敗");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -115,10 +128,15 @@ export function DayBulkEditPanel({
     if (available.length < needed) {
       setRefreshing(true);
       try {
-        const { candidates: fresh } = await fetchBatch(Array.from(seenNewNames));
+        const { candidates: fresh } = await fetchBatch(
+          Array.from(seenNewNames),
+        );
         currentPool = [...currentPool, ...fresh];
         setPool(currentPool);
-        setSeenNewNames((prev) => new Set([...prev, ...fresh.map((c) => normalizeName(c.name))]));
+        setSeenNewNames(
+          (prev) =>
+            new Set([...prev, ...fresh.map((c) => normalizeName(c.name))]),
+        );
         setExhausted(fresh.length === 0);
         available = currentPool.slice(cursor, cursor + needed);
       } catch (err) {
@@ -134,11 +152,13 @@ export function DayBulkEditPanel({
     setNewCandidates([...kept, ...available]);
   };
 
-  const reusePool: PoolItem[] = reusableStops.map(({ dayNumber, candidate }, i) => ({
-    key: `reuse-${i}-${candidate.placeId ?? candidate.name}`,
-    label: `來自第 ${dayNumber} 天`,
-    candidate,
-  }));
+  const reusePool: PoolItem[] = reusableStops.map(
+    ({ dayNumber, candidate }, i) => ({
+      key: `reuse-${i}-${candidate.placeId ?? candidate.name}`,
+      label: `來自第 ${dayNumber} 天`,
+      candidate,
+    }),
+  );
 
   const newPool: PoolItem[] = newCandidates.map((candidate) => ({
     key: newItemKey(candidate),
@@ -153,14 +173,20 @@ export function DayBulkEditPanel({
         next.delete(item.key);
       } else {
         next.add(item.key);
-        setDurations((d) => ({ ...d, [item.key]: d[item.key] ?? item.candidate.duration_minutes }));
+        setDurations((d) => ({
+          ...d,
+          [item.key]: d[item.key] ?? item.candidate.duration_minutes,
+        }));
       }
       return next;
     });
   };
 
   const adjustDuration = (key: string, delta: number) => {
-    setDurations((d) => ({ ...d, [key]: Math.max(DURATION_STEP, (d[key] ?? DURATION_STEP) + delta) }));
+    setDurations((d) => ({
+      ...d,
+      [key]: Math.max(DURATION_STEP, (d[key] ?? DURATION_STEP) + delta),
+    }));
   };
 
   const handleConfirm = async () => {
@@ -169,7 +195,8 @@ export function DayBulkEditPanel({
       .filter((item) => selectedKeys.has(item.key))
       .map((item) => ({
         ...item.candidate,
-        duration_minutes: durations[item.key] ?? item.candidate.duration_minutes,
+        duration_minutes:
+          durations[item.key] ?? item.candidate.duration_minutes,
       }));
     if (chosen.length === 0) {
       onCancel();
@@ -203,11 +230,17 @@ export function DayBulkEditPanel({
           />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <p className="font-medium text-sm text-zinc-900 dark:text-zinc-50">{item.candidate.name}</p>
+              <p className="font-medium text-sm text-zinc-900 dark:text-zinc-50">
+                {item.candidate.name}
+              </p>
               {item.candidate.rating != null && (
-                <span className="text-xs text-amber-600 dark:text-amber-400">{item.candidate.rating}★</span>
+                <span className="text-xs text-amber-600 dark:text-amber-400">
+                  {item.candidate.rating}★
+                </span>
               )}
-              <span className="text-[11px] text-zinc-400 dark:text-zinc-500">{item.label}</span>
+              <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                {item.label}
+              </span>
               {item.candidate.suspicious && (
                 <span
                   title={item.candidate.suspiciousReason}
@@ -222,7 +255,9 @@ export function DayBulkEditPanel({
                 {item.candidate.address}
               </p>
             )}
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">{item.candidate.description}</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+              {item.candidate.description}
+            </p>
             {selected && (
               <div className="mt-2 space-y-1.5">
                 <div className="flex flex-wrap gap-1">
@@ -230,9 +265,12 @@ export function DayBulkEditPanel({
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => setDurations((d) => ({ ...d, [item.key]: preset }))}
+                      onClick={() =>
+                        setDurations((d) => ({ ...d, [item.key]: preset }))
+                      }
                       className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors ${
-                        (durations[item.key] ?? item.candidate.duration_minutes) === preset
+                        (durations[item.key] ??
+                          item.candidate.duration_minutes) === preset
                           ? "bg-blue-600 text-white"
                           : "bg-zinc-100 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-600"
                       }`}
@@ -242,7 +280,9 @@ export function DayBulkEditPanel({
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="text-xs text-zinc-500 dark:text-zinc-400">停留時間</label>
+                  <label className="text-xs text-zinc-500 dark:text-zinc-400">
+                    停留時間
+                  </label>
                   <button
                     type="button"
                     onClick={() => adjustDuration(item.key, -DURATION_STEP)}
@@ -252,7 +292,9 @@ export function DayBulkEditPanel({
                     −
                   </button>
                   <span className="min-w-14 text-center text-xs font-medium text-zinc-900 dark:text-zinc-50">
-                    {formatDuration(durations[item.key] ?? item.candidate.duration_minutes)}
+                    {formatDuration(
+                      durations[item.key] ?? item.candidate.duration_minutes,
+                    )}
                   </span>
                   <button
                     type="button"
@@ -273,7 +315,9 @@ export function DayBulkEditPanel({
 
   return (
     <div className="mt-4 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/20 p-4 space-y-4">
-      <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">要不要推薦其他景點？</p>
+      <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+        要不要推薦其他景點？
+      </p>
 
       {reusePool.length > 0 && (
         <div className="space-y-2">
@@ -295,24 +339,40 @@ export function DayBulkEditPanel({
               disabled={refreshing}
               className="flex items-center gap-1 text-xs text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 disabled:opacity-50 transition-colors"
             >
-              <svg className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              <svg
+                className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
               </svg>
               {refreshing ? "換一批中…" : "換一批"}
             </button>
           )}
         </div>
         {loading && (
-          <p className="text-sm text-zinc-400 dark:text-zinc-500">載入建議中…</p>
+          <p className="text-sm text-zinc-400 dark:text-zinc-500">
+            載入建議中…
+          </p>
         )}
         {error && (
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
         )}
         {!loading && !error && newPool.length === 0 && (
-          <p className="text-sm text-zinc-400 dark:text-zinc-500">目前沒有新的建議景點。</p>
+          <p className="text-sm text-zinc-400 dark:text-zinc-500">
+            目前沒有新的建議景點。
+          </p>
         )}
         {exhausted && (
-          <p className="text-xs text-zinc-400 dark:text-zinc-500">附近沒有更多建議景點了。</p>
+          <p className="text-xs text-zinc-400 dark:text-zinc-500">
+            附近沒有更多建議景點了。
+          </p>
         )}
         <div className="space-y-2">{newPool.map(renderPoolItem)}</div>
       </div>
@@ -323,7 +383,9 @@ export function DayBulkEditPanel({
           disabled={submitting}
           className="px-4 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
         >
-          {submitting ? "加入中…" : `加入行程${selectedKeys.size > 0 ? `（${selectedKeys.size}）` : ""}`}
+          {submitting
+            ? "加入中…"
+            : `加入行程${selectedKeys.size > 0 ? `（${selectedKeys.size}）` : ""}`}
         </button>
         <button
           onClick={onCancel}
@@ -335,7 +397,7 @@ export function DayBulkEditPanel({
       </div>
 
       {/* Suggested stops are Google places, shown without a map. */}
-      <GoogleMapsAttribution />
+      <PlaceAttribution />
     </div>
   );
 }

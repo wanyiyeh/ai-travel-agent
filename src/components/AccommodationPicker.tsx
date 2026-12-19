@@ -3,9 +3,13 @@
 import { useEffect, useState } from "react";
 import type { Accommodation, AccommodationCandidate } from "@/types/itinerary";
 import { CandidateCard } from "@/components/picker/CandidateCard";
-import { HistoryPanel, HistoryToggleButton } from "@/components/picker/HistoryPanel";
+import {
+  HistoryPanel,
+  HistoryToggleButton,
+} from "@/components/picker/HistoryPanel";
 import { useCandidateHistory } from "@/components/picker/useCandidateHistory";
-import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import PlaceAttribution from "@/components/PlaceAttribution";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 interface AccommodationPickerProps {
   itineraryId: string;
@@ -36,7 +40,7 @@ export function AccommodationPicker({
   const [petFriendlyOnly, setPetFriendlyOnly] = useState(false);
 
   const history = useCandidateHistory<AccommodationCandidate>(
-    `/api/v1/days/${dayId}/accommodation/candidates-history?itineraryId=${encodeURIComponent(itineraryId)}`
+    `/api/v1/days/${dayId}/accommodation/candidates-history?itineraryId=${encodeURIComponent(itineraryId)}`,
   );
 
   useEffect(() => {
@@ -45,11 +49,14 @@ export function AccommodationPicker({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/v1/days/${dayId}/accommodation/regenerate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ itineraryId }),
-        });
+        const res = await fetch(
+          `/api/v1/days/${dayId}/accommodation/regenerate`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ itineraryId }),
+          },
+        );
         const resData = await res.json();
         if (!res.ok) throw new Error(resData.error || "取得住宿候選失敗");
         if (!cancelled) {
@@ -57,7 +64,8 @@ export function AccommodationPicker({
           setPetFriendlyOnly(resData.petFriendlyOnly === true);
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "取得住宿候選失敗");
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : "取得住宿候選失敗");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -86,6 +94,7 @@ export function AccommodationPicker({
         priceLevel: candidate.priceLevel,
         nearestStation: candidate.nearestStation,
         photoName: candidate.photoName,
+        ...osmFieldsOf(candidate),
       };
       const res = await fetch(`/api/v1/days/${dayId}/accommodation/select`, {
         method: "POST",
@@ -101,7 +110,10 @@ export function AccommodationPicker({
     }
   };
 
-  const renderCandidateCard = (candidate: AccommodationCandidate, key: string) => (
+  const renderCandidateCard = (
+    candidate: AccommodationCandidate,
+    key: string,
+  ) => (
     <CandidateCard
       key={key}
       accent={ACCENT}
@@ -117,7 +129,9 @@ export function AccommodationPicker({
       badges={
         <>
           {candidate.priceLevel != null && candidate.priceLevel > 0 && (
-            <span className="text-xs text-zinc-400 dark:text-zinc-500">{"$".repeat(candidate.priceLevel)}</span>
+            <span className="text-xs text-zinc-400 dark:text-zinc-500">
+              {"$".repeat(candidate.priceLevel)}
+            </span>
           )}
           {candidate.nearestStation && (
             <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
@@ -133,14 +147,17 @@ export function AccommodationPicker({
       {candidate.estimated_cost !== undefined && (
         <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">
           💴{" "}
-          {candidate.estimated_cost_low !== undefined && candidate.estimated_cost_high !== undefined
+          {candidate.estimated_cost_low !== undefined &&
+          candidate.estimated_cost_high !== undefined
             ? [
                 currency,
                 `${candidate.estimated_cost_low.toLocaleString()}-${candidate.estimated_cost_high.toLocaleString()}`,
               ]
                 .filter(Boolean)
                 .join(" ")
-            : [currency, candidate.estimated_cost.toLocaleString()].filter(Boolean).join(" ")}
+            : [currency, candidate.estimated_cost.toLocaleString()]
+                .filter(Boolean)
+                .join(" ")}
           /晚
         </p>
       )}
@@ -149,23 +166,38 @@ export function AccommodationPicker({
 
   return (
     <div className="mt-4 rounded-lg border p-4 space-y-3 border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/20">
-      <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">選擇住宿</p>
+      <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+        選擇住宿
+      </p>
 
-      {loading && <p className="text-sm text-zinc-400 dark:text-zinc-500">搜尋附近住宿中…</p>}
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {loading && (
+        <p className="text-sm text-zinc-400 dark:text-zinc-500">
+          搜尋附近住宿中…
+        </p>
+      )}
+      {error && (
+        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+      )}
       {!loading && !error && petFriendlyOnly && (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">帶寵物同行：只列出寵物友善的住宿，訂房前請再向住宿確認</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          帶寵物同行：只列出寵物友善的住宿，訂房前請再向住宿確認
+        </p>
       )}
       {/* The current stay alone isn't something to switch to. */}
       {!loading && !error && candidates.every((c) => c.isCurrent) && (
         <p className="text-sm text-zinc-400 dark:text-zinc-500">
-          {petFriendlyOnly ? "附近找不到其他寵物友善的住宿。" : "附近找不到其他可選的住宿。"}
+          {petFriendlyOnly
+            ? "附近找不到其他寵物友善的住宿。"
+            : "附近找不到其他可選的住宿。"}
         </p>
       )}
 
       <div className="space-y-2">
-        {(showAllCandidates ? candidates : candidates.slice(0, VISIBLE_CANDIDATES)).map((candidate) =>
-          renderCandidateCard(candidate, candidateKey(candidate))
+        {(showAllCandidates
+          ? candidates
+          : candidates.slice(0, VISIBLE_CANDIDATES)
+        ).map((candidate) =>
+          renderCandidateCard(candidate, candidateKey(candidate)),
         )}
       </div>
 
@@ -188,13 +220,20 @@ export function AccommodationPicker({
         >
           取消
         </button>
-        <HistoryToggleButton history={history} disabled={selectingKey !== null} />
+        <HistoryToggleButton
+          history={history}
+          disabled={selectingKey !== null}
+        />
       </div>
 
-      <HistoryPanel accent={ACCENT} history={history} renderCandidate={renderCandidateCard} />
+      <HistoryPanel
+        accent={ACCENT}
+        history={history}
+        renderCandidate={renderCandidateCard}
+      />
 
       {/* Candidates are Google places, shown without a map. */}
-      <GoogleMapsAttribution />
+      <PlaceAttribution />
     </div>
   );
 }

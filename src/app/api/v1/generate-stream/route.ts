@@ -314,7 +314,17 @@ export async function POST(request: Request) {
                   llmModel(),
                   (event) => {
                     newPathEmittedEvents = true;
-                    send(JSON.stringify(event));
+                    // The preview shows OSM's attribution for an OSM trip (#479).
+                    send(
+                      JSON.stringify(
+                        event.type === "plan"
+                          ? {
+                              ...event,
+                              placeSource: osmSources ? "osm" : "google",
+                            }
+                          : event,
+                      ),
+                    );
                   },
                 );
               const assembled = osmSources

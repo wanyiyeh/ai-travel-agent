@@ -4,9 +4,13 @@ import { useEffect, useState } from "react";
 import { formatDuration } from "@/types/itinerary";
 import type { Stop, StopCandidate } from "@/types/itinerary";
 import { CandidateCard } from "@/components/picker/CandidateCard";
-import { HistoryPanel, HistoryToggleButton } from "@/components/picker/HistoryPanel";
+import {
+  HistoryPanel,
+  HistoryToggleButton,
+} from "@/components/picker/HistoryPanel";
 import { useCandidateHistory } from "@/components/picker/useCandidateHistory";
-import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import PlaceAttribution from "@/components/PlaceAttribution";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 interface StopPickerProps {
   itineraryId: string;
@@ -36,7 +40,7 @@ export function StopPicker({
   const [showAllCandidates, setShowAllCandidates] = useState(false);
 
   const history = useCandidateHistory<StopCandidate>(
-    `/api/v1/days/${dayId}/stops/${stopId}/candidates-history?itineraryId=${encodeURIComponent(itineraryId)}`
+    `/api/v1/days/${dayId}/stops/${stopId}/candidates-history?itineraryId=${encodeURIComponent(itineraryId)}`,
   );
 
   useEffect(() => {
@@ -52,9 +56,11 @@ export function StopPicker({
         });
         const resData = await res.json();
         if (!res.ok) throw new Error(resData.error || "取得候選景點失敗");
-        if (!cancelled) setCandidates((resData.candidates ?? []) as StopCandidate[]);
+        if (!cancelled)
+          setCandidates((resData.candidates ?? []) as StopCandidate[]);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "取得候選景點失敗");
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : "取得候選景點失敗");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -83,6 +89,7 @@ export function StopPicker({
           address: candidate.address,
           rating: candidate.rating,
           photoName: candidate.photoName ?? null,
+          ...osmFieldsOf(candidate),
         }),
       });
       const resData = await res.json();
@@ -118,7 +125,9 @@ export function StopPicker({
       }
     >
       {candidate.description && (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2">{candidate.description}</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2">
+          {candidate.description}
+        </p>
       )}
       <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">
         ⏱ {formatDuration(candidate.duration_minutes)}
@@ -128,17 +137,30 @@ export function StopPicker({
 
   return (
     <div className="mt-3 rounded-lg border p-4 space-y-3 border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20">
-      <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">換一個景點</p>
+      <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+        換一個景點
+      </p>
 
-      {loading && <p className="text-sm text-zinc-400 dark:text-zinc-500">搜尋附近景點中…</p>}
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {loading && (
+        <p className="text-sm text-zinc-400 dark:text-zinc-500">
+          搜尋附近景點中…
+        </p>
+      )}
+      {error && (
+        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+      )}
       {!loading && !error && candidates.length === 0 && (
-        <p className="text-sm text-zinc-400 dark:text-zinc-500">附近找不到可選的景點。</p>
+        <p className="text-sm text-zinc-400 dark:text-zinc-500">
+          附近找不到可選的景點。
+        </p>
       )}
 
       <div className="space-y-2">
-        {(showAllCandidates ? candidates : candidates.slice(0, VISIBLE_CANDIDATES)).map((candidate) =>
-          renderCandidateCard(candidate, candidateKey(candidate))
+        {(showAllCandidates
+          ? candidates
+          : candidates.slice(0, VISIBLE_CANDIDATES)
+        ).map((candidate) =>
+          renderCandidateCard(candidate, candidateKey(candidate)),
         )}
       </div>
 
@@ -161,13 +183,20 @@ export function StopPicker({
         >
           取消
         </button>
-        <HistoryToggleButton history={history} disabled={selectingKey !== null} />
+        <HistoryToggleButton
+          history={history}
+          disabled={selectingKey !== null}
+        />
       </div>
 
-      <HistoryPanel accent={ACCENT} history={history} renderCandidate={renderCandidateCard} />
+      <HistoryPanel
+        accent={ACCENT}
+        history={history}
+        renderCandidate={renderCandidateCard}
+      />
 
       {/* Candidates are Google places, shown without a map. */}
-      <GoogleMapsAttribution />
+      <PlaceAttribution />
     </div>
   );
 }

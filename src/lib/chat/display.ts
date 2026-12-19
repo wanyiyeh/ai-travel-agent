@@ -241,12 +241,18 @@ export function transportCard(
   };
 }
 
+/** The stop a reference points to, for its 「照片與詳情」 (or an OSM trip's 詳情). */
+export function stopOf(
+  days: Day[],
+  ref: StopRef,
+): Day["stops"][number] | undefined {
+  const at = locate(days, ref);
+  return at ? days[at.dayNumber - 1].stops[at.stopNumber - 1] : undefined;
+}
+
 /** The place ID behind a stop, for its 「照片與詳情」. */
 export function placeIdOf(days: Day[], ref: StopRef): string | undefined {
-  const at = locate(days, ref);
-  return at
-    ? days[at.dayNumber - 1].stops[at.stopNumber - 1].placeId
-    : undefined;
+  return stopOf(days, ref)?.placeId;
 }
 
 /**

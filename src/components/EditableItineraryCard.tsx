@@ -43,7 +43,7 @@ import {
   calculateDayTotalCost,
 } from "@/lib/costCalculations";
 import {
-  buildPlaceMapsUrl,
+  buildItemMapsUrl,
   buildDirectionsUrl,
   buildNearbySearchUrl,
   buildSearchMapsUrl,
@@ -78,7 +78,7 @@ import {
   withPlaceNames,
   type PlaceNameBook,
 } from "@/lib/placeNamesClient";
-import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import PlaceAttribution from "@/components/PlaceAttribution";
 import { OpenMeteoCredit } from "@/components/DataSourceCredits";
 import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
@@ -2669,14 +2669,16 @@ export default function EditableItineraryCard({
                             </div>
                             <PlaceDetailsButton
                               placeId={day.accommodation.placeId}
+                              place={day.accommodation}
                               className="shrink-0 self-center"
                             />
                             {day.accommodation.placeId && (
                               <a
                                 data-print-hidden
-                                href={buildPlaceMapsUrl(
-                                  day.accommodation.placeId,
-                                )}
+                                href={buildItemMapsUrl({
+                                  ...day.accommodation,
+                                  placeId: day.accommodation.placeId,
+                                })}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="shrink-0 rounded-md bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors"
@@ -2746,7 +2748,7 @@ export default function EditableItineraryCard({
         })}
 
         {/* Place names here are Google's, shown without a map (also on the PDF). */}
-        <GoogleMapsAttribution />
+        <PlaceAttribution />
         {itinerary.days.some((d) => d.weatherNote) && (
           <OpenMeteoCredit className="px-2.5" />
         )}

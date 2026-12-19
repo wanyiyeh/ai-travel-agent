@@ -5,7 +5,7 @@ import Link from "next/link";
 import { formatDuration } from "@/types/itinerary";
 import type { Stop, DayWithId } from "@/types/itinerary";
 import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
-import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import PlaceAttribution from "@/components/PlaceAttribution";
 
 interface TrashEntry {
   id: string;
@@ -39,7 +39,11 @@ function formatDeletedAt(iso: string): string {
   return `${diffDay} 天前`;
 }
 
-export default function TrashView({ itineraryId, onClose, onChange }: TrashViewProps) {
+export default function TrashView({
+  itineraryId,
+  onClose,
+  onChange,
+}: TrashViewProps) {
   const [entries, setEntries] = useState<TrashEntry[]>([]);
   const [dayEntries, setDayEntries] = useState<TrashDayEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +69,8 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
           setDayEntries(daysData.entries as TrashDayEntry[]);
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "讀取垃圾桶失敗");
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : "讀取垃圾桶失敗");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -79,9 +84,12 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
     setError(null);
     setBusyId(entry.id);
     try {
-      const res = await fetch(`/api/v1/itinerary/${itineraryId}/trash/days/${entry.id}/restore`, {
-        method: "POST",
-      });
+      const res = await fetch(
+        `/api/v1/itinerary/${itineraryId}/trash/days/${entry.id}/restore`,
+        {
+          method: "POST",
+        },
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "復原失敗");
       setDayEntries((prev) => prev.filter((e) => e.id !== entry.id));
@@ -94,13 +102,21 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
   };
 
   const handlePurgeDay = async (entry: TrashDayEntry) => {
-    if (!confirm(`確定要永久刪除「${entry.day.theme || "這一天"}」嗎？此動作無法復原。`)) return;
+    if (
+      !confirm(
+        `確定要永久刪除「${entry.day.theme || "這一天"}」嗎？此動作無法復原。`,
+      )
+    )
+      return;
     setError(null);
     setBusyId(entry.id);
     try {
-      const res = await fetch(`/api/v1/itinerary/${itineraryId}/trash/days/${entry.id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/v1/itinerary/${itineraryId}/trash/days/${entry.id}`,
+        {
+          method: "DELETE",
+        },
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "永久刪除失敗");
       setDayEntries((prev) => prev.filter((e) => e.id !== entry.id));
@@ -115,9 +131,12 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
     setError(null);
     setBusyId(entry.id);
     try {
-      const res = await fetch(`/api/v1/itinerary/${itineraryId}/trash/${entry.id}/restore`, {
-        method: "POST",
-      });
+      const res = await fetch(
+        `/api/v1/itinerary/${itineraryId}/trash/${entry.id}/restore`,
+        {
+          method: "POST",
+        },
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "復原失敗");
       setEntries((prev) => prev.filter((e) => e.id !== entry.id));
@@ -130,13 +149,17 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
   };
 
   const handlePurge = async (entry: TrashEntry) => {
-    if (!confirm(`確定要永久刪除「${entry.stop.name}」嗎？此動作無法復原。`)) return;
+    if (!confirm(`確定要永久刪除「${entry.stop.name}」嗎？此動作無法復原。`))
+      return;
     setError(null);
     setBusyId(entry.id);
     try {
-      const res = await fetch(`/api/v1/itinerary/${itineraryId}/trash/${entry.id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/v1/itinerary/${itineraryId}/trash/${entry.id}`,
+        {
+          method: "DELETE",
+        },
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "永久刪除失敗");
       setEntries((prev) => prev.filter((e) => e.id !== entry.id));
@@ -150,7 +173,9 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">垃圾桶</h1>
+        <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+          垃圾桶
+        </h1>
         {onClose ? (
           <button
             type="button"
@@ -169,15 +194,23 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
         )}
       </div>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {loading && <p className="text-sm text-zinc-400 dark:text-zinc-500">載入中…</p>}
+      {error && (
+        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+      )}
+      {loading && (
+        <p className="text-sm text-zinc-400 dark:text-zinc-500">載入中…</p>
+      )}
       {!loading && entries.length === 0 && dayEntries.length === 0 && (
-        <p className="text-sm text-zinc-400 dark:text-zinc-500">垃圾桶是空的。</p>
+        <p className="text-sm text-zinc-400 dark:text-zinc-500">
+          垃圾桶是空的。
+        </p>
       )}
 
       {dayEntries.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">整天</h2>
+          <h2 className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">
+            整天
+          </h2>
           {dayEntries.map((entry) => {
             const busy = busyId === entry.id;
             const stopCount = entry.day.stops?.length ?? 0;
@@ -192,7 +225,8 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
                       {entry.day.theme || "未命名的一天"}
                     </p>
                     <p className="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">
-                      {stopCount} 個景點 · {formatDeletedAt(entry.deletedAt)}刪除
+                      {stopCount} 個景點 · {formatDeletedAt(entry.deletedAt)}
+                      刪除
                     </p>
                   </div>
                   <div className="flex flex-col gap-1.5 shrink-0">
@@ -222,7 +256,9 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
 
       <div className="space-y-2">
         {entries.length > 0 && dayEntries.length > 0 && (
-          <h2 className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">單一景點</h2>
+          <h2 className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">
+            單一景點
+          </h2>
         )}
         {entries.map((entry) => {
           const busy = busyId === entry.id;
@@ -232,16 +268,25 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
               className="rounded-lg border p-3 border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
             >
               <div className="flex items-start justify-between gap-2">
-                <PlacePhotoThumb placeId={entry.stop.placeId} photoName={entry.stop.photoName} size={56} />
+                <PlacePhotoThumb
+                  placeId={entry.stop.placeId}
+                  photoName={entry.stop.photoName}
+                  size={56}
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <p className="font-medium text-sm text-zinc-900 dark:text-zinc-50">{entry.stop.name}</p>
+                    <p className="font-medium text-sm text-zinc-900 dark:text-zinc-50">
+                      {entry.stop.name}
+                    </p>
                     {entry.stop.rating != null && (
-                      <span className="text-xs text-amber-600 dark:text-amber-400">{entry.stop.rating}★</span>
+                      <span className="text-xs text-amber-600 dark:text-amber-400">
+                        {entry.stop.rating}★
+                      </span>
                     )}
                   </div>
                   <p className="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">
-                    Day {entry.dayNumber} · {formatDeletedAt(entry.deletedAt)}刪除
+                    Day {entry.dayNumber} · {formatDeletedAt(entry.deletedAt)}
+                    刪除
                   </p>
                   {entry.stop.address && (
                     <p className="text-[11px] text-zinc-400 dark:text-zinc-500 line-clamp-1 mt-0.5">
@@ -282,7 +327,7 @@ export default function TrashView({ itineraryId, onClose, onChange }: TrashViewP
       </div>
 
       {/* Trashed places are shown with their Google names, without a map. */}
-      {(entries.length > 0 || dayEntries.length > 0) && <GoogleMapsAttribution />}
+      {(entries.length > 0 || dayEntries.length > 0) && <PlaceAttribution />}
     </div>
   );
 }
