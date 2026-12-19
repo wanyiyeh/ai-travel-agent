@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-19
+更新：2026-12-20
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -18,7 +18,9 @@
    - **翻譯與打包完成（2026-12-19）**：使用者在 `C:\Users\whps4\osm-translate` 用 `gemini-3.1-flash-lite` 翻完日韓（`output/jp.csv`、`kr.csv`；改 `jp.csv` 前的備份是 `jp.before-manual-20261219.csv`，「パン麺 ㋧本屋」`n6433414585` 的譯名清空、顯示原名）。模型沒把握的名稱標 `confident=no`、打包不採用，所以門檻改成實際做得到的值（`src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`，使用者同意）；日本有 16 家知名的小餐廳顯示原名。連鎖店名只在同類地點之間統一（`placeFile.ts` 的 `chainKey`）。本機已正式打包 `.cache/osm/packages/{jp,kr}-2026-12-17.json.br`。同一車站有的叫「東萊站」有的叫「東萊」，統一結果不一定帶「站」，還沒處理。
    - 任務 7（#477）的程式完成：`OSM_PLACE_COUNTRIES=JP,KR` 加管理者身分、抵達與回程機場都在這些國家時，生成改用 `src/lib/osm/osmPlaceSource.ts` 與估算的交通時間，存成 `placeSource: "osm"`；讀不到地點檔就整份用 Google。來源由請求範圍決定（`runWithTripSources`／`requestPlaceSource`，[ADR-0025](adr/0025-request-scoped-place-source.md)），`googleFetch.ts` 在 OSM 請求裡一律拒絕。地點檔目前讀本機 `.cache/osm/packages/`（`OSM_PLACE_FILE_DRAFTS=1` 才讀 draft），讀 R2 放在 #480。整合測試 `src/lib/generateStreamOsm.integration.test.ts` 用假的日本檔產生東京行程，0 個 Google 請求、每天都有午晚餐。還沒用真的地點檔跑過 `dev:free`（等翻譯完、正式打包後）。
    - 任務 8（#478）的程式完成：換餐廳、換住宿、景點建議、加景點、重算交通、重新規劃、聊天與確認提案的路由，入口依 `Itinerary.placeSource` 載入地點檔（`src/lib/osm/itinerarySources.ts`，用 `enterTripSources`），OSM 行程讀不到地點檔回 503；開關關掉後已存的 OSM 行程仍用 OSM 編輯。OSM 行程只能加入地點檔裡有的城市，所以只有日本檔的行程加不了首爾（比計畫的「只能加日韓」更嚴）。測試 `src/lib/osmItineraryEdits.integration.test.ts`：11 個操作都 0 個 Google 請求。
-   - 下一步：#479（畫面：OSM 詳情卡、出處標示、地圖模式的「暫時沒有地圖」、隱私權頁；要先把 `originalName` 從候選帶到行程項目，見 #479 留言）。還沒動程式，只讀過 issue 與計畫。開工前要先決定、問使用者：詳情卡要的營業時間、網站、料理種類在地點檔的 `tags` 裡，但行程項目只存名稱、原文與座標（白名單），所以詳情卡要嘛開一個依 `osm:` 編號查地點檔的 API，要嘛把這幾個欄位也存進項目（改白名單）。前端怎麼知道行程是 OSM：看項目的 `placeId` 前綴（`isOsmPlaceId`）或行程的 `placeSource`，也要決定。
+   - 任務 9（#479）的程式完成：使用者決定詳情欄位存進行程項目、前端看行程的 `placeSource`。OSM 候選帶 `openingHours`、`website`（只收 http(s)）、`cuisine`，與 `originalName` 一起由 `osmFieldsOf()`（`placeStorage.ts`）複製到景點、三餐、住宿，存檔路由也收這些欄位，換景點時先清掉舊地點的。畫面由 `PlaceSourceProvider`（`src/components/PlaceSourceContext.tsx`）決定：`PlaceAttribution` 顯示「© OpenStreetMap contributors」、`PlaceDetailsButton` 開 `OsmPlaceDetailsDialog`、地圖模式顯示「這份行程暫時沒有地圖」、「在 Google 地圖開啟」用原文加座標搜尋（`buildItemMapsUrl`）；隱私權頁加了 OSM 與機器翻譯的說明。只跑過單元與整合測試，**還沒在瀏覽器看過**：`dev:free` 加管理者身分、`OSM_PLACE_COUNTRIES=JP,KR` 產生東京行程，看列表、詳情卡、地圖模式、生成預覽、垃圾桶與聊天的出處（免費；不要切到 Google 行程的地圖模式，#239）。
+   - 測試時發現 #482：OSM 景點的知名度分數（2～10）當成 `rating`，換景點路由限制 0～5 會回 400，候選卡片也顯示成星等。
+   - 下一步：先請使用者在瀏覽器看過 #479 的畫面再關 issue；接著 #482。PLAN-010 還開著的子 issue：#472、#473、#474、#480（上傳 R2 與驗收）。
 2. #393（Dependabot 安全性警告）：`vitest` 與 `typescript-eslint` 的修正在 PR #468，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 4. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）可以依品質關卡通過的結果設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
