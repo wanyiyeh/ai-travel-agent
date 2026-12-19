@@ -25,9 +25,9 @@
 | 0017 | [重新規劃時，回程日算在調整後的最後一個城市](0017-return-day-counts-toward-last-city.md)                                          | Accepted                     | 2026-12-13 |
 | 0018 | [聊天助理有合理的預設就先給修改計畫，不先反問；可以推薦城市](0018-chat-proposes-before-asking.md)                                 | Accepted                     | 2026-12-13 |
 | 0019 | [刪除重新規劃精靈，聊天不接精靈的順路推薦](0019-remove-restructure-wizard-without-recommendation-tool.md)                         | Accepted                     | 2026-12-13 |
-| 0020 | [以「依國家整套換成 OpenStreetMap」為方向，通過品質關卡才切換](0020-osm-by-country-after-quality-gate.md)                         | Accepted                     | 2026-12-15 |
-| 0021 | [OSM 地點依國家打包成一個檔放 R2，伺服器在記憶體裡篩選；Neon 只存行程用到的地點](0021-osm-places-as-country-files-on-r2.md)       | Proposed                     | 2026-12-19 |
-| 0022 | [地點與交通時間各有一個用自己詞彙的來源介面，依行程來源切換，逐國移除 Google](0022-place-source-interface-for-removing-google.md) | Proposed                     | 2026-12-19 |
+| 0020 | [以「依國家整套換成 OpenStreetMap」為方向，通過品質關卡才切換](0020-osm-by-country-after-quality-gate.md)                         | Accepted（部分被 0021 取代） | 2026-12-15 |
+| 0021 | [OSM 地點依國家打包成一個檔放 R2，伺服器在記憶體裡篩選；Neon 只存行程用到的地點](0021-osm-places-as-country-files-on-r2.md)       | Accepted                     | 2026-12-19 |
+| 0022 | [地點與交通時間各有一個用自己詞彙的來源介面，依行程來源切換，逐國移除 Google](0022-place-source-interface-for-removing-google.md) | Accepted                     | 2026-12-19 |
 
 ## 模板
 
