@@ -33,6 +33,7 @@ import { PrismaClient } from "@prisma/client";
 import {
   checkTranslations,
   CSV_BOM,
+  humanTranslatedIds,
   parseCsv,
   toCsv,
   translatedNames,
@@ -51,6 +52,7 @@ import {
   withAllowedWorship,
   type PackagedCity,
 } from "@/lib/osm/placeFile";
+import { copiesRejectedLabel } from "@/lib/osm/wikidataLink";
 
 import { OSM_DB_URL } from "./lib/osmDb";
 import { loadNameTasks } from "./lib/osmNameTasks";
@@ -79,24 +81,30 @@ type PlaceRow = ImportedPlace & { sitelinks: number };
 /**
  * ADR-0030: drops `wikidata` links that name something else than the place,
  * and the translations copied from those items' labels (deleted from
- * `translated`, returned to translate again); then drops places of worship of
+ * `translated`, returned to translate again) unless the user confirmed them
+ * (ADR-0032); then drops places of worship of
  * a religion not allowed. Prints what it changed.
  */
 function checkWikidataLinks(
   imported: readonly PlaceRow[],
   translated: Map<string, string>,
+  confirmed: ReadonlySet<string>,
   items: Parameters<typeof wikidataLinkOf>[1],
 ) {
   const rejected: { place: PlaceRow; distanceKm?: number }[] = [];
   const retranslate: { id: string; name: string; zh: string }[] = [];
+  let keptConfirmed = 0;
   const linked = imported.map((place) => {
     const link = wikidataLinkOf(place, items);
     if (link.kind !== "rejected") return place;
     rejected.push({ place, distanceKm: link.distanceKm });
     const zh = translated.get(place.id);
-    if (zh && link.item.labels.includes(zh)) {
+    const isConfirmed = confirmed.has(place.id);
+    if (zh && copiesRejectedLabel(zh, link.item.labels, isConfirmed)) {
       translated.delete(place.id);
       retranslate.push({ id: place.id, name: place.names.name, zh });
+    } else if (zh && isConfirmed && link.item.labels.includes(zh)) {
+      keptConfirmed++;
     }
     return { ...place, sitelinks: 0, tags: withoutWikidata(place.tags) };
   });
@@ -105,7 +113,8 @@ function checkWikidataLinks(
   console.log(
     `wikidata: ${rejected.length} links rejected (${noCoords} items without ` +
       `coordinates, ${rejected.length - noCoords} too far); ` +
-      `${retranslate.length} translations to redo`,
+      `${retranslate.length} translations to redo, ${keptConfirmed} kept ` +
+      `as confirmed by the user (source=human)`,
   );
   for (const r of [...rejected]
     .sort((a, b) => b.place.sitelinks - a.place.sitelinks)
@@ -190,6 +199,7 @@ async function main() {
   const { places, retranslate } = checkWikidataLinks(
     imported,
     translated,
+    humanTranslatedIds(translations, imported),
     await loadWikidataItems(db),
   );
   writeRetranslateList(country, retranslate);

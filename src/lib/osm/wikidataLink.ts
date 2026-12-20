@@ -42,3 +42,19 @@ export function wikidataDistanceKm(
     ...coords.map(([lat, lng]) => haversineKm(place.lat, place.lng, lat, lng)),
   );
 }
+
+/**
+ * True when a place's translation is the Chinese label of the item its
+ * `wikidata` tag wrongly named, so it was likely copied from that label and
+ * is shown as the original name until translated again (ADR-0030). A place
+ * can share its name with that item (東福寺, a namesake elsewhere or the same
+ * temple without coordinates), so a translation the user confirmed is kept
+ * (ADR-0032).
+ */
+export function copiesRejectedLabel(
+  zh: string | undefined,
+  labels: readonly string[],
+  confirmedByUser: boolean,
+): boolean {
+  return !!zh && !confirmedByUser && labels.includes(zh);
+}

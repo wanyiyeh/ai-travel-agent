@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  copiesRejectedLabel,
   isWikidataOfPlace,
   WIKIDATA_MAX_DISTANCE_KM,
   wikidataDistanceKm,
@@ -31,5 +32,23 @@ describe("wikidataDistanceKm", () => {
   it("gives the nearest coordinate, or undefined without any", () => {
     expect(wikidataDistanceKm(place, [north(10), north(2)])).toBeCloseTo(2, 0);
     expect(wikidataDistanceKm(place, [])).toBeUndefined();
+  });
+});
+
+describe("copiesRejectedLabel", () => {
+  const aum = ["奧姆真理教"];
+
+  it("catches a translation that copied the rejected item's label", () => {
+    expect(copiesRejectedLabel("奧姆真理教", aum, false)).toBe(true);
+  });
+
+  it("keeps a translation the user confirmed, even when it equals a label", () => {
+    // ADR-0032: 東福寺 shares its name with the item it was wrongly linked to.
+    expect(copiesRejectedLabel("東福寺", ["東福寺"], true)).toBe(false);
+  });
+
+  it("keeps a translation that differs from every label", () => {
+    expect(copiesRejectedLabel("Aleph大阪道場", aum, false)).toBe(false);
+    expect(copiesRejectedLabel(undefined, aum, false)).toBe(false);
   });
 });

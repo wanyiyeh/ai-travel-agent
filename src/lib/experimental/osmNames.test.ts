@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkTranslations,
+  humanTranslatedIds,
   parseCsv,
   simplifiedIn,
   toCsv,
@@ -111,5 +112,37 @@ describe("translatedNames", () => {
       ],
     );
     expect([...zh]).toEqual([["n1", "淺草寺"]]);
+  });
+});
+
+describe("humanTranslatedIds", () => {
+  it("lists the confident human names that still match the data", () => {
+    const row = (
+      id: string,
+      name: string,
+      source: string,
+      confident = "yes",
+    ) => ({
+      id,
+      name,
+      zh: "譯名",
+      source,
+      confident,
+    });
+    const ids = humanTranslatedIds(
+      [
+        row("n1", "東福寺", "human"),
+        row("n2", "金地院", "ai"),
+        row("n3", "旧名", "human"),
+        row("n4", "朱雀門", "human", "no"),
+      ],
+      [
+        { id: "n1", names: { name: "東福寺" } },
+        { id: "n2", names: { name: "金地院" } },
+        { id: "n3", names: { name: "新名" } },
+        { id: "n4", names: { name: "朱雀門" } },
+      ],
+    );
+    expect([...ids]).toEqual(["n1"]);
   });
 });

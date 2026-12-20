@@ -128,13 +128,36 @@ export function translatedNames(
   rows: readonly Partial<Translation>[],
   places: readonly { id: string; names: Record<string, string> }[],
 ): Map<string, string> {
-  const nameOf = new Map(places.map((p) => [p.id, p.names.name]));
   const out = new Map<string, string>();
-  for (const { id = "", name, zh = "", confident } of rows) {
-    if (confident === "yes" && zh.trim() && nameOf.get(id) === name)
-      out.set(id, zh.trim());
-  }
+  for (const { id = "", zh = "" } of usableRows(rows, places))
+    out.set(id, zh.trim());
   return out;
+}
+
+/**
+ * Ids of the usable translations the user entered or confirmed (`human`), which
+ * the packaging keeps even when they equal a rejected Wikidata label (ADR-0032).
+ */
+export function humanTranslatedIds(
+  rows: readonly Partial<Translation>[],
+  places: readonly { id: string; names: Record<string, string> }[],
+): Set<string> {
+  return new Set(
+    usableRows(rows, places)
+      .filter((r) => r.source === "human")
+      .map((r) => r.id ?? ""),
+  );
+}
+
+function usableRows(
+  rows: readonly Partial<Translation>[],
+  places: readonly { id: string; names: Record<string, string> }[],
+): Partial<Translation>[] {
+  const nameOf = new Map(places.map((p) => [p.id, p.names.name]));
+  return rows.filter(
+    ({ id = "", name, zh = "", confident }) =>
+      confident === "yes" && zh.trim() !== "" && nameOf.get(id) === name,
+  );
 }
 
 export interface TranslationReport {
