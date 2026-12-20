@@ -82,6 +82,7 @@ import PlaceAttribution from "@/components/PlaceAttribution";
 import { OpenMeteoCredit } from "@/components/DataSourceCredits";
 import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
+import { PlaceTitleLink } from "@/components/PlaceTitleLink";
 
 // One picker of each kind is open at a time; the chat scrolls to it by this id.
 const pickerAnchorId = (kind: PickerRequest["picker"]) => `picker-${kind}`;
@@ -2583,8 +2584,10 @@ export default function EditableItineraryCard({
                             />
                             <div className="flex-1 min-w-0">
                               <p className="font-semibold text-zinc-800 dark:text-zinc-200 text-sm leading-snug">
-                                {day.accommodation.name ||
-                                  day.accommodation.area}
+                                <PlaceTitleLink place={day.accommodation}>
+                                  {day.accommodation.name ||
+                                    day.accommodation.area}
+                                </PlaceTitleLink>
                               </p>
                               {day.accommodation.autoPicked &&
                                 day.id &&
@@ -2669,7 +2672,6 @@ export default function EditableItineraryCard({
                             </div>
                             <PlaceDetailsButton
                               placeId={day.accommodation.placeId}
-                              place={day.accommodation}
                               className="shrink-0 self-center"
                             />
                             {day.accommodation.placeId && (

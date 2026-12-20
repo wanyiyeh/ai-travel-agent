@@ -31,6 +31,7 @@ import {
 } from "@/lib/chat/display";
 import type { useItineraryChat } from "@/hooks/useItineraryChat";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
+import { PlaceTitleLink } from "@/components/PlaceTitleLink";
 import PlaceAttribution from "@/components/PlaceAttribution";
 import { Button } from "@/components/ui/button";
 
@@ -395,11 +396,12 @@ function AssistantMessage({
           key={`p-${ref.stopId}`}
           className="mt-2 flex items-center justify-between gap-2 rounded-md bg-sky-50 dark:bg-sky-950/30 px-2.5 py-2 text-xs text-zinc-700 dark:text-zinc-200"
         >
-          <span>{stopLabel(days, ref)}</span>
-          <PlaceDetailsButton
-            placeId={placeIdOf(days, ref)}
-            place={stopOf(days, ref)}
-          />
+          <span>
+            <PlaceTitleLink place={stopOf(days, ref)}>
+              {stopLabel(days, ref)}
+            </PlaceTitleLink>
+          </span>
+          <PlaceDetailsButton placeId={placeIdOf(days, ref)} />
         </div>
       ))}
       {message.proposals.map((p) => (

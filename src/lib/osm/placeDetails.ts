@@ -1,6 +1,8 @@
-// What the OpenStreetMap details card shows (#479), from the raw tag values a
-// place keeps (placeStorage.ts OSM_FIELDS). Pure, so the client and tests
-// share it.
+// Readable forms of the raw OSM tag values a place keeps (placeStorage.ts
+// OSM_FIELDS): cuisine and opening hours in Chinese, and a website safe to
+// link. Pure, so the client, the server and tests share it. The details card
+// that first showed them is gone (#479); the place descriptions (#485) are
+// meant to start from these.
 
 // Common OSM cuisine values in Japan and Korea. Anything else is shown as
 // OSM has it, underscores spaced out, rather than dropped.

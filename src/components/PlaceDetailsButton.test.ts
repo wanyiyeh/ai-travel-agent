@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { PlaceDetailsButton } from "./PlaceDetailsButton";
 import PlaceAttribution from "./PlaceAttribution";
 import { PlaceSourceProvider } from "./PlaceSourceContext";
+import { PlaceTitleLink } from "./PlaceTitleLink";
+import { buildItemMapsUrl } from "@/lib/googleMapsUrl";
 
 // Story: a saved trip has no photos (names aren't stored, ADR-0004), so each
 // Google place in the list gets its own way into the details view (#258).
@@ -25,19 +27,72 @@ describe("PlaceDetailsButton", () => {
     ).toBe("");
   });
 
-  it("on an OpenStreetMap trip, offers our own 詳情 instead of Google's photos (#479)", () => {
+  it("shows nothing on an OpenStreetMap trip, whose name links to Google Maps instead (#479)", () => {
     const html = renderToStaticMarkup(
       createElement(
         PlaceSourceProvider,
         { source: "osm" },
-        createElement(PlaceDetailsButton, {
-          placeId: "osm:w1",
-          place: { name: "淺草寺" },
-        }),
+        createElement(PlaceDetailsButton, { placeId: "osm:w1" }),
       ),
     );
-    expect(html).toContain("詳情");
-    expect(html).not.toContain("照片與詳情");
+    expect(html).toBe("");
+  });
+});
+
+// Story: on an OpenStreetMap trip there is no Google details view, so the
+// place's name itself opens Google Maps, searched by the original name
+// around its coordinates (#479).
+describe("PlaceTitleLink", () => {
+  const sensoji = {
+    placeId: "osm:w1",
+    name: "淺草寺",
+    originalName: "浅草寺",
+    lat: 35.7148,
+    lng: 139.7967,
+  };
+
+  it("links the name to Google Maps on an OpenStreetMap trip", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        PlaceSourceProvider,
+        { source: "osm" },
+        createElement(PlaceTitleLink, { place: sensoji }, "淺草寺"),
+      ),
+    );
+    expect(html).toContain(
+      `href="${buildItemMapsUrl(sensoji).replace(/&/g, "&amp;")}"`,
+    );
+    expect(html).toContain(encodeURIComponent("浅草寺"));
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain(">淺草寺</a>");
+  });
+
+  it("leaves the name as plain text on a Google trip", () => {
+    expect(
+      renderToStaticMarkup(
+        createElement(
+          PlaceTitleLink,
+          { place: { ...sensoji, placeId: "ChIJ-sensoji" } },
+          "淺草寺",
+        ),
+      ),
+    ).toBe("淺草寺");
+  });
+
+  it("leaves the name as plain text when the item has no place (a typed-in event)", () => {
+    expect(
+      renderToStaticMarkup(
+        createElement(
+          PlaceSourceProvider,
+          { source: "osm" },
+          createElement(
+            PlaceTitleLink,
+            { place: { name: "演唱會" } },
+            "演唱會",
+          ),
+        ),
+      ),
+    ).toBe("演唱會");
   });
 });
 

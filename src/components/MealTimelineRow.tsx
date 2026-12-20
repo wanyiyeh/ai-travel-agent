@@ -7,6 +7,7 @@ import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
 import { buildItemMapsUrl } from "@/lib/googleMapsUrl";
 import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
+import { PlaceTitleLink } from "@/components/PlaceTitleLink";
 
 export const MEAL_META: Record<MealType, { label: string; icon: string }> = {
   breakfast: { label: "早餐", icon: "🌅" },
@@ -110,7 +111,7 @@ export function MealTimelineRow({
                 </p>
                 <p className="font-semibold text-zinc-800 dark:text-zinc-200 leading-snug">
                   {meal.fixedEvent && <span aria-label="固定行程">📌 </span>}
-                  {meal.name}
+                  <PlaceTitleLink place={meal}>{meal.name}</PlaceTitleLink>
                 </p>
               </div>
               {/* A reservation the traveler made isn't swapped for another place. */}
@@ -149,11 +150,7 @@ export function MealTimelineRow({
                 )}
               </div>
             )}
-            <PlaceDetailsButton
-              placeId={meal.placeId}
-              place={meal}
-              className="mt-1"
-            />
+            <PlaceDetailsButton placeId={meal.placeId} className="mt-1" />
             {editable && (
               <p className="mt-1">
                 <InlinePriceEditor
