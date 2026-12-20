@@ -44,9 +44,15 @@ export const PALETTE_MAIN: PaletteColumn[] = [
   },
   {
     name: "primary",
-    role: "主要動作",
+    role: "主要動作、票券紙面",
     flex: 1,
-    sub: [{ name: "primary-foreground", role: "主要動作上的字" }],
+    sub: [
+      { name: "primary-foreground", role: "主要動作上的字、票券上的字" },
+      { name: "primary-muted", role: "票券上的 hover 填色" },
+      { name: "primary-muted-foreground", role: "票券上的次要文字" },
+      { name: "primary-border", role: "票券上的線" },
+      { name: "primary-destructive", role: "票券上的刪除" },
+    ],
   },
 ];
 
@@ -59,62 +65,47 @@ export interface ColorGroup {
 export const PALETTE_EXTRA: ColorGroup[] = [
   {
     label: "Info",
-    tokens: [{ name: "info" }, { name: "info-subtle" }, { name: "info-border" }],
+    tokens: [
+      { name: "info" },
+      { name: "info-subtle" },
+      { name: "info-border" },
+    ],
   },
   {
     label: "Success",
-    tokens: [{ name: "success" }, { name: "success-subtle" }, { name: "success-border" }],
+    tokens: [
+      { name: "success" },
+      { name: "success-subtle" },
+      { name: "success-border" },
+    ],
   },
   {
     label: "Warning",
-    tokens: [{ name: "warning" }, { name: "warning-subtle" }, { name: "warning-border" }],
+    tokens: [
+      { name: "warning" },
+      { name: "warning-subtle" },
+      { name: "warning-border" },
+    ],
   },
   {
     label: "Destructive",
-    tokens: [{ name: "destructive" }, { name: "destructive-subtle" }, { name: "destructive-border" }],
+    tokens: [
+      { name: "destructive" },
+      { name: "destructive-subtle" },
+      { name: "destructive-border" },
+    ],
   },
   {
     label: "Lines",
     tokens: [{ name: "input" }, { name: "ring" }],
   },
   {
-    label: "Itinerary",
+    label: "Kinds",
     tokens: [
-      { name: "brand" },
-      { name: "brand-foreground" },
-      { name: "item" },
-      { name: "item-action" },
-      { name: "meal" },
-      { name: "meal-subtle" },
+      { name: "kind-stop", role: "景點" },
+      { name: "kind-meal", role: "餐點" },
+      { name: "kind-transit", role: "交通" },
     ],
-  },
-  {
-    label: "Transit",
-    tokens: [
-      { name: "transit" },
-      { name: "transit-foreground" },
-      { name: "transit-muted" },
-      { name: "transit-action" },
-      { name: "decor-rust" },
-      { name: "decor-slate" },
-      { name: "decor-olive" },
-    ],
-  },
-  {
-    label: "Sidebar",
-    tokens: [
-      { name: "spend" },
-      { name: "spend-pattern" },
-      { name: "spend-foreground" },
-      { name: "spend-muted" },
-      { name: "trash" },
-      { name: "trash-active" },
-      { name: "trash-foreground" },
-    ],
-  },
-  {
-    label: "Chat",
-    tokens: [{ name: "bubble" }, { name: "bubble-foreground" }, { name: "bubble-muted" }],
   },
 ];
 
@@ -168,7 +159,11 @@ export const TYPE_SCALE: TypeStep[] = [
   { className: "text-3xl font-bold", label: "3xl", role: "頁面標題" },
   { className: "text-2xl font-semibold", label: "2xl", role: "區塊標題" },
   { className: "text-xl font-bold", label: "xl", role: "行程名稱" },
-  { className: "text-lg font-semibold", label: "lg", role: "卡片標題、對話框標題" },
+  {
+    className: "text-lg font-semibold",
+    label: "lg",
+    role: "卡片標題、對話框標題",
+  },
   { className: "text-base", label: "base", role: "長段內文" },
   { className: "text-sm", label: "sm", role: "介面預設：按鈕、輸入框、列表" },
   { className: "text-xs", label: "xs", role: "標籤、說明、選項按鈕" },
@@ -180,7 +175,11 @@ export const RADII = [
   { className: "rounded-lg", label: "lg", role: "按鈕、輸入框、提示" },
   { className: "rounded-xl", label: "xl", role: "卡片、面板" },
   { className: "rounded-2xl", label: "2xl", role: "聊天泡泡、側欄卡片" },
-  { className: "rounded-3xl", label: "3xl", role: "行程項目卡片（內容、操作區兩塊）" },
+  {
+    className: "rounded-3xl",
+    label: "3xl",
+    role: "行程項目卡片（內容、操作區兩塊）",
+  },
   { className: "rounded-full", label: "full", role: "徽章、chip、頭像" },
 ];
 

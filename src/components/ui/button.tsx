@@ -28,7 +28,7 @@ const buttonVariants = cva(
         outline:
           "border border-input bg-card text-foreground hover:bg-accent active:bg-muted",
         /** Quiet filled action on a card, e.g. a stop's edit and delete circles. */
-        soft: "bg-item-action text-foreground hover:bg-[color-mix(in_oklch,var(--item-action),var(--foreground)_8%)] active:bg-[color-mix(in_oklch,var(--item-action),var(--foreground)_14%)]",
+        soft: "bg-accent text-foreground hover:bg-[color-mix(in_oklch,var(--accent),var(--foreground)_8%)] active:bg-[color-mix(in_oklch,var(--accent),var(--foreground)_14%)]",
         /** Low-emphasis actions in toolbars, menus and rows. */
         ghost:
           "text-muted-foreground hover:bg-accent hover:text-accent-foreground active:bg-muted",
