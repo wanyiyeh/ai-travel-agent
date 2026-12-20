@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-18
+更新：2026-12-20
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -15,7 +15,7 @@
 ## 下一步
 
 1. 起草 PLAN-010（OSM 實作計畫，`draft`，確認前不寫程式）：正式匯入與打包（匯入 → 翻譯 → 檢查 → 打包 → 上傳）、靜態地點資料放 R2、使用者與行程放 Neon、每份行程記錄自己的來源、OpenFreeMap 地圖、「© OpenStreetMap contributors」標示、名稱要事先全翻還是排進行程才翻。#454 的留言列了要一起處理的排序問題（晴空塔沒排進、皇居重複、連鎖店重複、Claude 評分穩定度、熱門度差距）與 R2 待確認事項；分享行程是 #461。
-2. #393（Dependabot 安全性警告）：`vitest` 與 `typescript-eslint` 的修正在 PR #468，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
+2. #393 已完成（PR #468），`npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
 4. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）可以依品質關卡通過的結果設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
 5. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
