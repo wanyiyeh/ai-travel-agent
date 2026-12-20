@@ -1,6 +1,7 @@
 /**
  * PLAN-010 (#485, ADR-0026): write the descriptions shown under OpenStreetMap
- * places, after `npm run osm-package`. Claude writes them from the packaged
+ * places known enough to describe (KNOWN_MIN_SITELINKS), after
+ * `npm run osm-package`. Claude writes them from the packaged
  * place file's own data; they are kept in tile files next to the place
  * files, and a description whose place hasn't changed is carried over, so a
  * new place file only pays for new or changed places.
@@ -8,8 +9,8 @@
  *   npm run osm-describe -- <country>                     free: what would be written, and the cost
  *   npm run osm-describe -- <country> --near=35.68,139.76,30
  *                                                          only places within 30 km of a point
- *   npm run osm-describe -- <country> --sample=40 --yes   REAL Claude, one request: half known places,
- *                                                          half the rest; every reply and real usage
+ *   npm run osm-describe -- <country> --sample=40 --yes   REAL Claude, one request: places spread over
+ *                                                          the list; every reply and real usage
  *   npm run osm-describe -- <country> --submit --yes      REAL Claude, Message Batches for every place to write
  *   npm run osm-describe -- <country> --collect           a submitted batch's results, once it has ended;
  *                                                          writes the tile files (free)
@@ -138,22 +139,6 @@ function spread<T>(items: readonly T[], count: number): T[] {
     { length: count },
     (_, k) => items[Math.floor((k * items.length) / count)],
   );
-}
-
-/**
- * Half known places, half the rest, each spread over its list: the rest are
- * mostly restaurants and lodging, described from data alone, and those are
- * the replies most likely to go wrong.
- */
-function sampleInputs(
-  inputs: readonly DescriptionInput[],
-  size: number,
-): DescriptionInput[] {
-  const known = inputs.filter((i) => i.known);
-  const others = inputs.filter((i) => !i.known);
-  const knownCount = Math.min(known.length, Math.ceil(size / 2));
-  const otherCount = Math.min(others.length, size - knownCount);
-  return [...spread(known, size - otherCount), ...spread(others, otherCount)];
 }
 
 function chunks<T>(items: readonly T[], size: number): T[][] {
@@ -301,7 +286,7 @@ async function main() {
 
   if (sample > 0) {
     if (!yes) throw new Error("--sample calls Claude: add --yes once agreed");
-    const inputs = sampleInputs(
+    const inputs = spread(
       todo.map((t) => t.input),
       sample,
     );
@@ -316,7 +301,7 @@ async function main() {
     const accepted = acceptedDescriptions(reply, inputs);
     for (const i of inputs)
       console.log(
-        `- ${i.name}${i.known ? "（知名）" : ""}［${i.kind}${i.cuisine ? `；${i.cuisine}` : ""}］：` +
+        `- ${i.name}［${i.kind}${i.cuisine ? `；${i.cuisine}` : ""}］：` +
           (accepted.get(i.id) ?? "（沒有）"),
       );
     console.log(`accepted ${accepted.size}/${inputs.length}`);

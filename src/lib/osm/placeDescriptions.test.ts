@@ -25,7 +25,12 @@ function place(overrides: Partial<PackagedPlace> = {}): PackagedPlace {
     lng: 139.76,
     categories: ["restaurants"],
     kind: { amenity: "restaurant" },
-    tags: { cuisine: "sushi", opening_hours: "Mo-Fr 11:00-22:00" },
+    tags: {
+      cuisine: "sushi",
+      opening_hours: "Mo-Fr 11:00-22:00",
+      "addr:city": "千代田区",
+    },
+    sitelinks: KNOWN_MIN_SITELINKS,
     ...overrides,
   };
 }
@@ -42,14 +47,17 @@ describe("descriptionInput", () => {
       kind: "sushi_restaurant, restaurant, amenity=restaurant",
       cuisine: "壽司",
       hours: "週一–週五 11:00–22:00",
-      known: false,
+      city: "千代田区",
+      position: "35.68,139.76",
     });
   });
 
-  it("marks a place known by its Wikipedia editions", () => {
-    expect(
-      descriptionInput(place({ sitelinks: KNOWN_MIN_SITELINKS })).known,
-    ).toBe(true);
+  it("describes only places known by their Wikipedia editions", () => {
+    expect(isDescribed(place())).toBe(true);
+    expect(isDescribed(place({ sitelinks: KNOWN_MIN_SITELINKS - 1 }))).toBe(
+      false,
+    );
+    expect(isDescribed(place({ sitelinks: undefined }))).toBe(false);
   });
 
   it("leaves stations out", () => {
