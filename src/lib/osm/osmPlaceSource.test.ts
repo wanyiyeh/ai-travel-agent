@@ -65,6 +65,31 @@ describe("placeSearch", () => {
     ];
     expect(findCity(cities, "京都")?.id).toBe("n9");
   });
+
+  it("takes a city's node over its boundary, even a more populous one", () => {
+    const busan = {
+      place: "city" as const,
+      name: "부산광역시",
+      zh: "釜山廣域市",
+    };
+    const cities = [
+      {
+        ...busan,
+        id: "r2396450",
+        lat: 35.10261,
+        lng: 129.07711,
+        population: 3586079,
+      },
+      {
+        ...busan,
+        id: "n358015143",
+        lat: 35.17995,
+        lng: 129.07524,
+        population: 3455611,
+      },
+    ];
+    expect(findCity(cities, "釜山")?.id).toBe("n358015143");
+  });
 });
 
 describe("ranking", () => {

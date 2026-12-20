@@ -68,8 +68,16 @@ const CONTAINS_MIN_LENGTH = 3;
 /** Searches are biased within 50 km at most; a same-named place beyond that is another one. */
 export const NAME_SEARCH_MAX_KM = 60;
 const CITY_PLACE_RANK: Record<string, number> = { city: 2, town: 1 };
+/** An OSM node, as its id says ("n123"); boundaries are "r…" and "w…". */
+const isNode = (c: Pick<PackagedCity, "id">) => c.id.startsWith("n");
 
-/** The city a name means, the biggest one when several share it. */
+/**
+ * The city a name means, the biggest one when several share it. A city's
+ * node comes before its boundary: the node is where mappers put the city,
+ * while a boundary's point is the middle of its area, which for 釜山 is in
+ * the sea and for 高崎 11 km out of town; the boundary's population is often
+ * the larger one.
+ */
 export function findCity(
   cities: readonly PackagedCity[],
   query: string,
@@ -83,6 +91,7 @@ export function findCity(
     .sort(
       (a, b) =>
         (CITY_PLACE_RANK[b.place] ?? 0) - (CITY_PLACE_RANK[a.place] ?? 0) ||
+        Number(isNode(b)) - Number(isNode(a)) ||
         (b.population ?? 0) - (a.population ?? 0),
     )[0];
 }
