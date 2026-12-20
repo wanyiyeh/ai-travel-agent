@@ -1,6 +1,6 @@
 ---
 status: draft
-updated: 2026-12-20
+updated: 2026-12-21
 source:
   - src/lib/osm/osmTripSources.ts
   - src/lib/osm/itinerarySources.ts
@@ -52,21 +52,21 @@ flowchart TD
 
 ## 規則 / 狀態
 
-| 情況                                       | 行為                                                                                                                                                                                            |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 開關沒設、不是管理者、有城市不在開啟的國家 | 整份用 Google，跟以前完全相同                                                                                                                                                                   |
-| 地點檔讀不到或損壞                         | 這次生成整份退回 Google 並記錄，不產生半份 OSM 行程                                                                                                                                             |
-| OSM 行程的編輯（換餐廳、加景點、聊天等）   | 依 `Itinerary.placeSource` 載入地點檔；讀不到回 503；開關關掉後已存的 OSM 行程仍用 OSM 編輯                                                                                                     |
-| OSM 請求裡有程式呼叫 Google                | `googleFetch.ts` 一律拒絕（[ADR-0025](../adr/0025-request-scoped-place-source.md)）                                                                                                             |
-| 重新規劃加入地點檔沒有的城市               | 不允許，聊天說明原因（只有日本檔的行程加不了首爾）                                                                                                                                              |
-| 儲存                                       | `placeId` 是 `osm:n123`；名稱、原文、座標、營業時間、網站、料理都保留，30 天刪座標與 Google 補座標都跳過                                                                                        |
-| 畫面                                       | 沒有 Google 標誌與「照片與詳情」；點名稱用原文加座標開 Google 地圖；標示「© OpenStreetMap contributors」；地圖模式顯示「這份行程暫時沒有地圖」                                                  |
-| 名稱下方                                   | 知名地點顯示打包時預寫的介紹（[ADR-0027](../adr/0027-describe-only-known-osm-places.md)）；沒有介紹的餐廳與住宿顯示種類與料理（[ADR-0028](../adr/0028-kind-line-for-undescribed-osm-meals.md)） |
-| 打包時的檢查                               | OSM 的 `wikidata` 要有座標、離地點夠近才算知名與採用中文名；宗教場所只收白名單裡的宗教（[ADR-0030](../adr/0030-verify-wikidata-is-the-place-and-allow-listed-religions.md)）                    |
-| 景點排序                                   | 清單裡的城市由 Claude 在打包後評分，有分數的景點照分數排，同一參觀地點的重複那筆不當候選；其他景點照維基百科版本數（[ADR-0031](../adr/0031-claude-sight-scores-in-osm-place-files.md)）         |
-| 連鎖店                                     | 同一個連鎖整份行程只排一家；分店沒有品牌標籤時，名稱以別家分店的品牌開頭、後面接空白就算同一連鎖（`src/lib/osm/ranking.ts` 的 `createChainKey`）                                                |
-| 名稱沒有譯名                               | 顯示原文                                                                                                                                                                                        |
-| R2 的版本                                  | `current.json` 指定各國用哪一版；同一個函式實例載入過的檔案留在記憶體（[ADR-0029](../adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）                                              |
+| 情況                                       | 行為                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 開關沒設、不是管理者、有城市不在開啟的國家 | 整份用 Google，跟以前完全相同                                                                                                                                                                                                                                                                                           |
+| 地點檔讀不到或損壞                         | 這次生成整份退回 Google 並記錄，不產生半份 OSM 行程                                                                                                                                                                                                                                                                     |
+| OSM 行程的編輯（換餐廳、加景點、聊天等）   | 依 `Itinerary.placeSource` 載入地點檔；讀不到回 503；開關關掉後已存的 OSM 行程仍用 OSM 編輯                                                                                                                                                                                                                             |
+| OSM 請求裡有程式呼叫 Google                | `googleFetch.ts` 一律拒絕（[ADR-0025](../adr/0025-request-scoped-place-source.md)）                                                                                                                                                                                                                                     |
+| 重新規劃加入地點檔沒有的城市               | 不允許，聊天說明原因（只有日本檔的行程加不了首爾）                                                                                                                                                                                                                                                                      |
+| 儲存                                       | `placeId` 是 `osm:n123`；名稱、原文、座標、營業時間、網站、料理都保留，30 天刪座標與 Google 補座標都跳過                                                                                                                                                                                                                |
+| 畫面                                       | 沒有 Google 標誌與「照片與詳情」；點名稱用原文加座標開 Google 地圖；標示「© OpenStreetMap contributors」；地圖模式顯示「這份行程暫時沒有地圖」                                                                                                                                                                          |
+| 名稱下方                                   | 知名地點顯示打包時預寫的介紹（[ADR-0027](../adr/0027-describe-only-known-osm-places.md)）；沒有介紹的餐廳與住宿顯示種類與料理（[ADR-0028](../adr/0028-kind-line-for-undescribed-osm-meals.md)）                                                                                                                         |
+| 打包時的檢查                               | OSM 的 `wikidata` 要有座標、離地點夠近才算知名與採用中文名；宗教場所只收白名單裡的宗教（[ADR-0030](../adr/0030-verify-wikidata-is-the-place-and-allow-listed-religions.md)）；照抄錯誤條目中文名的譯名顯示原文，使用者確認過的除外（[ADR-0032](../adr/0032-human-confirmed-translations-skip-wikidata-label-check.md)） |
+| 景點排序                                   | 清單裡的城市由 Claude 在打包後評分，有分數的景點照分數排，同一參觀地點的重複那筆不當候選；其他景點照維基百科版本數（[ADR-0031](../adr/0031-claude-sight-scores-in-osm-place-files.md)）                                                                                                                                 |
+| 連鎖店                                     | 同一個連鎖整份行程只排一家；分店沒有品牌標籤時，名稱以別家分店的品牌開頭、後面接空白就算同一連鎖（`src/lib/osm/ranking.ts` 的 `createChainKey`）                                                                                                                                                                        |
+| 名稱沒有譯名                               | 顯示原文                                                                                                                                                                                                                                                                                                                |
+| R2 的版本                                  | `current.json` 指定各國用哪一版；同一個函式實例載入過的檔案留在記憶體（[ADR-0029](../adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）                                                                                                                                                                      |
 
 ## 參數
 
@@ -89,4 +89,4 @@ flowchart TD
 
 ## 相關連結
 
-[PLAN-010](../plans/PLAN-010-osm-trip-generation.md)（#470）、[ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md)～[ADR-0030](../adr/0030-verify-wikidata-is-the-place-and-allow-listed-religions.md)、資料來源見 [data-sources.md](../data-sources.md)
+[PLAN-010](../plans/PLAN-010-osm-trip-generation.md)（#470）、[ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md)～[ADR-0032](../adr/0032-human-confirmed-translations-skip-wikidata-label-check.md)、資料來源見 [data-sources.md](../data-sources.md)

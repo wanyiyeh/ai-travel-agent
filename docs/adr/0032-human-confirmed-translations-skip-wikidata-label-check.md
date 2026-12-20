@@ -1,7 +1,7 @@
 # ADR-0032：人工確認過的譯名不做 wikidata 標籤檢查
 
 日期：2026-12-20
-狀態：Proposed
+狀態：Accepted
 
 ## 背景
 
