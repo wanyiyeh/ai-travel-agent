@@ -8,7 +8,6 @@ import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
 import { buildItemMapsUrl } from "@/lib/googleMapsUrl";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 import { PlaceTitleLink } from "@/components/PlaceTitleLink";
-import { useShownDescription } from "@/components/PlaceDescription";
 import { isBigSight, tourLinks } from "@/lib/tourLinks";
 import { Button } from "@/components/ui/button";
 
@@ -73,7 +72,6 @@ export function SortableStop({
 }: SortableStopProps) {
   const isEditing = editingStop?.id === stop.id;
   const [showMoveMenu, setShowMoveMenu] = useState(false);
-  const description = useShownDescription(stop);
 
   const { attributes, listeners, setNodeRef, isDragging, style } =
     useSortableItem(stop.id!, {
@@ -433,7 +431,7 @@ export function SortableStop({
               )}
             </div>
             <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed mb-2">
-              {description}
+              {stop.description}
             </p>
             {stop.address && (
               <div className="flex items-center gap-1 mb-1.5">
