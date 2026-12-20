@@ -84,7 +84,7 @@
 管理者的日韓行程用 OpenStreetMap 產生時，伺服器從 R2 讀地點檔與介紹檔（[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)、[ADR-0029](adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）。沒設 R2 時讀不到地點檔，行程照舊用 Google。
 
 1. 登入 [Cloudflare](https://dash.cloudflare.com)（Turnstile 用的同一個帳號即可），左側 **R2 Object Storage** 啟用 R2。Cloudflare 可能要求先綁定付款方式；用量在免費額度內不收費（額度見 ADR-0021）。
-2. **Create bucket**：名稱例如 `osm-places`，Location 選 **Asia-Pacific**（靠近 Vercel 的 `sin1`），其他保持預設。不要開 Public access，也不要用 `r2.dev` 網址。
+2. **Create bucket**：名稱例如 `osm-places`，Location 選 **Automatic**（畫面會寫放在 Asia Pacific，靠近 Vercel 的 `sin1`），不要選 Specify jurisdiction（只有 EU、US，網址格式也不同，程式連不上）；Default Storage Class 維持 **Standard**（免費額度只適用 Standard）。不要開 Public access，也不要用 `r2.dev` 網址。
 3. R2 首頁右側記下 **Account ID**。
 4. **Manage R2 API Tokens → Create API token**，建兩把，都用「Apply to specific buckets only」只選這個 bucket：
    - **本機上傳用**：權限 **Object Read & Write**。
