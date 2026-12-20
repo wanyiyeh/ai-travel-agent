@@ -106,6 +106,28 @@ describe("ranking", () => {
     const { rank } = createOsmRanking(branches);
     expect(rank(branches, TOKYO)).toHaveLength(1);
   });
+
+  it("knows a branch without a brand tag by another branch's brand", () => {
+    const tagged = place({
+      id: "n1",
+      name: "タリーズコーヒー 新宿アトリウム店",
+      tags: { brand: "タリーズコーヒー" },
+    });
+    const untagged = [2, 3, 4].map((i) =>
+      place({
+        id: `n${i}`,
+        name: `タリーズコーヒー 新宿${i}店`,
+        lat: TOKYO.lat + i / 100,
+      }),
+    );
+    // A name that only starts with the brand, without a space, is not a branch.
+    const other = place({ id: "n9", name: "タリーズコーヒーハウス" });
+    const { rank } = createOsmRanking([tagged, ...untagged, other]);
+    expect(rank([tagged, ...untagged, other], TOKYO).map((p) => p.id)).toEqual(
+      expect.arrayContaining(["n9"]),
+    );
+    expect(rank([tagged, ...untagged, other], TOKYO)).toHaveLength(2);
+  });
 });
 
 describe("createOsmPlaceSource", () => {

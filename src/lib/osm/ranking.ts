@@ -54,10 +54,36 @@ export function fameScore(
     : sightScore(p.sitelinks);
 }
 
-const chainKey = (p: PackagedPlace) => foldName(p.tags?.brand ?? p.name);
+type ChainKey = (p: PackagedPlace) => string;
+
+/**
+ * A place's chain: its brand tag, else a brand some other branch is tagged
+ * with that its name starts with as a whole word (タリーズコーヒー
+ * ルミネエスト新宿B1店 has no brand tag), else its name.
+ */
+export function createChainKey(places: readonly PackagedPlace[]): ChainKey {
+  const brands = [
+    ...new Set(
+      places
+        .map((p) => p.tags?.brand?.normalize("NFKC").trim())
+        .filter((b): b is string => !!b),
+    ),
+  ].sort((a, b) => b.length - a.length);
+  return (p) => {
+    if (p.tags?.brand) return foldName(p.tags.brand);
+    const name = p.name.normalize("NFKC");
+    const brand = brands.find(
+      (b) => name.startsWith(b) && /^\s/u.test(name.slice(b.length)),
+    );
+    return foldName(brand ?? p.name);
+  };
+}
 
 /** Names or brands with many branches among `places`. */
-export function findChains(places: readonly PackagedPlace[]): Set<string> {
+export function findChains(
+  places: readonly PackagedPlace[],
+  chainKey: ChainKey = createChainKey(places),
+): Set<string> {
   const counts = new Map<string, number>();
   for (const p of places) {
     if (!p.kind.amenity && !p.kind.shop) continue;
@@ -118,7 +144,8 @@ export interface OsmRanking {
 }
 
 export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
-  const chains = findChains(places);
+  const chainKey = createChainKey(places);
+  const chains = findChains(places, chainKey);
 
   const rank: Ranker = (candidates, center) => {
     const km = (p: PackagedPlace) =>
