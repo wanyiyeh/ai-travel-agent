@@ -22,7 +22,7 @@
    - 新增任務 11（#485）：OSM 行程讓 LLM 寫地點介紹（現在 description 幾乎是空的）。PLAN-010 的非目標改成只保留「不讓 LLM 挑選」，驗收條件加了介紹。下一步是 ADR 草稿與費用估算（生成時寫還是打包時預寫），確認前不呼叫 Claude（R1、R7）。
    - 看行程時發現排程不參考營業時間（排到公休日、午餐排到 17:00 才開的店），已開 #484。
    - #482 修好：OSM 景點的知名度改放 `PlaceCandidate.fame`（不再當 `rating`），規則引擎拿它代替評分，排序不變；候選卡片不再顯示星等，換成知名景點也不會被 0～5 的限制擋下。
-   - 下一步：#485 的 ADR 草稿（地點介紹，生成時寫還是打包時預寫、費用估算）。PLAN-010 還開著的子 issue：#472、#473、#474、#480（上傳 R2 與驗收）、#485。
+   - 下一步：#485 的 [ADR-0026](adr/0026-llm-place-descriptions-for-osm-trips.md) 草稿（`Proposed`）**等使用者確認**：生成時每個城市呼叫一次 Haiku、只用地點檔的資料、不知名地點不寫評價，失敗退回模板；一份 7 天行程約 US$0.003。確認後才實作，實作與驗收前呼叫 Claude 都要先問（R1）。PLAN-010 還開著的子 issue：#472、#473、#474、#480（上傳 R2 與驗收）、#485。
    - 本機環境：OSM 的 worktree（`.claude/worktrees/osm-check`）已有自己的 `node_modules`、Prisma client 與 `.env`，可直接在那裡 `$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`。做法寫成 R8，在 PR #483（CI 通過，等使用者說合併）；那個 PR 用的 worktree `.claude/worktrees/rule-r8` 合併後可移除。
 2. #393（Dependabot 安全性警告）：`vitest` 與 `typescript-eslint` 的修正在 PR #468，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
