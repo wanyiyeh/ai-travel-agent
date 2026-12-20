@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { ImportedCity, ImportedPlace } from "./importFeatures";
+import type {
+  ImportedCity,
+  ImportedPlace,
+  PlaceCategory,
+} from "./importFeatures";
 import {
   decodePlaceFile,
   encodePlaceFile,
   harmonizeChainNames,
+  isAllowedReligion,
   OSM_ATTRIBUTION,
   PLACE_FILE_FORMAT,
   placeFileName,
@@ -13,6 +18,7 @@ import {
   toPackagedPlace,
   type PackagedPlace,
   type PlaceFile,
+  withAllowedWorship,
 } from "./placeFile";
 
 const place = (
@@ -246,5 +252,54 @@ describe("encodePlaceFile / decodePlaceFile", () => {
 
   it("refuses a damaged file", () => {
     expect(() => decodePlaceFile(Buffer.from("not brotli"))).toThrow();
+  });
+});
+
+describe("isAllowedReligion", () => {
+  it("allows established religions, their local names, and no tag", () => {
+    expect(isAllowedReligion("shinto")).toBe(true);
+    expect(isAllowedReligion("Buddhist")).toBe(true);
+    expect(isAllowedReligion("buddhist;shinto")).toBe(true);
+    expect(isAllowedReligion("曹洞宗")).toBe(true);
+    expect(isAllowedReligion("천주교")).toBe(true);
+    expect(isAllowedReligion(undefined)).toBe(true);
+  });
+
+  it("refuses new religions and anything mixed with one", () => {
+    expect(isAllowedReligion("Aum Shinrikyo")).toBe(false);
+    expect(isAllowedReligion("tenrikyo")).toBe(false);
+    expect(isAllowedReligion("multifaith")).toBe(false);
+    expect(isAllowedReligion("christian;unification")).toBe(false);
+  });
+});
+
+describe("withAllowedWorship", () => {
+  const worship = (
+    religion: string,
+    categories: PlaceCategory[] = ["worship"],
+  ) =>
+    place({
+      kind: { amenity: "place_of_worship" },
+      tags: { religion },
+      categories,
+    });
+
+  it("keeps an allowed place of worship as it is", () => {
+    const p = worship("buddhist");
+    expect(withAllowedWorship(p)).toBe(p);
+  });
+
+  it("drops a place that is only a new religion's place of worship", () => {
+    expect(withAllowedWorship(worship("Aum Shinrikyo"))).toBeUndefined();
+  });
+
+  it("keeps the other categories of a new religion's place", () => {
+    const p = worship("tenrikyo", ["worship", "sights"]);
+    expect(withAllowedWorship(p)?.categories).toEqual(["sights"]);
+  });
+
+  it("leaves places that are not places of worship alone", () => {
+    const p = place();
+    expect(withAllowedWorship(p)).toBe(p);
   });
 });

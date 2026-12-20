@@ -99,6 +99,62 @@ export function placeFileName(
   return `${country}-${version}${draft ? "-draft" : ""}.json.br`;
 }
 
+/**
+ * The religions whose places of worship are sights (ADR-0030): the long-
+ * established ones, and their denominations as mappers write them locally.
+ * New religions' halls and training centres are not sights for a trip, even
+ * when they are well known. A place without a religion tag is kept: most are
+ * shrines and temples tagged without one.
+ */
+export const WORSHIP_RELIGIONS: ReadonlySet<string> = new Set([
+  "shinto",
+  "buddhist",
+  "christian",
+  "muslim",
+  "taoist",
+  "confucian",
+  "jewish",
+  "hindu",
+  "sikh",
+  "jain",
+  "ryukyuan",
+  "shrine",
+  "protestant",
+  "soto",
+  "曹洞宗",
+  "浄土真宗",
+  "真宗大谷派",
+  "日蓮宗",
+  "修験道",
+  "神仏習合",
+  "개신교",
+  "천주교",
+  "기독교",
+]);
+
+/** Whether a place of worship of this `religion` tag is a sight. */
+export function isAllowedReligion(religion: string | undefined): boolean {
+  const values = (religion ?? "")
+    .split(";")
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  return values.length === 0 || values.every((v) => WORSHIP_RELIGIONS.has(v));
+}
+
+/**
+ * The place with `worship` taken out when its religion is not allowed
+ * (isAllowedReligion), or undefined when nothing else is left of it, so it is
+ * not packaged. Other categories, such as a sight, stay.
+ */
+export function withAllowedWorship<T extends ImportedPlace>(
+  place: T,
+): T | undefined {
+  if (!place.categories.includes("worship")) return place;
+  if (isAllowedReligion(place.tags.religion)) return place;
+  const categories = place.categories.filter((c) => c !== "worship");
+  return categories.length > 0 ? { ...place, categories } : undefined;
+}
+
 const roundCoord = (n: number) => Number(n.toFixed(COORD_DECIMALS));
 const nonEmpty = (s: string | undefined | null) => s?.trim() || undefined;
 

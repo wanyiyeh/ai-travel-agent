@@ -35,7 +35,7 @@
 | 0027 | [只替知名的 OSM 地點寫介紹，並給模型城市與位置](0027-describe-only-known-osm-places.md)                                               | Accepted                     | 2026-12-20 |
 | 0028 | [沒有介紹的 OSM 三餐與住宿，名稱下方用程式組一行種類與料理](0028-kind-line-for-undescribed-osm-meals.md)                              | Accepted                     | 2026-12-20 |
 | 0029 | [R2 用 aws4fetch 讀寫，伺服器依 R2 上的「目前版本」檔決定讀哪一版](0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)            | Accepted                     | 2026-12-20 |
-| 0030 | [OSM 的 wikidata 要確認是地點本身才採用；宗教場所只收白名單裡的宗教](0030-verify-wikidata-is-the-place-and-allow-listed-religions.md) | Proposed                     | 2026-12-20 |
+| 0030 | [OSM 的 wikidata 要確認是地點本身才採用；宗教場所只收白名單裡的宗教](0030-verify-wikidata-is-the-place-and-allow-listed-religions.md) | Accepted                     | 2026-12-20 |
 
 ## 模板
 

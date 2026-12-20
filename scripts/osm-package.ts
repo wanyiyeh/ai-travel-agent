@@ -11,6 +11,12 @@
  * skips that and names the file *-draft so it can't be uploaded by mistake.
  * Same-named places whose Chinese names disagree take the most common one
  * (harmonizeChainNames), and the script lists what it changed.
+ * ADR-0030: a `wikidata` tag counts only when the item has a coordinate near
+ * the place (osm-names wikidata fetches them); otherwise the place has no
+ * fame, and a translation that copied the item's label shows the original
+ * name until it is translated again (listed in <country>-retranslate.csv).
+ * Places of worship of a religion not in WORSHIP_RELIGIONS lose that
+ * category, and are left out when nothing else is left.
  * Writes .cache/osm/packages/<country>-<extract date>.json.br (not in git)
  * and reads it back to make sure it decodes.
  *
@@ -24,7 +30,9 @@ import { PrismaClient } from "@prisma/client";
 
 import {
   checkTranslations,
+  CSV_BOM,
   parseCsv,
+  toCsv,
   translatedNames,
 } from "@/lib/experimental/osmNames";
 import type { ImportedCity, ImportedPlace } from "@/lib/osm/importFeatures";
@@ -38,20 +46,98 @@ import {
   placeFileVersion,
   toPackagedCity,
   toPackagedPlace,
+  withAllowedWorship,
   type PackagedCity,
 } from "@/lib/osm/placeFile";
 
 import { OSM_DB_URL } from "./lib/osmDb";
 import { loadNameTasks } from "./lib/osmNameTasks";
+import {
+  loadWikidataItems,
+  wikidataLinkOf,
+  withoutWikidata,
+} from "./lib/osmWikidataLinks";
 
 const OUT_DIR = join(".cache", "osm", "packages");
 const MAX_ERRORS_SHOWN = 20;
 const MAX_FIXES_SHOWN = 20;
+const MAX_REJECTED_SHOWN = 30;
 
 const db = new PrismaClient({ datasources: { db: { url: OSM_DB_URL } } });
 
 const share = (done: number, total: number) =>
   `${done}/${total} (${total ? ((100 * done) / total).toFixed(1) : "100"}%)`;
+
+type PlaceRow = ImportedPlace & { sitelinks: number };
+
+/**
+ * ADR-0030: drops `wikidata` links that name something else than the place,
+ * and the translations copied from those items' labels (deleted from
+ * `translated`, returned to translate again); then drops places of worship of
+ * a religion not allowed. Prints what it changed.
+ */
+function checkWikidataLinks(
+  imported: readonly PlaceRow[],
+  translated: Map<string, string>,
+  items: Parameters<typeof wikidataLinkOf>[1],
+) {
+  const rejected: { place: PlaceRow; distanceKm?: number }[] = [];
+  const retranslate: { id: string; name: string; zh: string }[] = [];
+  const linked = imported.map((place) => {
+    const link = wikidataLinkOf(place, items);
+    if (link.kind !== "rejected") return place;
+    rejected.push({ place, distanceKm: link.distanceKm });
+    const zh = translated.get(place.id);
+    if (zh && link.item.labels.includes(zh)) {
+      translated.delete(place.id);
+      retranslate.push({ id: place.id, name: place.names.name, zh });
+    }
+    return { ...place, sitelinks: 0, tags: withoutWikidata(place.tags) };
+  });
+
+  const noCoords = rejected.filter((r) => r.distanceKm === undefined).length;
+  console.log(
+    `wikidata: ${rejected.length} links rejected (${noCoords} items without ` +
+      `coordinates, ${rejected.length - noCoords} too far); ` +
+      `${retranslate.length} translations to redo`,
+  );
+  for (const r of [...rejected]
+    .sort((a, b) => b.place.sitelinks - a.place.sitelinks)
+    .slice(0, MAX_REJECTED_SHOWN)) {
+    const where =
+      r.distanceKm === undefined
+        ? "no coordinates"
+        : `${r.distanceKm.toFixed(1)} km`;
+    console.log(
+      `- ${r.place.id} ${r.place.names.name} (${r.place.tags.wikidata}, ` +
+        `${r.place.sitelinks} sitelinks, ${where})`,
+    );
+  }
+
+  const places: PlaceRow[] = [];
+  let trimmed = 0;
+  for (const place of linked) {
+    const kept = withAllowedWorship(place);
+    if (kept !== place) trimmed++;
+    if (kept) places.push(kept);
+  }
+  console.log(
+    `worship: ${trimmed} places of a religion not allowed; ` +
+      `${linked.length - places.length} left out, the rest keep other categories`,
+  );
+  return { places, retranslate };
+}
+
+/** The translations to redo, for the user's translation program. */
+function writeRetranslateList(
+  country: string,
+  rows: readonly { id: string; name: string; zh: string }[],
+) {
+  mkdirSync(OUT_DIR, { recursive: true });
+  const out = join(OUT_DIR, `${country}-retranslate.csv`);
+  writeFileSync(out, CSV_BOM + toCsv(rows, ["id", "name", "zh"]));
+  console.log(`${out}: ${rows.length} places`);
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -83,7 +169,9 @@ async function main() {
     );
   }
 
-  const places = await db.$queryRaw<(ImportedPlace & { sitelinks: number })[]>`
+  const imported = await db.$queryRaw<
+    (ImportedPlace & { sitelinks: number })[]
+  >`
     SELECT p.id, p.lat, p.lng, p.names, p.kind, p.tags, p.categories,
       COALESCE(w.sitelinks, 0)::int AS sitelinks
     FROM osm_place p LEFT JOIN osm_wikidata w ON w.id = p.tags->>'wikidata'
@@ -92,7 +180,13 @@ async function main() {
     SELECT id, place, lat, lng, names, population
     FROM osm_city WHERE country = ${country} ORDER BY id`;
 
-  const translated = translatedNames(translations, places);
+  const translated = translatedNames(translations, imported);
+  const { places, retranslate } = checkWikidataLinks(
+    imported,
+    translated,
+    await loadWikidataItems(db),
+  );
+  writeRetranslateList(country, retranslate);
   const chains = harmonizeChainNames(
     places.map((p) => toPackagedPlace(p, translated)),
   );
