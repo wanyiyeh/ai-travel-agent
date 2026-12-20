@@ -8,7 +8,8 @@
  *   npm run osm-describe -- <country>                     free: what would be written, and the cost
  *   npm run osm-describe -- <country> --near=35.68,139.76,30
  *                                                          only places within 30 km of a point
- *   npm run osm-describe -- <country> --sample=40 --yes   REAL Claude, one request: replies and real usage
+ *   npm run osm-describe -- <country> --sample=40 --yes   REAL Claude, one request: half known places,
+ *                                                          half the rest; every reply and real usage
  *   npm run osm-describe -- <country> --submit --yes      REAL Claude, Message Batches for every place to write
  *   npm run osm-describe -- <country> --collect           a submitted batch's results, once it has ended;
  *                                                          writes the tile files (free)
@@ -130,6 +131,31 @@ function previousEntries(country: string, version: string): Map<string, Entry> {
   return out;
 }
 
+/** `count` items spread evenly over `items`, so a sample isn't one corner of the list. */
+function spread<T>(items: readonly T[], count: number): T[] {
+  if (items.length <= count) return [...items];
+  return Array.from(
+    { length: count },
+    (_, k) => items[Math.floor((k * items.length) / count)],
+  );
+}
+
+/**
+ * Half known places, half the rest, each spread over its list: the rest are
+ * mostly restaurants and lodging, described from data alone, and those are
+ * the replies most likely to go wrong.
+ */
+function sampleInputs(
+  inputs: readonly DescriptionInput[],
+  size: number,
+): DescriptionInput[] {
+  const known = inputs.filter((i) => i.known);
+  const others = inputs.filter((i) => !i.known);
+  const knownCount = Math.min(known.length, Math.ceil(size / 2));
+  const otherCount = Math.min(others.length, size - knownCount);
+  return [...spread(known, size - otherCount), ...spread(others, otherCount)];
+}
+
 function chunks<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size)
@@ -200,8 +226,6 @@ async function main() {
     if (old?.hash === hash) entries.set(p.id, old);
     else todo.push({ input, hash });
   }
-  // Known places first: a sample then shows both kinds.
-  todo.sort((a, b) => Number(b.input.known) - Number(a.input.known));
   console.log(
     `${country} ${file.version}: ${places.length} places to describe; ` +
       `${entries.size} carried over, ${todo.length} to write`,
@@ -277,7 +301,10 @@ async function main() {
 
   if (sample > 0) {
     if (!yes) throw new Error("--sample calls Claude: add --yes once agreed");
-    const inputs = todo.slice(0, sample).map((t) => t.input);
+    const inputs = sampleInputs(
+      todo.map((t) => t.input),
+      sample,
+    );
     const { runMetered, currentTally } = await import("@/lib/usageMeter");
     const { reply, usage } = await runMetered(
       `osm-describe sample ${country}`,
@@ -287,9 +314,10 @@ async function main() {
       }),
     );
     const accepted = acceptedDescriptions(reply, inputs);
-    for (const i of inputs.slice(0, SAMPLE_SHOWN))
+    for (const i of inputs)
       console.log(
-        `- ${i.name}${i.known ? "（知名）" : ""}：${accepted.get(i.id) ?? "（沒有）"}`,
+        `- ${i.name}${i.known ? "（知名）" : ""}［${i.kind}${i.cuisine ? `；${i.cuisine}` : ""}］：` +
+          (accepted.get(i.id) ?? "（沒有）"),
       );
     console.log(`accepted ${accepted.size}/${inputs.length}`);
     const perPlace = {
