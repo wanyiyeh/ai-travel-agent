@@ -23,7 +23,8 @@
    - 看行程時發現排程不參考營業時間（排到公休日、午餐排到 17:00 才開的店），已開 #484。
    - #482 修好：OSM 景點的知名度改放 `PlaceCandidate.fame`（不再當 `rating`），規則引擎拿它代替評分，排序不變；候選卡片不再顯示星等，換成知名景點也不會被 0～5 的限制擋下。
    - #485 的 [ADR-0026](adr/0026-llm-place-descriptions-for-osm-trips.md) 已確認（2026-12-20）：介紹在**打包時**用 Message Batches 預寫（第一次日韓全部約 US$12，之後只寫資料有改的地點），另存依城市切分的介紹檔，生成與編輯只查表、不變慢；不知名地點只根據資料寫、不寫評價。在那之前，OSM 行程沒有介紹的地點顯示一段固定文字預覽版面（`src/components/PlaceDescription.tsx` 的 `OSM_DESCRIPTION_PLACEHOLDER`），#485 完成時拿掉。
-   - 下一步：#485 實作（提示詞與雜湊 → 介紹腳本 → 生成時查表）。送 Batches 前先量一小批、印估算並問（R1）。
+   - #485 的程式完成（還沒呼叫過 Claude）：`npm run osm-describe -- <國家>` 預設只印估算（免費）；`--sample=40 --yes` 送一次真的請求看品質與實際用量；`--submit --yes` 用 Message Batches 全部送出，`--collect` 收結果寫成 `.cache/osm/descriptions/<國家>-<版本>/<格子>.json.br`。資料沒變的地點沿用舊介紹（雜湊加 `DESCRIPTION_PROMPT_VERSION`）。生成與編輯由 `placeDescriptionLookup` 只讀用到的格子，`osmFieldsOf` 把候選的 `placeDescription` 寫進 `description`。免費估算：日本 37.6 萬筆約 US$10.4、韓國 13.5 萬筆約 US$3.8（Batch，粗估）。
+   - 下一步：**等使用者同意**跑 `--sample=40 --yes`（一次請求，不到 US$0.01）看介紹品質與實際用量；同意後再送整批（先日本或先 `--near` 東京一帶）。介紹檔產生、在畫面確認後，拿掉暫時的固定文字（`PlaceDescription.tsx`）並關 #485。
    - 本機環境：OSM 的 worktree（`.claude/worktrees/osm-check`）已有自己的 `node_modules`、Prisma client 與 `.env`，可直接在那裡 `$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`。做法寫成 R8，在 PR #483（CI 通過，等使用者說合併）；那個 PR 用的 worktree `.claude/worktrees/rule-r8` 合併後可移除。
 2. #393（Dependabot 安全性警告）：`vitest` 與 `typescript-eslint` 的修正在 PR #468，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
