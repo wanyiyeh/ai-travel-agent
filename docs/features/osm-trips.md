@@ -21,7 +21,7 @@ source:
   - scripts/osm-package.ts
   - scripts/osm-describe.ts
   - scripts/osm-upload.ts
-adr: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+adr: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
 plan: PLAN-010
 ---
 
@@ -59,11 +59,13 @@ flowchart TD
 | 儲存                                       | `placeId` 是 `osm:n123`；名稱、原文、座標、營業時間、網站、料理都保留，30 天刪座標與 Google 補座標都跳過                                                                                        |
 | 畫面                                       | 沒有 Google 標誌與「照片與詳情」；點名稱用原文加座標開 Google 地圖；標示「© OpenStreetMap contributors」；地圖模式顯示「這份行程暫時沒有地圖」                                                  |
 | 名稱下方                                   | 知名地點顯示打包時預寫的介紹（[ADR-0027](../adr/0027-describe-only-known-osm-places.md)）；沒有介紹的餐廳與住宿顯示種類與料理（[ADR-0028](../adr/0028-kind-line-for-undescribed-osm-meals.md)） |
+| 打包時的檢查                               | OSM 的 `wikidata` 要有座標、離地點夠近才算知名與採用中文名；宗教場所只收白名單裡的宗教（[ADR-0030](../adr/0030-verify-wikidata-is-the-place-and-allow-listed-religions.md)）                    |
 | 名稱沒有譯名                               | 顯示原文                                                                                                                                                                                        |
 | R2 的版本                                  | `current.json` 指定各國用哪一版；同一個函式實例載入過的檔案留在記憶體（[ADR-0029](../adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）                                              |
 
 ## 參數
 
+- wikidata 的距離門檻見 `src/lib/osm/wikidataLink.ts` 的 `WIKIDATA_MAX_DISTANCE_KM`，宗教白名單見 `src/lib/osm/placeFile.ts` 的 `WORSHIP_RELIGIONS`（已確認）。
 - 開啟的國家：環境變數 `OSM_PLACE_COUNTRIES`（例如 `JP,KR`），管理者由 `ADMIN_EMAILS` 決定。
 - 打包的翻譯門檻見 `src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`（已確認）。
 - 介紹的提示詞版本見 `src/lib/osm/placeDescriptions.ts` 的 `DESCRIPTION_PROMPT_VERSION`。
@@ -78,8 +80,7 @@ flowchart TD
 
 - 排程不參考營業時間，可能排到公休日（#484）。
 - 同一車站的名稱有時帶「站」有時不帶（#486）。
-- 有 wikidata 的連鎖店分店也算知名，介紹寫的是品牌（#487）。
 
 ## 相關連結
 
-[PLAN-010](../plans/PLAN-010-osm-trip-generation.md)（#470）、[ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md)～[ADR-0029](../adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)、資料來源見 [data-sources.md](../data-sources.md)
+[PLAN-010](../plans/PLAN-010-osm-trip-generation.md)（#470）、[ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md)～[ADR-0030](../adr/0030-verify-wikidata-is-the-place-and-allow-listed-religions.md)、資料來源見 [data-sources.md](../data-sources.md)
