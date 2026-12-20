@@ -1,0 +1,85 @@
+---
+status: draft
+updated: 2026-12-20
+source:
+  - src/lib/osm/osmTripSources.ts
+  - src/lib/osm/itinerarySources.ts
+  - src/lib/osm/osmPlaceSource.ts
+  - src/lib/osm/placeFileStore.ts
+  - src/lib/osm/placeFile.ts
+  - src/lib/osm/descriptionStore.ts
+  - src/lib/osm/kindLine.ts
+  - src/lib/osm/r2.ts
+  - src/lib/placeSource.ts
+  - src/lib/requestSourceContext.ts
+  - src/lib/estimateTravelTimeSource.ts
+  - src/lib/placeStorage.ts
+  - src/components/PlaceSourceContext.tsx
+  - src/components/PlaceAttribution.tsx
+  - src/components/PlaceTitleLink.tsx
+  - src/components/PlaceDescription.tsx
+  - scripts/osm-package.ts
+  - scripts/osm-describe.ts
+  - scripts/osm-upload.ts
+adr: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+plan: PLAN-010
+---
+
+# OpenStreetMap 行程
+
+## 一句話
+
+日本、韓國的行程怎麼不呼叫 Google，改用 OpenStreetMap（OSM）的地點與估算的交通時間產生、編輯與顯示。
+
+## 流程
+
+```mermaid
+flowchart TD
+  A[生成請求] --> B{管理者？抵達與回程機場<br/>都在 OSM_PLACE_COUNTRIES？}
+  B -- 否 --> G[Google 來源，照舊]
+  B -- 是 --> C[載入國家地點檔<br/>R2 或本機]
+  C -- 讀不到 --> G
+  C -- 成功 --> D[runWithTripSources：<br/>OSM 地點來源＋估算交通時間]
+  D --> E[規則引擎排行程，三餐住宿照規則挑]
+  E --> F[存成 placeSource: osm]
+  F --> H[之後的編輯依 Itinerary.placeSource<br/>載入同一來源]
+```
+
+地點檔與介紹檔在本機打包、上傳到 R2，更新步驟見 [runbook](../runbook.md#更新-osm-地點檔)，R2 設定見 [deploy.md](../deploy.md) 第 6 節。
+
+## 規則 / 狀態
+
+| 情況                                       | 行為                                                                                                                                                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 開關沒設、不是管理者、有城市不在開啟的國家 | 整份用 Google，跟以前完全相同                                                                                                                                                                   |
+| 地點檔讀不到或損壞                         | 這次生成整份退回 Google 並記錄，不產生半份 OSM 行程                                                                                                                                             |
+| OSM 行程的編輯（換餐廳、加景點、聊天等）   | 依 `Itinerary.placeSource` 載入地點檔；讀不到回 503；開關關掉後已存的 OSM 行程仍用 OSM 編輯                                                                                                     |
+| OSM 請求裡有程式呼叫 Google                | `googleFetch.ts` 一律拒絕（[ADR-0025](../adr/0025-request-scoped-place-source.md)）                                                                                                             |
+| 重新規劃加入地點檔沒有的城市               | 不允許，聊天說明原因（只有日本檔的行程加不了首爾）                                                                                                                                              |
+| 儲存                                       | `placeId` 是 `osm:n123`；名稱、原文、座標、營業時間、網站、料理都保留，30 天刪座標與 Google 補座標都跳過                                                                                        |
+| 畫面                                       | 沒有 Google 標誌與「照片與詳情」；點名稱用原文加座標開 Google 地圖；標示「© OpenStreetMap contributors」；地圖模式顯示「這份行程暫時沒有地圖」                                                  |
+| 名稱下方                                   | 知名地點顯示打包時預寫的介紹（[ADR-0027](../adr/0027-describe-only-known-osm-places.md)）；沒有介紹的餐廳與住宿顯示種類與料理（[ADR-0028](../adr/0028-kind-line-for-undescribed-osm-meals.md)） |
+| 名稱沒有譯名                               | 顯示原文                                                                                                                                                                                        |
+| R2 的版本                                  | `current.json` 指定各國用哪一版；同一個函式實例載入過的檔案留在記憶體（[ADR-0029](../adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）                                              |
+
+## 參數
+
+- 開啟的國家：環境變數 `OSM_PLACE_COUNTRIES`（例如 `JP,KR`），管理者由 `ADMIN_EMAILS` 決定。
+- 打包的翻譯門檻見 `src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`（已確認）。
+- 介紹的提示詞版本見 `src/lib/osm/placeDescriptions.ts` 的 `DESCRIPTION_PROMPT_VERSION`。
+
+## 成本
+
+- 生成與編輯：0 個 Google 請求（整合測試 `src/lib/generateStreamOsm.integration.test.ts`、`src/lib/osmItineraryEdits.integration.test.ts` 檢查）；Claude 照常寫行程文案。
+- 打包時：Claude 景點評分與地點介紹（`osm-describe`，只寫知名、新增或資料有改的地點），跑之前印估算並先問（R1）。
+- Cloudflare R2：預期在免費額度內。
+
+## 已知限制
+
+- 排程不參考營業時間，可能排到公休日（#484）。
+- 同一車站的名稱有時帶「站」有時不帶（#486）。
+- 有 wikidata 的連鎖店分店也算知名，介紹寫的是品牌（#487）。
+
+## 相關連結
+
+[PLAN-010](../plans/PLAN-010-osm-trip-generation.md)（#470）、[ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md)～[ADR-0029](../adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)、資料來源見 [data-sources.md](../data-sources.md)
