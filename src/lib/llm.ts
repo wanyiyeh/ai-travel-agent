@@ -356,3 +356,59 @@ export async function streamObject<S extends z.ZodType>(
   stream.on("text", (_delta, snapshot) => onText(snapshot));
   return readReply(await stream.finalMessage(), req.schema);
 }
+
+// Message Batches (half price, results within a day): for packaging-time
+// work no one waits on, such as the OSM place descriptions (ADR-0026). Each
+// request has the same shape as generateObject's and goes through the same
+// client, so MOCK_AI blocks it too; each reply is checked the same way.
+
+export type LlmBatchRequest = Anthropic.Messages.BatchCreateParams.Request;
+
+export function llmBatchRequest<S extends z.ZodType>(
+  customId: string,
+  req: LlmRequest<S>,
+): LlmBatchRequest {
+  return { custom_id: customId, params: requestParams(req) };
+}
+
+export async function createLlmBatch(
+  requests: LlmBatchRequest[],
+): Promise<Anthropic.Messages.MessageBatch> {
+  return getClient().messages.batches.create({ requests });
+}
+
+export async function retrieveLlmBatch(
+  id: string,
+): Promise<Anthropic.Messages.MessageBatch> {
+  return getClient().messages.batches.retrieve(id);
+}
+
+/** One batch result: the checked reply, or why there is none. */
+export type LlmBatchResult<S extends z.ZodType> =
+  | { customId: string; ok: true; value: z.infer<S>; usage: Anthropic.Usage }
+  | { customId: string; ok: false; error: string };
+
+/** The results of an ended batch, each reply checked against `schema`. */
+export async function* llmBatchResults<S extends z.ZodType>(
+  id: string,
+  schema: S,
+): AsyncGenerator<LlmBatchResult<S>> {
+  for await (const result of await getClient().messages.batches.results(id)) {
+    const customId = result.custom_id;
+    if (result.result.type !== "succeeded") {
+      yield { customId, ok: false, error: result.result.type };
+      continue;
+    }
+    const message = result.result.message;
+    try {
+      yield {
+        customId,
+        ok: true,
+        value: readReply(message, schema),
+        usage: message.usage,
+      };
+    } catch (err) {
+      yield { customId, ok: false, error: String(err) };
+    }
+  }
+}

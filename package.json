@@ -26,6 +26,7 @@
     "osm-names": "tsx scripts/osm-names.ts",
     "osm-import": "tsx scripts/osm-import.ts",
     "osm-package": "tsx scripts/osm-package.ts",
+    "osm-describe": "tsx scripts/osm-describe.ts",
     "claim-demo-itineraries": "tsx scripts/claim-demo-itineraries.ts",
     "cleanup-expired-guests": "tsx scripts/cleanup-expired-guests.ts",
     "purge-expired-coords": "tsx scripts/purge-expired-coords.ts",
