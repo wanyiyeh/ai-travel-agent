@@ -1,5 +1,5 @@
 // PLAN-010 (#477): the order OpenStreetMap places are offered to the rule
-// engine in, and the rating a sight carries. Moved from the quality gate's
+// engine in, and the fame a sight carries. Moved from the quality gate's
 // osmRanking.ts (src/lib/experimental) (#457). OSM has no popularity, so sights go by
 // how widely Wikipedia covers them and food by how much is known about a
 // place. The Claude sight scores the gate also tried are added at packaging
@@ -11,7 +11,7 @@ import type { PackagedPlace } from "./placeFile";
 import { displayNameOf, foldName, namesOf, type Ranker } from "./placeSearch";
 import { isFood, isSight } from "./placeTypes";
 
-/** Scores handed to the engine as a rating. */
+/** Fame handed to the engine, which scores it in place of a rating. */
 const SIGHT_SCORE_MIN = 2;
 const SIGHT_SCORE_MAX = 10;
 /** A sight this widely covered gets the top score; 東京タワー has about 70 pages. */
@@ -96,8 +96,8 @@ function foodDetail(p: PackagedPlace): number {
 
 export interface OsmRanking {
   rank: Ranker;
-  /** A sight's rating for the engine's scoring; undefined for anything else. */
-  ratingOf: (p: PackagedPlace) => number | undefined;
+  /** A sight's fame for the engine's scoring; undefined for anything else. */
+  fameOf: (p: PackagedPlace) => number | undefined;
 }
 
 export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
@@ -130,7 +130,7 @@ export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
 
   return {
     rank,
-    ratingOf: (p) =>
+    fameOf: (p) =>
       !isFood(p) && isSight(p) ? sightScore(p.sitelinks) : undefined,
   };
 }

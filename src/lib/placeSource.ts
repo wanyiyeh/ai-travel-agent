@@ -29,6 +29,12 @@ export interface PlaceCandidate {
   cuisine?: string;
   /** Only with detail "price" or "kids"; absent when the source has none. */
   rating?: number;
+  /**
+   * How well known an OpenStreetMap sight is, 2 to 10 (osm/ranking.ts
+   * sightScore). The rule engine scores it in place of a rating; it isn't a
+   * rating, so it's never shown, sent to a route or stored (#482).
+   */
+  fame?: number;
   /** 0 (free) to 4 (very expensive); only with detail "price" or "kids". */
   priceLevel?: number | null;
   /**

@@ -232,14 +232,19 @@ describe("editing an OpenStreetMap trip", () => {
       params: Promise.resolve({ dayId: second.id }),
     });
     const { candidates } = await res.json();
+    // A sight's fame (up to 10) isn't a rating: none reaches the picker,
+    // which would show it as stars and send it back (#482).
+    expect(
+      candidates.every((c: { rating?: number | null }) => c.rating == null),
+    ).toBe(true);
     const pick = candidates.find(
       (c: Item) => c.originalName && c.originalName !== old.originalName,
     );
     const patch = await stopRoute.PATCH(
       new Request("http://test", {
         method: "PATCH",
-        // Without the fame score, which the route caps at 5 (#482).
-        body: JSON.stringify({ itineraryId, ...pick, rating: undefined }),
+        // The candidate as the picker sends it (#482).
+        body: JSON.stringify({ itineraryId, ...pick }),
       }),
       { params: Promise.resolve({ stopId: old.id! }) },
     );

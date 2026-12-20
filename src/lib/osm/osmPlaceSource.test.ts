@@ -134,7 +134,7 @@ describe("createOsmPlaceSource", () => {
     expect(bare).not.toHaveProperty("openingHours");
   });
 
-  it("gives sights a rating from their fame and food none", async () => {
+  it("gives sights their fame, not a rating, and food neither (#482)", async () => {
     const [sight] = (await source.nearby({
       coords: TOKYO,
       types: ["tourist_attraction"],
@@ -143,7 +143,8 @@ describe("createOsmPlaceSource", () => {
       detail: "basic",
       match: "any",
     }))!;
-    expect(sight.rating).toBeGreaterThan(2);
+    expect(sight.fame).toBeGreaterThan(2);
+    expect(sight).not.toHaveProperty("rating");
     const [food] = (await source.nearby({
       coords: TOKYO,
       types: ["cafe"],
@@ -152,7 +153,8 @@ describe("createOsmPlaceSource", () => {
       detail: "basic",
       match: "any",
     }))!;
-    expect(food.rating).toBeUndefined();
+    expect(food).not.toHaveProperty("fame");
+    expect(food).not.toHaveProperty("rating");
   });
 
   it("matches only the main type when asked to", async () => {

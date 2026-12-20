@@ -155,7 +155,9 @@ export function placeCandidatesToStopCandidates(
       id: place.placeId,
       lat: place.lat,
       lng: place.lng,
-      rating: place.rating ?? popularityScore(index, places.length),
+      // An OpenStreetMap sight has no rating but its fame on a like scale.
+      rating:
+        place.rating ?? place.fame ?? popularityScore(index, places.length),
       type: place.types ? mapPlaceTypeToCategory(place.types) : undefined,
       ...(related ? { groupId: related.groupId } : {}),
     });

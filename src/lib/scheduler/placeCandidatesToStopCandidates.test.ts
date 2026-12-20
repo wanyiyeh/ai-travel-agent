@@ -63,6 +63,13 @@ describe("placeCandidatesToStopCandidates", () => {
     expect(candidates[0].rating).toBe(4.2);
   });
 
+  it("scores an OpenStreetMap sight by its fame, which it has in place of a rating (#482)", () => {
+    const { candidates } = placeCandidatesToStopCandidates([
+      place({ fame: 8.5 }),
+    ]);
+    expect(candidates[0].rating).toBe(8.5);
+  });
+
   it("scores unrated places by popularity rank, so Google's order survives later re-sorts", () => {
     const { candidates } = placeCandidatesToStopCandidates([
       place({ placeId: "most-popular", name: "A" }),

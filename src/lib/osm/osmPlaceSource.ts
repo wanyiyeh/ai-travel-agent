@@ -5,8 +5,9 @@
 //
 // OSM has no ratings or price levels, so a search's priceLevels and
 // minRating are not applied and candidates carry no priceLevel; the gate
-// passed the same way (#454). Sights carry a rating from their fame
-// (ranking.ts) for the engine's scoring.
+// passed the same way (#454). Sights carry their fame (ranking.ts) for the
+// engine's scoring, kept apart from `rating`: it runs to 10 and isn't one
+// (#482).
 
 import { haversineKm } from "@/lib/geo";
 import type {
@@ -94,7 +95,7 @@ export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
   const typesOf = new Map(places.map((p) => [p.id, placeTypesOf(p)]));
   const placeById = new Map(places.map((p) => [p.id, p]));
   const cityById = new Map(cities.map((c) => [c.id, c]));
-  const { rank, ratingOf } = createOsmRanking(places);
+  const { rank, fameOf } = createOsmRanking(places);
 
   const grid = new Map<string, PackagedPlace[]>();
   for (const p of places) {
@@ -135,7 +136,7 @@ export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
   const types = (p: PackagedPlace) => typesOf.get(p.id) ?? [];
 
   function toCandidate(p: PackagedPlace): PlaceCandidate {
-    const rating = ratingOf(p);
+    const fame = fameOf(p);
     return {
       name: displayNameOf(p),
       ...(p.zh ? { originalName: p.name } : {}),
@@ -144,7 +145,7 @@ export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
       lng: p.lng,
       address: addressOf(p),
       types: types(p),
-      ...(rating !== undefined ? { rating } : {}),
+      ...(fame !== undefined ? { fame } : {}),
       ...detailsOf(p),
     };
   }
