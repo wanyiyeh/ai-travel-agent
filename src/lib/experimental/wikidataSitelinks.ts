@@ -35,6 +35,7 @@ interface WbEntity {
   id?: string;
   missing?: string;
   sitelinks?: Record<string, unknown>;
+  labels?: Record<string, { value?: string }>;
   redirects?: { from: string; to: string };
 }
 
@@ -45,36 +46,83 @@ interface WbResponse {
 
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
 
+const entityFor = (id: string, body: WbResponse): WbEntity | undefined => {
+  // A merged item answers under its new id, with redirects.from = ours.
+  const e =
+    body.entities?.[id] ??
+    Object.values(body.entities ?? {}).find((x) => x.redirects?.from === id);
+  return e && e.missing === undefined ? e : undefined;
+};
+
 /** Sitelink counts keyed by requested id; 0 when the item doesn't exist. */
 export function parseSitelinkCounts(
   ids: readonly string[],
   body: WbResponse,
 ): Map<string, number> {
-  const entities = Object.values(body.entities ?? {});
-  const out = new Map<string, number>();
-  for (const id of ids) {
-    // A merged item answers under its new id, with redirects.from = ours.
-    const e =
-      body.entities?.[id] ?? entities.find((x) => x.redirects?.from === id);
-    out.set(
+  return new Map(
+    ids.map((id) => [
       id,
-      e && e.missing === undefined ? Object.keys(e.sitelinks ?? {}).length : 0,
-    );
-  }
-  return out;
+      Object.keys(entityFor(id, body)?.sitelinks ?? {}).length,
+    ]),
+  );
 }
 
-export function createSitelinkFetcher(deps: WikidataDeps = defaultDeps) {
+/** What an item says about a place: how well known it is, and its Chinese name. */
+export interface WikidataInfo {
+  sitelinks: number;
+  /** A Chinese Wikipedia article: known to the travellers the app is for. */
+  zhWiki: boolean;
+  /** A Traditional Chinese label. */
+  zhHant?: string;
+  /** A Chinese label in unstated script, possibly simplified. */
+  zh?: string;
+}
+
+/** Labels asked for, Traditional first. */
+const ZH_HANT_LABELS = ["zh-tw", "zh-hant", "zh-hk"];
+const ZH_LABELS = ["zh", "zh-hans", "zh-cn"];
+
+export function parseWikidataInfo(
+  ids: readonly string[],
+  body: WbResponse,
+): Map<string, WikidataInfo> {
+  return new Map(
+    ids.map((id) => {
+      const e = entityFor(id, body);
+      const label = (langs: string[]) =>
+        langs.map((l) => e?.labels?.[l]?.value).find(Boolean);
+      const zhHant = label(ZH_HANT_LABELS);
+      const zh = label(ZH_LABELS);
+      return [
+        id,
+        {
+          sitelinks: Object.keys(e?.sitelinks ?? {}).length,
+          zhWiki: !!e?.sitelinks?.zhwiki,
+          ...(zhHant ? { zhHant } : {}),
+          ...(zh ? { zh } : {}),
+        },
+      ];
+    }),
+  );
+}
+
+/** Fetches items in batches, spaced out and retried; `parse` reads each answer. */
+function createBatchFetcher<T>(
+  deps: WikidataDeps,
+  params: Record<string, string>,
+  parse: (ids: readonly string[], body: WbResponse) => Map<string, T>,
+  unknown: T,
+) {
   let lastRequestAt = -Infinity;
 
   async function fetchBatch(
     ids: readonly string[],
-  ): Promise<Map<string, number> | undefined> {
+  ): Promise<Map<string, T> | undefined> {
     const url = new URL(WIKIDATA_API_URL);
     url.search = new URLSearchParams({
       action: "wbgetentities",
       ids: ids.join("|"),
-      props: "sitelinks",
+      ...params,
       format: "json",
       maxlag: String(WIKIDATA_MAXLAG_SECONDS),
     }).toString();
@@ -90,7 +138,7 @@ export function createSitelinkFetcher(deps: WikidataDeps = defaultDeps) {
         });
         if (res.ok) {
           const body = (await res.json()) as WbResponse;
-          if (!body.error) return parseSitelinkCounts(ids, body);
+          if (!body.error) return parse(ids, body);
           if (body.error.code !== "maxlag") return undefined;
         } else if (!RETRY_STATUSES.has(res.status)) {
           return undefined;
@@ -106,25 +154,47 @@ export function createSitelinkFetcher(deps: WikidataDeps = defaultDeps) {
     return undefined;
   }
 
-  /**
-   * Sitelink counts for `ids`. An id that isn't a well-formed item id (OSM
-   * sometimes holds "Q1;Q2") or names no item counts 0. Undefined when any
-   * batch fails, so a failure is never read as "not well known".
-   */
-  return async function fetchSitelinkCounts(
+  return async function fetchItems(
     ids: readonly string[],
-  ): Promise<Map<string, number> | undefined> {
-    const out = new Map<string, number>();
+  ): Promise<Map<string, T> | undefined> {
+    const out = new Map<string, T>();
     const valid: string[] = [];
     for (const id of new Set(ids)) {
       if (ITEM_ID.test(id)) valid.push(id);
-      else out.set(id, 0);
+      else out.set(id, unknown);
     }
     for (let i = 0; i < valid.length; i += WIKIDATA_BATCH_SIZE) {
       const batch = await fetchBatch(valid.slice(i, i + WIKIDATA_BATCH_SIZE));
       if (!batch) return undefined;
-      for (const [id, n] of batch) out.set(id, n);
+      for (const [id, value] of batch) out.set(id, value);
     }
     return out;
   };
+}
+
+/**
+ * Sitelink counts for `ids`. An id that isn't a well-formed item id (OSM
+ * sometimes holds "Q1;Q2") or names no item counts 0. Undefined when any
+ * batch fails, so a failure is never read as "not well known".
+ */
+export function createSitelinkFetcher(deps: WikidataDeps = defaultDeps) {
+  return createBatchFetcher(
+    deps,
+    { props: "sitelinks" },
+    parseSitelinkCounts,
+    0,
+  );
+}
+
+/** Like createSitelinkFetcher, with the Chinese labels too. */
+export function createWikidataInfoFetcher(deps: WikidataDeps = defaultDeps) {
+  return createBatchFetcher<WikidataInfo>(
+    deps,
+    {
+      props: "sitelinks|labels",
+      languages: [...ZH_HANT_LABELS, ...ZH_LABELS].join("|"),
+    },
+    parseWikidataInfo,
+    { sitelinks: 0, zhWiki: false },
+  );
 }
