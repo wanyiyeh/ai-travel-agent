@@ -29,6 +29,7 @@ import {
 import { localPlaceFileReader } from "@/lib/osm/placeFileStore";
 import { displayNameOf } from "@/lib/osm/placeSearch";
 import {
+  namesByItem,
   readSightScores,
   scoredCitiesIn,
   SIGHT_SCORES_SYSTEM,
@@ -100,12 +101,13 @@ async function main() {
 
   const { found, missing } = scoredCitiesIn(country, file.cities);
   for (const name of missing) console.log(`- ${name}: city not found; skipped`);
+  const itemNames = namesByItem(file.places);
   const todo = [];
   let inTokens = 0;
   let outTokens = 0;
   for (const { name, city } of found) {
     const shortlist = sightShortlist(file.places, city);
-    const prompt = sightScoresPrompt(name, shortlist);
+    const prompt = sightScoresPrompt(name, shortlist, itemNames);
     const known = shortlist.filter((p) => p.sitelinks).length;
     const kept = cache.cities[name];
     console.log(

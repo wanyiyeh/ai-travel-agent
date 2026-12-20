@@ -12,6 +12,7 @@ import { createOsmRanking, fameScore, sightScore } from "./ranking";
 import {
   applySightScores,
   mergeCityScores,
+  namesByItem,
   readSightScores,
   SCORED_CITIES,
   scoredCitiesIn,
@@ -74,6 +75,21 @@ describe("sightScoresPrompt", () => {
     expect(prompt).toContain("釜山");
     expect(prompt).toContain("1. 甘川文化村 / 감천문화마을");
     expect(prompt).toMatch(/^城市與地點清單：\n<\w+/);
+  });
+
+  it("names a part by its whole too", () => {
+    const hall = sight("r1", { name: "本殿", tags: { wikidata: "Q287165" } });
+    const shrine = sight("w2", {
+      name: "明治神宮",
+      en: "Meiji Jingu",
+      tags: { wikidata: "Q287165" },
+    });
+    const prompt = sightScoresPrompt(
+      "東京都",
+      [hall],
+      namesByItem([hall, shrine]),
+    );
+    expect(prompt).toContain("1. 本殿 / 明治神宮 / Meiji Jingu");
   });
 });
 

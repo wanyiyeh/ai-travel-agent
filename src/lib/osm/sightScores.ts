@@ -150,13 +150,49 @@ ${UNTRUSTED_INPUT_RULE}`;
 
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 
-/** OpenStreetMap's own names and kind only (R7: all of it in the user message). */
+/**
+ * A shortlist line names at most this many: one item can have a dozen
+ * entries (a park and its sections), and a few names identify it.
+ */
+const MAX_NAMES_PER_LINE = 5;
+
+/**
+ * Every name the entries of one Wikidata item go by. The shortlist keeps one
+ * entry per item, and it may be a part: 明治神宮's was 「本殿」, which Claude
+ * scored 2 without knowing whose hall it is.
+ */
+export function namesByItem(
+  places: readonly PackagedPlace[],
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const p of places) {
+    const item = p.tags?.wikidata;
+    if (!item) continue;
+    out.set(item, [...(out.get(item) ?? []), displayNameOf(p), ...namesOf(p)]);
+  }
+  return out;
+}
+
+/**
+ * OpenStreetMap's own names and kind only (R7: all of it in the user
+ * message). `itemNames` (namesByItem) adds the names of the item's other
+ * entries.
+ */
 export function sightScoresPrompt(
   city: string,
   shortlist: readonly PackagedPlace[],
+  itemNames: ReadonlyMap<string, readonly string[]> = new Map(),
 ): string {
   const lines = shortlist.map((p, i) => {
-    const names = [...new Set([displayNameOf(p), ...namesOf(p)].map(oneLine))];
+    const names = [
+      ...new Set(
+        [
+          displayNameOf(p),
+          ...namesOf(p),
+          ...(itemNames.get(p.tags?.wikidata ?? "") ?? []),
+        ].map(oneLine),
+      ),
+    ].slice(0, MAX_NAMES_PER_LINE);
     const kind = placeTypesOf(p)[0] ?? Object.values(p.kind)[0] ?? "";
     return `${i + 1}. ${names.join(" / ")} (${kind})`;
   });
