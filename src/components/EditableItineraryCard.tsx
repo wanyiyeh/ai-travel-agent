@@ -83,6 +83,7 @@ import { OpenMeteoCredit } from "@/components/DataSourceCredits";
 import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 import { PlaceTitleLink } from "@/components/PlaceTitleLink";
+import { ShownDescription } from "@/components/PlaceDescription";
 
 // One picker of each kind is open at a time; the chat scrolls to it by this id.
 const pickerAnchorId = (kind: PickerRequest["picker"]) => `picker-${kind}`;
@@ -2611,6 +2612,10 @@ export default function EditableItineraryCard({
                                   {day.accommodation.reason}
                                 </p>
                               ) : null}
+                              <ShownDescription
+                                item={day.accommodation}
+                                className="text-sm text-muted-foreground mt-1 leading-snug"
+                              />
                               {day.accommodation.address && (
                                 <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1 leading-snug">
                                   {day.accommodation.address}

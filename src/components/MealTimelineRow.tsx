@@ -8,6 +8,7 @@ import { buildItemMapsUrl } from "@/lib/googleMapsUrl";
 import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 import { PlaceTitleLink } from "@/components/PlaceTitleLink";
+import { useShownDescription } from "@/components/PlaceDescription";
 
 export const MEAL_META: Record<MealType, { label: string; icon: string }> = {
   breakfast: { label: "早餐", icon: "🌅" },
@@ -52,6 +53,7 @@ export function MealTimelineRow({
   onDelete,
 }: MealTimelineRowProps) {
   const { label, icon } = MEAL_META[mealType];
+  const description = useShownDescription(meal ?? {});
   const deleteButton = editable &&
     !isPicking &&
     onDelete &&
@@ -127,9 +129,9 @@ export function MealTimelineRow({
                 {deleteButton}
               </div>
             </div>
-            {meal.description && (
+            {description && (
               <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1 leading-snug">
-                {meal.description}
+                {description}
               </p>
             )}
             {meal.address && (
