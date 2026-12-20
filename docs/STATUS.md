@@ -21,8 +21,8 @@
    - 任務 9（#479）完成：OSM 候選帶 `openingHours`、`website`（只收 http(s)）、`cuisine`，與 `originalName` 一起由 `osmFieldsOf()`（`placeStorage.ts`）複製到景點、三餐、住宿。畫面由 `PlaceSourceProvider`（`src/components/PlaceSourceContext.tsx`）決定：`PlaceAttribution` 顯示「© OpenStreetMap contributors」、地圖模式顯示「這份行程暫時沒有地圖」、隱私權頁加了 OSM 與機器翻譯的說明。使用者看過畫面後改版面（2026-12-20 確認）：OSM 行程沒有「詳情」按鈕，點景點、三餐、住宿的名稱就用原文加座標開 Google 地圖（`PlaceTitleLink.tsx`、`buildItemMapsUrl`），名稱下方放 description；Google 行程維持「照片與詳情」。詳情卡已刪除，`src/lib/osm/placeDetails.ts` 的料理種類、營業時間轉換留給 #485。本機 `travel_mock` 有東京 OSM 行程 `5299dd19-e1b6-497e-9173-1afb1d84acae` 可看畫面。
    - 新增任務 11（#485）：OSM 行程讓 LLM 寫地點介紹（現在 description 幾乎是空的）。PLAN-010 的非目標改成只保留「不讓 LLM 挑選」，驗收條件加了介紹。下一步是 ADR 草稿與費用估算（生成時寫還是打包時預寫），確認前不呼叫 Claude（R1、R7）。
    - 看行程時發現排程不參考營業時間（排到公休日、午餐排到 17:00 才開的店），已開 #484。
-   - 測試時發現 #482：OSM 景點的知名度分數（2～10）當成 `rating`，換景點路由限制 0～5 會回 400，候選卡片也顯示成星等。
-   - 下一步：#482，接著 #485 的 ADR 草稿。PLAN-010 還開著的子 issue：#472、#473、#474、#480（上傳 R2 與驗收）、#485。
+   - #482 修好：OSM 景點的知名度改放 `PlaceCandidate.fame`（不再當 `rating`），規則引擎拿它代替評分，排序不變；候選卡片不再顯示星等，換成知名景點也不會被 0～5 的限制擋下。
+   - 下一步：#485 的 ADR 草稿（地點介紹，生成時寫還是打包時預寫、費用估算）。PLAN-010 還開著的子 issue：#472、#473、#474、#480（上傳 R2 與驗收）、#485。
    - 本機環境：OSM 的 worktree（`.claude/worktrees/osm-check`）已有自己的 `node_modules`、Prisma client 與 `.env`，可直接在那裡 `$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`。做法寫成 R8，在 PR #483（CI 通過，等使用者說合併）；那個 PR 用的 worktree `.claude/worktrees/rule-r8` 合併後可移除。
 2. #393（Dependabot 安全性警告）：`vitest` 與 `typescript-eslint` 的修正在 PR #468，合併後 `npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
