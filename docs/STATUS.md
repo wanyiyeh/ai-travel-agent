@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-20
+更新：2026-12-21
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -29,16 +29,17 @@ PR #481 合併時會關閉 #471～#473、#475～#478；#480 還有剩下的工�
 1. #480 還剩：
    - 使用者在 Vercel Production 設定 R2 唯讀金鑰與 `OSM_PLACE_COUNTRIES`（`docs/deploy.md` 第 6 節）。
    - 驗收時看迪士尼海洋裡的設施會不會被排成獨立的一站。
-2. 決定 #492（跟錯誤條目同名的 46 筆譯名永遠顯示原文；[ADR-0032](adr/0032-human-confirmed-translations-skip-wikidata-label-check.md) 草稿等使用者確認）、#490（首爾站數少）、#491（商圈與街區不在地點檔）、#489（箱根等町村找不到中心）要放進 PLAN-010 還是之後再做，然後把 PR #481 轉成 ready 再合併。
-3. 依賴套件：#413 卡在 #467（`eslint-config-next` 16.5 的 hooks 規則），目前的 Dependabot 群組 PR 是 #488。下一張是 #250（CSP 強制執行）。
-4. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
-5. 聊天：#434 先觀察；#363、#364 之後再設計。
-6. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
+2. #492 程式完成（[ADR-0032](adr/0032-human-confirmed-translations-skip-wikidata-label-check.md)，`source=human` 的譯名不做標籤比對）：重翻的 181 筆已用 `import-review` 匯入翻譯程式的人工覆寫（かつ庵譯名空白，沒匯入；快取備份 `output/.cache/{jp,kr}.before-human-20261221.sqlite`），`output/{jp,kr}.csv` 同步標成 `human`。本機重新打包後重翻清單為 0、保留 jp 35／kr 11 筆，**還沒上傳 R2**（要先問）。翻譯程式從快取重建的檔（`output/rebuilt-{jp,kr}.csv`）跟現在的 `jp.csv` 有 911 列不同（`kr.csv` 49 列，多是連鎖店名），不要拿重建的檔取代。
+3. 決定 #490（首爾站數少）、#491（商圈與街區不在地點檔）、#489（箱根等町村找不到中心）要放進 PLAN-010 還是之後再做，然後把 PR #481 轉成 ready 再合併。
+4. 依賴套件：#413 卡在 #467（`eslint-config-next` 16.5 的 hooks 規則），目前的 Dependabot 群組 PR 是 #488。下一張是 #250（CSP 強制執行）。
+5. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
+6. 聊天：#434 先觀察；#363、#364 之後再設計。
+7. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
 - **OSM 本機環境**：在 worktree `.claude/worktrees/osm-check` 開發（有自己的 `node_modules`、Prisma client、`.env`，見 R8）。`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有 `R2_*`，所以會讀 R2。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
-- **OSM 本機檔案（不進 git）**：地點檔 `.cache/osm/packages/`（ADR-0030 之前的備份在 `packages-before-adr30/`，重翻之前的在 `packages-before-retranslate/`）、介紹 `.cache/osm/descriptions/`、景點分數 `.cache/osm/sight-scores/`；檢查腳本 `.cache/trip-check.ts`、`gate-osm.ts`、`gate-meals.ts`、`top-scores.ts`、`find-place.ts`。譯名的原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini）；它的主快取還留著錯誤的 wikidata 提示，從 `todo-*.csv` 跑 `reprocess` 會把重翻的 182 筆改回舊值，要先用 `import-review` 把重翻結果匯入成人工覆寫（#480 留言）。
+- **OSM 本機檔案（不進 git）**：地點檔 `.cache/osm/packages/`（ADR-0030 之前的備份在 `packages-before-adr30/`，重翻之前的在 `packages-before-retranslate/`）、介紹 `.cache/osm/descriptions/`、景點分數 `.cache/osm/sight-scores/`；檢查腳本 `.cache/trip-check.ts`、`gate-osm.ts`、`gate-meals.ts`、`top-scores.ts`、`find-place.ts`。譯名的原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini）。
 - OSM 的已知限制：車站名稱有時不帶「站」（#486）、連鎖分店因為品牌的 wikidata 被當成知名地點（#487）、排程不參考營業時間（#484）。
 - 本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。
 - 每日 Google 上限 US$3 只夠約 7 次生成，低於 app 的全站每日上限（#213、#255）。
