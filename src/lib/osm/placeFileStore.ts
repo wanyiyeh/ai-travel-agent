@@ -3,13 +3,21 @@
 // parses its file; later ones in the same instance reuse it. A failed load
 // isn't kept, so the next trip tries again.
 //
-// Files are read from a local folder for now (development, tests). Reading
-// from R2 comes with the upload (#480) and plugs in as another reader.
+// Files are read from R2 when the R2_* variables are set (#480, ADR-0029),
+// otherwise from a local folder (development, tests).
 
 import { readdir, readFile } from "fs/promises";
 import { join } from "path";
 
 import { decodePlaceFile, type PlaceFile } from "./placeFile";
+import {
+  createR2Store,
+  CURRENT_MANIFEST_KEY,
+  parseManifest,
+  placeFileKey,
+  r2ConfigFromEnv,
+  type R2Store,
+} from "./r2";
 
 /** Where `npm run osm-package` writes; OSM_PLACE_FILE_DIR overrides it. */
 const DEFAULT_PLACE_FILE_DIR = join(".cache", "osm", "packages");
@@ -44,6 +52,29 @@ export function localPlaceFileReader(
   };
 }
 
+/** The version current.json serves for the country, read from R2. */
+export function r2PlaceFileReader(store: R2Store): PlaceFileReader {
+  return async (country) => {
+    const manifest = await store.get(CURRENT_MANIFEST_KEY);
+    if (!manifest) throw new Error(`R2 has no ${CURRENT_MANIFEST_KEY}`);
+    const version = parseManifest(manifest).countries[country];
+    if (!version)
+      throw new Error(`${CURRENT_MANIFEST_KEY} serves no ${country} file`);
+    const key = placeFileKey(country, version);
+    const data = await store.get(key);
+    if (!data) throw new Error(`R2 has no ${key}`);
+    return data;
+  };
+}
+
+/** R2 when it is configured, otherwise the local folder. */
+export function defaultPlaceFileReader(): PlaceFileReader {
+  const config = r2ConfigFromEnv();
+  return config
+    ? r2PlaceFileReader(createR2Store(config))
+    : localPlaceFileReader();
+}
+
 const loaded = new Map<string, Promise<PlaceFile>>();
 
 /**
@@ -53,7 +84,7 @@ const loaded = new Map<string, Promise<PlaceFile>>();
  */
 export async function loadPlaceFiles(
   countries: readonly string[],
-  read: PlaceFileReader = localPlaceFileReader(),
+  read: PlaceFileReader = defaultPlaceFileReader(),
 ): Promise<PlaceFile[] | undefined> {
   try {
     return await Promise.all(

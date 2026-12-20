@@ -4,8 +4,8 @@
 // later trips in the same instance. A tile that fails to load isn't kept, so
 // the next trip tries again; a place without a description simply has none.
 //
-// Tiles are read from a local folder for now (development, tests). Reading
-// from R2 comes with the upload (#480) and plugs in as another reader.
+// Tiles are read from R2 when the R2_* variables are set (#480, ADR-0029),
+// otherwise from a local folder (development, tests).
 
 import { readFile } from "fs/promises";
 import { join } from "path";
@@ -17,6 +17,12 @@ import {
   descriptionTileFileName,
   descriptionTileOf,
 } from "./placeDescriptions";
+import {
+  createR2Store,
+  descriptionTileKey,
+  r2ConfigFromEnv,
+  type R2Store,
+} from "./r2";
 
 /** Where `npm run osm-describe` writes; OSM_DESCRIPTION_DIR overrides it. */
 const DEFAULT_DESCRIPTION_DIR = join(".cache", "osm", "descriptions");
@@ -38,6 +44,18 @@ export function localDescriptionReader(
       throw err;
     }
   };
+}
+
+export function r2DescriptionReader(store: R2Store): DescriptionTileReader {
+  return (dir, tile) => store.get(descriptionTileKey(dir, tile));
+}
+
+/** R2 when it is configured, otherwise the local folder. */
+export function defaultDescriptionReader(): DescriptionTileReader {
+  const config = r2ConfigFromEnv();
+  return config
+    ? r2DescriptionReader(createR2Store(config))
+    : localDescriptionReader();
 }
 
 /** Descriptions by OSM element id (n123) for the given places; missing ones are left out. */
@@ -78,7 +96,7 @@ function loadTile(
  */
 export function placeDescriptionLookup(
   files: readonly Pick<PlaceFile, "country" | "version">[],
-  read: DescriptionTileReader = localDescriptionReader(),
+  read: DescriptionTileReader = defaultDescriptionReader(),
 ): DescriptionLookup {
   const dirs = files.map((f) => descriptionDirName(f.country, f.version));
   return async (places) => {

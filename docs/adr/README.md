@@ -34,6 +34,7 @@
 | 0026 | [OSM 地點的介紹在打包時由 LLM 預先寫好，另存依城市切分的介紹檔](0026-llm-place-descriptions-for-osm-trips.md)                     | Accepted（部分被 0027 取代） | 2026-12-20 |
 | 0027 | [只替知名的 OSM 地點寫介紹，並給模型城市與位置](0027-describe-only-known-osm-places.md)                                           | Accepted                     | 2026-12-20 |
 | 0028 | [沒有介紹的 OSM 三餐與住宿，名稱下方用程式組一行種類與料理](0028-kind-line-for-undescribed-osm-meals.md)                          | Accepted                     | 2026-12-20 |
+| 0029 | [R2 用 aws4fetch 讀寫，伺服器依 R2 上的「目前版本」檔決定讀哪一版](0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)        | Accepted                     | 2026-12-20 |
 
 ## 模板
 
