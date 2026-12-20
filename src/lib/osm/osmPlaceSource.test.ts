@@ -254,6 +254,30 @@ describe("createOsmPlaceSource", () => {
   });
 });
 
+// Story: a search result carries the description written for it when the
+// files were packaged, so every stop, meal and lodging made from it shows
+// that line (ADR-0026).
+describe("createOsmPlaceSource with descriptions", () => {
+  it("puts each found place's description on its candidate", async () => {
+    const asked: string[][] = [];
+    const described = createOsmPlaceSource([file], async (places) => {
+      asked.push(places.map((p) => p.id));
+      return new Map(places.slice(0, 1).map((p) => [p.id, `介紹 ${p.id}`]));
+    });
+    const found = (await described.nearby({
+      coords: TOKYO,
+      types: ["tourist_attraction"],
+      radiusM: 5000,
+      maxCount: 3,
+      detail: "basic",
+      match: "any",
+    }))!;
+    expect(asked).toEqual([found.map((c) => c.placeId.slice("osm:".length))]);
+    expect(found[0].placeDescription).toBe(`介紹 ${asked[0][0]}`);
+    expect(found[1]).not.toHaveProperty("placeDescription");
+  });
+});
+
 describe("estimateTravelTimeSource", () => {
   const shinjuku = { lat: 35.6896, lng: 139.7006 };
   it("estimates transit and walking from distance", () => {

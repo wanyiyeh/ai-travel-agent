@@ -44,6 +44,8 @@ export type Accommodation = OsmPlaceFields & {
   name?: string;
   area: string;
   reason?: string;
+  /** An OpenStreetMap stay's packaged description (ADR-0026); Google stays have none. */
+  description?: string;
   placeId?: string;
   lat?: number;
   lng?: number;

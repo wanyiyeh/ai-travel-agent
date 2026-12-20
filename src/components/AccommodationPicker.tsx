@@ -94,6 +94,9 @@ export function AccommodationPicker({
         priceLevel: candidate.priceLevel,
         nearestStation: candidate.nearestStation,
         photoName: candidate.photoName,
+        ...(candidate.description
+          ? { description: candidate.description }
+          : {}),
         ...osmFieldsOf(candidate),
       };
       const res = await fetch(`/api/v1/days/${dayId}/accommodation/select`, {

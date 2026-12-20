@@ -59,16 +59,24 @@ export type OsmPlaceFields = Partial<
 /**
  * The OSM-only fields of a place, to copy from a candidate onto the stop,
  * meal or lodging made from it. Empty for a Google place, which has none,
- * so every candidate-to-item copy can spread it unconditionally.
+ * so every candidate-to-item copy can spread it unconditionally. A
+ * candidate's packaged description (ADR-0026) becomes the item's
+ * `description`, in place of a template line set before the spread; an
+ * item has no `placeDescription`, so copying one item to another leaves an
+ * edited description alone.
  */
-export function osmFieldsOf(place: object): OsmPlaceFields {
+export function osmFieldsOf(
+  place: object,
+): OsmPlaceFields & { description?: string } {
   const rec = place as Rec;
   if (!isOsmPlaceId(rec.placeId)) return {};
-  const out: OsmPlaceFields = {};
+  const out: OsmPlaceFields & { description?: string } = {};
   for (const key of OSM_FIELDS) {
     const value = rec[key];
     if (typeof value === "string" && value) out[key] = value;
   }
+  if (typeof rec.placeDescription === "string" && rec.placeDescription)
+    out.description = rec.placeDescription;
   return out;
 }
 

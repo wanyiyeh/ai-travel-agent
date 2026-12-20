@@ -6,10 +6,15 @@ import { getMockMode, mockDelay } from "@/lib/mockAi";
 import { findDayIndex } from "@/lib/itineraryDays";
 import { internalErrorResponse } from "@/lib/apiError";
 import { authorizeItinerary } from "@/lib/auth/ownership";
+import { MAX_TEXT_LENGTH } from "@/lib/inputLimits";
 
 const RequestSchema = z.object({
   itineraryId: z.string().min(1),
-  accommodation: AccommodationSchema.extend(OsmPlaceFieldsShape),
+  accommodation: AccommodationSchema.extend({
+    ...OsmPlaceFieldsShape,
+    // An OpenStreetMap stay's packaged description (ADR-0026).
+    description: z.string().max(MAX_TEXT_LENGTH).optional(),
+  }),
 });
 
 export async function POST(

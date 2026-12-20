@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
@@ -19,6 +19,14 @@ import { prisma } from "@/lib/db";
 import { mockGoogleResponse } from "@/lib/mockPlaces";
 import { encodePlaceFile } from "@/lib/osm/placeFile";
 import { clearLoadedPlaceFiles } from "@/lib/osm/placeFileStore";
+import { clearLoadedDescriptions } from "@/lib/osm/descriptionStore";
+import {
+  DESCRIPTION_FILE_FORMAT,
+  descriptionDirName,
+  descriptionTileFileName,
+  descriptionTileOf,
+  encodeDescriptionFile,
+} from "@/lib/osm/placeDescriptions";
 
 const { POST } = await import("@/app/api/v1/generate-stream/route");
 
@@ -56,6 +64,7 @@ const flightInfo = {
   returnDate: "2026-11-13",
 };
 let fileDir: string;
+let descriptionDir: string;
 let urls: string[];
 let refused: MockInstance<typeof console.error>;
 
@@ -70,6 +79,7 @@ function generate(ip: string) {
 }
 
 type Item = {
+  description?: string;
   placeId?: string;
   name?: string;
   originalName?: string;
@@ -86,15 +96,42 @@ type SavedDay = {
 beforeAll(async () => {
   await prisma.user.create({ data: admin });
   fileDir = mkdtempSync(join(tmpdir(), "osm-gen-"));
-  writeFileSync(
-    join(fileDir, "jp-2026-12-17.json.br"),
-    encodePlaceFile(syntheticJapanFile()),
+  const file = syntheticJapanFile();
+  writeFileSync(join(fileDir, "jp-2026-12-17.json.br"), encodePlaceFile(file));
+  // A packaged description for every place (ADR-0026), one tile file each.
+  descriptionDir = join(fileDir, "descriptions");
+  const tileDir = join(
+    descriptionDir,
+    descriptionDirName(file.country, file.version),
   );
+  mkdirSync(tileDir, { recursive: true });
+  const tiles = new Map<
+    string,
+    Record<string, { text: string; hash: string }>
+  >();
+  for (const p of file.places) {
+    const tile = descriptionTileOf(p.lat, p.lng);
+    tiles.set(tile, {
+      ...tiles.get(tile),
+      [p.id]: { text: `介紹 ${p.id}`, hash: "h" },
+    });
+  }
+  for (const [tile, entries] of tiles)
+    writeFileSync(
+      join(tileDir, descriptionTileFileName(tile)),
+      encodeDescriptionFile({
+        format: DESCRIPTION_FILE_FORMAT,
+        country: file.country,
+        tile,
+        entries,
+      }),
+    );
 });
 
 beforeEach(async () => {
   await prisma.usageEvent.deleteMany({});
   clearLoadedPlaceFiles();
+  clearLoadedDescriptions();
   signInAs(admin);
   vi.stubEnv("TURNSTILE_SECRET_KEY", "");
   vi.stubEnv("GOOGLE_PLACES_API_KEY", "integration-fake-key");
@@ -174,6 +211,31 @@ describe("generate-stream with OpenStreetMap turned on", () => {
       cuisine: "ramen",
       openingHours: "11:00-22:00",
     });
+  });
+
+  it("puts each place's packaged description under it (ADR-0026)", async () => {
+    vi.stubEnv("OSM_DESCRIPTION_DIR", descriptionDir);
+    const events = await readEvents(await generate("198.51.100.152"));
+    const complete = events.find((e) => e.type === "complete") as
+      { id: string } | undefined;
+    expect(complete).toBeDefined();
+    const saved = await prisma.itinerary.findUnique({
+      where: { id: complete!.id },
+    });
+    const days = saved!.days as unknown as SavedDay[];
+    const items = days
+      .flatMap((d) => [
+        ...d.stops,
+        ...Object.values(d.meals ?? {}),
+        d.accommodation,
+      ])
+      .filter((i): i is Item => !!i?.placeId);
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items)
+      expect(item.description).toBe(
+        `介紹 ${item.placeId!.slice("osm:".length)}`,
+      );
+    expect(urls.filter((u) => isHost(u, "googleapis.com"))).toEqual([]);
   });
 
   it("makes the trip from Google when the place file can't be read", async () => {

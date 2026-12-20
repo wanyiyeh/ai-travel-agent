@@ -35,6 +35,11 @@ export interface PlaceCandidate {
    * rating, so it's never shown, sent to a route or stored (#482).
    */
   fame?: number;
+  /**
+   * An OpenStreetMap place's description, written when the place files were
+   * packaged (ADR-0026). osmFieldsOf copies it into the item's `description`.
+   */
+  placeDescription?: string;
   /** 0 (free) to 4 (very expensive); only with detail "price" or "kids". */
   priceLevel?: number | null;
   /**

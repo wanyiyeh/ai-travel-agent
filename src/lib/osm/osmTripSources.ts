@@ -8,6 +8,7 @@ import { lookupAirport } from "@/lib/airportIndex";
 import { estimateTravelTimeSource } from "@/lib/estimateTravelTimeSource";
 import type { TripSources } from "@/lib/requestSourceContext";
 
+import { placeDescriptionLookup } from "./descriptionStore";
 import { createOsmPlaceSource } from "./osmPlaceSource";
 import { loadPlaceFiles, type PlaceFileReader } from "./placeFileStore";
 
@@ -64,7 +65,7 @@ export async function osmTripSources(
   const files = await loadPlaceFiles(countries, read);
   if (!files) return undefined;
   return {
-    place: createOsmPlaceSource(files),
+    place: createOsmPlaceSource(files, placeDescriptionLookup(files)),
     travel: estimateTravelTimeSource,
   };
 }

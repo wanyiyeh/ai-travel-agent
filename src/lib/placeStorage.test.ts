@@ -275,6 +275,20 @@ describe("OpenStreetMap places (ADR-0024)", () => {
     expect(osmFieldsOf(googleStop)).toEqual({});
   });
 
+  it("turns a candidate's packaged description into the item's, but never copies an item's own (ADR-0026)", () => {
+    expect(
+      osmFieldsOf({
+        placeId: "osm:n1",
+        placeDescription: "以壽司為主的小店。",
+      }),
+    ).toEqual({ description: "以壽司為主的小店。" });
+    // An item copied onto another keeps whatever description it was given.
+    expect(
+      osmFieldsOf({ placeId: "osm:n1", description: "使用者改過的介紹" }),
+    ).toEqual({});
+    expect(osmFieldsOf({ ...googleStop, placeDescription: "x" })).toEqual({});
+  });
+
   it("builds an OSM place ID only from an OSM element ID", () => {
     expect(toOsmPlaceId("n6433414585")).toBe("osm:n6433414585");
     expect(() => toOsmPlaceId("ChIJ-x")).toThrow();

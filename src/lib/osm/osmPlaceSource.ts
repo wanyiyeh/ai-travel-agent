@@ -25,6 +25,7 @@ import {
   toOsmPlaceId,
 } from "@/lib/placeStorage";
 
+import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
   displayNameOf,
@@ -88,8 +89,14 @@ function detailsOf(
 const elementIdOf = (placeId: string) =>
   isOsmPlaceId(placeId) ? placeId.slice(OSM_PLACE_ID_PREFIX.length) : undefined;
 
-/** Places and travel answers from the given country files, merged. */
-export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
+/**
+ * Places and travel answers from the given country files, merged. Search
+ * results carry their description when `describe` has one (ADR-0026).
+ */
+export function createOsmPlaceSource(
+  files: readonly PlaceFile[],
+  describe: DescriptionLookup = noDescriptions,
+): PlaceSource {
   const places = files.flatMap((f) => f.places);
   const cities = files.flatMap((f) => f.cities);
   const typesOf = new Map(places.map((p) => [p.id, placeTypesOf(p)]));
@@ -135,7 +142,18 @@ export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
 
   const types = (p: PackagedPlace) => typesOf.get(p.id) ?? [];
 
-  function toCandidate(p: PackagedPlace): PlaceCandidate {
+  /** Candidates for these places, with the descriptions written for them. */
+  async function toCandidates(
+    found: readonly PackagedPlace[],
+  ): Promise<PlaceCandidate[]> {
+    const descriptions = await describe(found);
+    return found.map((p) => toCandidate(p, descriptions.get(p.id)));
+  }
+
+  function toCandidate(
+    p: PackagedPlace,
+    placeDescription?: string,
+  ): PlaceCandidate {
     const fame = fameOf(p);
     return {
       name: displayNameOf(p),
@@ -147,6 +165,7 @@ export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
       types: types(p),
       ...(fame !== undefined ? { fame } : {}),
       ...detailsOf(p),
+      ...(placeDescription ? { placeDescription } : {}),
     };
   }
 
@@ -174,7 +193,7 @@ export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
           ? q.types.includes(types(p)[0])
           : types(p).some((t) => q.types.includes(t)),
       );
-      return rank(matched, q.coords).slice(0, q.maxCount).map(toCandidate);
+      return toCandidates(rank(matched, q.coords).slice(0, q.maxCount));
     },
 
     async searchText(q: TextQuery) {
@@ -196,7 +215,7 @@ export function createOsmPlaceSource(files: readonly PlaceFile[]): PlaceSource {
       const kept = q.type
         ? found.filter((p) => types(p).includes(q.type!))
         : found;
-      return kept.map(toCandidate);
+      return toCandidates(kept);
     },
 
     async nearestStation(coords, radiusM): Promise<FoundStation | null> {
