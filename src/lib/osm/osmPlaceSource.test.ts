@@ -276,6 +276,18 @@ describe("createOsmPlaceSource with descriptions", () => {
     expect(found[0].placeDescription).toBe(`介紹 ${asked[0][0]}`);
     expect(found[1]).not.toHaveProperty("placeDescription");
   });
+
+  it("gives a restaurant nobody wrote about its kind line instead (ADR-0028)", async () => {
+    const found = (await source.nearby({
+      coords: TOKYO,
+      types: ["restaurant"],
+      radiusM: 5000,
+      maxCount: 1,
+      detail: "basic",
+      match: "any",
+    }))!;
+    expect(found[0].placeDescription).toMatch(/^餐廳/);
+  });
 });
 
 describe("estimateTravelTimeSource", () => {

@@ -26,6 +26,7 @@ import {
 } from "@/lib/placeStorage";
 
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
+import { kindLineOf } from "./kindLine";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
   displayNameOf,
@@ -155,6 +156,8 @@ export function createOsmPlaceSource(
     placeDescription?: string,
   ): PlaceCandidate {
     const fame = fameOf(p);
+    // A meal or lodging nobody wrote about still says what it is (ADR-0028).
+    const description = placeDescription ?? kindLineOf(p);
     return {
       name: displayNameOf(p),
       ...(p.zh ? { originalName: p.name } : {}),
@@ -165,7 +168,7 @@ export function createOsmPlaceSource(
       types: types(p),
       ...(fame !== undefined ? { fame } : {}),
       ...detailsOf(p),
-      ...(placeDescription ? { placeDescription } : {}),
+      ...(description ? { placeDescription: description } : {}),
     };
   }
 

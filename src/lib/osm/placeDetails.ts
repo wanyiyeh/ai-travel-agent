@@ -51,7 +51,55 @@ const CUISINE_LABELS: Record<string, string> = {
   breakfast: "早餐",
   vegetarian: "素食",
   vegan: "純素",
+  // The most common values the list above missed in the 2026-12-17 Japan
+  // and Korea files (#485), so the kind line under a meal can name them.
+  beef_bowl: "牛丼",
+  regional: "鄉土料理",
+  local: "鄉土料理",
+  donut: "甜甜圈",
+  pasta: "義大利麵",
+  asian: "亞洲料理",
+  international: "異國料理",
+  gyoza: "餃子",
+  friture: "炸物",
+  fried_food: "炸物",
+  mexican: "墨西哥菜",
+  spanish: "西班牙菜",
+  turkish: "土耳其料理",
+  nepalese: "尼泊爾菜",
+  kebab: "土耳其烤肉",
+  savory_pancakes: "煎餅",
+  bubble_tea: "珍珠奶茶",
+  noodles: "麵食",
+  steak: "牛排",
+  meat: "肉料理",
+  beef: "牛肉料理",
+  grill: "燒烤",
+  teppanyaki: "鐵板燒",
+  buffet: "自助餐",
+  coffee: "咖啡",
+  juice: "果汁",
+  crepe: "可麗餅",
+  bread: "麵包",
+  gimbap: "紫菜飯捲",
+  unagi: "鰻魚",
+  salad: "沙拉",
+  hot_dog: "熱狗",
+  bento: "便當",
+  hot_pot: "火鍋",
+  焼肉: "燒肉",
+  ラーメン: "拉麵",
+  お好み焼き: "大阪燒",
 };
+
+/** The Chinese names of the cuisine values we know, in order, without repeats; others are left out. */
+export function knownCuisineLabels(cuisine: string): string[] {
+  const labels = cuisine
+    .split(/[;,]/)
+    .map((c) => CUISINE_LABELS[c.trim().toLowerCase()])
+    .filter((l): l is string => Boolean(l));
+  return [...new Set(labels)];
+}
 
 /** `ramen;japanese` → 「拉麵、日本料理」. */
 export function cuisineLabel(cuisine: string): string {
