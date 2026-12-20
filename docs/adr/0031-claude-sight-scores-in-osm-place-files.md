@@ -1,7 +1,7 @@
 # ADR-0031：OSM 景點的 Claude 評分在打包後另跑一次、寫進地點檔
 
 日期：2026-12-20
-狀態：Proposed
+狀態：Accepted
 
 ## 背景
 
