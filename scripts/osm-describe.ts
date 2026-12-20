@@ -156,6 +156,13 @@ function writeTiles(
 ): { tiles: number; written: number } {
   const dir = join(DESCRIPTION_ROOT, descriptionDirName(country, version));
   mkdirSync(dir, { recursive: true });
+  // A tile an earlier run wrote but this one has nothing for is written
+  // empty rather than deleted: upload overwrites it on R2, where it would
+  // otherwise keep serving descriptions of places no longer described
+  // (ADR-0030). `entries` were read before.
+  const earlier = readdirSync(dir)
+    .filter((name) => name.endsWith(".json.br"))
+    .map((name) => name.slice(0, -".json.br".length));
   const byTile = new Map<string, Record<string, Entry>>();
   for (const p of places) {
     const entry = entries.get(p.id);
@@ -165,6 +172,7 @@ function writeTiles(
     tileEntries[p.id] = entry;
     byTile.set(tile, tileEntries);
   }
+  for (const tile of earlier) if (!byTile.has(tile)) byTile.set(tile, {});
   let written = 0;
   for (const [tile, tileEntries] of byTile) {
     const data = encodeDescriptionFile({
@@ -204,9 +212,12 @@ async function main() {
   const previous = previousEntries(country, file.version);
   const entries = new Map<string, Entry>();
   const todo: { input: DescriptionInput; hash: string }[] = [];
+  /** The places described now, by id, with their data's hash. */
+  const currentHash = new Map<string, string>();
   for (const p of places) {
     const input = descriptionInput(p);
     const hash = descriptionHash(input);
+    currentHash.set(p.id, hash);
     const old = previous.get(p.id);
     if (old?.hash === hash) entries.set(p.id, old);
     else todo.push({ input, hash });
@@ -259,7 +270,11 @@ async function main() {
         const accepted = acceptedDescriptions(result.value, asked.inputs);
         asked.inputs.forEach((i, k) => {
           const text = accepted.get(i.id);
-          if (text) entries.set(i.id, { text, hash: asked.hashes[k] });
+          // A batch outlives the place file it was written for: a place no
+          // longer described (ADR-0030 took its fame) or whose data changed
+          // keeps no description from it.
+          if (text && currentHash.get(i.id) === asked.hashes[k])
+            entries.set(i.id, { text, hash: asked.hashes[k] });
         });
       }
       const cost =
