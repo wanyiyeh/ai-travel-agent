@@ -9,6 +9,8 @@ source:
   - src/lib/osm/placeFile.ts
   - src/lib/osm/descriptionStore.ts
   - src/lib/osm/kindLine.ts
+  - src/lib/osm/ranking.ts
+  - src/lib/osm/sightScores.ts
   - src/lib/osm/r2.ts
   - src/lib/placeSource.ts
   - src/lib/requestSourceContext.ts
@@ -20,8 +22,9 @@ source:
   - src/components/PlaceDescription.tsx
   - scripts/osm-package.ts
   - scripts/osm-describe.ts
+  - scripts/osm-score.ts
   - scripts/osm-upload.ts
-adr: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+adr: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
 plan: PLAN-010
 ---
 
@@ -60,6 +63,7 @@ flowchart TD
 | 畫面                                       | 沒有 Google 標誌與「照片與詳情」；點名稱用原文加座標開 Google 地圖；標示「© OpenStreetMap contributors」；地圖模式顯示「這份行程暫時沒有地圖」                                                  |
 | 名稱下方                                   | 知名地點顯示打包時預寫的介紹（[ADR-0027](../adr/0027-describe-only-known-osm-places.md)）；沒有介紹的餐廳與住宿顯示種類與料理（[ADR-0028](../adr/0028-kind-line-for-undescribed-osm-meals.md)） |
 | 打包時的檢查                               | OSM 的 `wikidata` 要有座標、離地點夠近才算知名與採用中文名；宗教場所只收白名單裡的宗教（[ADR-0030](../adr/0030-verify-wikidata-is-the-place-and-allow-listed-religions.md)）                    |
+| 景點排序                                   | 清單裡的城市由 Claude 在打包後評分，有分數的景點照分數排，同一參觀地點的重複那筆不當候選；其他景點照維基百科版本數（[ADR-0031](../adr/0031-claude-sight-scores-in-osm-place-files.md)）         |
 | 名稱沒有譯名                               | 顯示原文                                                                                                                                                                                        |
 | R2 的版本                                  | `current.json` 指定各國用哪一版；同一個函式實例載入過的檔案留在記憶體（[ADR-0029](../adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）                                              |
 
@@ -68,12 +72,13 @@ flowchart TD
 - wikidata 的距離門檻見 `src/lib/osm/wikidataLink.ts` 的 `WIKIDATA_MAX_DISTANCE_KM`，宗教白名單見 `src/lib/osm/placeFile.ts` 的 `WORSHIP_RELIGIONS`（已確認）。
 - 開啟的國家：環境變數 `OSM_PLACE_COUNTRIES`（例如 `JP,KR`），管理者由 `ADMIN_EMAILS` 決定。
 - 打包的翻譯門檻見 `src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`（已確認）。
+- 評分的城市清單與名單大小見 `src/lib/osm/sightScores.ts` 的 `SCORED_CITIES`、`SHORTLIST_SIZE`、`SHORTLIST_RADIUS_KM`。
 - 介紹的提示詞版本見 `src/lib/osm/placeDescriptions.ts` 的 `DESCRIPTION_PROMPT_VERSION`。
 
 ## 成本
 
 - 生成與編輯：0 個 Google 請求（整合測試 `src/lib/generateStreamOsm.integration.test.ts`、`src/lib/osmItineraryEdits.integration.test.ts` 檢查）；Claude 照常寫行程文案。
-- 打包時：Claude 景點評分與地點介紹（`osm-describe`，只寫知名、新增或資料有改的地點），跑之前印估算並先問（R1）。
+- 打包時：Claude 景點評分（`osm-score`，每城市 1 次，同版本重新打包沿用）與地點介紹（`osm-describe`，只寫知名、新增或資料有改的地點），跑之前印估算並先問（R1）。
 - Cloudflare R2：預期在免費額度內。
 
 ## 已知限制

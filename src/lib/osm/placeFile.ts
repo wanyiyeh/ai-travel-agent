@@ -52,6 +52,13 @@ const packagedPlaceSchema = z.object({
   sitelinks: z.number().int().positive().optional(),
   /** The kept OSM tags (opening hours, website, cuisine, ...). */
   tags: z.record(z.string(), z.string()).optional(),
+  /** Claude's 1-10 for a first-time visitor (ADR-0031, sightScores.ts). */
+  score: z.number().int().min(1).max(10).optional(),
+  /** The entry this one repeats, one visit under another name (ADR-0031). */
+  sameAs: z
+    .string()
+    .regex(/^[nwr]\d+$/)
+    .optional(),
 });
 
 const packagedCitySchema = z.object({

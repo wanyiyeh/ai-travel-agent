@@ -17,6 +17,8 @@
  * name until it is translated again (listed in <country>-retranslate.csv).
  * Places of worship of a religion not in WORSHIP_RELIGIONS lose that
  * category, and are left out when nothing else is left.
+ * ADR-0031: Claude sight scores kept for this version (npm run osm-score)
+ * are written in again, without calling Claude.
  * Writes .cache/osm/packages/<country>-<extract date>.json.br (not in git)
  * and reads it back to make sure it decodes.
  *
@@ -52,6 +54,10 @@ import {
 
 import { OSM_DB_URL } from "./lib/osmDb";
 import { loadNameTasks } from "./lib/osmNameTasks";
+import {
+  loadSightScoreCache,
+  withCachedScores,
+} from "./lib/osmSightScoreCache";
 import {
   loadWikidataItems,
   wikidataLinkOf,
@@ -197,13 +203,22 @@ async function main() {
   for (const f of chains.fixes.slice(0, MAX_FIXES_SHOWN))
     console.log(`- ${f.name}: ${f.from} -> ${f.to} (${f.count})`);
   const version = placeFileVersion(meta.extract_timestamp);
+  const scored = withCachedScores(
+    chains.places,
+    loadSightScoreCache(country, version),
+  );
+  console.log(
+    scored.cities > 0
+      ? `sight scores: ${scored.scored} places from ${scored.cities} cities`
+      : "sight scores: none kept for this version; run osm-score",
+  );
   const file = {
     format: PLACE_FILE_FORMAT,
     country,
     version,
     extractTimestamp: meta.extract_timestamp,
     attribution: OSM_ATTRIBUTION,
-    places: chains.places,
+    places: scored.places,
     cities: cities
       .map(toPackagedCity)
       .filter((c): c is PackagedCity => c !== undefined),

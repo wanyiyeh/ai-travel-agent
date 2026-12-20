@@ -2,8 +2,8 @@
 // engine in, and the fame a sight carries. Moved from the quality gate's
 // osmRanking.ts (src/lib/experimental) (#457). OSM has no popularity, so sights go by
 // how widely Wikipedia covers them and food by how much is known about a
-// place. The Claude sight scores the gate also tried are added at packaging
-// time by #474.
+// place. A sight Claude scored at packaging time (ADR-0031, sightScores.ts)
+// goes by that score instead.
 
 import { haversineKm } from "@/lib/geo";
 
@@ -35,6 +35,23 @@ export function sightScore(sitelinks: number | undefined): number {
   const share =
     Math.min(1, (sitelinks ?? 0) / SITELINKS_FOR_MAX) ** FAME_EXPONENT;
   return SIGHT_SCORE_MIN + (SIGHT_SCORE_MAX - SIGHT_SCORE_MIN) * share;
+}
+
+/** Claude's 1-10 on the same scale, spread the same way. */
+export function claudeSightScore(score: number): number {
+  return (
+    SIGHT_SCORE_MIN +
+    (SIGHT_SCORE_MAX - SIGHT_SCORE_MIN) * (score / 10) ** FAME_EXPONENT
+  );
+}
+
+/** A sight's fame: Claude's score where it has one, else its coverage. */
+export function fameScore(
+  p: Pick<PackagedPlace, "score" | "sitelinks">,
+): number {
+  return p.score !== undefined
+    ? claudeSightScore(p.score)
+    : sightScore(p.sitelinks);
 }
 
 const chainKey = (p: PackagedPlace) => foldName(p.tags?.brand ?? p.name);
@@ -113,8 +130,11 @@ export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
           (chains.has(chainKey(p)) ? CHAIN_PENALTY : 0)
         : // Ties only. Two entries for one sight: the better named one wins
           // (明治神宮, not its 本殿). Distance the engine weighs itself.
-          sightScore(p.sitelinks) + namesOf(p).length / 1e4 - km(p) / 1e6;
-    const ordered = candidates
+          fameScore(p) + namesOf(p).length / 1e4 - km(p) / 1e6;
+    // A repeat goes even when the entry it stands for isn't among these (it
+    // may come from another search), unless nothing else answers.
+    const originals = candidates.filter((p) => !p.sameAs);
+    const ordered = (originals.length ? originals : candidates)
       .map((p) => ({ p, s: score(p) }))
       .sort((a, b) => b.s - a.s || a.p.id.localeCompare(b.p.id))
       .map(({ p }) => p);
@@ -130,7 +150,6 @@ export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
 
   return {
     rank,
-    fameOf: (p) =>
-      !isFood(p) && isSight(p) ? sightScore(p.sitelinks) : undefined,
+    fameOf: (p) => (!isFood(p) && isSight(p) ? fameScore(p) : undefined),
   };
 }

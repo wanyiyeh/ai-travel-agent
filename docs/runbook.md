@@ -164,8 +164,9 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 2. `npm run osm-import -- jp kr`：下載 Geofabrik 的新檔，匯入本機 `travel_osm`（免費）。
 3. `npm run osm-names -- wikidata`、`npm run osm-names -- export`：抓熱門度、中文名與座標（座標用來確認 wikidata 是地點本身，ADR-0030）、匯出待翻清單；翻譯由使用者自己的程式做，`npm run osm-names -- check <檔案>` 通過才繼續。
 4. `npm run osm-package -- <國家> <翻譯檔>`：打包成 `.cache/osm/packages/<國家>-<資料日期>.json.br`。輸出會列出被拒絕的 wikidata 連結與拿掉的宗教場所；照抄錯誤條目中文名的譯名先顯示原文，清單寫在 `.cache/osm/packages/<國家>-retranslate.csv`，交給翻譯程式重翻後再打包一次。
-5. `npm run osm-describe -- <國家>`：印要寫幾則介紹與估算（只寫知名、新增或資料有改的地點，ADR-0027）。**付費，要先問（R1）**：`--submit --yes` 送 Message Batches，結束後 `--collect` 寫成介紹檔。沒有要寫的也要跑一次 `--collect`，把舊介紹沿用到新版本的資料夾。
-6. `npm run osm-upload -- <國家>` 看版本變化，`--yes` 上傳；最後才換 `current.json`，換完新的函式實例就讀新版，已經載入舊版的實例用到結束。
-7. 用管理者帳號在正式環境產生一份該國行程確認。舊版的檔案留在 R2，不會被刪除。
+5. `npm run osm-score -- <國家>`：印要評分的城市、名單大小與估算（ADR-0031）。**付費，要先問（R1）**：`--yes` 每個還沒評過的城市呼叫 Claude 一次，分數存在 `.cache/osm/sight-scores/<國家>-<版本>.json` 並寫進地點檔。之後同版本重新打包（例如重翻譯名後）會自動套用，不用再跑。
+6. `npm run osm-describe -- <國家>`：印要寫幾則介紹與估算（只寫知名、新增或資料有改的地點，ADR-0027）。**付費，要先問（R1）**：`--submit --yes` 送 Message Batches，結束後 `--collect` 寫成介紹檔。沒有要寫的也要跑一次 `--collect`，把舊介紹沿用到新版本的資料夾。
+7. `npm run osm-upload -- <國家>` 看版本變化，`--yes` 上傳；最後才換 `current.json`，換完新的函式實例就讀新版，已經載入舊版的實例用到結束。
+8. 用管理者帳號在正式環境產生一份該國行程確認。舊版的檔案留在 R2，不會被刪除。
 
 2026-12-20 的費用：日韓介紹第一次全部寫約 US$0.11（#485 的留言）。

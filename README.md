@@ -149,6 +149,7 @@ flowchart LR
 | `npm run osm-import -- jp kr`            | PLAN-010：下載 Geofabrik 的日本、韓國檔（核對 md5，存 `.cache/osm/`），用 Docker 裡的 osmium-tool 篩選後匯入本機 `travel_osm`；`-- stats` 印各類別筆數；免費，需要 Docker                                                                                                         |
 | `npm run osm-package -- <國家> <翻譯檔>` | PLAN-010：把一個國家的地點和譯名打包成 `.cache/osm/packages/<國家>-<資料日期>.json.br`（ADR-0021）；翻譯沒通過 `osm-names check` 就拒絕，`--draft` 略過並在檔名加 `-draft`；免費，不上傳                                                                                          |
 | `npm run osm-describe -- <國家>`         | PLAN-010：替打包好的地點寫介紹（ADR-0026），存到 `.cache/osm/descriptions/`；預設只印要寫幾筆與估算（免費），`--sample=40 --yes` 送一次真的請求看品質與用量、`--submit --yes` 用 Message Batches 全部送出（付費）、`--collect` 收結果寫檔；`--near=緯度,經度,公里` 只處理某個範圍 |
+| `npm run osm-score -- <國家>`            | PLAN-010：請 Claude 替清單裡的城市的景點評分並寫進打包好的地點檔（ADR-0031），結果存到 `.cache/osm/sight-scores/`；預設只印名單與估算（免費），`--show=<城市>` 印出那個城市的請求，`--yes` 才呼叫 Claude（付費，每城市 1 次，評過的不再呼叫）                                     |
 | `npm run osm-upload -- <國家>`           | PLAN-010：把打包好的地點檔與介紹檔上傳到 R2，最後才把 `current.json` 換成這一版（ADR-0029）；預設只列出要傳什麼與版本變化，`--yes` 才上傳；需要可寫的 R2 金鑰，在免費額度內                                                                                                       |
 
 `scripts/vercel-ignore-build.sh` 不是 npm 指令：Vercel 部署前執行它，只改文件時跳過建置（見 `docs/runbook.md`）。
