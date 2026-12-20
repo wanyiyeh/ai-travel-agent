@@ -31,7 +31,8 @@
 | 0023 | [地點種類沿用現有的分類名稱，當成自己的分類表；介面只拿掉真正綁著 Google 的部分](0023-keep-place-type-names-as-own-vocabulary.md) | Accepted                     | 2026-12-19 |
 | 0024 | [OSM 地點的 place ID 帶 `osm:` 前綴，存檔與刪座標看地點本身判斷來源](0024-osm-place-id-marks-its-source.md)                       | Accepted                     | 2026-12-19 |
 | 0025 | [地點來源由請求範圍決定，不一路當參數傳；OSM 請求裡 `googleFetch` 一律拒絕](0025-request-scoped-place-source.md)                  | Accepted                     | 2026-12-19 |
-| 0026 | [OSM 地點的介紹在打包時由 LLM 預先寫好，另存依城市切分的介紹檔](0026-llm-place-descriptions-for-osm-trips.md)                     | Accepted                     | 2026-12-20 |
+| 0026 | [OSM 地點的介紹在打包時由 LLM 預先寫好，另存依城市切分的介紹檔](0026-llm-place-descriptions-for-osm-trips.md)                     | Accepted（部分被 0027 取代） | 2026-12-20 |
+| 0027 | [只替知名的 OSM 地點寫介紹，並給模型城市與位置](0027-describe-only-known-osm-places.md)                                           | Accepted                     | 2026-12-20 |
 
 ## 模板
 
