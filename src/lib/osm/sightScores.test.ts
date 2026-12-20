@@ -119,6 +119,27 @@ describe("mergeCityScores", () => {
     expect(merged.get("n1")).toEqual({ score: 9 });
   });
 
+  it("drops a repeat too far from the entry it names", () => {
+    const shrine = sight("n1", { name: "熊野神社" });
+    const near = sight("n2", { name: "熊野神社", lat: BUSAN.lat + 0.005 });
+    const far = sight("n3", { name: "熊野神社", lat: BUSAN.lat + 0.2 });
+    const merged = mergeCityScores(
+      [shrine, near, far],
+      [
+        {
+          center: BUSAN,
+          scores: {
+            n1: { score: 4 },
+            n2: { score: 4, sameAs: "n1" },
+            n3: { score: 4, sameAs: "n1" },
+          },
+        },
+      ],
+    );
+    expect(merged.get("n2")).toEqual({ score: 4, sameAs: "n1" });
+    expect(merged.get("n3")).toEqual({ score: 4 });
+  });
+
   it("drops places no longer in the file", () => {
     const merged = mergeCityScores(
       [],

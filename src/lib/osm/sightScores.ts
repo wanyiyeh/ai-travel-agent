@@ -70,6 +70,13 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
 export const SHORTLIST_SIZE = 200;
 /** Day trips further out keep their coverage score. */
 export const SHORTLIST_RADIUS_KM = 40;
+/**
+ * Two entries further apart than this are not one visit, whatever Claude
+ * says: it sees names, not places, and marked same-named shrines 20 km apart
+ * as repeats. The real repeats of the 2026-12-17 file (江戸城 and 皇居, 1.1 km)
+ * were all within 2 km.
+ */
+export const SAME_VISIT_MAX_KM = 2;
 
 export interface SightScore {
   /** 1 to 10. */
@@ -199,7 +206,8 @@ export interface CityScores {
 /**
  * Every city's scores as one map: a place on several cities' lists takes the
  * score of the city whose centre is nearest (ADR-0031). Places no longer in
- * the file are dropped.
+ * the file are dropped, and so is a repeat further than SAME_VISIT_MAX_KM
+ * from the entry it names.
  */
 export function mergeCityScores(
   places: readonly PackagedPlace[],
@@ -216,9 +224,16 @@ export function mergeCityScores(
       if (!held || km < held.km) best.set(id, { km, score });
     }
   }
-  return withSoundRepeats(
-    new Map([...best].map(([id, { score }]) => [id, score])),
-  );
+  const merged = new Map<string, SightScore>();
+  for (const [id, { score }] of best) {
+    const p = byId.get(id)!;
+    const twin = score.sameAs ? byId.get(score.sameAs) : undefined;
+    const near =
+      twin &&
+      haversineKm(p.lat, p.lng, twin.lat, twin.lng) <= SAME_VISIT_MAX_KM;
+    merged.set(id, near ? score : { score: score.score });
+  }
+  return withSoundRepeats(merged);
 }
 
 /**
