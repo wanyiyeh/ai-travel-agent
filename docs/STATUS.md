@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-#489（`fix/osm-town-centers`，PR 待合併）：OSM 行程的城市名找得到箱根、輕井澤等町村，白川鄉、宮島、由布院、河口湖、嵐山、草津用對照表（`CITY_ALIASES`）。本機 `.cache/osm/` 已用 `npm run osm-download` 從 R2 補回（#497）。
+#489 已合併（PR #499）：OSM 行程的城市名找得到箱根、輕井澤等町村，白川鄉、宮島、由布院、河口湖、嵐山、草津用對照表（`CITY_ALIASES`）。本機 `.cache/osm/` 已用 `npm run osm-download` 從 R2 補回（#497）。
 
 [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（#470）結案：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。2026-12-21 在正式環境用首爾行程確認讀到 R2（#480）。
 
