@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-#467 已合併（PR #495）：`eslint-config-next` 升到 16.5，修好 React hooks 新規則的 8 個錯誤。接著看 Dependabot 的群組 PR #488 重建後 CI 能不能過。
+依賴套件已跟上：#495 修好 `eslint-config-next` 16.5 的 hooks 規則（#467），Dependabot 的群組更新 #488（`next` 16.5.3、`react` 19.3.1、`@anthropic-ai/sdk` 1.22 等 19 個）已合併。新版 SDK 還沒真的呼叫過 Claude（CI 用假資料），下次生成行程時留意。
 
 [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（#470）結案：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。2026-12-21 在正式環境用首爾行程確認讀到 R2（#480）。
 
@@ -17,7 +17,7 @@ R2 上是日韓的 `2026-12-17` 版。Vercel Production 設了 `R2_*`（唯讀�
 ## 下一步
 
 1. OSM 的後續（做之前先補回本機檔案，見「卡點」）：#489（箱根等町村找不到中心）、#490（首爾站數少）、#491（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
-2. 依賴套件：#488（Dependabot 群組）。下一張是 #250（CSP 強制執行）。
+2. 安全性：#250（CSP 從 Report-Only 改成強制執行）。
 3. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
 4. 聊天：#434 先觀察；#363、#364 之後再設計。
 5. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
