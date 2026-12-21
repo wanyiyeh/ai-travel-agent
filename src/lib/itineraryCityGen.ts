@@ -98,7 +98,7 @@ import {
   isNotADaytimeSight,
 } from "@/lib/indoorOutdoor";
 import type { DayConditions } from "@/lib/dayConditions";
-import type { DayFixedEvents } from "@/lib/fixedEvents";
+import { dateOfTripDay, type DayFixedEvents } from "@/lib/fixedEvents";
 import { RETURN_CAR_MINUTES } from "@/lib/carRental";
 import {
   THEMES,
@@ -1230,14 +1230,18 @@ export async function generateMealsAndAccommodation(
   // places those didn't use instead of repeating them (#312).
   // usedPlaceIds: restaurants already on days kept in this city (restructure),
   // which the new days skip while the pool has others (#316).
+  // firstDate: the date (YYYY-MM-DD) of the stay's first meal day, the rest
+  // and the extra days following it: meals skip places closed then (ADR-0033).
   {
     extraDays = 0,
     earlierDays = 0,
     usedPlaceIds = [],
+    firstDate,
   }: {
     extraDays?: number;
     earlierDays?: number;
     usedPlaceIds?: Iterable<string>;
+    firstDate?: string;
   } = {},
 ): Promise<{
   accommodation: Record<string, unknown>;
@@ -1287,6 +1291,13 @@ export async function generateMealsAndAccommodation(
     earlierDays + stayDays + extraDays,
     currency,
     pickHistoryAfter(usedPlaceIds),
+    0,
+    // Earlier stays' days are only replayed for the history: no dates.
+    Array.from({ length: earlierDays + stayDays + extraDays }, (_, i) =>
+      firstDate && i >= earlierDays
+        ? dateOfTripDay(firstDate, i - earlierDays + 1)
+        : undefined,
+    ),
   ).slice(earlierDays);
   // None that close: no 小酌 that night.
   const finished = (days: Array<Record<string, unknown>>) => {

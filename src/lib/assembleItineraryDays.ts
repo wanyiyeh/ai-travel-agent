@@ -267,6 +267,8 @@ export async function assembleItineraryDays(
       {
         extraDays: extraMealDays,
         earlierDays: earlierMealDays,
+        // The stay's meal days start today: its transit day, or day 1.
+        firstDate: dateOfTripDay(flightInfo.departureDate, nextDayNumber),
       },
     ).catch((): Awaited<ReturnType<typeof generateMealsAndAccommodation>> =>
       emptyMealsAndAccommodation(mealDays),

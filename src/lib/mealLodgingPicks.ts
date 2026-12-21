@@ -7,6 +7,7 @@ import {
 } from "@/lib/priceLevelCost";
 import { estimateFromPriceRange, isPriceFloor } from "@/lib/mealBudget";
 import { osmFieldsOf } from "@/lib/placeStorage";
+import { isOpenAt } from "@/lib/osm/openingHours";
 
 // Real Nearby Search candidates for one city's meals and accommodation,
 // picked by rule. Each pool is already in the order to pick from: budget,
@@ -46,6 +47,16 @@ const MEAL_KEYS: MealType[] = [
   "snack",
   "nightcap",
 ];
+
+// About when each meal is eaten (minutes since midnight): an OSM place
+// closed then isn't picked for it while the pool has an open one (ADR-0033).
+export const MEAL_MINUTE: Record<MealType, number> = {
+  breakfast: 8 * 60 + 30,
+  lunch: 12 * 60 + 30,
+  snack: 15 * 60 + 30,
+  dinner: 18 * 60 + 30,
+  nightcap: 21 * 60,
+};
 
 // Primary types too broad to say two places serve the same food.
 const GENERIC_FOOD_TYPES = new Set([
@@ -169,7 +180,9 @@ function specificFoodType(
  * Meals for `days` days starting at day `dayOffset` of the stay, every slot
  * a real candidate (pickForSlot). The day's drink comes from its rotation
  * list first; dinner avoids lunch's kind of food (two ramen shops in one day)
- * when the pool has anything else. A slot nothing qualifies for stays empty.
+ * when the pool has anything else. With `dates` (day i's YYYY-MM-DD), places
+ * closed at the meal's MEAL_MINUTE are passed over while an open one
+ * qualifies. A slot nothing qualifies for stays empty.
  */
 export function pickMeals(
   pools: MealLodgingPools,
@@ -177,30 +190,42 @@ export function pickMeals(
   currency: string,
   history: PickHistory = newPickHistory(),
   dayOffset = 0,
+  dates: (string | undefined)[] = [],
 ): Array<Record<string, unknown>> {
   return Array.from({ length: days }, (_, i) => {
     const dayOfStay = dayOffset + i;
+    const date = dates[i];
     const meals: Record<string, unknown> = {};
     let lunchPlace: PlaceCandidate | undefined;
     MEAL_KEYS.forEach((mealKey, slotIndex) => {
-      const pool = pools[POOL_FOR_MEAL[mealKey]];
       const rotation = mealKey === "snack" ? pools.snackRotation : undefined;
-      const dayPool = rotation?.length
-        ? rotation[dayOfStay % rotation.length]
-        : undefined;
       const lunchType =
         mealKey === "dinner" ? specificFoodType(lunchPlace) : undefined;
-      // Only an unused place of another kind: a repeat doesn't beat a fresh one.
-      const freshOtherKind = lunchType
-        ? pool.find(
-            (c) =>
-              c.types?.[0] !== lunchType && !history.lastDay.has(c.placeId),
-          )
-        : undefined;
+      const closedThen = (c: PlaceCandidate) =>
+        date !== undefined &&
+        isOpenAt(c.openingHours, date, MEAL_MINUTE[mealKey]) === false;
+      const choose = (usable: (c: PlaceCandidate) => boolean) => {
+        const pool = pools[POOL_FOR_MEAL[mealKey]].filter(usable);
+        const dayPool = rotation?.length
+          ? rotation[dayOfStay % rotation.length].filter(usable)
+          : undefined;
+        // Only an unused place of another kind: a repeat doesn't beat a fresh one.
+        const freshOtherKind = lunchType
+          ? pool.find(
+              (c) =>
+                c.types?.[0] !== lunchType && !history.lastDay.has(c.placeId),
+            )
+          : undefined;
+        return (
+          (dayPool && pickForSlot(dayPool, dayOfStay, slotIndex, history)) ??
+          freshOtherKind ??
+          pickForSlot(pool, dayOfStay, slotIndex, history)
+        );
+      };
+      // Open places first; a closed one only rather than an empty slot.
       const place =
-        (dayPool && pickForSlot(dayPool, dayOfStay, slotIndex, history)) ??
-        freshOtherKind ??
-        pickForSlot(pool, dayOfStay, slotIndex, history);
+        (date !== undefined ? choose((c) => !closedThen(c)) : undefined) ??
+        choose(() => true);
       if (!place) return;
       if (mealKey === "lunch") lunchPlace = place;
 
