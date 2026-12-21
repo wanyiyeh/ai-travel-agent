@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-#497（`feat/osm-download`）：新增 `npm run osm-download`，從 R2 補回本機的 OSM 地點檔、介紹檔與景點分數快取。已用它補回日韓 `2026-12-17` 版（分數快取與地點檔一致，`osm-upload` 試跑版本沒變），等 PR 合併。依賴套件已跟上（#495、#488）；新版 `@anthropic-ai/sdk` 1.22 還沒真的呼叫過 Claude，下次生成行程時留意。
+#497 已合併（PR #498）：`npm run osm-download` 從 R2 補回本機的 OSM 地點檔、介紹檔與景點分數快取，日韓 `2026-12-17` 版已補回（分數快取與地點檔一致，`osm-upload` 試跑版本沒變）。接著做 OSM 的後續。依賴套件已跟上（#495、#488）；新版 `@anthropic-ai/sdk` 1.22 還沒真的呼叫過 Claude，下次生成行程時留意。
 
 [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（#470）結案：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。2026-12-21 在正式環境用首爾行程確認讀到 R2（#480）。
 
