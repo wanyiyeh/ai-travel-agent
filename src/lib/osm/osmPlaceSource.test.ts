@@ -90,6 +90,117 @@ describe("placeSearch", () => {
     ];
     expect(findCity(cities, "釜山")?.id).toBe("n358015143");
   });
+
+  describe("towns, villages and resorts (#489)", () => {
+    const at = (lat: number, lng: number) => ({ lat, lng });
+    const cities = [
+      { id: "n1", place: "town" as const, name: "箱根町", ...at(35.23, 139.1) },
+      {
+        id: "n2",
+        place: "town" as const,
+        name: "軽井沢町",
+        zh: "輕井澤町",
+        ...at(36.35, 138.6),
+      },
+      {
+        id: "n3",
+        place: "city" as const,
+        name: "高山市",
+        ...at(36.14, 137.25),
+      },
+      {
+        id: "n4",
+        place: "village" as const,
+        name: "高山村",
+        ...at(36.62, 138.94),
+      },
+      {
+        id: "n5",
+        place: "city" as const,
+        name: "草津市",
+        ...at(35.01, 135.96),
+      },
+      { id: "n6", place: "town" as const, name: "草津町", ...at(36.62, 138.6) },
+      {
+        id: "n7",
+        place: "village" as const,
+        name: "白川村",
+        ...at(36.27, 136.9),
+      },
+      {
+        id: "n8",
+        place: "town" as const,
+        name: "富士河口湖町",
+        ...at(35.5, 138.77),
+      },
+      {
+        id: "n9",
+        place: "city" as const,
+        name: "由布市",
+        ...at(33.18, 131.43),
+      },
+      {
+        id: "n10",
+        place: "city" as const,
+        name: "京都市",
+        ...at(35.01, 135.77),
+      },
+      {
+        id: "n11",
+        place: "town" as const,
+        name: "嵐山町",
+        ...at(36.06, 139.32),
+      },
+    ];
+
+    it("finds a town or village without its 町 or 村", () => {
+      expect(findCity(cities, "箱根")?.id).toBe("n1");
+      expect(findCity(cities, "輕井澤")?.id).toBe("n2");
+      expect(findCity(cities, "軽井沢")?.id).toBe("n2");
+    });
+
+    it("still finds a city whose own name ends in 村 or 町", () => {
+      const hamura = [
+        {
+          id: "n20",
+          place: "city" as const,
+          name: "羽村市",
+          lat: 35.77,
+          lng: 139.31,
+        },
+      ];
+      expect(findCity(hamura, "羽村")?.id).toBe("n20");
+      expect(findCity(hamura, "羽村市")?.id).toBe("n20");
+    });
+
+    it("takes a city over a village of the same name, unless the village is named", () => {
+      expect(findCity(cities, "高山")?.id).toBe("n3");
+      expect(findCity(cities, "高山村")?.id).toBe("n4");
+    });
+
+    it("finds a resort through the municipality it lies in", () => {
+      expect(findCity(cities, "白川鄉")?.id).toBe("n7");
+      expect(findCity(cities, "河口湖")?.id).toBe("n8");
+    });
+
+    it("takes 草津 as 群馬's hot spring town", () => {
+      expect(findCity(cities, "草津")?.id).toBe("n6");
+      expect(findCity(cities, "草津市")?.id).toBe("n5");
+    });
+
+    it("puts a resort far from its municipality's point at the resort", () => {
+      const yufuin = findCity(cities, "由布院");
+      expect(yufuin?.id).toBe("n9");
+      expect(yufuin?.lat).toBeCloseTo(33.26, 2);
+      const arashiyama = findCity(cities, "嵐山");
+      expect(arashiyama?.id).toBe("n10");
+      expect(arashiyama?.lng).toBeCloseTo(135.68, 2);
+    });
+
+    it("leaves a resort unfound when the file lacks its municipality", () => {
+      expect(findCity(cities, "宮島")).toBeUndefined();
+    });
+  });
 });
 
 describe("ranking", () => {
