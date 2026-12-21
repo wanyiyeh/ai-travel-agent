@@ -6,20 +6,19 @@
 
 ## 現在在做什麼
 
-[PLAN-010](plans/PLAN-010-osm-trip-generation.md)（in-progress，父 issue #470）的程式已合併進 `main`（PR #481）：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。任務 1～9、11 與 #492 都已關閉，只剩 #480（上傳與驗收）。
+[PLAN-010](plans/PLAN-010-osm-trip-generation.md)（#470）結案：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。2026-12-21 在正式環境用首爾行程確認讀到 R2（#480）。
 
-R2 上是日韓的 `2026-12-17` 版（含重翻的譯名與 ADR-0032 保留的同名譯名）。Vercel Production 已設 `R2_*`（唯讀金鑰，本機驗證讀得到）與 `OSM_PLACE_COUNTRIES=JP,KR`。
+R2 上是日韓的 `2026-12-17` 版。Vercel Production 設了 `R2_*`（唯讀金鑰）與 `OSM_PLACE_COUNTRIES=JP,KR`；Neon 的 `travel`、`travel_mock` 都已套用 `place_source` migration。
 
-驗收結果（PLAN-009 的 5 天設定）：必去清單東京 9/14（PLAN-009 是 7/14）、首爾 7/14（9/14，#490）。釜山的景點品質差，使用者決定照現狀驗收。迪士尼的設施沒有被排成獨立的一站（兩座樂園本身也沒被排進去，見 #480 留言）。
+驗收結果（PLAN-009 的 5 天設定）：必去清單東京 9/14（PLAN-009 是 7/14）、首爾 7/14（9/14，沒達到計畫的「不低於 PLAN-009」，使用者決定留給 #490）。釜山照現狀驗收。
 
 ## 下一步
 
-1. **正式環境確認（#480 的最後一項）**：合併後的 Production 部署完成後，用管理者帳號產生一份東京行程。沒有「照片與詳情」、列表有「© OpenStreetMap contributors」、地圖模式顯示「這份行程暫時沒有地圖」就是讀到 R2；讀不到時看 Vercel Logs 的 `[osm] place files`。會花一份行程的 Claude 文案費用，Google 0 次。通過後關閉 #480，PLAN-010 改 `status: done`、關閉 #470（功能頁與 ADR 已寫好）。
-2. 合併後再做的 OSM 工作：#489（箱根等町村找不到中心）、#490（首爾站數少）、#491（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
-3. 依賴套件：#413 卡在 #467（`eslint-config-next` 16.5 的 hooks 規則），目前的 Dependabot 群組 PR 是 #488。下一張是 #250（CSP 強制執行）。
-4. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
-5. 聊天：#434 先觀察；#363、#364 之後再設計。
-6. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
+1. OSM 的後續（做之前先補回本機檔案，見「卡點」）：#489（箱根等町村找不到中心）、#490（首爾站數少）、#491（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
+2. 依賴套件：#413 卡在 #467（`eslint-config-next` 16.5 的 hooks 規則），目前的 Dependabot 群組 PR 是 #488。下一張是 #250（CSP 強制執行）。
+3. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
+4. 聊天：#434 先觀察；#363、#364 之後再設計。
+5. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
