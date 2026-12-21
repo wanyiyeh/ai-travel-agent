@@ -1,5 +1,6 @@
 import { memoizeSuccessInRequest } from "@/lib/requestMemo";
-import { googleFetch } from "@/lib/googleFetch";
+import type { RouteEnd } from "@/lib/placeSource";
+import { requestTravelTimeSource } from "@/lib/requestSources";
 import { haversineKm, centroid, SUSPICIOUS_DISTANCE_KM, MAX_PLAUSIBLE_DISTANCE_KM } from "@/lib/geo";
 import { estimateTransit, isInJapan } from "@/lib/transitEstimate";
 
@@ -18,20 +19,7 @@ export interface DistanceResult {
   durationSeconds: number;
 }
 
-type Location = { lat: number; lng: number } | string;
-
-const TRAVEL_MODE: Record<TravelMode, string> = {
-  driving: "DRIVE",
-  walking: "WALK",
-  transit: "TRANSIT",
-  bicycling: "BICYCLE",
-};
-
-function toWaypoint(loc: Location) {
-  return typeof loc === "string"
-    ? { waypoint: { address: loc } }
-    : { waypoint: { location: { latLng: { latitude: loc.lat, longitude: loc.lng } } } };
-}
+type Location = RouteEnd;
 
 function formatDistanceText(meters: number): string {
   return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${meters} m`;
@@ -71,63 +59,15 @@ export async function getDistance(
   // for it (requestMemo.ts).
   // An API error (undefined) isn't kept, even within the request, so a later
   // call retries; a confirmed "no route" (null) is.
-  const result = await memoizeSuccessInRequest(`route:${cacheKey}`, () => fetchDistanceFromRoutesApi(origin, destination, mode));
-  return result ?? null;
-}
-
-// Uses the Routes API (Compute Route Matrix) rather than the legacy Distance
-// Matrix API, per Google's migration guidance — same per-element billing but
-// with a 10k/month free tier and better volume discounts. Requires the
-// "Routes API" to be enabled for the project behind GOOGLE_PLACES_API_KEY.
-// Returns null when Google confirms there's no route (ROUTE_NOT_FOUND) and
-// undefined for any error, so getDistance only shares the former.
-async function fetchDistanceFromRoutesApi(
-  origin: Location,
-  destination: Location,
-  mode: TravelMode
-): Promise<DistanceResult | null | undefined> {
-  try {
-    const res = await googleFetch(
-      "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": process.env.GOOGLE_PLACES_API_KEY!,
-          // Omitting routingPreference keeps DRIVE requests on TRAFFIC_UNAWARE
-          // (Essentials pricing) instead of TRAFFIC_AWARE (Pro pricing).
-          "X-Goog-FieldMask": "originIndex,destinationIndex,duration,distanceMeters,status,condition",
-        },
-        body: JSON.stringify({
-          origins: [toWaypoint(origin)],
-          destinations: [toWaypoint(destination)],
-          travelMode: TRAVEL_MODE[mode],
-        }),
-      }
-    );
-    if (!res.ok) return undefined;
-    const data = await res.json() as
-      | { distanceMeters?: number; duration?: string; condition?: string; status?: { code?: number } }[]
-      | { error: unknown };
-
-    if (!Array.isArray(data)) return undefined;
-    const element = data[0];
-    if (!element || element.status?.code) return undefined;
-    if (element.condition === "ROUTE_NOT_FOUND") return null;
-    if (element.condition !== "ROUTE_EXISTS" || element.distanceMeters == null || !element.duration) {
-      return undefined;
-    }
-
-    const durationSeconds = parseInt(element.duration, 10);
-    return {
-      distanceText: formatDistanceText(element.distanceMeters),
-      distanceMeters: element.distanceMeters,
-      durationText: formatDurationText(durationSeconds),
-      durationSeconds,
-    };
-  } catch {
-    return undefined;
-  }
+  const travel = requestTravelTimeSource();
+  const leg = await memoizeSuccessInRequest(`route:${travel.name}:${cacheKey}`, () => travel.route(origin, destination, mode));
+  if (!leg) return null;
+  return {
+    distanceText: formatDistanceText(leg.distanceMeters),
+    distanceMeters: leg.distanceMeters,
+    durationText: formatDurationText(leg.durationSeconds),
+    durationSeconds: leg.durationSeconds,
+  };
 }
 
 // Returns distance info for each consecutive pair of stops.

@@ -3,19 +3,12 @@ import { prisma } from "@/lib/db";
 import { islandNamed } from "@/lib/islandGroups";
 import { haversineKm } from "@/lib/distanceMatrix";
 import { googleFetch } from "@/lib/googleFetch";
+import { REJECT_KM_THRESHOLD, textSearchBody } from "@/lib/googlePlaceSource";
+import { PlacesApiError, type PlaceSource, type ResolvedPlace } from "@/lib/placeSource";
+
+export { PlacesApiError, type ResolvedPlace } from "@/lib/placeSource";
 
 const PLACES_TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText";
-
-// Thrown when the Places API request itself fails (quota exhausted, 5xx,
-// auth issues) — distinct from a legitimate "no such place" result, so
-// callers that show the user a message can tell "try a different name"
-// apart from "the search service is down right now".
-export class PlacesApiError extends Error {
-  constructor(public readonly status: number) {
-    super(`Places API request failed with status ${status}`);
-    this.name = "PlacesApiError";
-  }
-}
 
 export interface TextSearchPlace {
   id: string;
@@ -42,21 +35,6 @@ const FIELD_MASK = [
   "places.location",
   "places.photos",
 ].join(",");
-
-// Appending a city name to the query text only nudges Google's text ranking —
-// it isn't a hard geo filter. Vague, non-unique activity names (e.g. "咖啡文化
-// 體驗", "健行路徑") can still out-rank on keyword match alone and resolve to
-// a same-named/keyword place on the other side of the world. locationBias
-// breaks that tie in favor of results near the day's actual city.
-const CITY_BIAS_RADIUS_METERS = 50000;
-
-// locationBias only re-ranks candidates near the circle — it doesn't exclude
-// results outside it. For a query with no real match near the city (e.g. a
-// vague activity description), Google can still return its single global
-// best text match a continent away. Past that distance the bias has clearly
-// lost to a same-keyword homonym, so reject rather than save a wrong-place
-// match.
-const REJECT_KM_THRESHOLD = 1500;
 
 // Single source of truth for how a stop's Text Search query (and therefore
 // its PlaceQuery cache key) is built. Every caller — the single-stop enrich
@@ -104,60 +82,21 @@ export function searchPlaceText(
   return promise;
 }
 
-// The one best match for `query`, the same way for both lookups below.
-function textSearchBody(query: string, locationBias?: { lat: number; lng: number } | null, includedType?: string): string {
-  return JSON.stringify({
-    textQuery: query,
-    maxResultCount: 1,
-    languageCode: "zh-TW",
-    ...(locationBias
-      ? {
-          locationBias: {
-            circle: {
-              center: { latitude: locationBias.lat, longitude: locationBias.lng },
-              radius: CITY_BIAS_RADIUS_METERS,
-            },
-          },
-        }
-      : {}),
-    // includedType alone is just a ranking preference — Google can still
-    // return other types. strictTypeFiltering makes it a hard filter, which
-    // is what a city-only search actually needs (see route.ts's city-add path).
-    ...(includedType ? { includedType, strictTypeFiltering: true } : {}),
-  });
-}
-
 /**
  * Where a place is, for the many lookups that only need to find it — enrich,
- * city centers — and not to show Google's name for it (ADR-0004: the name is
- * fetched when shown). Two cheap calls instead of one Pro Text Search:
- * - Text Search asking for the place ID only: the Essentials (IDs Only)
- *   tier, which the price list has as free and unlimited;
- * - Place Details for location, types and address: the Essentials tier.
- * Field tiers per developers.google.com/maps/documentation/places/web-service/data-fields
- * (2026-10-21). Rejects a match too far from `locationBias`, like searchPlaceText.
+ * city centers — and not to show its name (ADR-0004: the name is fetched
+ * when shown). Rejects a match too far from `locationBias`.
  */
-export interface ResolvedPlace {
-  placeId: string;
-  lat: number;
-  lng: number;
-  types: string[];
-  address: string | null;
-}
-
-const ID_ONLY_FIELD_MASK = "places.id";
-const ESSENTIALS_FIELD_MASK = "location,types,formattedAddress";
-
 export function resolvePlace(
   query: string,
-  apiKey: string,
+  placeSource: PlaceSource,
   locationBias?: { lat: number; lng: number } | null,
   includedType?: string,
 ): Promise<ResolvedPlace | null> {
-  const key = JSON.stringify(["resolve", query, locationBias?.lat ?? null, locationBias?.lng ?? null, includedType ?? null]);
+  const key = JSON.stringify(["resolve", placeSource.name, query, locationBias?.lat ?? null, locationBias?.lng ?? null, includedType ?? null]);
   const existing = inFlightResolves.get(key);
   if (existing) return existing;
-  const promise = resolvePlaceUncached(query, apiKey, locationBias, includedType).finally(() => {
+  const promise = placeSource.resolve(query, locationBias, includedType).finally(() => {
     inFlightResolves.delete(key);
   });
   inFlightResolves.set(key, promise);
@@ -166,45 +105,11 @@ export function resolvePlace(
 
 const inFlightResolves = new Map<string, Promise<ResolvedPlace | null>>();
 
-async function resolvePlaceUncached(
-  query: string,
-  apiKey: string,
-  locationBias?: { lat: number; lng: number } | null,
-  includedType?: string,
-): Promise<ResolvedPlace | null> {
-  const res = await googleFetch(PLACES_TEXT_SEARCH_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": ID_ONLY_FIELD_MASK },
-    body: textSearchBody(query, locationBias, includedType),
-  });
-  if (!res.ok) throw new PlacesApiError(res.status);
-  const placeId: string | undefined = (await res.json()).places?.[0]?.id;
-  if (!placeId) return null;
-
-  const place = await fetchPlaceEssentials(placeId, apiKey);
-  if (!place) return null;
-  if (locationBias && haversineKm(place.lat, place.lng, locationBias.lat, locationBias.lng) > REJECT_KM_THRESHOLD) {
-    return null;
-  }
-  return place;
+/** Coordinates, types and address of a known place. */
+export function fetchPlaceEssentials(placeId: string, placeSource: PlaceSource): Promise<ResolvedPlace | null> {
+  return placeSource.lookup(placeId);
 }
 
-/** Coordinates, types and address of a known place: Place Details at the Essentials tier. */
-export async function fetchPlaceEssentials(placeId: string, apiKey: string): Promise<ResolvedPlace | null> {
-  const res = await googleFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`, {
-    headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": ESSENTIALS_FIELD_MASK },
-  });
-  if (!res.ok) throw new PlacesApiError(res.status);
-  const data = (await res.json()) as { location?: { latitude: number; longitude: number }; types?: string[]; formattedAddress?: string };
-  if (!data.location) return null;
-  return {
-    placeId,
-    lat: data.location.latitude,
-    lng: data.location.longitude,
-    types: data.types ?? [],
-    address: data.formattedAddress ?? null,
-  };
-}
 
 async function searchPlaceTextUncached(
   query: string,
@@ -286,13 +191,19 @@ const CITY_MISS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  */
 export async function getCityCenter(
   cityName: string,
-  apiKey: string,
+  placeSource: PlaceSource,
 ): Promise<{ lat: number; lng: number } | null> {
   if (!cityName) return null;
   // An island of 馬祖 or 澎湖: Google gave 馬祖's county center, out at sea
   // between 北竿 and 東引 (islandGroups.ts).
   const override = CITY_CENTER_OVERRIDES[cityName] ?? islandNamed(cityName)?.center;
   if (override) return override;
+  // OSM answers from memory for free, and the cache below holds Google
+  // place IDs (ADR-0024), so an OSM source just asks.
+  if (placeSource.name === "osm") {
+    const city = await placeSource.resolve(cityName, null, "locality");
+    return city ? { lat: city.lat, lng: city.lng } : null;
+  }
   const cacheKey = `${CITY_CACHE_PREFIX}${cityName}`;
 
   const cached = await lookupByQuery(cacheKey);
@@ -313,7 +224,7 @@ export async function getCityCenter(
     // As a city first: unrestricted, "Barcelona" matched a Taipei bar called
     // 巴賽隆納俱樂部. Regions and islands (西奈半島, 石垣島) aren't localities,
     // so those fall back to the unrestricted search.
-    place = (await resolvePlace(cityName, apiKey, null, "locality")) ?? (await resolvePlace(cityName, apiKey));
+    place = (await resolvePlace(cityName, placeSource, null, "locality")) ?? (await resolvePlace(cityName, placeSource));
   } catch (err) {
     if (err instanceof PlacesApiError) return null;
     throw err;

@@ -1,5 +1,6 @@
-import { searchTextCandidates, type FieldTier, type PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { searchTextCandidates, type PlaceDetail, type PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import { haversineKm } from "@/lib/geo";
+import type { PlaceSource } from "@/lib/placeSource";
 
 // 寵物 (國內 only, plan/form-preference-wiring.md 1.5, phase 5c). Google's
 // allowsDogs field is a pricier tier and often blank for Taiwan's hotels, so
@@ -28,9 +29,9 @@ export function takesDogs(place: Pick<PlaceCandidate, "name" | "allowsDogs">): b
 }
 
 /** Lodging that takes dogs. Only these are offered: a stay that turns the dog away ends the trip. */
-export async function findPetFriendlyLodging(center: { lat: number; lng: number }, apiKey: string): Promise<PlaceCandidate[]> {
-  const found = await searchTextCandidates("寵物友善住宿", center, apiKey, PET_LODGING_KM * 1000, "lodging", {
-    tier: "pets",
+export async function findPetFriendlyLodging(center: { lat: number; lng: number }, placeSource: PlaceSource): Promise<PlaceCandidate[]> {
+  const found = await searchTextCandidates("寵物友善住宿", center, placeSource, PET_LODGING_KM * 1000, "lodging", {
+    detail: "pets",
   }).catch(() => [] as PlaceCandidate[]);
   return found.filter(within(center, PET_LODGING_KM)).filter(takesDogs);
 }
@@ -38,10 +39,10 @@ export async function findPetFriendlyLodging(center: { lat: number; lng: number 
 /** Restaurants that take dogs, put ahead of the others for lunch and dinner. */
 export async function findPetFriendlyRestaurants(
   center: { lat: number; lng: number },
-  apiKey: string,
-  tier: FieldTier
+  placeSource: PlaceSource,
+  detail: PlaceDetail
 ): Promise<PlaceCandidate[]> {
-  const found = await searchTextCandidates("寵物友善餐廳", center, apiKey, PET_RESTAURANT_KM * 1000, "restaurant", { tier }).catch(
+  const found = await searchTextCandidates("寵物友善餐廳", center, placeSource, PET_RESTAURANT_KM * 1000, "restaurant", { detail }).catch(
     () => [] as PlaceCandidate[]
   );
   return found.filter(within(center, PET_RESTAURANT_KM));

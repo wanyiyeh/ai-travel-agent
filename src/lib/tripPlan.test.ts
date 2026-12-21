@@ -618,7 +618,7 @@ describe("planTrip — round-trip loops", () => {
     const result = await planTrip(roundTrip, undefined, undefined, "m");
 
     expect(result?.cities).toEqual(cities);
-    expect(cityCenterMock).toHaveBeenCalledWith("鎌倉", "key");
+    expect(cityCenterMock).toHaveBeenCalledWith("鎌倉", expect.objectContaining({ name: "google" }));
   });
 
   it("closes a loop that forgets to come back, instead of retrying", async () => {

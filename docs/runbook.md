@@ -155,3 +155,18 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 6. 走 PR 合併；部署後首頁的機場選單與 `/api/v1/airports` 才會更新。
 
 人工清單（`src/lib/airports.ts`）優先於生成資料，不會被覆寫。生成資料的名稱或座標有錯時，把該機場加進人工清單。
+
+## 更新 OSM 地點檔
+
+日韓的地點檔與介紹檔在本機產生，上傳到 R2 後才會被正式環境使用（[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)、[ADR-0029](adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）。各指令的參數見 README 的腳本表。
+
+1. 開 Docker Desktop，`npm run db:up`。
+2. `npm run osm-import -- jp kr`：下載 Geofabrik 的新檔，匯入本機 `travel_osm`（免費）。
+3. `npm run osm-names -- wikidata`、`npm run osm-names -- export`：抓熱門度、中文名與座標（座標用來確認 wikidata 是地點本身，ADR-0030）、匯出待翻清單；翻譯由使用者自己的程式做，`npm run osm-names -- check <檔案>` 通過才繼續。
+4. `npm run osm-package -- <國家> <翻譯檔>`：打包成 `.cache/osm/packages/<國家>-<資料日期>.json.br`。輸出會列出被拒絕的 wikidata 連結與拿掉的宗教場所；照抄錯誤條目中文名的譯名先顯示原文，清單寫在 `.cache/osm/packages/<國家>-retranslate.csv`，交給翻譯程式重翻後再打包一次。重翻後仍在清單裡的，多半是跟錯誤條目同名的真地點（東福寺、豐南門）：使用者確認後用翻譯程式的 `import-review` 匯入成人工譯名（`source=human`），打包就不再擋（ADR-0032）。
+5. `npm run osm-score -- <國家>`：印要評分的城市、名單大小與估算（ADR-0031）。**付費，要先問（R1）**：`--yes` 每個還沒評過的城市呼叫 Claude 一次，分數存在 `.cache/osm/sight-scores/<國家>-<版本>.json` 並寫進地點檔。之後同版本重新打包（例如重翻譯名後）會自動套用，不用再跑。
+6. `npm run osm-describe -- <國家>`：印要寫幾則介紹與估算（只寫知名、新增或資料有改的地點，ADR-0027）。**付費，要先問（R1）**：`--submit --yes` 送 Message Batches，結束後 `--collect` 寫成介紹檔。沒有要寫的也要跑一次 `--collect`，把舊介紹沿用到新版本的資料夾。
+7. `npm run osm-upload -- <國家>` 看版本變化，`--yes` 上傳；最後才換 `current.json`，換完新的函式實例就讀新版，已經載入舊版的實例用到結束。
+8. 用管理者帳號在正式環境產生一份該國行程確認。舊版的檔案留在 R2，不會被刪除。
+
+2026-12-20 的費用：日韓介紹第一次全部寫約 US$0.11（#485 的留言）。

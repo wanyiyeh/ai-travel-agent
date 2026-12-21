@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const nearbyMock = vi.fn();
 vi.mock("@/lib/fetchCityRestaurants", () => ({
@@ -39,7 +43,7 @@ describe("findIslandDayTrip", () => {
   it("takes the first island with enough sights not on the trip yet, searched from that island", async () => {
     nearbyMock.mockResolvedValue([sight("芹壁聚落"), sight("北竿戰爭和平紀念公園"), sight("壁山觀景台")]);
 
-    const trip = await findIslandDayTrip("馬祖", "key", "day", new Set(["壁山觀景台"]));
+    const trip = await findIslandDayTrip("馬祖", placeSource, "day", new Set(["壁山觀景台"]));
 
     expect(trip?.island.name).toBe("北竿");
     expect(trip?.sights.map((s) => s.name)).toEqual(["芹壁聚落", "北竿戰爭和平紀念公園"]);
@@ -53,7 +57,7 @@ describe("findIslandDayTrip — what counts as a sight", () => {
     const pier = { ...sight("北竿白沙港"), types: ["fishing_pier", "tourist_attraction", "transportation_service"] };
     nearbyMock.mockResolvedValue([pier, sight("芹壁聚落"), sight("壁山觀景台")]);
 
-    const trip = await findIslandDayTrip("馬祖", "key", "day", new Set());
+    const trip = await findIslandDayTrip("馬祖", placeSource, "day", new Set());
 
     expect(trip?.sights.map((s) => s.name)).toEqual(["芹壁聚落", "壁山觀景台"]);
   });

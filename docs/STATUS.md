@@ -1,32 +1,37 @@
 # STATUS
 
-更新：2026-12-20
+更新：2026-12-21
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
 ## 現在在做什麼
 
-聊天助理 v1 結案：[PLAN-004](plans/PLAN-004-itinerary-chat.md)（#367）與 [PLAN-007](plans/PLAN-007-chat-change-plan.md)（#404）都是 `done`。重新規劃只從聊天進入，精靈與它的端點、快取表已刪除（[ADR-0019](adr/0019-remove-restructure-wizard-without-recommendation-tool.md)）。公開範例的示範對話決定不錄（#374 not planned），唯讀檢視的程式保留。
+[PLAN-010](plans/PLAN-010-osm-trip-generation.md)（in-progress，父 issue #470）的程式已合併進 `main`（PR #481）：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。任務 1～9、11 與 #492 都已關閉，只剩 #480（上傳與驗收）。
 
-[PLAN-009](plans/PLAN-009-osm-quality-gate.md)（#454，PR #460）結案：東京、首爾的 OpenStreetMap 行程**景點、餐廳、名稱三項都通過**使用者判斷，結論與客觀數字在 #454 的留言。依 [ADR-0020](adr/0020-osm-by-country-after-quality-gate.md) 下一步是另寫實作計畫；正式流程現在仍全部用 Google。實驗程式在 `src/lib/experimental/` 與 `scripts/osm-*.ts`（正式路徑不得引用，有測試檢查）。臨時資料庫 `travel_osm_gate*` 與 `eval-results/osm-names` 已刪除，要重跑比較得重新匯入（做法在 #455、各腳本開頭註解）。譯名的原檔在使用者自己的 `C:\Users\whps4\osm-translate`（Gemini；餐廳規則 `gemini_client.py` 是否 commit 由使用者決定）。
+R2 上是日韓的 `2026-12-17` 版（含重翻的譯名與 ADR-0032 保留的同名譯名）。Vercel Production 已設 `R2_*`（唯讀金鑰，本機驗證讀得到）與 `OSM_PLACE_COUNTRIES=JP,KR`。
 
-朋友 Pierce 在做 UI：設計系統改用 shadcn/ui（[ADR-0015](adr/0015-shadcn-ui-as-component-standard.md)）、`/dev/design` 的行程頁 mockup（PR #403）。圖示要逐檔從 `pulsoicon-react/icons/<檔名>` 匯入，總入口被 lint 擋下（#432）。
+驗收結果（PLAN-009 的 5 天設定）：必去清單東京 9/14（PLAN-009 是 7/14）、首爾 7/14（9/14，#490）。釜山的景點品質差，使用者決定照現狀驗收。迪士尼的設施沒有被排成獨立的一站（兩座樂園本身也沒被排進去，見 #480 留言）。
 
 ## 下一步
 
-1. 起草 PLAN-010（OSM 實作計畫，`draft`，確認前不寫程式）：正式匯入與打包（匯入 → 翻譯 → 檢查 → 打包 → 上傳）、靜態地點資料放 R2、使用者與行程放 Neon、每份行程記錄自己的來源、OpenFreeMap 地圖、「© OpenStreetMap contributors」標示、名稱要事先全翻還是排進行程才翻。#454 的留言列了要一起處理的排序問題（晴空塔沒排進、皇居重複、連鎖店重複、Claude 評分穩定度、熱門度差距）與 R2 待確認事項；分享行程是 #461。
-2. #393 已完成（PR #468），`npm audit` 為 0。本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。#413（minor/patch 群組）卡在 `eslint-config-next` 16.5 的 React hooks 新規則，見 #467。下一張是 #250（CSP 強制執行）。
-3. Vercel 用量：只改文件的 push 由 `scripts/vercel-ignore-build.sh` 跳過建置（#439）。一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB），仍偏高再查函式打包大小。
-4. 聊天：#434（精靈有、聊天沒有的三項功能）先觀察再決定；旅遊知識（#363、#364）可以依品質關卡通過的結果設計。再跑 `eval-chat` 要先問（R1），帶 `--only` 時從 Git Bash 跑。
-5. 使用者操作：移除 Vercel 的 `OPENAI_API_KEY` 並撤銷 OpenAI key；#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215 正式公開；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
+1. **正式環境確認（#480 的最後一項）**：合併後的 Production 部署完成後，用管理者帳號產生一份東京行程。沒有「照片與詳情」、列表有「© OpenStreetMap contributors」、地圖模式顯示「這份行程暫時沒有地圖」就是讀到 R2；讀不到時看 Vercel Logs 的 `[osm] place files`。會花一份行程的 Claude 文案費用，Google 0 次。通過後關閉 #480，PLAN-010 改 `status: done`、關閉 #470（功能頁與 ADR 已寫好）。
+2. 合併後再做的 OSM 工作：#489（箱根等町村找不到中心）、#490（首爾站數少）、#491（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
+3. 依賴套件：#413 卡在 #467（`eslint-config-next` 16.5 的 hooks 規則），目前的 Dependabot 群組 PR 是 #488。下一張是 #250（CSP 強制執行）。
+4. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
+5. 聊天：#434 先觀察；#363、#364 之後再設計。
+6. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
+- **OSM 本機環境**：worktree `.claude/worktrees/osm-check`（有自己的 `node_modules`、Prisma client、`.env`，見 R8）的分支已合併刪除，但**不要移除這個 worktree**：OSM 的本機檔案都在它的 `.cache/`。下次做 OSM 工作在那裡從 `origin/main` 開新分支。`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有可寫的 `R2_*`，所以會讀 R2。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
+- **OSM 本機檔案（不進 git）**：地點檔 `.cache/osm/packages/`（備份 `packages-before-adr30/`、`packages-before-retranslate/`）、介紹 `.cache/osm/descriptions/`、景點分數 `.cache/osm/sight-scores/`；檢查腳本 `.cache/trip-check.ts`、`gate-osm.ts`、`gate-meals.ts`、`disney-check.ts`、`top-scores.ts`、`find-place.ts`。
+- **譯名**：原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini），打包用 `output/{jp,kr}.csv`。重翻的 181 筆已是人工覆寫。翻譯程式從快取重建的檔（`output/rebuilt-{jp,kr}.csv`）跟現在的 `jp.csv` 有 911 列不同（`kr.csv` 49 列，多是連鎖店名），不要拿重建的檔取代。
+- OSM 的已知限制：車站名稱有時不帶「站」（#486）、連鎖分店因為品牌的 wikidata 被當成知名地點（#487）、排程不參考營業時間（#484）。
+- 本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。
 - 每日 Google 上限 US$3 只夠約 7 次生成，低於 app 的全站每日上限（#213、#255）。
 - 開發時切到地圖模式會用真的 key 計費，連 `dev:free` 也一樣（#239）。
-- 子地點判斷的公園類、獨立目的地類型清單只以 8 組實測決定（`placeCandidatesToStopCandidates.ts`）；中英文名稱各一筆的重複抓不到（#272）。
 - 開發前要先開 Docker Desktop 並 `npm run db:up`。Docker Desktop 卡在關閉中時：結束它、`wsl --shutdown`、再重開。
-- 手動測試 `dev:free`：`TURNSTILE_SECRET_KEY="" npm run dev:free` 略過人機驗證（PowerShell 先 `$env:TURNSTILE_SECRET_KEY=""`）；訪客每人 1 次、同一 IP 每天 2 次。加 `ADMIN_EMAILS=""` 可用一般帳號身分測聊天額度與離題鎖。
-- `main` 上有些舊檔案沒照 Prettier 排版，改一行就會整個檔案重排（#416）；動 Pierce 常改的 UI 檔前先看他的分支。
-- 本機 `npm run build` 會被 Next.js 版本的安全檢查擋下（編譯與產生頁面都成功，CI 的 build 與 `npm audit` 通過）。
-- 重新規劃時，原本沒有移動日的地方產生的移動日仍有空的餐點（#295，known-limitation）；重新規劃後標題的城市名稱不會跟著改（只改天數，#378）。
+- 手動測試 `dev:free`：PowerShell 先 `$env:TURNSTILE_SECRET_KEY=""` 略過人機驗證；訪客每人 1 次、同一 IP 每天 2 次。加 `ADMIN_EMAILS=""` 可用一般帳號身分測聊天額度與離題鎖。
+- `main` 上有些舊檔案沒照 Prettier 排版，改一行就會整個檔案重排（#416）；動 Pierce（shadcn/ui，ADR-0015）常改的 UI 檔前先看他的分支。
+- 本機 `npm run build` 會被 Next.js 版本的安全檢查擋下（CI 的 build 通過）。
+- 子地點判斷的類型清單只以 8 組實測決定（#272）；重新規劃的已知限制 #295、#378。

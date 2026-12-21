@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+
+// The key only shows up in request headers; fetch is faked in these tests.
+const placeSource = createGooglePlaceSource("key");
 
 const nearbyMock = vi.fn();
 vi.mock("@/lib/fetchCityRestaurants", () => ({
@@ -63,25 +67,25 @@ describe("suburbKindFor", () => {
 describe("findSuburbPlace", () => {
   it("takes a place out of town, not one downtown", async () => {
     nearbyMock.mockResolvedValue([maruyama, shikotsu]);
-    const found = await findSuburbPlace(sapporo, "key", ["land"], 50, new Set());
+    const found = await findSuburbPlace(sapporo, placeSource, ["land"], 50, new Set());
     expect(found?.place.placeId).toBe("支笏湖");
   });
 
   it("stays within the trip's reach", async () => {
     nearbyMock.mockResolvedValue([shikotsu]);
-    expect(await findSuburbPlace(sapporo, "key", ["land"], 30, new Set())).toBeUndefined();
+    expect(await findSuburbPlace(sapporo, placeSource, ["land"], 30, new Set())).toBeUndefined();
   });
 
   it("skips places the trip already uses", async () => {
     nearbyMock.mockResolvedValue([shikotsu]);
-    expect(await findSuburbPlace(sapporo, "key", ["land"], 50, new Set(["支笏湖"]))).toBeUndefined();
+    expect(await findSuburbPlace(sapporo, placeSource, ["land"], 50, new Set(["支笏湖"]))).toBeUndefined();
   });
 
   it("only takes a farm Google also calls a tourist attraction", async () => {
     const privateFarm = place("Private Farm", 42.8, 141.4, ["farm"]);
     const openFarm = place("Farm Tomita", 42.8, 141.5, ["farm", "tourist_attraction"]);
     nearbyMock.mockResolvedValue([privateFarm, openFarm]);
-    const found = await findSuburbPlace(sapporo, "key", ["food"], 50, new Set());
+    const found = await findSuburbPlace(sapporo, placeSource, ["food"], 50, new Set());
     expect(found?.place.placeId).toBe("Farm Tomita");
   });
 
@@ -90,7 +94,7 @@ describe("findSuburbPlace", () => {
     nearbyMock.mockResolvedValue([skiResort, shikotsu]);
     const accept = vi.fn(async (p: PlaceCandidate) => !p.types?.includes("ski_resort"));
 
-    const found = await findSuburbPlace(sapporo, "key", ["land"], 50, new Set(), accept);
+    const found = await findSuburbPlace(sapporo, placeSource, ["land"], 50, new Set(), accept);
 
     expect(found?.place.placeId).toBe("支笏湖");
     expect(accept).toHaveBeenCalledTimes(2); // only the places reached
@@ -101,7 +105,7 @@ describe("findSuburbPlace", () => {
       if (types.includes("winery")) throw new Error("400");
       return [shikotsu];
     });
-    const found = await findSuburbPlace(sapporo, "key", ["alcohol", "land"], 50, new Set());
+    const found = await findSuburbPlace(sapporo, placeSource, ["alcohol", "land"], 50, new Set());
     expect(nearbyMock).toHaveBeenCalledTimes(2);
     expect(found?.group).toBe("land");
   });

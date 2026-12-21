@@ -169,7 +169,7 @@ describe("generateMealsAndAccommodation", () => {
     // price-filter retry: Nearby Search never supported that filter); with no
     // restaurants found, one more by primary type. Tier is the 6th argument.
     // Lodging goes through fetchLodgingCandidates (Pro-only).
-    expect(nearbyMock.mock.calls.map((c) => c[5])).toEqual(["pro", "enterprise", "enterprise"]);
+    expect(nearbyMock.mock.calls.map((c) => c[5])).toEqual(["basic", "price", "price"]);
     expect(lodgingMock.mock.calls[0][2]).toBe("luxury");
   });
 
@@ -420,7 +420,7 @@ describe("generateMealsAndAccommodation — with children", () => {
 
     const text = await candidateLists("東京", 1, "JPY", undefined, { kids: true });
 
-    expect(nearbyMock.mock.calls.map((c) => c[5])).toEqual(["pro", "kids"]);
+    expect(nearbyMock.mock.calls.map((c) => c[5])).toEqual(["basic", "kids"]);
     expect(text).toContain("M1: Family Diner");
   });
 

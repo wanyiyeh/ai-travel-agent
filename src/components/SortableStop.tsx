@@ -5,8 +5,9 @@ import { useSortableItem } from "@/hooks/useSortableItem";
 import { formatDuration } from "@/types/itinerary";
 import type { Stop } from "@/types/itinerary";
 import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
-import { buildPlaceMapsUrl } from "@/lib/googleMapsUrl";
+import { buildItemMapsUrl } from "@/lib/googleMapsUrl";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
+import { PlaceTitleLink } from "@/components/PlaceTitleLink";
 import { isBigSight, tourLinks } from "@/lib/tourLinks";
 import { Button } from "@/components/ui/button";
 
@@ -376,7 +377,7 @@ export function SortableStop({
             <div className="flex items-start gap-1.5 mb-1">
               <p className="font-semibold text-zinc-900 dark:text-zinc-50 leading-snug">
                 {stop.fixedEvent && <span aria-label="固定行程">📌 </span>}
-                {stop.name}
+                <PlaceTitleLink place={stop}>{stop.name}</PlaceTitleLink>
               </p>
               {stop.suspicious && (
                 <span
@@ -450,7 +451,7 @@ export function SortableStop({
                 </span>
                 {stop.placeId && (
                   <a
-                    href={buildPlaceMapsUrl(stop.placeId)}
+                    href={buildItemMapsUrl({ ...stop, placeId: stop.placeId })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="shrink-0 text-[11px] text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 transition-colors"

@@ -1,6 +1,6 @@
 /**
  * PLAN-009 (#457): Claude scores a city's best covered OpenStreetMap sights,
- * one request per city. The scores are kept in travel_osm_gate, and
+ * one request per city. The scores are kept in travel_osm, and
  * `npm run osm-quality-gate -- --claude-scores` ranks by them.
  *
  *   npm run osm-sight-scores                      show what would be sent, free
@@ -20,6 +20,8 @@ import { PrismaClient } from "@prisma/client";
 import { CITIES } from "@/lib/experimental/evalCities";
 import type { OsmPlace } from "@/lib/experimental/osmGoogleFetch";
 import type { WikidataInfo } from "@/lib/experimental/wikidataSitelinks";
+
+import { OSM_DB_URL } from "./lib/osmDb";
 
 try {
   const envContent = readFileSync(resolve(process.cwd(), ".env"), "utf-8");
@@ -57,7 +59,7 @@ async function main() {
   const { runMetered } = await import("@/lib/usageMeter");
   const { prisma } = await import("@/lib/db");
   const db = new PrismaClient({
-    datasources: { db: { url: `${LOCAL_DB}/travel_osm_gate` } },
+    datasources: { db: { url: OSM_DB_URL } },
   });
   try {
     await db.$executeRaw`CREATE TABLE IF NOT EXISTS osm_sight_score (

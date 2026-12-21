@@ -10,6 +10,7 @@
  */
 
 import { fetchPlaceEssentials, type ResolvedPlace } from "@/lib/placesTextSearch";
+import { googlePlaceSourceFromEnv } from "@/lib/googlePlaceSource";
 
 // Place Details Essentials, first paid tier (docs/runbook.md, Google pricing page).
 const ESSENTIALS_USD_PER_1000 = 5;
@@ -25,8 +26,8 @@ export async function loadPlaceEssentials(placeIds: Iterable<string>): Promise<M
     );
     return null;
   }
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) throw new Error("GOOGLE_PLACES_API_KEY is not set");
+  const placeSource = googlePlaceSourceFromEnv();
+  if (!placeSource) throw new Error("GOOGLE_PLACES_API_KEY is not set");
 
   const places = new Map<string, ResolvedPlace>();
   let next = 0;
@@ -35,7 +36,7 @@ export async function loadPlaceEssentials(placeIds: Iterable<string>): Promise<M
     while (next < unique.length) {
       const id = unique[next++];
       try {
-        const place = await fetchPlaceEssentials(id, apiKey);
+        const place = await fetchPlaceEssentials(id, placeSource);
         if (place) places.set(id, place);
       } catch {
         failed++;

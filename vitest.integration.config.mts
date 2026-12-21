@@ -28,6 +28,12 @@ export default defineConfig({
       // Tests stub fetch; a missing stub must fail, not bill. Prisma loads
       // .env, which never overrides a variable already set.
       GOOGLE_PLACES_API_KEY: "",
+      // OSM tests read their own local place files; a developer's R2 keys in
+      // .env would send them to R2 instead (r2ConfigFromEnv treats "" as unset).
+      R2_ACCOUNT_ID: "",
+      R2_BUCKET: "",
+      R2_ACCESS_KEY_ID: "",
+      R2_SECRET_ACCESS_KEY: "",
       // Open-Meteo has no key to blank (climate.ts).
       CLIMATE_LOOKUPS: "off",
     },

@@ -5,7 +5,9 @@ import {
   WIKIDATA_MAX_ATTEMPTS,
   WIKIDATA_USER_AGENT,
   createSitelinkFetcher,
+  createWikidataCoordsFetcher,
   parseSitelinkCounts,
+  parseWikidataCoords,
   parseWikidataInfo,
   type WikidataDeps,
 } from "./wikidataSitelinks";
@@ -179,5 +181,46 @@ describe("parseWikidataInfo", () => {
       zh: "首尔塔",
     });
     expect(info.get("Q3")).toEqual({ sitelinks: 0, zhWiki: false });
+  });
+});
+
+describe("parseWikidataCoords", () => {
+  it("keeps Earth coordinates and gives an item without any none", () => {
+    const at = (latitude: number, longitude: number, globe?: string) => ({
+      mainsnak: { datavalue: { value: { latitude, longitude, globe } } },
+    });
+    const coords = parseWikidataCoords(["Q1", "Q2", "Q3", "Q4"], {
+      entities: {
+        Q1: {
+          id: "Q1",
+          claims: {
+            P625: [
+              at(35.7, 139.8, "http://www.wikidata.org/entity/Q2"),
+              at(1, 2, "http://www.wikidata.org/entity/Q405"),
+              { mainsnak: {} },
+            ],
+          },
+        },
+        Q2: { id: "Q2", claims: { P31: [] } },
+        Q3: { id: "Q3", missing: "" },
+        Q4: { id: "Q4", claims: { P625: [at(34.6, 135.5)] } },
+      },
+    });
+    expect(coords.get("Q1")).toEqual([[35.7, 139.8]]);
+    expect(coords.get("Q2")).toEqual([]);
+    expect(coords.get("Q3")).toEqual([]);
+    expect(coords.get("Q4")).toEqual([[34.6, 135.5]]);
+  });
+});
+
+describe("createWikidataCoordsFetcher", () => {
+  it("asks for claims and gives a malformed id none", async () => {
+    const { deps, requests } = fakeDeps((ids) =>
+      json({ entities: Object.fromEntries(ids.map((id) => [id, { id }])) }),
+    );
+    const got = await createWikidataCoordsFetcher(deps)(["Q5", "Q1;Q2"]);
+    expect(got?.get("Q5")).toEqual([]);
+    expect(got?.get("Q1;Q2")).toEqual([]);
+    expect(requests.map((r) => r.ids)).toEqual([["Q5"]]);
   });
 });

@@ -28,7 +28,7 @@ describe("planDayEvents", () => {
 
     const { fixed, meals } = await planDayEvents([concert], "東京", undefined);
 
-    expect(textMock).toHaveBeenCalledWith("東京巨蛋", { lat: 35.68, lng: 139.76 }, "key", 50000);
+    expect(textMock).toHaveBeenCalledWith("東京巨蛋", { lat: 35.68, lng: 139.76 }, expect.objectContaining({ name: "google" }), 50000);
     // Arriving 2 hours early (the concert default) is part of the blocked time.
     expect(fixed[0].block).toEqual({ startMinute: 16 * 60, endMinute: 21 * 60 });
     expect(fixed[0].stop).toMatchObject({ placeId: "dome", lat: 35.7056 });

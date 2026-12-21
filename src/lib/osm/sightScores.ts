@@ -1,0 +1,319 @@
+// PLAN-010 (#474, ADR-0031): Claude scores each listed city's best sights
+// for a first-time visitor, once per place file version; the scores go into
+// the place file, so generating a trip never calls Claude. Wikipedia
+// coverage alone ranks a mislabelled night club near the hotel above 甘川文化村
+// (every place without a Wikidata entry scores the same), and can't tell that
+// 皇居 and 江戸城 are one visit. Moved from the quality gate's
+// osmSightScores.ts (src/lib/experimental, #457). Pure: scripts/osm-score.ts
+// makes the requests.
+
+import { z } from "zod";
+
+import { haversineKm } from "@/lib/geo";
+import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
+
+import type { PackagedCity, PackagedPlace } from "./placeFile";
+import { displayNameOf, findCity, namesOf } from "./placeSearch";
+import { isFood, isSight, placeTypesOf } from "./placeTypes";
+import { withoutDuplicates } from "./ranking";
+
+type LatLng = { lat: number; lng: number };
+
+/**
+ * The cities scored, by the name findCity looks up (the user chose them,
+ * 2026-12-20). 箱根 and the other resorts OSM has no centre for wait for #489.
+ * Tokyo's city in OSM is named 東京都 (findCity strips only 市).
+ */
+export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
+  jp: [
+    "東京都",
+    "橫濱",
+    "鎌倉",
+    "日光",
+    "京都",
+    "大阪",
+    "奈良",
+    "神戶",
+    "名古屋",
+    "金澤",
+    "高山",
+    "廣島",
+    "福岡",
+    "大分",
+    "別府",
+    "長崎",
+    "熊本",
+    "鹿兒島",
+    "札幌",
+    "小樽",
+    "函館",
+    "那霸",
+    "仙台",
+  ],
+  kr: [
+    "首爾",
+    "釜山",
+    "濟州",
+    "慶州",
+    "全州",
+    "江陵",
+    "仁川",
+    "大邱",
+    "束草",
+    "水原",
+    "光州",
+    "麗水",
+  ],
+};
+
+/** Enough to reach markets and shopping streets with few Wikipedia pages. */
+export const SHORTLIST_SIZE = 200;
+/** Day trips further out keep their coverage score. */
+export const SHORTLIST_RADIUS_KM = 40;
+/**
+ * Two entries further apart than this are not one visit, whatever Claude
+ * says: it sees names, not places, and marked same-named shrines 20 km apart
+ * as repeats. The real repeats of the 2026-12-17 file (江戸城 and 皇居, 1.1 km)
+ * were all within 2 km.
+ */
+export const SAME_VISIT_MAX_KM = 2;
+
+export interface SightScore {
+  /** 1 to 10. */
+  score: number;
+  /** The OSM id of the entry this one repeats. */
+  sameAs?: string;
+}
+
+export const SightScoresReplySchema = z.object({
+  places: z.array(
+    z.object({
+      n: z.number().int(),
+      score: z.number().int(),
+      sameAs: z.number().int().nullable(),
+    }),
+  ),
+});
+export type SightScoresReply = z.infer<typeof SightScoresReplySchema>;
+
+/** How much is known about a place without a Wikidata entry. */
+const detailOf = (p: PackagedPlace) =>
+  namesOf(p).length +
+  (p.tags?.opening_hours ? 1 : 0) +
+  (p.tags?.website ? 1 : 0);
+
+/**
+ * The sights around `center` to score: the best covered ones first, then,
+ * while the list isn't full, the ones without a Wikidata entry that most is
+ * known about, so a city with few covered sights still gets its mislabelled
+ * places marked down (ADR-0031). Returned in an order that gives nothing away.
+ */
+export function sightShortlist(
+  places: readonly PackagedPlace[],
+  center: LatLng,
+): PackagedPlace[] {
+  const near = places.filter(
+    (p) =>
+      isSight(p) &&
+      !isFood(p) &&
+      haversineKm(center.lat, center.lng, p.lat, p.lng) <= SHORTLIST_RADIUS_KM,
+  );
+  const by = (key: (p: PackagedPlace) => number) => (list: PackagedPlace[]) =>
+    list
+      .map((p) => ({ p, s: key(p) }))
+      .sort((a, b) => b.s - a.s || a.p.id.localeCompare(b.p.id))
+      .map(({ p }) => p);
+  // Of two entries for one item, the better named one is easier to judge.
+  const known = by((p) => (p.sitelinks ?? 0) + namesOf(p).length / 1e4)(
+    near.filter((p) => p.sitelinks),
+  );
+  const unknown = by(detailOf)(near.filter((p) => !p.sitelinks));
+  return withoutDuplicates([...known, ...unknown])
+    .slice(0, SHORTLIST_SIZE)
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export const SIGHT_SCORES_SYSTEM = `你是熟悉日本與韓國的旅遊編輯。使用者訊息裡有一個城市和一份編號的地點清單。請替每個地點評分：第一次到這個城市的一般台灣旅客，有多值得專程去？
+
+評分（整數 1～10）：
+- 10：幾乎每位第一次來的旅客都會去的代表景點
+- 7～9：熱門，多數行程會排進去
+- 4～6：有特定興趣或剛好在附近才去
+- 1～3：很少旅客專程去，或不是可以參觀的地點（事件現場、已不存在、一般設施、夜店、樣品屋）
+
+規則：
+- 依旅客實際造訪的熱門程度評分，不是依歷史地位、建築價值或百科知名度。宗教場所用同一個標準，只看旅客會不會專程去
+- 把分數拉開：10 分最多 12 個，7 分以上最多 40 個；小城市的代表景點少，就給得更少
+- 清單裡有兩筆其實是同一個參觀地點（例如同一處的今名與舊名）時，較少用的那一筆在 sameAs 填另一筆的編號；其他填 null。只是相鄰，或一個在另一個裡面但會分開參觀的，不算同一個
+- 每個編號都要回答一次，不可以新增清單以外的編號；不認得的地點給低分
+${UNTRUSTED_INPUT_RULE}`;
+
+const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/**
+ * A shortlist line names at most this many: one item can have a dozen
+ * entries (a park and its sections), and a few names identify it.
+ */
+const MAX_NAMES_PER_LINE = 5;
+
+/**
+ * Every name the entries of one Wikidata item go by. The shortlist keeps one
+ * entry per item, and it may be a part: 明治神宮's was 「本殿」, which Claude
+ * scored 2 without knowing whose hall it is.
+ */
+export function namesByItem(
+  places: readonly PackagedPlace[],
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const p of places) {
+    const item = p.tags?.wikidata;
+    if (!item) continue;
+    out.set(item, [...(out.get(item) ?? []), displayNameOf(p), ...namesOf(p)]);
+  }
+  return out;
+}
+
+/**
+ * OpenStreetMap's own names and kind only (R7: all of it in the user
+ * message). `itemNames` (namesByItem) adds the names of the item's other
+ * entries.
+ */
+export function sightScoresPrompt(
+  city: string,
+  shortlist: readonly PackagedPlace[],
+  itemNames: ReadonlyMap<string, readonly string[]> = new Map(),
+): string {
+  const lines = shortlist.map((p, i) => {
+    const names = [
+      ...new Set(
+        [
+          displayNameOf(p),
+          ...namesOf(p),
+          ...(itemNames.get(p.tags?.wikidata ?? "") ?? []),
+        ].map(oneLine),
+      ),
+    ].slice(0, MAX_NAMES_PER_LINE);
+    const kind = placeTypesOf(p)[0] ?? Object.values(p.kind)[0] ?? "";
+    return `${i + 1}. ${names.join(" / ")} (${kind})`;
+  });
+  return `城市與地點清單：\n${wrapUntrusted(`${city}\n${lines.join("\n")}`)}`;
+}
+
+/**
+ * A repeat must point at an entry that stays: two entries naming each other,
+ * or a chain, would otherwise drop the sight altogether.
+ */
+function withSoundRepeats(
+  scores: Map<string, SightScore>,
+): Map<string, SightScore> {
+  for (const [id, s] of scores) {
+    if (s.sameAs && (!scores.has(s.sameAs) || scores.get(s.sameAs)?.sameAs))
+      scores.set(id, { score: s.score });
+  }
+  return scores;
+}
+
+/** Keeps only answers about the list, by OSM id; a place left out keeps its coverage score. */
+export function readSightScores(
+  shortlist: readonly PackagedPlace[],
+  reply: SightScoresReply,
+): Map<string, SightScore> {
+  const idOf = (n: number | null) =>
+    n === null ? undefined : shortlist[n - 1]?.id;
+  const scores = new Map<string, SightScore>();
+  for (const { n, score, sameAs } of reply.places) {
+    const id = idOf(n);
+    if (!id || scores.has(id)) continue;
+    const twin = idOf(sameAs);
+    scores.set(id, {
+      score: Math.min(10, Math.max(1, score)),
+      ...(twin && twin !== id ? { sameAs: twin } : {}),
+    });
+  }
+  return withSoundRepeats(scores);
+}
+
+/** One city's scores, as kept between runs. */
+export interface CityScores {
+  center: LatLng;
+  scores: Record<string, SightScore>;
+}
+
+/**
+ * Every city's scores as one map: a place on several cities' lists takes the
+ * score of the city whose centre is nearest (ADR-0031). Places no longer in
+ * the file are dropped, and so is a repeat further than SAME_VISIT_MAX_KM
+ * from the entry it names.
+ */
+export function mergeCityScores(
+  places: readonly PackagedPlace[],
+  cities: readonly CityScores[],
+): Map<string, SightScore> {
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const best = new Map<string, { km: number; score: SightScore }>();
+  for (const { center, scores } of cities) {
+    for (const [id, score] of Object.entries(scores)) {
+      const p = byId.get(id);
+      if (!p) continue;
+      const km = haversineKm(center.lat, center.lng, p.lat, p.lng);
+      const held = best.get(id);
+      if (!held || km < held.km) best.set(id, { km, score });
+    }
+  }
+  const merged = new Map<string, SightScore>();
+  for (const [id, { score }] of best) {
+    const p = byId.get(id)!;
+    const twin = score.sameAs ? byId.get(score.sameAs) : undefined;
+    const near =
+      twin &&
+      haversineKm(p.lat, p.lng, twin.lat, twin.lng) <= SAME_VISIT_MAX_KM;
+    merged.set(id, near ? score : { score: score.score });
+  }
+  return withSoundRepeats(merged);
+}
+
+/**
+ * The places with `scores` written in, replacing any from before. Other
+ * entries for a scored Wikidata item share its score; a repeat (sameAs) stays
+ * only on the entry Claude named.
+ */
+export function applySightScores(
+  places: readonly PackagedPlace[],
+  scores: ReadonlyMap<string, SightScore>,
+): PackagedPlace[] {
+  const byItem = new Map<string, number>();
+  for (const p of places) {
+    const s = scores.get(p.id);
+    const item = p.tags?.wikidata;
+    if (s && !s.sameAs && item && !byItem.has(item)) byItem.set(item, s.score);
+  }
+  return places.map((p) => {
+    const rest = { ...p };
+    delete rest.score;
+    delete rest.sameAs;
+    const own = scores.get(p.id);
+    if (own)
+      return {
+        ...rest,
+        score: own.score,
+        ...(own.sameAs ? { sameAs: own.sameAs } : {}),
+      };
+    const shared = byItem.get(p.tags?.wikidata ?? "");
+    return shared !== undefined ? { ...rest, score: shared } : rest;
+  });
+}
+
+/** The cities of SCORED_CITIES the file has, and the names it lacks. */
+export function scoredCitiesIn(
+  country: string,
+  cities: readonly PackagedCity[],
+): { found: { name: string; city: PackagedCity }[]; missing: string[] } {
+  const found: { name: string; city: PackagedCity }[] = [];
+  const missing: string[] = [];
+  for (const name of SCORED_CITIES[country] ?? []) {
+    const city = findCity(cities, name);
+    if (city) found.push({ name, city });
+    else missing.push(name);
+  }
+  return { found, missing };
+}

@@ -3,8 +3,10 @@
 import type { FixedEventInfo } from "@/lib/fixedEvents";
 import type { EnrichFailure } from "@/lib/enrichFailure";
 import type { MealPositions } from "@/lib/dayTimeline";
+import type { OsmPlaceFields } from "@/lib/placeStorage";
 
-export type Stop = {
+// OSM places also carry their original name and details-card fields (#479).
+export type Stop = OsmPlaceFields & {
   /** Picked by a chat change plan on confirm; the page offers a swap (ADR-0016). */
   autoPicked?: boolean;
   id?: string;
@@ -22,7 +24,6 @@ export type Stop = {
   coordsFetchedAt?: string;
   address?: string;
   rating?: number | null;
-  openingHours?: string | null;
   photoName?: string | null;
   suspicious?: boolean;
   suspiciousReason?: string;
@@ -35,7 +36,7 @@ export type Stop = {
   kind?: "transit";
 };
 
-export type Accommodation = {
+export type Accommodation = OsmPlaceFields & {
   /** Picked by a chat change plan on confirm; the page offers a swap (ADR-0016). */
   autoPicked?: boolean;
   // Only set once a real candidate is picked — freshly-generated accommodation
@@ -43,6 +44,8 @@ export type Accommodation = {
   name?: string;
   area: string;
   reason?: string;
+  /** An OpenStreetMap stay's packaged description (ADR-0026); Google stays have none. */
+  description?: string;
   placeId?: string;
   lat?: number;
   lng?: number;
@@ -70,7 +73,7 @@ export type AccommodationCandidate = Omit<Accommodation, "name"> & {
   isCurrent?: boolean;
 };
 
-export type Meal = {
+export type Meal = OsmPlaceFields & {
   /** Picked by a chat change plan on confirm; the page offers a swap (ADR-0016). */
   autoPicked?: boolean;
   name: string;
@@ -121,7 +124,7 @@ export function isMealType(value: string): value is MealType {
   return (MEAL_TYPES as readonly string[]).includes(value);
 }
 
-export type StopCandidate = {
+export type StopCandidate = OsmPlaceFields & {
   name: string;
   description: string;
   duration_minutes: number;

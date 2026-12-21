@@ -1,6 +1,7 @@
 import type { Day, StopCandidate } from "@/types/itinerary";
 import { isTransitStop } from "@/lib/transitStop";
 import { haversineKm } from "@/lib/geo";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 /** Stops this far from the edited day's centroid count as another city. */
 export const SAME_CITY_KM = 60;
@@ -38,8 +39,15 @@ export function reusableStopsFor(
           // waypointCity tag: a transit day is tagged with its
           // departure city even though some of its stops (e.g. the
           // arrival city's attractions) are actually in the destination.
-          if (dayCentroid && typeof s.lat === "number" && typeof s.lng === "number") {
-            return haversineKm(s.lat, s.lng, dayCentroid.lat, dayCentroid.lng) <= SAME_CITY_KM;
+          if (
+            dayCentroid &&
+            typeof s.lat === "number" &&
+            typeof s.lng === "number"
+          ) {
+            return (
+              haversineKm(s.lat, s.lng, dayCentroid.lat, dayCentroid.lng) <=
+              SAME_CITY_KM
+            );
           }
           // No coordinates to compare: only include when both
           // days carry a waypointCity and they actually match;
@@ -57,6 +65,7 @@ export function reusableStopsFor(
             lng: s.lng,
             address: s.address,
             rating: s.rating,
+            ...osmFieldsOf(s),
           },
         })),
     );

@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  decodePlaceFile,
+  encodePlaceFile,
+  OSM_ATTRIBUTION,
+  PLACE_FILE_FORMAT,
+  type PackagedCity,
+  type PackagedPlace,
+} from "./placeFile";
+import { createOsmRanking, fameScore, sightScore } from "./ranking";
+import {
+  applySightScores,
+  mergeCityScores,
+  namesByItem,
+  readSightScores,
+  SCORED_CITIES,
+  scoredCitiesIn,
+  sightScoresPrompt,
+  sightShortlist,
+  SHORTLIST_RADIUS_KM,
+  SHORTLIST_SIZE,
+} from "./sightScores";
+
+const BUSAN = { lat: 35.1796, lng: 129.0756 };
+const SEOUL = { lat: 37.5665, lng: 126.978 };
+
+function sight(id: string, overrides: Partial<PackagedPlace> = {}) {
+  return {
+    id,
+    name: `景點${id}`,
+    lat: BUSAN.lat,
+    lng: BUSAN.lng,
+    categories: ["sights"],
+    kind: { tourism: "attraction" },
+    ...overrides,
+  } satisfies PackagedPlace;
+}
+
+describe("sightShortlist", () => {
+  it("fills a city short of covered sights with uncovered ones, best known first", () => {
+    const covered = [sight("n1", { sitelinks: 30, tags: { wikidata: "Q1" } })];
+    const bare = Array.from({ length: SHORTLIST_SIZE + 10 }, (_, i) =>
+      sight(`n${100 + i}`, { lat: BUSAN.lat + i / 1e4 }),
+    );
+    const detailed = sight("n9", {
+      lat: BUSAN.lat - 0.01,
+      en: "Gamcheon",
+      tags: { website: "https://example.org", opening_hours: "24/7" },
+    });
+    const list = sightShortlist([...bare, detailed, ...covered], BUSAN);
+    expect(list).toHaveLength(SHORTLIST_SIZE);
+    expect(list.map((p) => p.id)).toEqual(expect.arrayContaining(["n1", "n9"]));
+  });
+
+  it("leaves out food and places beyond the radius", () => {
+    const far = sight("n2", {
+      sitelinks: 50,
+      lat: BUSAN.lat + (SHORTLIST_RADIUS_KM + 5) / 111,
+    });
+    const cafe = sight("n3", {
+      sitelinks: 50,
+      categories: ["restaurants"],
+      kind: { amenity: "cafe", tourism: "attraction" },
+    });
+    expect(sightShortlist([far, cafe], BUSAN)).toEqual([]);
+  });
+});
+
+describe("sightScoresPrompt", () => {
+  it("puts the city and every name in the wrapped user message (R7)", () => {
+    const prompt = sightScoresPrompt("釜山", [
+      sight("n1", { name: "감천문화마을", zh: "甘川文化村" }),
+    ]);
+    expect(prompt).toContain("釜山");
+    expect(prompt).toContain("1. 甘川文化村 / 감천문화마을");
+    expect(prompt).toMatch(/^城市與地點清單：\n<\w+/);
+  });
+
+  it("names a part by its whole too", () => {
+    const hall = sight("r1", { name: "本殿", tags: { wikidata: "Q287165" } });
+    const shrine = sight("w2", {
+      name: "明治神宮",
+      en: "Meiji Jingu",
+      tags: { wikidata: "Q287165" },
+    });
+    const prompt = sightScoresPrompt(
+      "東京都",
+      [hall],
+      namesByItem([hall, shrine]),
+    );
+    expect(prompt).toContain("1. 本殿 / 明治神宮 / Meiji Jingu");
+  });
+});
+
+describe("readSightScores", () => {
+  const list = [sight("n1"), sight("n2"), sight("n3")];
+
+  it("keys scores by OSM id, clamps them and drops numbers off the list", () => {
+    const scores = readSightScores(list, {
+      places: [
+        { n: 1, score: 12, sameAs: null },
+        { n: 2, score: 3, sameAs: 1 },
+        { n: 9, score: 9, sameAs: null },
+      ],
+    });
+    expect([...scores]).toEqual([
+      ["n1", { score: 10 }],
+      ["n2", { score: 3, sameAs: "n1" }],
+    ]);
+  });
+
+  it("keeps one of two entries naming each other", () => {
+    const scores = readSightScores(list, {
+      places: [
+        { n: 1, score: 5, sameAs: 2 },
+        { n: 2, score: 5, sameAs: 1 },
+      ],
+    });
+    expect(scores.get("n1")?.sameAs).toBeUndefined();
+    expect(scores.get("n2")?.sameAs).toBe("n1");
+  });
+});
+
+describe("mergeCityScores", () => {
+  it("takes the score of the city whose centre is nearest", () => {
+    const nearBusan = sight("n1", { lat: BUSAN.lat + 0.05 });
+    const merged = mergeCityScores(
+      [nearBusan],
+      [
+        { center: SEOUL, scores: { n1: { score: 2 } } },
+        { center: BUSAN, scores: { n1: { score: 9 } } },
+      ],
+    );
+    expect(merged.get("n1")).toEqual({ score: 9 });
+  });
+
+  it("drops a repeat too far from the entry it names", () => {
+    const shrine = sight("n1", { name: "熊野神社" });
+    const near = sight("n2", { name: "熊野神社", lat: BUSAN.lat + 0.005 });
+    const far = sight("n3", { name: "熊野神社", lat: BUSAN.lat + 0.2 });
+    const merged = mergeCityScores(
+      [shrine, near, far],
+      [
+        {
+          center: BUSAN,
+          scores: {
+            n1: { score: 4 },
+            n2: { score: 4, sameAs: "n1" },
+            n3: { score: 4, sameAs: "n1" },
+          },
+        },
+      ],
+    );
+    expect(merged.get("n2")).toEqual({ score: 4, sameAs: "n1" });
+    expect(merged.get("n3")).toEqual({ score: 4 });
+  });
+
+  it("drops places no longer in the file", () => {
+    const merged = mergeCityScores(
+      [],
+      [{ center: BUSAN, scores: { n1: { score: 9 } } }],
+    );
+    expect(merged.size).toBe(0);
+  });
+});
+
+describe("applySightScores", () => {
+  it("writes scores in, shares one item's score and replaces old ones", () => {
+    const places = [
+      sight("n1", { tags: { wikidata: "Q1" } }),
+      sight("w2", { tags: { wikidata: "Q1" } }),
+      sight("n3", { score: 8, sameAs: "n1" }),
+    ];
+    const out = applySightScores(places, new Map([["n1", { score: 9 }]]));
+    expect(out.map((p) => [p.score, p.sameAs])).toEqual([
+      [9, undefined],
+      [9, undefined],
+      [undefined, undefined],
+    ]);
+  });
+
+  it("survives the place file's encoding", () => {
+    const places = applySightScores(
+      [sight("n1"), sight("n2")],
+      new Map([
+        ["n1", { score: 9 }],
+        ["n2", { score: 2, sameAs: "n1" }],
+      ]),
+    );
+    const file = decodePlaceFile(
+      encodePlaceFile({
+        format: PLACE_FILE_FORMAT,
+        country: "kr",
+        version: "2026-12-17",
+        extractTimestamp: "2026-12-17T00:00:00Z",
+        attribution: OSM_ATTRIBUTION,
+        places,
+        cities: [],
+      }),
+    );
+    expect(file.places[1]).toMatchObject({ score: 2, sameAs: "n1" });
+  });
+});
+
+describe("scoredCitiesIn", () => {
+  it("finds listed cities by name and reports the missing ones", () => {
+    const busan: PackagedCity = {
+      id: "n10",
+      place: "city",
+      name: "부산광역시",
+      zh: "釜山",
+      ...BUSAN,
+    };
+    const { found, missing } = scoredCitiesIn("kr", [busan]);
+    expect(found).toEqual([{ name: "釜山", city: busan }]);
+    expect(missing).toHaveLength(SCORED_CITIES.kr.length - 1);
+  });
+});
+
+describe("ranking with sight scores", () => {
+  it("ranks a scored sight by its score, over a better covered one", () => {
+    const famous = sight("n1", { sitelinks: 40, score: 3 });
+    const village = sight("n2", { score: 9 });
+    const { rank, fameOf } = createOsmRanking([famous, village]);
+    expect(rank([famous, village], BUSAN)[0].id).toBe("n2");
+    expect(fameOf(village)).toBeGreaterThan(fameOf(famous)!);
+    expect(fameScore(sight("n3", { sitelinks: 40 }))).toBe(sightScore(40));
+  });
+
+  it("drops a repeat unless nothing else answers", () => {
+    const original = sight("n1", { score: 9 });
+    const repeat = sight("n2", { name: "舊名", score: 9, sameAs: "n1" });
+    const { rank } = createOsmRanking([original, repeat]);
+    expect(rank([original, repeat], BUSAN).map((p) => p.id)).toEqual(["n1"]);
+    expect(rank([repeat], BUSAN).map((p) => p.id)).toEqual(["n2"]);
+  });
+});

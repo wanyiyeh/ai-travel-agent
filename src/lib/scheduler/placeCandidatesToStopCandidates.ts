@@ -41,7 +41,10 @@ const POPULARITY_BOTTOM_SCORE = 3.5;
  */
 export function popularityScore(index: number, total: number): number {
   if (total <= 1) return POPULARITY_TOP_SCORE;
-  return POPULARITY_TOP_SCORE - ((POPULARITY_TOP_SCORE - POPULARITY_BOTTOM_SCORE) * index) / (total - 1);
+  return (
+    POPULARITY_TOP_SCORE -
+    ((POPULARITY_TOP_SCORE - POPULARITY_BOTTOM_SCORE) * index) / (total - 1)
+  );
 }
 
 // How far apart two parts of one sight can be. Measured on dev.db's cached
@@ -56,7 +59,10 @@ const RELATED_PLACE_MAX_KM = 0.5;
  * only stay on the same day, back to back (partitionCandidatesByDay,
  * selectAndOrderStops). Otherwise each got its own half day on different days.
  */
-export function isRelatedPlace(a: { name: string; lat: number; lng: number }, b: { name: string; lat: number; lng: number }): boolean {
+export function isRelatedPlace(
+  a: { name: string; lat: number; lng: number },
+  b: { name: string; lat: number; lng: number },
+): boolean {
   const an = a.name.trim().toLowerCase();
   const bn = b.name.trim().toLowerCase();
   if (!an || !bn || !(an.startsWith(bn) || bn.startsWith(an))) return false;
@@ -69,9 +75,25 @@ export const PART_OF_MAX_KM = 1;
 
 // Google lists sights inside a park as within it (東大寺 in 奈良公園, 箕面大瀑布
 // in its 國定公園), but a park doesn't stand in for what's in it.
-const AREA_TYPES = new Set(["park", "national_park", "state_park", "city_park", "garden", "botanical_garden", "nature_preserve"]);
+const AREA_TYPES = new Set([
+  "park",
+  "national_park",
+  "state_park",
+  "city_park",
+  "garden",
+  "botanical_garden",
+  "nature_preserve",
+]);
 // A place worth its own visit even inside another (a museum in a temple's grounds).
-const DESTINATION_TYPES = new Set(["museum", "art_gallery", "art_museum", "zoo", "aquarium", "amusement_park", "theme_park"]);
+const DESTINATION_TYPES = new Set([
+  "museum",
+  "art_gallery",
+  "art_museum",
+  "zoo",
+  "aquarium",
+  "amusement_park",
+  "theme_park",
+]);
 
 /**
  * Whether `part` lies within `whole` per Google's containingPlaces (和平鳥居
@@ -81,14 +103,23 @@ const DESTINATION_TYPES = new Set(["museum", "art_gallery", "art_museum", "zoo",
  * Replaces the copy model's partOf: no place name reaches it (ADR-0008).
  */
 export function isPartOf(part: PlaceCandidate, whole: PlaceCandidate): boolean {
-  if (part.placeId === whole.placeId || !part.containingPlaceIds?.includes(whole.placeId)) return false;
-  if (whole.types?.some((t) => AREA_TYPES.has(t)) || part.types?.some((t) => DESTINATION_TYPES.has(t))) return false;
-  if (haversineKm(part.lat, part.lng, whole.lat, whole.lng) > PART_OF_MAX_KM) return false;
+  if (
+    part.placeId === whole.placeId ||
+    !part.containingPlaceIds?.includes(whole.placeId)
+  )
+    return false;
+  if (
+    whole.types?.some((t) => AREA_TYPES.has(t)) ||
+    part.types?.some((t) => DESTINATION_TYPES.has(t))
+  )
+    return false;
+  if (haversineKm(part.lat, part.lng, whole.lat, whole.lng) > PART_OF_MAX_KM)
+    return false;
   return !isRelatedPlace(part, whole);
 }
 
 export function placeCandidatesToStopCandidates(
-  places: PlaceCandidate[]
+  places: PlaceCandidate[],
 ): PlaceCandidateToStopCandidateResult {
   const candidates: StopCandidate[] = [];
   const candidateById = new Map<string, PlaceCandidate>();
@@ -98,22 +129,35 @@ export function placeCandidatesToStopCandidates(
   const seenNames = new Set<string>();
   // A part of another sight in the pool leaves its slot to a different
   // sight, rather than a second visit to the same one.
-  const parts = new Set(places.filter((p) => places.some((w) => isPartOf(p, w) && !isPartOf(w, p))).map((p) => p.placeId));
+  const parts = new Set(
+    places
+      .filter((p) => places.some((w) => isPartOf(p, w) && !isPartOf(w, p)))
+      .map((p) => p.placeId),
+  );
 
   places.forEach((place, index) => {
     const nameKey = place.name.trim().toLowerCase();
-    if (candidateById.has(place.placeId) || seenNames.has(nameKey) || parts.has(place.placeId)) return;
+    if (
+      candidateById.has(place.placeId) ||
+      seenNames.has(nameKey) ||
+      parts.has(place.placeId)
+    )
+      return;
     seenNames.add(nameKey);
 
     // Joins the group of the first (most popular) related place already kept.
-    const related = candidates.find((c) => isRelatedPlace(candidateById.get(c.id)!, place));
+    const related = candidates.find((c) =>
+      isRelatedPlace(candidateById.get(c.id)!, place),
+    );
     if (related) related.groupId ??= related.id;
 
     candidates.push({
       id: place.placeId,
       lat: place.lat,
       lng: place.lng,
-      rating: place.rating ?? popularityScore(index, places.length),
+      // An OpenStreetMap sight has no rating but its fame on a like scale.
+      rating:
+        place.rating ?? place.fame ?? popularityScore(index, places.length),
       type: place.types ? mapPlaceTypeToCategory(place.types) : undefined,
       ...(related ? { groupId: related.groupId } : {}),
     });

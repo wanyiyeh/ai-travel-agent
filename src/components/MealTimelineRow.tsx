@@ -4,9 +4,10 @@ import type { HTMLAttributes } from "react";
 import type { Meal, MealType } from "@/types/itinerary";
 import { InlinePriceEditor } from "@/components/InlinePriceEditor";
 import { PlacePhotoThumb } from "@/components/PlacePhotoThumb";
-import { buildPlaceMapsUrl } from "@/lib/googleMapsUrl";
+import { buildItemMapsUrl } from "@/lib/googleMapsUrl";
 import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
+import { PlaceTitleLink } from "@/components/PlaceTitleLink";
 
 export const MEAL_META: Record<MealType, { label: string; icon: string }> = {
   breakfast: { label: "早餐", icon: "🌅" },
@@ -110,7 +111,7 @@ export function MealTimelineRow({
                 </p>
                 <p className="font-semibold text-zinc-800 dark:text-zinc-200 leading-snug">
                   {meal.fixedEvent && <span aria-label="固定行程">📌 </span>}
-                  {meal.name}
+                  <PlaceTitleLink place={meal}>{meal.name}</PlaceTitleLink>
                 </p>
               </div>
               {/* A reservation the traveler made isn't swapped for another place. */}
@@ -138,7 +139,7 @@ export function MealTimelineRow({
                 </span>
                 {meal.placeId && (
                   <a
-                    href={buildPlaceMapsUrl(meal.placeId)}
+                    href={buildItemMapsUrl({ ...meal, placeId: meal.placeId })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="shrink-0 text-xs text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 transition-colors"

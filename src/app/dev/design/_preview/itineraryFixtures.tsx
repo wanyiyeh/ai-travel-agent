@@ -5,7 +5,7 @@ import { Info, SquarePen, Trash2 } from "@/components/ui/icons";
 
 // Made-up sample data and stand-ins for the itinerary docs. Nothing here
 // calls Google: the real page passes PlacePhotoThumb and PlaceDetailsButton
-// into the same slots (and adds GoogleMapsAttribution, see
+// into the same slots (and adds PlaceAttribution, see
 // .claude/rules/google-places.md).
 
 export const CURRENCY = "JPY";

@@ -31,10 +31,19 @@ const defaultDeps: WikidataDeps = {
   now: () => Date.now(),
 };
 
+interface WbClaim {
+  mainsnak?: {
+    datavalue?: {
+      value?: { latitude?: unknown; longitude?: unknown; globe?: unknown };
+    };
+  };
+}
+
 interface WbEntity {
   id?: string;
   missing?: string;
   sitelinks?: Record<string, unknown>;
+  claims?: Record<string, WbClaim[]>;
   labels?: Record<string, { value?: string }>;
   redirects?: { from: string; to: string };
 }
@@ -102,6 +111,41 @@ export function parseWikidataInfo(
           ...(zh ? { zh } : {}),
         },
       ];
+    }),
+  );
+}
+
+/** Wikidata's property for "coordinate location". */
+const COORDINATE_PROPERTY = "P625";
+/** The globe Earth coordinates are on; others (the Moon, Mars) are left out. */
+const EARTH_GLOBE = "http://www.wikidata.org/entity/Q2";
+
+/** A coordinate an item gives, as [lat, lng]. */
+export type WikidataCoord = [number, number];
+
+/**
+ * Each item's coordinates on Earth (ADR-0030). Empty when the item has none:
+ * an organisation or a brand rather than a place, or a missing item.
+ */
+export function parseWikidataCoords(
+  ids: readonly string[],
+  body: WbResponse,
+): Map<string, WikidataCoord[]> {
+  return new Map(
+    ids.map((id) => {
+      const claims = entityFor(id, body)?.claims?.[COORDINATE_PROPERTY] ?? [];
+      const coords: WikidataCoord[] = [];
+      for (const claim of claims) {
+        const v = claim.mainsnak?.datavalue?.value;
+        if (
+          v &&
+          typeof v.latitude === "number" &&
+          typeof v.longitude === "number" &&
+          (v.globe === undefined || v.globe === EARTH_GLOBE)
+        )
+          coords.push([v.latitude, v.longitude]);
+      }
+      return [id, coords];
     }),
   );
 }
@@ -196,5 +240,19 @@ export function createWikidataInfoFetcher(deps: WikidataDeps = defaultDeps) {
     },
     parseWikidataInfo,
     { sitelinks: 0, zhWiki: false },
+  );
+}
+
+/**
+ * Each item's coordinates (parseWikidataCoords), so a place's `wikidata` tag
+ * can be checked to name the place itself (ADR-0030). Undefined when a batch
+ * fails, so a failure is never read as "no coordinates".
+ */
+export function createWikidataCoordsFetcher(deps: WikidataDeps = defaultDeps) {
+  return createBatchFetcher<WikidataCoord[]>(
+    deps,
+    { props: "claims" },
+    parseWikidataCoords,
+    [],
   );
 }

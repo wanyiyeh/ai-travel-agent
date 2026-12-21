@@ -19,8 +19,9 @@ import type {
 } from "@/lib/experimental/osmGoogleFetch";
 import type { TripDay } from "@/lib/experimental/tripCompare";
 
+import { OSM_DB_URL } from "./osmDb";
+
 export const LOCAL_DB = "postgresql://travel:travel@localhost:5432";
-const PLACES_DB = `${LOCAL_DB}/travel_osm_gate`;
 /** Both versions of a city's trip use the same flights and preferences. */
 export const AIRPORT: Record<string, string> = { tokyo: "NRT", seoul: "ICN" };
 const FLIGHT_TIMES = {
@@ -38,7 +39,7 @@ async function loadData(center: {
   lat: number;
   lng: number;
 }): Promise<OsmData> {
-  const db = new PrismaClient({ datasources: { db: { url: PLACES_DB } } });
+  const db = new PrismaClient({ datasources: { db: { url: OSM_DB_URL } } });
   try {
     const dLat = LOAD_RADIUS_KM / KM_PER_DEGREE;
     const dLng = dLat / Math.cos((center.lat * Math.PI) / 180);
@@ -56,7 +57,7 @@ async function loadData(center: {
 
 /** Filled by `npm run osm-names -- wikidata`. */
 async function loadWikidata(): Promise<Map<string, WikidataInfo>> {
-  const db = new PrismaClient({ datasources: { db: { url: PLACES_DB } } });
+  const db = new PrismaClient({ datasources: { db: { url: OSM_DB_URL } } });
   try {
     const rows = await db.$queryRaw<
       { id: string; sitelinks: number; zh_wiki: boolean }[]
@@ -72,7 +73,7 @@ async function loadWikidata(): Promise<Map<string, WikidataInfo>> {
 
 /** Filled by `npm run osm-sight-scores`. */
 async function loadSightScores(city: string): Promise<SightScores> {
-  const db = new PrismaClient({ datasources: { db: { url: PLACES_DB } } });
+  const db = new PrismaClient({ datasources: { db: { url: OSM_DB_URL } } });
   try {
     const rows = await db.$queryRaw<
       { id: string; score: number; same_as: string | null }[]

@@ -43,7 +43,7 @@ import {
   calculateDayTotalCost,
 } from "@/lib/costCalculations";
 import {
-  buildPlaceMapsUrl,
+  buildItemMapsUrl,
   buildDirectionsUrl,
   buildNearbySearchUrl,
   buildSearchMapsUrl,
@@ -78,10 +78,12 @@ import {
   withPlaceNames,
   type PlaceNameBook,
 } from "@/lib/placeNamesClient";
-import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import PlaceAttribution from "@/components/PlaceAttribution";
 import { OpenMeteoCredit } from "@/components/DataSourceCredits";
 import { Button } from "@/components/ui/button";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
+import { PlaceTitleLink } from "@/components/PlaceTitleLink";
+import { ShownDescription } from "@/components/PlaceDescription";
 
 // One picker of each kind is open at a time; the chat scrolls to it by this id.
 const pickerAnchorId = (kind: PickerRequest["picker"]) => `picker-${kind}`;
@@ -2583,8 +2585,10 @@ export default function EditableItineraryCard({
                             />
                             <div className="flex-1 min-w-0">
                               <p className="font-semibold text-zinc-800 dark:text-zinc-200 text-sm leading-snug">
-                                {day.accommodation.name ||
-                                  day.accommodation.area}
+                                <PlaceTitleLink place={day.accommodation}>
+                                  {day.accommodation.name ||
+                                    day.accommodation.area}
+                                </PlaceTitleLink>
                               </p>
                               {day.accommodation.autoPicked &&
                                 day.id &&
@@ -2608,6 +2612,10 @@ export default function EditableItineraryCard({
                                   {day.accommodation.reason}
                                 </p>
                               ) : null}
+                              <ShownDescription
+                                item={day.accommodation}
+                                className="text-sm text-muted-foreground mt-1 leading-snug"
+                              />
                               {day.accommodation.address && (
                                 <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1 leading-snug">
                                   {day.accommodation.address}
@@ -2674,9 +2682,10 @@ export default function EditableItineraryCard({
                             {day.accommodation.placeId && (
                               <a
                                 data-print-hidden
-                                href={buildPlaceMapsUrl(
-                                  day.accommodation.placeId,
-                                )}
+                                href={buildItemMapsUrl({
+                                  ...day.accommodation,
+                                  placeId: day.accommodation.placeId,
+                                })}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="shrink-0 rounded-md bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors"
@@ -2746,7 +2755,7 @@ export default function EditableItineraryCard({
         })}
 
         {/* Place names here are Google's, shown without a map (also on the PDF). */}
-        <GoogleMapsAttribution />
+        <PlaceAttribution />
         {itinerary.days.some((d) => d.weatherNote) && (
           <OpenMeteoCredit className="px-2.5" />
         )}

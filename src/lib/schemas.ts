@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { MAX_PROMPT_LENGTH, MAX_TRIP_DAYS } from "@/lib/inputLimits";
+import {
+  MAX_NAME_LENGTH,
+  MAX_PROMPT_LENGTH,
+  MAX_TEXT_LENGTH,
+  MAX_TRIP_DAYS,
+} from "@/lib/inputLimits";
 
 // An airport's IATA code, or a place in Taiwan for a 國內 trip (airports.ts, TW-xxx).
 const iataCode = z
@@ -288,6 +293,16 @@ export const StopCandidateSchema = z.object({
   suspicious: z.boolean().optional(),
   suspiciousReason: z.string().optional(),
 });
+
+// What an OpenStreetMap place keeps beside its name (placeStorage.ts, #479):
+// added only to request bodies that save a picked candidate, never to a
+// schema the model answers with.
+export const OsmPlaceFieldsShape = {
+  originalName: z.string().max(MAX_NAME_LENGTH).optional(),
+  openingHours: z.string().max(MAX_TEXT_LENGTH).optional(),
+  website: z.string().max(MAX_TEXT_LENGTH).optional(),
+  cuisine: z.string().max(MAX_NAME_LENGTH).optional(),
+};
 
 // Internal schema for parsing the LLM's description-fill response — matched
 // 1:1 by index against real Places candidate names, never used to invent places.

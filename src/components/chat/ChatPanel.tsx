@@ -22,6 +22,7 @@ import {
   hasZhuyin,
   isInputMethodKey,
   placeIdOf,
+  stopOf,
   shownNamesOf,
   stepSentHistory,
   stopLabel,
@@ -30,7 +31,8 @@ import {
 } from "@/lib/chat/display";
 import type { useItineraryChat } from "@/hooks/useItineraryChat";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
-import GoogleMapsAttribution from "@/components/GoogleMapsAttribution";
+import { PlaceTitleLink } from "@/components/PlaceTitleLink";
+import PlaceAttribution from "@/components/PlaceAttribution";
 import { Button } from "@/components/ui/button";
 
 // The itinerary chat assistant's panel (PLAN-004). It only shows and sends:
@@ -394,7 +396,11 @@ function AssistantMessage({
           key={`p-${ref.stopId}`}
           className="mt-2 flex items-center justify-between gap-2 rounded-md bg-sky-50 dark:bg-sky-950/30 px-2.5 py-2 text-xs text-zinc-700 dark:text-zinc-200"
         >
-          <span>{stopLabel(days, ref)}</span>
+          <span>
+            <PlaceTitleLink place={stopOf(days, ref)}>
+              {stopLabel(days, ref)}
+            </PlaceTitleLink>
+          </span>
           <PlaceDetailsButton placeId={placeIdOf(days, ref)} />
         </div>
       ))}
@@ -586,7 +592,7 @@ export default function ChatPanel({
           </p>
         )}
         {/* Place names on cards and replies are Google's, shown without a map. */}
-        {messages.length > 0 && <GoogleMapsAttribution className="px-0" />}
+        {messages.length > 0 && <PlaceAttribution className="px-0" />}
       </div>
 
       {readOnly ? (

@@ -27,6 +27,8 @@ import { generateStreamGate } from "@/lib/sharedState";
 import { newRequestId } from "@/lib/apiError";
 import { UNTRUSTED_INPUT_RULE } from "@/lib/untrustedInput";
 import { runMetered } from "@/lib/usageMeter";
+import { osmCountriesFor, osmTripSources } from "@/lib/osm/osmTripSources";
+import { runWithTripSources } from "@/lib/requestSourceContext";
 import { getActor } from "@/lib/auth/actor";
 import {
   createGuestUser,
@@ -193,8 +195,10 @@ export async function POST(request: Request) {
     let ownerId: string;
     let expiresAt: Date | null = null;
     let setGuestCookie: string | null = null;
+    let isAdmin = false;
     try {
       const actor = await getActor();
+      isAdmin = actor?.isAdmin === true;
 
       // Bot check before anything else that costs or writes; admins skip it.
       if (!actor?.isAdmin) {
@@ -291,17 +295,41 @@ export async function POST(request: Request) {
             // straight through to the untouched old flow below; nothing about
             // that flow is changed by this block.
             let newPathEmittedEvents = false;
+            // An OpenStreetMap trip (PLAN-010): its places come from the
+            // country files and its legs are estimated, so no Google request
+            // is sent. Without the files it's made from Google instead.
+            const osmCountries = osmCountriesFor(
+              [flightInfo.arrivalCity, flightInfo.returnDepartureCity],
+              isAdmin,
+            );
+            const osmSources = osmCountries
+              ? await osmTripSources(osmCountries)
+              : undefined;
             try {
-              const assembled = await assembleItineraryDays(
-                flightInfo,
-                prompt,
-                preferences,
-                llmModel(),
-                (event) => {
-                  newPathEmittedEvents = true;
-                  send(JSON.stringify(event));
-                },
-              );
+              const generate = () =>
+                assembleItineraryDays(
+                  flightInfo,
+                  prompt,
+                  preferences,
+                  llmModel(),
+                  (event) => {
+                    newPathEmittedEvents = true;
+                    // The preview shows OSM's attribution for an OSM trip (#479).
+                    send(
+                      JSON.stringify(
+                        event.type === "plan"
+                          ? {
+                              ...event,
+                              placeSource: osmSources ? "osm" : "google",
+                            }
+                          : event,
+                      ),
+                    );
+                  },
+                );
+              const assembled = osmSources
+                ? await runWithTripSources(osmSources, generate)
+                : await generate();
 
               if (assembled) {
                 // A round trip can loop out and back (tripPlan.ts), so it may
@@ -342,6 +370,7 @@ export async function POST(request: Request) {
                         userId: ownerId,
                         expiresAt,
                         title: dataWithIds.title,
+                        placeSource: osmSources ? "osm" : "google",
                         days: j(dataWithIds.days),
                         config: j({
                           generatedWith: prompt ?? "",

@@ -27,6 +27,7 @@ import {
 } from "@/lib/inputLimits";
 import { bookedEventLabel, bookedEventOn } from "@/lib/fixedEvents";
 import { llmModel } from "@/lib/llm";
+import { osmFieldsOf } from "@/lib/placeStorage";
 
 // 重新規劃 (ADR-0014): rebuilds a trip's days from the cities it should have,
 // in order, without writing anything. restructure/route.ts writes the result
@@ -99,6 +100,7 @@ function makeLockedStop(
     address: attraction.address,
     rating: attraction.rating ?? null,
     photoName: attraction.photoName ?? null,
+    ...osmFieldsOf(attraction),
     estimated_cost: estimateAttractionCost(currency, attraction.priceLevel),
   };
 }

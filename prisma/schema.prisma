@@ -34,6 +34,9 @@ model Itinerary {
   // Admin-marked showcase: anyone can open it read-only, signed in or not
   // (plan/access-control.md §8). Writes stay owner-only regardless.
   isPublic                   Boolean                     @default(false) @map("is_public")
+  // Where this trip's places come from: "google" or "osm" (PLAN-010,
+  // ADR-0024). One source per trip; edits search the same source.
+  placeSource                String                      @default("google") @map("place_source")
   createdAt                  DateTime                    @default(now())
   updatedAt                  DateTime                    @updatedAt
   accommodationCandidateLogs AccommodationCandidateLog[]

@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { MAX_LIST_LENGTH, MAX_NAME_LENGTH } from "@/lib/inputLimits";
 import { prisma, j } from "@/lib/db";
-import { StopCandidateSchema, StopDescriptionFillSchema } from "@/lib/schemas";
+import {
+  OsmPlaceFieldsShape,
+  StopCandidateSchema,
+  StopDescriptionFillSchema,
+} from "@/lib/schemas";
+import { osmFieldsOf } from "@/lib/placeStorage";
 import { lookupByQuery, upsertPlace } from "@/lib/placeCache";
 import { resolvePlace, getCityCenter } from "@/lib/placesTextSearch";
 import { estimateAttractionCost } from "@/lib/priceLevelCost";
@@ -12,6 +17,9 @@ import { internalErrorResponse } from "@/lib/apiError";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { chargePaidEdit } from "@/lib/quota";
+import { requestPlaceSource } from "@/lib/requestSources";
+import { loadItinerarySources } from "@/lib/osm/itinerarySources";
+import { enterTripSources } from "@/lib/requestSourceContext";
 
 const RequestSchema = z.object({
   itineraryId: z.string().min(1),
@@ -20,7 +28,10 @@ const RequestSchema = z.object({
 
 const BatchRequestSchema = z.object({
   itineraryId: z.string().min(1),
-  stops: z.array(StopCandidateSchema).min(1).max(MAX_LIST_LENGTH),
+  stops: z
+    .array(StopCandidateSchema.extend(OsmPlaceFieldsShape))
+    .min(1)
+    .max(MAX_LIST_LENGTH),
 });
 
 // Default stay length for a manually-added stop — same fallback used by
@@ -57,7 +68,7 @@ The array MUST have exactly 1 item, with the EXACT SAME "name" value as the plac
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ dayId: string }> }
+  { params }: { params: Promise<{ dayId: string }> },
 ) {
   try {
     const { dayId } = await params;
@@ -70,7 +81,7 @@ export async function POST(
       if (!parsedBatch.success) {
         return NextResponse.json(
           { error: "Invalid request", details: parsedBatch.error.flatten() },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
@@ -94,7 +105,14 @@ export async function POST(
         duration_minutes: c.duration_minutes,
         orderIndex: stops.length + i,
         ...(c.placeId
-          ? { placeId: c.placeId, lat: c.lat, lng: c.lng, address: c.address, rating: c.rating ?? null }
+          ? {
+              placeId: c.placeId,
+              lat: c.lat,
+              lng: c.lng,
+              address: c.address,
+              rating: c.rating ?? null,
+              ...osmFieldsOf(c),
+            }
           : {}),
       }));
 
@@ -113,7 +131,7 @@ export async function POST(
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid request", details: parsed.error.flatten() },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -122,6 +140,10 @@ export async function POST(
     const access = await authorizeItinerary(itineraryId);
     if (!access.ok) return access.response;
     const { itinerary } = access;
+    // An OpenStreetMap trip edits from its own place files (PLAN-010, ADR-0025).
+    const sources = await loadItinerarySources(itinerary);
+    if (sources instanceof NextResponse) return sources;
+    if (sources) enterTripSources(sources);
     // Adding a stop by name calls Google + Claude (the batch path above
     // doesn't), so only this path counts as a paid edit.
     const charged = await chargePaidEdit(request, access.actor, itineraryId);
@@ -137,9 +159,12 @@ export async function POST(
     const day = days[dayIndex];
     const stops = (day.stops as Record<string, unknown>[]) ?? [];
 
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: "GOOGLE_PLACES_API_KEY not configured" }, { status: 503 });
+    const placeSource = requestPlaceSource();
+    if (!placeSource) {
+      return NextResponse.json(
+        { error: "GOOGLE_PLACES_API_KEY not configured" },
+        { status: 503 },
+      );
     }
 
     // Same city-hint fallback chain as stops/[stopId]/enrich — biases the
@@ -150,27 +175,47 @@ export async function POST(
 
     // The name is what the traveler typed: ours to keep. Google's own name
     // for the place is fetched when it's shown (ADR-0004).
-    let resolved: { placeId: string; lat: number; lng: number; address: string | null };
+    let resolved: {
+      placeId: string;
+      lat: number;
+      lng: number;
+      address: string | null;
+    };
 
     const cached = await lookupByQuery(query);
     if (cached && cached.lat != null && cached.lng != null) {
-      resolved = { placeId: cached.placeId, lat: cached.lat, lng: cached.lng, address: null };
+      resolved = {
+        placeId: cached.placeId,
+        lat: cached.lat,
+        lng: cached.lng,
+        address: null,
+      };
     } else {
-      const cityBias = await getCityCenter(cityHint, apiKey);
-      const place = await resolvePlace(query, apiKey, cityBias);
+      const cityBias = await getCityCenter(cityHint, placeSource);
+      const place = await resolvePlace(query, placeSource, cityBias);
       if (!place) {
         return NextResponse.json(
           { error: "在 Google 地圖上找不到這個地點，請確認名稱是否正確" },
-          { status: 404 }
+          { status: 404 },
         );
       }
       resolved = place;
-      await upsertPlace(query, { placeId: place.placeId, lat: place.lat, lng: place.lng });
+      await upsertPlace(query, {
+        placeId: place.placeId,
+        lat: place.lat,
+        lng: place.lng,
+      });
     }
 
     const fallbackDescription = "";
-    const aiDescription = await describeStopWithAI(stopName, itinerary.title, cityHint);
-    const currency = ((itinerary.config as Record<string, unknown> | null)?.currency as string) ?? "EUR";
+    const aiDescription = await describeStopWithAI(
+      stopName,
+      itinerary.title,
+      cityHint,
+    );
+    const currency =
+      ((itinerary.config as Record<string, unknown> | null)
+        ?.currency as string) ?? "EUR";
 
     const newStop = {
       id: crypto.randomUUID(),
