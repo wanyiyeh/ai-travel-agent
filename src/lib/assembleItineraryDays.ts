@@ -13,17 +13,31 @@ import { transitDayMeals } from "@/lib/transitDayMeals";
 import { mergePreferenceIntent } from "@/lib/mergePreferenceIntent";
 import { computeArrivalDayStartMinute } from "@/lib/scheduler/arrivalDayStart";
 import { planDayEvents, type PlannedDayEvents } from "@/lib/fixedEventVenues";
-import { carPickup, carReturnStop, findCarRental, PICKUP_MINUTES } from "@/lib/carRental";
+import {
+  carPickup,
+  carReturnStop,
+  findCarRental,
+  PICKUP_MINUTES,
+} from "@/lib/carRental";
 import {
   DOMESTIC_ARRIVAL_BUFFER_MINUTES,
   DOMESTIC_DEPARTURE_BUFFER_MINUTES,
   domesticJourneyEvents,
   isDomestic,
 } from "@/lib/domesticTrips";
-import { buildStayDays, conditionsIn, locationOf, stayContextOf } from "@/lib/cityStayDays";
+import {
+  buildStayDays,
+  conditionsIn,
+  locationOf,
+  stayContextOf,
+} from "@/lib/cityStayDays";
 import { weatherNote } from "@/lib/dayConditions";
 import { dateOfTripDay } from "@/lib/fixedEvents";
-import { airportTransferMinutes, ARRIVAL_CLEARANCE_MINUTES, CHECK_IN_MINUTES } from "@/lib/airportTransfer";
+import {
+  airportTransferMinutes,
+  ARRIVAL_CLEARANCE_MINUTES,
+  CHECK_IN_MINUTES,
+} from "@/lib/airportTransfer";
 
 const DEFAULT_ARRIVAL_MINUTE_FALLBACK = 14 * 60;
 
@@ -38,7 +52,12 @@ export type AssembledItinerary = {
 // whole trip. Purely additive — assembleItineraryDays' return value is
 // unchanged, onProgress is optional.
 export type AssembleProgressEvent =
-  | { type: "plan"; title: string; currency: string; cities: TripPlan["cities"] }
+  | {
+      type: "plan";
+      title: string;
+      currency: string;
+      cities: TripPlan["cities"];
+    }
   | { type: "day"; day: Record<string, unknown> };
 
 function extractPlaceIds(stops: Array<Record<string, unknown>>): string[] {
@@ -48,7 +67,9 @@ function extractPlaceIds(stops: Array<Record<string, unknown>>): string[] {
 }
 
 // The return day ends at the airport, so no 小酌 after dinner.
-function withoutNightcap(meals: Record<string, unknown> | undefined): Record<string, unknown> {
+function withoutNightcap(
+  meals: Record<string, unknown> | undefined,
+): Record<string, unknown> {
   const rest = { ...(meals ?? {}) };
   delete rest.nightcap;
   return rest;
@@ -56,7 +77,10 @@ function withoutNightcap(meals: Record<string, unknown> | undefined): Record<str
 
 const emptyMealsAndAccommodation = (nights: number) => ({
   accommodation: {} as Record<string, unknown>,
-  mealsByDay: Array.from({ length: nights }, () => ({}) as Record<string, unknown>),
+  mealsByDay: Array.from(
+    { length: nights },
+    () => ({}) as Record<string, unknown>,
+  ),
 });
 
 /**
@@ -77,7 +101,7 @@ export async function assembleItineraryDays(
   prompt: string | undefined,
   preferences: TripPreferences | undefined,
   model: string,
-  onProgress?: (event: AssembleProgressEvent) => void
+  onProgress?: (event: AssembleProgressEvent) => void,
 ): Promise<AssembledItinerary | null> {
   // The free-text parse only feeds per-day scheduling, not planTrip, so it
   // runs alongside it instead of adding a round trip. It never throws (falls
@@ -87,36 +111,59 @@ export async function assembleItineraryDays(
     parsePreferenceIntent(prompt ?? "", model),
   ]);
   if (!plan) return null;
-  onProgress?.({ type: "plan", title: plan.title, currency: plan.currency, cities: plan.cities });
+  onProgress?.({
+    type: "plan",
+    title: plan.title,
+    currency: plan.currency,
+    cities: plan.cities,
+  });
 
   const budget = preferences?.budget as BudgetLevel | undefined;
   const domestic = isDomestic(flightInfo);
   // 國內: the traveler's own car or trains and buses (domesticTrips.ts).
-  const preferenceIntent = { ...mergePreferenceIntent(preferences, parsedIntent), ...(domestic ? { domestic: true } : {}) };
-  const mealPreferences = mealPreferencesOf(preferenceIntent, preferences?.drinks);
+  const preferenceIntent = {
+    ...mergePreferenceIntent(preferences, parsedIntent),
+    ...(domestic ? { domestic: true } : {}),
+  };
+  const mealPreferences = mealPreferencesOf(
+    preferenceIntent,
+    preferences?.drinks,
+  );
 
   const arrivalMinute = flightInfo.arrivalTime
     ? parseTimeString(flightInfo.arrivalTime, DEFAULT_ARRIVAL_MINUTE_FALLBACK)
     : undefined;
   // 國內: the way there and home, blocked on the first and last day.
-  const journeyEvents = domesticJourneyEvents(flightInfo, Boolean(preferenceIntent.selfDrive), Boolean(preferenceIntent.pets));
+  const journeyEvents = domesticJourneyEvents(
+    flightInfo,
+    Boolean(preferenceIntent.selfDrive),
+    Boolean(preferenceIntent.pets),
+  );
   // Abroad, a self-driver rents at the airport; at home they drive their own car.
   const rentsCar = Boolean(preferenceIntent.selfDrive) && !domestic;
   // Abroad, the way between the airport and the city (airportTransfer.ts):
   // 成田 is over an hour from 東京, 羽田 half that.
-  const inTransfer = domestic ? undefined : airportTransferMinutes(flightInfo.arrivalCity);
-  const outTransfer = domestic ? undefined : airportTransferMinutes(flightInfo.returnDepartureCity);
+  const inTransfer = domestic
+    ? undefined
+    : airportTransferMinutes(flightInfo.arrivalCity);
+  const outTransfer = domestic
+    ? undefined
+    : airportTransferMinutes(flightInfo.returnDepartureCity);
   const arrivalDayStartMinute = computeArrivalDayStartMinute(
     arrivalMinute,
     domestic
       ? DOMESTIC_ARRIVAL_BUFFER_MINUTES
       : inTransfer !== undefined
-        ? ARRIVAL_CLEARANCE_MINUTES + (rentsCar ? PICKUP_MINUTES : 0) + inTransfer
-        : undefined
+        ? ARRIVAL_CLEARANCE_MINUTES +
+          (rentsCar ? PICKUP_MINUTES : 0) +
+          inTransfer
+        : undefined,
   );
   // The car is picked up once through immigration; the drive into the city follows.
   const pickupMinute =
-    arrivalMinute !== undefined && inTransfer !== undefined ? arrivalMinute + ARRIVAL_CLEARANCE_MINUTES : arrivalDayStartMinute;
+    arrivalMinute !== undefined && inTransfer !== undefined
+      ? arrivalMinute + ARRIVAL_CLEARANCE_MINUTES
+      : arrivalDayStartMinute;
 
   const days: Array<Record<string, unknown>> = [];
   let nextDayNumber = 1;
@@ -158,7 +205,8 @@ export async function assembleItineraryDays(
   });
   // 固定行程 (plan/form-preference-wiring.md 1.11) by the trip day they fall on.
   const { eventsOn, eventMealContext } = stay;
-  const eventStops = (planned: PlannedDayEvents) => planned.fixed.flatMap((e) => (e.stop ? [e.stop] : []));
+  const eventStops = (planned: PlannedDayEvents) =>
+    planned.fixed.flatMap((e) => (e.stop ? [e.stop] : []));
 
   // 自駕: the rental counters at both airports, looked up once (cached).
   const [pickupRental, returnRental] = rentsCar
@@ -210,18 +258,35 @@ export async function assembleItineraryDays(
     const extraMealDays = isLast ? 0 : 1;
     const earlierMealDays = mealDaysByCity.get(city.name) ?? 0;
     mealDaysByCity.set(city.name, earlierMealDays + mealDays + extraMealDays);
-    const mealsAndAccommodationPromise = generateMealsAndAccommodation(city.name, mealDays, plan.currency, budget, mealPreferences, {
-      extraDays: extraMealDays,
-      earlierDays: earlierMealDays,
-    }).catch((): Awaited<ReturnType<typeof generateMealsAndAccommodation>> => emptyMealsAndAccommodation(mealDays));
+    const mealsAndAccommodationPromise = generateMealsAndAccommodation(
+      city.name,
+      mealDays,
+      plan.currency,
+      budget,
+      mealPreferences,
+      {
+        extraDays: extraMealDays,
+        earlierDays: earlierMealDays,
+      },
+    ).catch((): Awaited<ReturnType<typeof generateMealsAndAccommodation>> =>
+      emptyMealsAndAccommodation(mealDays),
+    );
 
     if (!isFirst) {
       const prevCity = plan.cities[cityIdx - 1];
       // Planned before the lodging is known (transit stops are generated
       // alongside it), so work with no place given has no lodging to go to.
       const [transitEvents, transitConditions] = await Promise.all([
-        planDayEvents(eventsOn(nextDayNumber), city.name, undefined, eventMealContext),
-        conditionsIn(city.name, dateOfTripDay(flightInfo.departureDate, nextDayNumber)),
+        planDayEvents(
+          eventsOn(nextDayNumber),
+          city.name,
+          undefined,
+          eventMealContext,
+        ),
+        conditionsIn(
+          city.name,
+          dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+        ),
       ]);
       for (const stop of eventStops(transitEvents)) {
         if (typeof stop.placeId === "string") usedPlaceIds.add(stop.placeId);
@@ -236,13 +301,16 @@ export async function assembleItineraryDays(
           Array.from(usedPlaceIds),
           transitEvents.fixed,
           visitedIn(prevCity.name),
-          transitConditions
+          transitConditions,
+          dateOfTripDay(flightInfo.departureDate, nextDayNumber),
         ),
         mealsAndAccommodationPromise,
       ]);
-      for (const placeId of extractPlaceIds(transitStops)) usedPlaceIds.add(placeId);
+      for (const placeId of extractPlaceIds(transitStops))
+        usedPlaceIds.add(placeId);
 
-      const hasAccommodation = Object.keys(mealsAndAccommodation.accommodation).length > 0;
+      const hasAccommodation =
+        Object.keys(mealsAndAccommodation.accommodation).length > 0;
       const stayed = stayByCity.get(city.name);
       pushDay({
         id: crypto.randomUUID(),
@@ -253,19 +321,34 @@ export async function assembleItineraryDays(
         stops: transitStops,
         // The transit day's own night is spent in the destination city —
         // same accommodation as the sightseeing days that follow it.
-        accommodation: stayed ?? (hasAccommodation ? mealsAndAccommodation.accommodation : undefined),
+        accommodation:
+          stayed ??
+          (hasAccommodation ? mealsAndAccommodation.accommodation : undefined),
         // Breakfast is still in the city being left, so it comes from there;
         // the rest are the meals after arriving.
-        meals: { ...transitDayMeals(mealsAndAccommodation.mealsByDay[0], breakfastBeforeLeaving), ...transitEvents.meals },
-        ...(weatherNote(transitConditions) ? { weatherNote: weatherNote(transitConditions) } : {}),
+        meals: {
+          ...transitDayMeals(
+            mealsAndAccommodation.mealsByDay[0],
+            breakfastBeforeLeaving,
+          ),
+          ...transitEvents.meals,
+        },
+        ...(weatherNote(transitConditions)
+          ? { weatherNote: weatherNote(transitConditions) }
+          : {}),
       });
     }
 
     const mealsAndAccommodation = await mealsAndAccommodationPromise;
-    breakfastBeforeLeaving = mealsAndAccommodation.extraMealsByDay?.[0]?.breakfast as Record<string, unknown> | undefined;
-    const hasAccommodation = Object.keys(mealsAndAccommodation.accommodation).length > 0;
-    const accommodation = stayByCity.get(city.name) ?? (hasAccommodation ? mealsAndAccommodation.accommodation : undefined);
-    if (accommodation && !stayByCity.has(city.name)) stayByCity.set(city.name, accommodation);
+    breakfastBeforeLeaving = mealsAndAccommodation.extraMealsByDay?.[0]
+      ?.breakfast as Record<string, unknown> | undefined;
+    const hasAccommodation =
+      Object.keys(mealsAndAccommodation.accommodation).length > 0;
+    const accommodation =
+      stayByCity.get(city.name) ??
+      (hasAccommodation ? mealsAndAccommodation.accommodation : undefined);
+    if (accommodation && !stayByCity.has(city.name))
+      stayByCity.set(city.name, accommodation);
     const lodging = locationOf(accommodation);
 
     const { days: sightseeingDays, themedDays } = await buildStayDays(
@@ -274,7 +357,10 @@ export async function assembleItineraryDays(
         count: sightseeingCount,
         firstDayNumber: nextDayNumber,
         accommodation,
-        mealsByDay: mealsAndAccommodation.mealsByDay.slice(transitMealDays, transitMealDays + sightseeingCount),
+        mealsByDay: mealsAndAccommodation.mealsByDay.slice(
+          transitMealDays,
+          transitMealDays + sightseeingCount,
+        ),
         usedPlaceIds,
         firstThemeIndex: themedDaysSoFar,
         firstDayStartMinute: isFirst ? arrivalDayStartMinute : undefined,
@@ -293,15 +379,23 @@ export async function assembleItineraryDays(
             ]
           : undefined,
       },
-      stay
+      stay,
     );
     themedDaysSoFar += themedDays;
     for (const day of sightseeingDays) pushDay(day);
 
     if (isLast) {
       const [departureEvents, departureConditions] = await Promise.all([
-        planDayEvents(eventsOn(nextDayNumber), city.name, lodging, eventMealContext),
-        conditionsIn(city.name, dateOfTripDay(flightInfo.departureDate, nextDayNumber)),
+        planDayEvents(
+          eventsOn(nextDayNumber),
+          city.name,
+          lodging,
+          eventMealContext,
+        ),
+        conditionsIn(
+          city.name,
+          dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+        ),
       ]);
       for (const stop of eventStops(departureEvents)) {
         if (typeof stop.placeId === "string") usedPlaceIds.add(stop.placeId);
@@ -315,7 +409,9 @@ export async function assembleItineraryDays(
         Array.from(usedPlaceIds),
         lodging,
         // 國內: the way home closes the last day.
-        journeyEvents.homebound ? [...departureEvents.fixed, journeyEvents.homebound] : departureEvents.fixed,
+        journeyEvents.homebound
+          ? [...departureEvents.fixed, journeyEvents.homebound]
+          : departureEvents.fixed,
         rentsCar ? (minute) => carReturnStop(returnRental, minute) : undefined,
         domestic
           ? DOMESTIC_DEPARTURE_BUFFER_MINUTES
@@ -323,7 +419,8 @@ export async function assembleItineraryDays(
             ? CHECK_IN_MINUTES + outTransfer
             : undefined,
         outTransfer ?? 0,
-        departureConditions
+        departureConditions,
+        dateOfTripDay(flightInfo.departureDate, nextDayNumber),
       );
       pushDay({
         id: crypto.randomUUID(),
@@ -334,10 +431,16 @@ export async function assembleItineraryDays(
         // existing big-prompt rule (itineraryGen.ts buildSystemPrompt rule 7).
         accommodation: null,
         meals: {
-          ...withoutNightcap(mealsAndAccommodation.mealsByDay[transitMealDays + sightseeingCount]),
+          ...withoutNightcap(
+            mealsAndAccommodation.mealsByDay[
+              transitMealDays + sightseeingCount
+            ],
+          ),
           ...departureEvents.meals,
         },
-        ...(weatherNote(departureConditions) ? { weatherNote: weatherNote(departureConditions) } : {}),
+        ...(weatherNote(departureConditions)
+          ? { weatherNote: weatherNote(departureConditions) }
+          : {}),
       });
     }
   }

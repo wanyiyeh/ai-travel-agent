@@ -7,14 +7,24 @@ import {
 } from "@/lib/scheduler/partitionCandidatesByDay";
 import type { StopCandidate } from "@/lib/scheduler/selectAndOrderStops";
 
-function candidate(id: string, lat: number, lng: number, rating?: number): StopCandidate {
+function candidate(
+  id: string,
+  lat: number,
+  lng: number,
+  rating?: number,
+): StopCandidate {
   return { id, lat, lng, rating: rating ?? null };
 }
 
 describe("partitionCandidatesByDay", () => {
   it("keeps a reserved candidate for its own day, even when it scores best", () => {
     // a seasonal highlight (seasonalHighlights.ts) belongs to the seasonal day
-    const pool = [candidate("highlight", 0, 0, 4.9), candidate("a", 0, 0, 4.0), candidate("b", 0, 0, 4.0), candidate("c", 0, 0, 4.0)];
+    const pool = [
+      candidate("highlight", 0, 0, 4.9),
+      candidate("a", 0, 0, 4.0),
+      candidate("b", 0, 0, 4.0),
+      candidate("c", 0, 0, 4.0),
+    ];
     const days = partitionCandidatesByDay(pool, [2, 2], {}, undefined, {
       reservedDay: (c) => (c.id === "highlight" ? 1 : undefined),
     });
@@ -24,7 +34,9 @@ describe("partitionCandidatesByDay", () => {
 
   it("leaves a day short rather than give it another day's reserved candidate", () => {
     const pool = [candidate("highlight", 0, 0), candidate("a", 0, 0)];
-    const days = partitionCandidatesByDay(pool, [2, 0], {}, undefined, { reservedDay: (c) => (c.id === "highlight" ? 1 : undefined) });
+    const days = partitionCandidatesByDay(pool, [2, 0], {}, undefined, {
+      reservedDay: (c) => (c.id === "highlight" ? 1 : undefined),
+    });
     expect(days[0].map((c) => c.id)).toEqual(["a"]);
   });
 
@@ -34,7 +46,13 @@ describe("partitionCandidatesByDay", () => {
     const nearby = candidate("nearby", 0, 0.0135, 4.0); // ~1.5km
     const across = candidate("across", 0, 0.02, 4.85); // ~2.2km, better rated than nearby
     const usual = partitionCandidatesByDay([seed, nearby, across], [2]);
-    const compact = partitionCandidatesByDay([seed, nearby, across], [2], {}, undefined, { spreadKm: 1 });
+    const compact = partitionCandidatesByDay(
+      [seed, nearby, across],
+      [2],
+      {},
+      undefined,
+      { spreadKm: 1 },
+    );
     expect(usual[0].map((c) => c.id)).toEqual(["seed", "across"]);
     expect(compact[0].map((c) => c.id)).toEqual(["seed", "nearby"]);
   });
@@ -51,7 +69,9 @@ describe("partitionCandidatesByDay", () => {
   });
 
   it("never assigns the same candidate to two different days", () => {
-    const pool = Array.from({ length: 9 }, (_, i) => candidate(`c${i}`, i, i, 4 + (i % 2) * 0.1));
+    const pool = Array.from({ length: 9 }, (_, i) =>
+      candidate(`c${i}`, i, i, 4 + (i % 2) * 0.1),
+    );
     const days = partitionCandidatesByDay(pool, [3, 3, 3]);
     const allIds = days.flat().map((c) => c.id);
     expect(new Set(allIds).size).toBe(allIds.length);
@@ -102,7 +122,11 @@ describe("partitionCandidatesByDay", () => {
 
 describe("partitionCandidatesByDay with a lodging anchor", () => {
   it("seeds the first day with the best place near the lodging, not the best overall", () => {
-    const pool = [candidate("famous-far", 0.2, 0, 5), candidate("good-near", 0.005, 0, 4.2), candidate("other", 0.1, 0, 3)];
+    const pool = [
+      candidate("famous-far", 0.2, 0, 5),
+      candidate("good-near", 0.005, 0, 4.2),
+      candidate("other", 0.1, 0, 3),
+    ];
     const [day1] = partitionCandidatesByDay(pool, [1], {}, { lat: 0, lng: 0 });
     expect(day1.map((c) => c.id)).toEqual(["good-near"]);
   });
@@ -117,7 +141,10 @@ describe("partitionCandidatesByDay with interest weights", () => {
     const nearPark = { ...candidate("park", 0, 0.01, 4), type: "park" };
     const temple = { ...candidate("temple", 0, 0.02, 4), type: "temple" };
     const [none] = partitionCandidatesByDay([seed, nearPark, temple], [2]);
-    const [culture] = partitionCandidatesByDay([seed, nearPark, temple], [2], { museum: 1.5, temple: 1.5 });
+    const [culture] = partitionCandidatesByDay([seed, nearPark, temple], [2], {
+      museum: 1.5,
+      temple: 1.5,
+    });
     expect(none.map((c) => c.id)).toEqual(["seed", "park"]);
     expect(culture.map((c) => c.id)).toEqual(["seed", "temple"]);
   });
@@ -148,14 +175,26 @@ describe("partitionCandidatesByDay with related places", () => {
 
 describe("partitionCandidatesByDay with day themes", () => {
   // Same spot, so distance never decides; ratings decide among equals.
-  const theme = (id: string, rating: number) => ({ ...candidate(id, 0, 0, rating), type: "museum" });
-  const popular = (id: string, rating: number) => ({ ...candidate(id, 0, 0, rating), type: "park" });
+  const theme = (id: string, rating: number) => ({
+    ...candidate(id, 0, 0, rating),
+    type: "museum",
+  });
+  const popular = (id: string, rating: number) => ({
+    ...candidate(id, 0, 0, rating),
+    type: "park",
+  });
   const onTheme = (c: StopCandidate) => c.type === "museum";
   const popularIds = new Set(["p1", "p2"]);
   const isPopular = (c: StopCandidate) => popularIds.has(c.id);
 
   it("fills a themed day with on-theme places and keeps the rest for popular sights", () => {
-    const pool = [popular("p1", 5), popular("p2", 4.9), theme("t1", 4), theme("t2", 3.9), theme("t3", 3.8)];
+    const pool = [
+      popular("p1", 5),
+      popular("p2", 4.9),
+      theme("t1", 4),
+      theme("t2", 3.9),
+      theme("t3", 3.8),
+    ];
     const [day] = partitionCandidatesByDay(pool, [3], {}, undefined, {
       themes: [{ onTheme, themeCount: 2 }],
       isPopular,
@@ -164,7 +203,12 @@ describe("partitionCandidatesByDay with day themes", () => {
   });
 
   it("fills the day with whatever's left when the theme pool runs out", () => {
-    const pool = [popular("p1", 5), popular("p2", 4.9), theme("t1", 4), candidate("other", 0, 0, 3)];
+    const pool = [
+      popular("p1", 5),
+      popular("p2", 4.9),
+      theme("t1", 4),
+      candidate("other", 0, 0, 3),
+    ];
     const [day] = partitionCandidatesByDay(pool, [4], {}, undefined, {
       themes: [{ onTheme, themeCount: 3 }],
       isPopular,
@@ -174,7 +218,10 @@ describe("partitionCandidatesByDay with day themes", () => {
 
   it("leaves a day without a theme as before", () => {
     const pool = [popular("p1", 5), theme("t1", 4)];
-    const [day] = partitionCandidatesByDay(pool, [1], {}, undefined, { themes: [undefined], isPopular });
+    const [day] = partitionCandidatesByDay(pool, [1], {}, undefined, {
+      themes: [undefined],
+      isPopular,
+    });
     expect(day.map((c) => c.id)).toEqual(["p1"]);
   });
 });
@@ -185,7 +232,9 @@ describe("distributeStopsPerDay", () => {
   });
 
   it("spreads a 20-place pool over 9 days instead of leaving the last days empty", () => {
-    expect(distributeStopsPerDay(20, Array(9).fill(4))).toEqual([3, 3, 2, 2, 2, 2, 2, 2, 2]);
+    expect(distributeStopsPerDay(20, Array(9).fill(4))).toEqual([
+      3, 3, 2, 2, 2, 2, 2, 2, 2,
+    ]);
   });
 
   it("respects a smaller cap on one day and gives the spare stops to the others", () => {
@@ -209,14 +258,26 @@ describe("partitionCandidatesByDay — where a themed day goes", () => {
   const gallery = candidate("gallery", 35.692, 139.703, 4.6); // in 新宿, a less known one
   const museum = candidate("tokyo-national-museum", 35.7188, 139.7765, 4.5); // 上野, about 8km
   const nearUeno = candidate("ueno-zoo", 35.7164, 139.7714, 4.3);
-  const culture = (ids: string[]) => ({ onTheme: (c: StopCandidate) => ids.includes(c.id), themeCount: 2 });
-  const rank = new Map([["tokyo-national-museum", 0], ["gallery", 6]]);
+  const culture = (ids: string[]) => ({
+    onTheme: (c: StopCandidate) => ids.includes(c.id),
+    themeCount: 2,
+  });
+  const rank = new Map([
+    ["tokyo-national-museum", 0],
+    ["gallery", 6],
+  ]);
 
   it("starts from its theme's most popular place, however far from the lodging", () => {
-    const [day] = partitionCandidatesByDay([gallery, museum, nearUeno], [2], {}, shinjuku, {
-      themes: [culture(["gallery", "tokyo-national-museum"])],
-      popularityRank: (c) => rank.get(c.id),
-    });
+    const [day] = partitionCandidatesByDay(
+      [gallery, museum, nearUeno],
+      [2],
+      {},
+      shinjuku,
+      {
+        themes: [culture(["gallery", "tokyo-national-museum"])],
+        popularityRank: (c) => rank.get(c.id),
+      },
+    );
     expect(day[0].id).toBe("tokyo-national-museum");
   });
 
@@ -224,21 +285,39 @@ describe("partitionCandidatesByDay — where a themed day goes", () => {
     // Two unranked places once turned the sort to NaN and put one of them first.
     const tower = candidate("tokyo-tower", 35.6586, 139.7454, 4.5);
     const sky = candidate("shibuya-sky", 35.6585, 139.7023, 4.7);
-    const [day] = partitionCandidatesByDay([tower, sky, museum, gallery], [2], {}, shinjuku, {
-      themes: [culture(["tokyo-tower", "shibuya-sky", "gallery", "tokyo-national-museum"])],
-      popularityRank: (c) => rank.get(c.id),
-    });
+    const [day] = partitionCandidatesByDay(
+      [tower, sky, museum, gallery],
+      [2],
+      {},
+      shinjuku,
+      {
+        themes: [
+          culture([
+            "tokyo-tower",
+            "shibuya-sky",
+            "gallery",
+            "tokyo-national-museum",
+          ]),
+        ],
+        popularityRank: (c) => rank.get(c.id),
+      },
+    );
     expect(day[0].id).toBe("tokyo-national-museum");
   });
 
   it("starts from the nearest one without a popularity ranking, as before", () => {
-    const [day] = partitionCandidatesByDay([gallery, museum, nearUeno], [2], {}, shinjuku, {
-      themes: [culture(["gallery", "tokyo-national-museum"])],
-    });
+    const [day] = partitionCandidatesByDay(
+      [gallery, museum, nearUeno],
+      [2],
+      {},
+      shinjuku,
+      {
+        themes: [culture(["gallery", "tokyo-national-museum"])],
+      },
+    );
     expect(day[0].id).toBe("gallery");
   });
 });
-
 
 describe("partitionCandidatesByDay maxApartKm", () => {
   // 0.009° of longitude at the equator is ~1km
@@ -248,7 +327,13 @@ describe("partitionCandidatesByDay maxApartKm", () => {
 
   it("leaves a day short rather than take a place past the limit", () => {
     // 台場's day took its third place from 渋谷, 8km away
-    const [day] = partitionCandidatesByDay([seed, near, far], [3], {}, undefined, { maxApartKm: 4 });
+    const [day] = partitionCandidatesByDay(
+      [seed, near, far],
+      [3],
+      {},
+      undefined,
+      { maxApartKm: 4 },
+    );
     expect(day.map((c) => c.id)).toEqual(["seed", "near"]);
   });
 
@@ -257,15 +342,27 @@ describe("partitionCandidatesByDay maxApartKm", () => {
     const middle = candidate("middle", 0, 0, 4.9);
     const west = candidate("west", 0, -0.027, 4.5); // ~3km west
     const east = candidate("east", 0, 0.027, 4.4); // ~3km east, ~6km from west
-    const [day] = partitionCandidatesByDay([middle, west, east], [3], {}, undefined, { maxApartKm: 4 });
+    const [day] = partitionCandidatesByDay(
+      [middle, west, east],
+      [3],
+      {},
+      undefined,
+      { maxApartKm: 4 },
+    );
     expect(day.map((c) => c.id)).toEqual(["middle", "west"]);
   });
 
   it("doesn't let a far reserved candidate keep the rest of its day out", () => {
-    const [day] = partitionCandidatesByDay([seed, far, near], [3], {}, undefined, {
-      maxApartKm: 4,
-      reservedDay: (c) => (c.id === "far" ? 0 : undefined),
-    });
+    const [day] = partitionCandidatesByDay(
+      [seed, far, near],
+      [3],
+      {},
+      undefined,
+      {
+        maxApartKm: 4,
+        reservedDay: (c) => (c.id === "far" ? 0 : undefined),
+      },
+    );
     expect(day.map((c) => c.id).sort()).toEqual(["far", "near", "seed"]);
   });
 
@@ -275,18 +372,33 @@ describe("partitionCandidatesByDay maxApartKm", () => {
   });
 
   it("still puts a reserved candidate on its day, however far", () => {
-    const [day] = partitionCandidatesByDay([seed, near, far], [3], {}, undefined, {
-      maxApartKm: 4,
-      reservedDay: (c) => (c.id === "far" ? 0 : undefined),
-    });
+    const [day] = partitionCandidatesByDay(
+      [seed, near, far],
+      [3],
+      {},
+      undefined,
+      {
+        maxApartKm: 4,
+        reservedDay: (c) => (c.id === "far" ? 0 : undefined),
+      },
+    );
     expect(day.map((c) => c.id)).toContain("far");
   });
 
   it("doesn't limit a day that starts from its reserved candidate", () => {
     // 箕面公園 (賞楓, 15km out of 大阪): 箕面 in the morning, the city after, as before
     const minoo = candidate("minoo", 0, 0.135, 4.9);
-    const reserved = { maxApartKm: 4, reservedDay: (c: StopCandidate) => (c.id === "minoo" ? 0 : undefined) };
-    const { days, seeds } = partitionCandidatesWithSeeds([minoo, seed, near], [3], {}, undefined, reserved);
+    const reserved = {
+      maxApartKm: 4,
+      reservedDay: (c: StopCandidate) => (c.id === "minoo" ? 0 : undefined),
+    };
+    const { days, seeds } = partitionCandidatesWithSeeds(
+      [minoo, seed, near],
+      [3],
+      {},
+      undefined,
+      reserved,
+    );
     expect(days[0].map((c) => c.id)).toEqual(["minoo", "seed", "near"]);
     // and isn't topped up around 箕面 either
     expect(seeds[0]).toBeUndefined();
@@ -310,7 +422,14 @@ describe("fillShortDays", () => {
   it("tops up a short day from places near its own seed", () => {
     const nearA = candidate("nearA", 0, 0.009, 4.0);
     const nearB = candidate("nearB", 0, 0.099, 4.0);
-    const days = fillShortDays([[seedA], [seedB]], [seedA, seedB], [2, 2], [nearB, nearA], {}, { maxApartKm: 4 });
+    const days = fillShortDays(
+      [[seedA], [seedB]],
+      [seedA, seedB],
+      [2, 2],
+      [nearB, nearA],
+      {},
+      { maxApartKm: 4 },
+    );
     expect(days.map((d) => d.map((c) => c.id))).toEqual([
       ["seedA", "nearA"],
       ["seedB", "nearB"],
@@ -319,38 +438,86 @@ describe("fillShortDays", () => {
 
   it("uses each extra place once, for the earlier day first", () => {
     const between = candidate("between", 0, 0.045, 4.0); // ~5km from both
-    const days = fillShortDays([[seedA], [seedB]], [seedA, seedB], [2, 2], [between], {});
+    const days = fillShortDays(
+      [[seedA], [seedB]],
+      [seedA, seedB],
+      [2, 2],
+      [between],
+      {},
+    );
     expect(days[0].map((c) => c.id)).toEqual(["seedA", "between"]);
     expect(days[1].map((c) => c.id)).toEqual(["seedB"]);
   });
 
   it("stays short rather than take an extra past the limit", () => {
     const far = candidate("far", 0, 0.072, 4.0); // ~8km
-    const [day] = fillShortDays([[seedA]], [seedA], [3], [far], {}, { maxApartKm: 4 });
+    const [day] = fillShortDays(
+      [[seedA]],
+      [seedA],
+      [3],
+      [far],
+      {},
+      { maxApartKm: 4 },
+    );
     expect(day.map((c) => c.id)).toEqual(["seedA"]);
   });
 
   it("keeps a top-up within the limit of every place already on the day", () => {
     const east = candidate("east", 0, 0.027, 4.0); // ~3km east of seedA
     const west = candidate("west", 0, -0.027, 4.5); // ~3km west of seedA, ~6km from east
-    const [day] = fillShortDays([[seedA, east]], [seedA], [3], [west], {}, { maxApartKm: 4 });
+    const [day] = fillShortDays(
+      [[seedA, east]],
+      [seedA],
+      [3],
+      [west],
+      {},
+      { maxApartKm: 4 },
+    );
     expect(day.map((c) => c.id)).toEqual(["seedA", "east"]);
   });
 
   it("leaves a full day and a day without a seed as they were", () => {
     const extra = candidate("extra", 0, 0.001, 4.0);
-    const days = fillShortDays([[seedA, candidate("x", 0, 0, 4)], []], [seedA, undefined], [2, 2], [extra], {});
+    const days = fillShortDays(
+      [[seedA, candidate("x", 0, 0, 4)], []],
+      [seedA, undefined],
+      [2, 2],
+      [extra],
+      {},
+    );
     expect(days[0].map((c) => c.id)).toEqual(["seedA", "x"]);
     expect(days[1]).toEqual([]);
   });
 
   it("takes the parts of one sight together, or not at all", () => {
-    const temple: StopCandidate = { ...candidate("temple", 0, 0.001, 4.8), groupId: "temple" };
-    const gate: StopCandidate = { ...candidate("gate", 0, 0.002, 4.0), groupId: "temple" };
+    const temple: StopCandidate = {
+      ...candidate("temple", 0, 0.001, 4.8),
+      groupId: "temple",
+    };
+    const gate: StopCandidate = {
+      ...candidate("gate", 0, 0.002, 4.0),
+      groupId: "temple",
+    };
     const single = candidate("single", 0, 0.003, 3.5);
-    const roomForTwo = fillShortDays([[seedA]], [seedA], [3], [temple, gate, single], {});
-    expect(roomForTwo[0].map((c) => c.id).sort()).toEqual(["gate", "seedA", "temple"]);
-    const roomForOne = fillShortDays([[seedA]], [seedA], [2], [temple, gate, single], {});
+    const roomForTwo = fillShortDays(
+      [[seedA]],
+      [seedA],
+      [3],
+      [temple, gate, single],
+      {},
+    );
+    expect(roomForTwo[0].map((c) => c.id).sort()).toEqual([
+      "gate",
+      "seedA",
+      "temple",
+    ]);
+    const roomForOne = fillShortDays(
+      [[seedA]],
+      [seedA],
+      [2],
+      [temple, gate, single],
+      {},
+    );
     expect(roomForOne[0].map((c) => c.id)).toEqual(["seedA", "single"]);
   });
 });
@@ -358,8 +525,10 @@ describe("fillShortDays", () => {
 describe("partitionCandidatesWithSeeds suburbReservedKm", () => {
   // 0.009° of latitude is ~1km
   const town = { lat: 0, lng: 0 };
-  const near = (id: string, km: number, rating = 4.0) => candidate(id, km * 0.009, 0, rating);
-  const reservedFor = (id: string) => (c: StopCandidate) => (c.id === id ? 0 : undefined);
+  const near = (id: string, km: number, rating = 4.0) =>
+    candidate(id, km * 0.009, 0, rating);
+  const reservedFor = (id: string) => (c: StopCandidate) =>
+    c.id === id ? 0 : undefined;
   // As generateDayStopsViaScheduler passes a seasonal day: its highlights are the day's theme.
   const highlightDay = (id: string) => ({
     maxApartKm: 5,
@@ -372,7 +541,13 @@ describe("partitionCandidatesWithSeeds suburbReservedKm", () => {
     // 釜山大學 (6.8km out) took X the SKY from 海雲台, 11.6km away
     const university = near("university", 7, 4.9);
     const farSight = near("far-sight", -5, 4.8); // 12km from the university
-    const { days, seeds } = partitionCandidatesWithSeeds([university, farSight], [2], {}, town, highlightDay("university"));
+    const { days, seeds } = partitionCandidatesWithSeeds(
+      [university, farSight],
+      [2],
+      {},
+      town,
+      highlightDay("university"),
+    );
     expect(days[0].map((c) => c.id)).toEqual(["university"]);
     expect(seeds[0]?.id).toBe("university");
   });
@@ -380,7 +555,13 @@ describe("partitionCandidatesWithSeeds suburbReservedKm", () => {
   it("leaves a suburb highlight's day free, morning out there and the city after", () => {
     const minoo = near("minoo", 20, 4.9);
     const citySight = near("city-sight", 1, 4.8);
-    const { days, seeds } = partitionCandidatesWithSeeds([minoo, citySight], [2], {}, town, highlightDay("minoo"));
+    const { days, seeds } = partitionCandidatesWithSeeds(
+      [minoo, citySight],
+      [2],
+      {},
+      town,
+      highlightDay("minoo"),
+    );
     expect(days[0].map((c) => c.id)).toEqual(["minoo", "city-sight"]);
     expect(seeds[0]).toBeUndefined();
   });
@@ -389,10 +570,105 @@ describe("partitionCandidatesWithSeeds suburbReservedKm", () => {
     const university = near("university", 7);
     const nearIt = near("near-it", 8);
     const farFromIt = near("far-from-it", 0);
-    const [day] = fillShortDays([[university]], [university], [3], [farFromIt, nearIt], {}, {
-      maxApartKm: 5,
-      reservedDay: reservedFor("university"),
-    });
+    const [day] = fillShortDays(
+      [[university]],
+      [university],
+      [3],
+      [farFromIt, nearIt],
+      {},
+      {
+        maxApartKm: 5,
+        reservedDay: reservedFor("university"),
+      },
+    );
     expect(day.map((c) => c.id)).toEqual(["university", "near-it"]);
+  });
+});
+
+describe("partitionCandidatesByDay closedOn", () => {
+  const closedOnDay =
+    (closed: Record<string, number[]>) => (c: StopCandidate, dayIdx: number) =>
+      closed[c.id]?.includes(dayIdx) ?? false;
+
+  it("moves a place off the day it's closed to a day it's open", () => {
+    // 新宿御苑 closed on Mondays: day 0 is a Monday
+    const pool = [
+      candidate("gyoen", 0, 0, 4.9),
+      candidate("a", 0, 0, 4.0),
+      candidate("b", 0, 0, 4.0),
+      candidate("c", 0, 0, 4.0),
+    ];
+    const days = partitionCandidatesByDay(pool, [2, 2], {}, undefined, {
+      closedOn: closedOnDay({ gyoen: [0] }),
+    });
+    expect(days[0].map((c) => c.id)).not.toContain("gyoen");
+    expect(days[1].map((c) => c.id)).toContain("gyoen");
+  });
+
+  it("puts a place closed every day last, only to keep a day from going short", () => {
+    const pool = [
+      candidate("museum", 0, 0, 4.9),
+      candidate("a", 0, 0, 4.0),
+      candidate("b", 0, 0, 4.0),
+    ];
+    const closedOn = closedOnDay({ museum: [0] });
+    expect(
+      partitionCandidatesByDay(pool, [2], {}, undefined, { closedOn })[0].map(
+        (c) => c.id,
+      ),
+    ).toEqual(["a", "b"]);
+    expect(
+      partitionCandidatesByDay(pool, [3], {}, undefined, { closedOn })[0].map(
+        (c) => c.id,
+      ),
+    ).toContain("museum");
+  });
+
+  it("moves a whole group when any part of it is closed", () => {
+    const pool = [
+      { ...candidate("hall", 0, 0, 4.9), groupId: "temple" },
+      { ...candidate("garden", 0, 0, 4.0), groupId: "temple" },
+      candidate("a", 0, 0, 4.0),
+      candidate("b", 0, 0, 4.0),
+    ];
+    const days = partitionCandidatesByDay(pool, [2, 2], {}, undefined, {
+      closedOn: closedOnDay({ garden: [0] }),
+    });
+    expect(days[1].map((c) => c.id).sort()).toEqual(["garden", "hall"]);
+  });
+
+  it("changes nothing when nothing is closed", () => {
+    const pool = [
+      candidate("a", 0, 0, 4.9),
+      candidate("b", 0, 0.01, 4.5),
+      candidate("c", 0, 0.02, 4.0),
+      candidate("d", 0, 0.03, 3.5),
+    ];
+    const plain = partitionCandidatesByDay(pool, [2, 2]);
+    const withHours = partitionCandidatesByDay(pool, [2, 2], {}, undefined, {
+      closedOn: () => false,
+    });
+    expect(withHours.map((d) => d.map((c) => c.id))).toEqual(
+      plain.map((d) => d.map((c) => c.id)),
+    );
+  });
+
+  it("tops up a short day with what's open that day first", () => {
+    const seed = candidate("seed", 0, 0, 4.9);
+    const extra = [
+      candidate("closed", 0, 0, 4.8),
+      candidate("open", 0, 0, 4.0),
+    ];
+    const closedOn = closedOnDay({ closed: [0] });
+    expect(
+      fillShortDays([[seed]], [seed], [2], extra, {}, { closedOn })[0].map(
+        (c) => c.id,
+      ),
+    ).toEqual(["seed", "open"]);
+    expect(
+      fillShortDays([[seed]], [seed], [3], extra, {}, { closedOn })[0].map(
+        (c) => c.id,
+      ),
+    ).toEqual(["seed", "open", "closed"]);
   });
 });

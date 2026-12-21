@@ -122,6 +122,37 @@ import {
   requestPlaceSourceAssumingKey,
 } from "@/lib/requestSources";
 import { osmFieldsOf } from "@/lib/placeStorage";
+import { isClosedOn } from "@/lib/osm/openingHours";
+
+/**
+ * Whether the place behind a stop is closed all of `date` by its OSM
+ * opening_hours (ADR-0033). False when that isn't known: no date, a Google
+ * place (no opening hours) or hours outside the parser's subset.
+ */
+function closedOnDate(
+  candidateById: Map<string, PlaceCandidate>,
+  c: StopCandidate,
+  date: string | undefined,
+): boolean {
+  return (
+    date !== undefined &&
+    isClosedOn(candidateById.get(c.id)?.openingHours, date) === true
+  );
+}
+
+/**
+ * The pool without places closed on `date`, when enough are left for the
+ * `needed` stops; otherwise the whole pool, rather than a short day.
+ */
+function withoutClosedOn(
+  pool: StopCandidate[],
+  needed: number,
+  candidateById: Map<string, PlaceCandidate>,
+  date: string | undefined,
+): StopCandidate[] {
+  const open = pool.filter((c) => !closedOnDate(candidateById, c, date));
+  return open.length >= needed ? open : pool;
+}
 
 // Reply shapes of the calls where the model names places itself (each
 // prompt describes the same fields).
@@ -409,6 +440,7 @@ async function generateTransitDayStopsViaScheduler(
   lockedPlaceIds: string[],
   fixed: DayFixedEvents,
   conditions?: DayConditions,
+  date?: string,
 ): Promise<Array<Record<string, unknown>> | null> {
   try {
     // Between two islands of 馬祖 or 澎湖, the boat from the group's data:
@@ -481,6 +513,7 @@ async function generateTransitDayStopsViaScheduler(
       coords,
       {
         maxApartKm: DAY_APART_KM,
+        closedOn: (c) => closedOnDate(candidateById, c, date),
       },
     );
     let [arrivalGroup] = firstPass.days;
@@ -503,7 +536,10 @@ async function generateTransitDayStopsViaScheduler(
           [count],
           shelter.pool(extra.candidates, count - arrivalGroup.length),
           weather.interestWeights,
-          { maxApartKm: DAY_APART_KM },
+          {
+            maxApartKm: DAY_APART_KM,
+            closedOn: (c) => closedOnDate(candidateById, c, date),
+          },
         );
       }
     }
@@ -564,6 +600,8 @@ export async function generateTransitDayStops(
   visitedInFromCity: string[] = [],
   // The day's sunset, heat and rain in toCity (dayConditions.ts).
   conditions?: DayConditions,
+  // The day's date (YYYY-MM-DD): places closed that day are left out (ADR-0033).
+  date?: string,
 ): Promise<Array<Record<string, unknown>>> {
   const scheduled = await generateTransitDayStopsViaScheduler(
     fromCity,
@@ -574,6 +612,7 @@ export async function generateTransitDayStops(
     lockedPlaceIds,
     fixed,
     conditions,
+    date,
   );
   if (scheduled) return scheduled;
   // The fallback can't plan around them, but the booked events still show.
@@ -649,6 +688,8 @@ export async function generateDepartureDayStops(
   transferMinutes = 0,
   // The day's sunset, heat and rain (dayConditions.ts).
   conditions?: DayConditions,
+  // The day's date (YYYY-MM-DD): places closed that day are left out (ADR-0033).
+  date?: string,
 ): Promise<Array<Record<string, unknown>>> {
   let fixed = dayEvents;
   try {
@@ -706,7 +747,10 @@ export async function generateDepartureDayStops(
     const interestWeights = shelter.weights(
       interestWeightsOf(preferenceIntent.interestBoost),
     );
-    const dayPool = shelter.pool(candidates, estimatedCount);
+    const dayPool = shelter.pool(
+      withoutClosedOn(candidates, estimatedCount, candidateById, date),
+      estimatedCount,
+    );
     const skeletonOptions = {
       pace: preferenceIntent.pace ?? undefined,
       dayStartMinute,
@@ -1942,6 +1986,7 @@ async function generateDayStopsViaScheduler(
   seasonalByDay: (PlaceCandidate[] | undefined)[] = [],
   conditionsByDay: (DayConditions | undefined)[] = [],
   ownTitleDays: ReadonlySet<number> = new Set(),
+  datesByDay: (string | undefined)[] = [],
 ): Promise<ThemedDayStops | null> {
   try {
     const placeSource = requestPlaceSourceAssumingKey();
@@ -2172,6 +2217,8 @@ async function generateDayStopsViaScheduler(
         ...(spreadKm !== undefined ? { spreadKm } : {}),
         maxApartKm: DAY_APART_KM,
         suburbReservedKm: SUBURB_HIGHLIGHT_KM,
+        closedOn: (c, dayIdx) =>
+          closedOnDate(candidateById, c, datesByDay[dayIdx]),
       },
     );
 
@@ -2213,6 +2260,8 @@ async function generateDayStopsViaScheduler(
           maxApartKm: DAY_APART_KM,
           // A day's seasonal highlight may be far off; the top-up keeps to the rest.
           reservedDay: (c) => seasonalDayOf.get(c.id),
+          closedOn: (c, dayIdx) =>
+            closedOnDate(candidateById, c, datesByDay[dayIdx]),
         },
       );
     }
@@ -2334,6 +2383,8 @@ export async function generateThemedDayStops(
   conditionsByDay: (DayConditions | undefined)[] = [],
   // Days titled by something else (a day trip, a seasonal or film day): no theme, and the rotation skips them.
   ownTitleDays: ReadonlySet<number> = new Set(),
+  // Each day's date (YYYY-MM-DD): a place goes on a day it's open (ADR-0033).
+  datesByDay: (string | undefined)[] = [],
 ): Promise<ThemedDayStops> {
   const scheduled = await generateDayStopsViaScheduler(
     cityName,
@@ -2349,6 +2400,7 @@ export async function generateThemedDayStops(
     seasonalByDay,
     conditionsByDay,
     ownTitleDays,
+    datesByDay,
   );
   if (scheduled) return scheduled;
   const llmDays = await generateDayStopsWithLLM(cityName, stayDays, currency);

@@ -1,4 +1,7 @@
-import { scoreCandidate, type StopCandidate } from "@/lib/scheduler/selectAndOrderStops";
+import {
+  scoreCandidate,
+  type StopCandidate,
+} from "@/lib/scheduler/selectAndOrderStops";
 import { haversineKm } from "@/lib/geo";
 
 /**
@@ -10,7 +13,10 @@ import { haversineKm } from "@/lib/geo";
  * per day in turn instead, skipping days already at their own cap
  * (`maxPerDay[i]` — the trip's arrival day has less time than the rest).
  */
-export function distributeStopsPerDay(poolSize: number, maxPerDay: number[]): number[] {
+export function distributeStopsPerDay(
+  poolSize: number,
+  maxPerDay: number[],
+): number[] {
   const counts = maxPerDay.map(() => 0);
   let remaining = poolSize;
   let dealt = true;
@@ -74,6 +80,14 @@ export type PartitionOptions = {
    * is unlimited.
    */
   suburbReservedKm?: number;
+  /**
+   * Whether a candidate is closed on day i (an OSM place's opening_hours,
+   * ADR-0033); omit, or say false, when that isn't known. A day leaves out
+   * what's closed that day when another of the days could take it. One
+   * closed on every day it could go on is a last resort: it fills a day
+   * only after everything open there.
+   */
+  closedOn?: (c: StopCandidate, dayIdx: number) => boolean;
 };
 
 export type PartitionResult = {
@@ -119,9 +133,15 @@ export function partitionCandidatesByDay(
   perDayCounts: number[],
   interestWeights: Record<string, number> = {},
   anchor?: { lat: number; lng: number },
-  options: PartitionOptions = {}
+  options: PartitionOptions = {},
 ): StopCandidate[][] {
-  return partitionCandidatesWithSeeds(candidates, perDayCounts, interestWeights, anchor, options).days;
+  return partitionCandidatesWithSeeds(
+    candidates,
+    perDayCounts,
+    interestWeights,
+    anchor,
+    options,
+  ).days;
 }
 
 /** partitionCandidatesByDay plus each day's seed. */
@@ -130,12 +150,13 @@ export function partitionCandidatesWithSeeds(
   perDayCounts: number[],
   interestWeights: Record<string, number> = {},
   anchor?: { lat: number; lng: number },
-  options: PartitionOptions = {}
+  options: PartitionOptions = {},
 ): PartitionResult {
   const remaining = [...candidates];
   const days: StopCandidate[][] = [];
   const seeds: (StopCandidate | undefined)[] = [];
-  const groupOf = (c: StopCandidate) => (c.groupId ? remaining.filter((r) => r.groupId === c.groupId) : [c]);
+  const groupOf = (c: StopCandidate) =>
+    c.groupId ? remaining.filter((r) => r.groupId === c.groupId) : [c];
   const take = (group: StopCandidate[]) => {
     for (const c of group) remaining.splice(remaining.indexOf(c), 1);
     return group;
@@ -148,25 +169,45 @@ export function partitionCandidatesWithSeeds(
       return;
     }
     const theme = options.themes?.[dayIdx];
-    const open = (c: StopCandidate) => {
+    const allowedOn = (c: StopCandidate, d: number) => {
       const reserved = options.reservedDay?.(c);
-      return reserved === undefined || reserved === dayIdx;
+      return perDayCounts[d] > 0 && (reserved === undefined || reserved === d);
     };
+    // A group (parts of one sight) is closed on a day when any part is.
+    const closedOn = (c: StopCandidate, d: number) =>
+      options.closedOn !== undefined &&
+      groupOf(c).some((m) => options.closedOn!(m, d));
+    const closedHere = (c: StopCandidate) => closedOn(c, dayIdx);
+    const closedWherever = (c: StopCandidate) =>
+      perDayCounts.every((_, d) => !allowedOn(c, d) || closedOn(c, d));
+    const open = (c: StopCandidate) =>
+      allowedOn(c, dayIdx) && (!closedHere(c) || closedWherever(c));
 
-    remaining.sort((a, b) => scoreCandidate(b, interestWeights, anchor) - scoreCandidate(a, interestWeights, anchor));
+    remaining.sort(
+      (a, b) =>
+        scoreCandidate(b, interestWeights, anchor) -
+        scoreCandidate(a, interestWeights, anchor),
+    );
     // A group (parts of one sight) is taken whole. The seed is the best place
     // whose group fits; one that fits nowhere still goes in whole, not split.
     const fits = (c: StopCandidate) => open(c) && groupOf(c).length <= count;
+    const fitsOpen = (c: StopCandidate) => fits(c) && !closedHere(c);
     const rank = (c: StopCandidate) => options.popularityRank?.(c) ?? Infinity;
     const themeSeed = theme
       ? remaining
-          .filter((c) => theme.onTheme(c) && fits(c))
+          .filter((c) => theme.onTheme(c) && fitsOpen(c))
           // Stable: equally ranked (or unranked) places keep the score order.
           // Not rank(a) - rank(b): two unranked give Infinity - Infinity = NaN,
           // which scrambled the sort and made 東京鐵塔 (unranked) the seed.
-          .sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1))[0]
+          .sort((a, b) =>
+            rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1,
+          )[0]
       : undefined;
-    const seed = themeSeed ?? remaining.find(fits) ?? remaining.find(open);
+    const seed =
+      themeSeed ??
+      remaining.find(fitsOpen) ??
+      remaining.find(fits) ??
+      remaining.find(open);
     if (!seed) {
       days.push([]);
       seeds.push(undefined);
@@ -177,29 +218,48 @@ export function partitionCandidatesWithSeeds(
       options.reservedDay?.(seed) === dayIdx &&
       (options.suburbReservedKm === undefined ||
         anchor === undefined ||
-        haversineKm(anchor.lat, anchor.lng, seed.lat, seed.lng) > options.suburbReservedKm);
+        haversineKm(anchor.lat, anchor.lng, seed.lat, seed.lng) >
+          options.suburbReservedKm);
     const inReach = (c: StopCandidate) =>
-      unlimited || options.reservedDay?.(c) === dayIdx || withinApart(day, c, options, dayIdx, seed);
+      unlimited ||
+      options.reservedDay?.(c) === dayIdx ||
+      withinApart(day, c, options, dayIdx, seed);
 
     // The same score as the seed's, but measured from the seed instead of the
     // lodging, so the day stays in one area. Picking by distance alone undid the
     // interest weights: staying in Shinjuku, the 8 places nearest each seed were
     // the same for 文化歷史, 自然景觀 and no preference at all.
     remaining.sort(
-      (a, b) => scoreCandidate(b, interestWeights, seed, options.spreadKm) - scoreCandidate(a, interestWeights, seed, options.spreadKm)
+      (a, b) =>
+        scoreCandidate(b, interestWeights, seed, options.spreadKm) -
+        scoreCandidate(a, interestWeights, seed, options.spreadKm),
     );
     const fill = (limit: number, wanted: (c: StopCandidate) => boolean) => {
       for (const candidate of [...remaining]) {
         if (day.length >= limit) break;
-        if (!remaining.includes(candidate) || !open(candidate) || !wanted(candidate) || !inReach(candidate)) continue; // taken with its group, not wanted, or too far
+        if (
+          !remaining.includes(candidate) ||
+          !open(candidate) ||
+          !wanted(candidate) ||
+          !inReach(candidate)
+        )
+          continue; // taken with its group, not wanted, or too far
         const group = groupOf(candidate);
         if (day.length + group.length <= limit) day.push(...take(group));
       }
     };
+    const openHere =
+      (wanted: (c: StopCandidate) => boolean) => (c: StopCandidate) =>
+        wanted(c) && !closedHere(c);
     if (theme) {
-      fill(theme.themeCount, theme.onTheme);
-      if (options.isPopular) fill(count, options.isPopular);
+      fill(theme.themeCount, openHere(theme.onTheme));
+      if (options.isPopular) fill(count, openHere(options.isPopular));
     }
+    fill(
+      count,
+      openHere(() => true),
+    );
+    // Places closed today that no other day could take either: rather than a short day.
     fill(count, () => true);
 
     days.push(day);
@@ -224,7 +284,10 @@ export function fillShortDays(
   targets: number[],
   extra: StopCandidate[],
   interestWeights: Record<string, number> = {},
-  options: Pick<PartitionOptions, "spreadKm" | "maxApartKm" | "reservedDay"> = {}
+  options: Pick<
+    PartitionOptions,
+    "spreadKm" | "maxApartKm" | "reservedDay" | "closedOn"
+  > = {},
 ): StopCandidate[][] {
   const remaining = [...extra];
   return days.map((day, dayIdx) => {
@@ -233,16 +296,27 @@ export function fillShortDays(
     if (!seed || day.length >= target) return day;
     const filled = [...day];
     const ranked = [...remaining].sort(
-      (a, b) => scoreCandidate(b, interestWeights, seed, options.spreadKm) - scoreCandidate(a, interestWeights, seed, options.spreadKm)
+      (a, b) =>
+        scoreCandidate(b, interestWeights, seed, options.spreadKm) -
+        scoreCandidate(a, interestWeights, seed, options.spreadKm),
     );
-    for (const candidate of ranked) {
-      if (filled.length >= target) break;
-      if (!remaining.includes(candidate)) continue; // taken with its group
-      if (!withinApart(filled, candidate, options, dayIdx, seed)) continue;
-      const group = candidate.groupId ? remaining.filter((r) => r.groupId === candidate.groupId) : [candidate];
-      if (filled.length + group.length > target) continue;
-      for (const c of group) remaining.splice(remaining.indexOf(c), 1);
-      filled.push(...group);
+    const groupOf = (c: StopCandidate) =>
+      c.groupId ? remaining.filter((r) => r.groupId === c.groupId) : [c];
+    const closed = (c: StopCandidate) =>
+      options.closedOn !== undefined &&
+      groupOf(c).some((m) => options.closedOn!(m, dayIdx));
+    // Places open that day first; one closed that day only rather than a short day.
+    for (const allowClosed of [false, true]) {
+      for (const candidate of ranked) {
+        if (filled.length >= target) break;
+        if (!remaining.includes(candidate)) continue; // taken with its group
+        if (!allowClosed && closed(candidate)) continue;
+        if (!withinApart(filled, candidate, options, dayIdx, seed)) continue;
+        const group = groupOf(candidate);
+        if (filled.length + group.length > target) continue;
+        for (const c of group) remaining.splice(remaining.indexOf(c), 1);
+        filled.push(...group);
+      }
     }
     return filled;
   });
@@ -254,11 +328,13 @@ function withinApart(
   c: StopCandidate,
   options: Pick<PartitionOptions, "maxApartKm" | "reservedDay">,
   dayIdx: number,
-  seed: StopCandidate
+  seed: StopCandidate,
 ): boolean {
   const { maxApartKm } = options;
   if (maxApartKm === undefined) return true;
   return day.every(
-    (d) => (d !== seed && options.reservedDay?.(d) === dayIdx) || haversineKm(d.lat, d.lng, c.lat, c.lng) <= maxApartKm
+    (d) =>
+      (d !== seed && options.reservedDay?.(d) === dayIdx) ||
+      haversineKm(d.lat, d.lng, c.lat, c.lng) <= maxApartKm,
   );
 }
