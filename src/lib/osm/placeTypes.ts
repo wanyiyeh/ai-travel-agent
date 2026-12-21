@@ -4,6 +4,19 @@
 
 import type { PackagedPlace } from "./placeFile";
 
+/**
+ * A named area (明洞, 仁寺洞) is a sight only when Claude scored it at least
+ * this (ADR-0034): "popular, most itineraries include it" on the scoring
+ * scale (sightScores.ts). Most quarters with a Wikidata entry are ordinary
+ * residential ones, which Claude scores 1 to 3.
+ */
+export const DISTRICT_MIN_SCORE = 6;
+const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
+
+/** A named area imported as a district (ADR-0034), whatever its score. */
+export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
+  DISTRICT_PLACES.has(p.kind.place ?? "");
+
 const CUISINE_TYPES: Record<string, string> = {
   ramen: "ramen_restaurant",
   sushi: "sushi_restaurant",
@@ -65,9 +78,12 @@ const listOf = (value: string | undefined) =>
  * as the primary type. Temples, parks, markets and malls have no
  * "attraction" tag in OSM, so they count as a tourist_attraction only with a
  * Wikidata entry; every neighbourhood shrine would otherwise be a sight.
+ * A district is one only with Claude's score (DISTRICT_MIN_SCORE). Its type
+ * is our own "district", not Google's "neighborhood", so the stay a district
+ * gets never changes what a Google place's types map to.
  */
 export function placeTypesOf(
-  place: Pick<PackagedPlace, "kind" | "tags">,
+  place: Pick<PackagedPlace, "kind" | "tags" | "score">,
 ): string[] {
   const { kind } = place;
   const tags = place.tags ?? {};
@@ -123,6 +139,11 @@ export function placeTypesOf(
   if (kind.historic === "monument") out.push("monument", "historical_landmark");
   else if (kind.historic === "castle") out.push("historical_landmark");
   if (kind.railway === "station") out.push("train_station", "subway_station");
+  if (isDistrict(place)) {
+    out.push("district");
+    if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE)
+      out.push("tourist_attraction");
+  }
   return [...new Set(out)];
 }
 
@@ -138,7 +159,7 @@ const FOOD_AMENITIES = new Set([
 export const isFood = (p: Pick<PackagedPlace, "kind">) =>
   FOOD_AMENITIES.has(p.kind.amenity ?? "") || p.kind.shop === "bakery";
 
-export const isSight = (p: Pick<PackagedPlace, "kind" | "tags">) =>
+export const isSight = (p: Pick<PackagedPlace, "kind" | "tags" | "score">) =>
   placeTypesOf(p).includes("tourist_attraction") ||
   !!p.kind.leisure ||
   !!p.kind.historic;

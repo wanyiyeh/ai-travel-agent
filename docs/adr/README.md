@@ -39,6 +39,7 @@
 | 0031 | [OSM 景點的 Claude 評分在打包後另跑一次、寫進地點檔](0031-claude-sight-scores-in-osm-place-files.md)                                  | Accepted                     | 2026-12-20 |
 | 0032 | [人工確認過的譯名不做 wikidata 標籤檢查](0032-human-confirmed-translations-skip-wikidata-label-check.md)                              | Accepted                     | 2026-12-20 |
 | 0033 | [OSM 營業時間用自己寫的子集解析器，看不懂就當「不知道」](0033-osm-opening-hours-own-subset-parser.md)                                 | Accepted                     | 2026-12-21 |
+| 0034 | [OSM 的街區（明洞、仁寺洞）由 Claude 評分決定是不是景點](0034-osm-districts-as-sights-by-claude-score.md)                             | Accepted                     | 2026-12-21 |
 
 ## 模板
 

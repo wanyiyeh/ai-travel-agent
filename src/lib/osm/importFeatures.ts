@@ -10,6 +10,7 @@ export const KIND_KEYS = [
   "shop",
   "railway",
   "historic",
+  "place",
 ] as const;
 
 /**
@@ -40,6 +41,12 @@ export const CATEGORY_TAGS = {
   shopping: { shop: ["mall", "department_store"] },
   lodging: { tourism: ["hotel", "guest_house", "hostel"] },
   stations: { railway: ["station"] },
+  /**
+   * Named areas such as 明洞 and 仁寺洞 (#491, ADR-0034). Only those with a
+   * Wikidata entry are imported, and only Claude's score makes one a sight
+   * (placeTypes.ts): most are ordinary residential quarters.
+   */
+  districts: { place: ["neighbourhood", "quarter"] },
 } as const satisfies Record<
   string,
   Partial<Record<(typeof KIND_KEYS)[number], readonly string[]>>
@@ -119,10 +126,12 @@ export function osmiumFilterExpressions(): string[] {
       byKey.set(key, set);
     }
   }
-  return [
-    ...[...byKey].map(([key, values]) => `nwr/${key}=${[...values].join(",")}`),
-    `nwr/place=${CITY_PLACE_VALUES.join(",")}`,
-  ];
+  const place = byKey.get("place") ?? new Set<string>();
+  for (const v of CITY_PLACE_VALUES) place.add(v);
+  byKey.set("place", place);
+  return [...byKey].map(
+    ([key, values]) => `nwr/${key}=${[...values].join(",")}`,
+  );
 }
 
 export function categoriesOf(kind: Record<string, string>): PlaceCategory[] {
@@ -239,7 +248,11 @@ export function featureToRow(
       },
     };
   }
-  const categories = categoriesOf(kind);
+  // Japan alone has some 200,000 named quarters; without a Wikidata entry
+  // none is known enough to visit.
+  const categories = categoriesOf(kind).filter(
+    (c) => c !== "districts" || !!tags.wikidata,
+  );
   if (categories.length === 0) return undefined;
   return {
     table: "place",

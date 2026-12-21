@@ -8,9 +8,11 @@ import {
   type PackagedCity,
   type PackagedPlace,
 } from "./placeFile";
+import { isSight, placeTypesOf } from "./placeTypes";
 import { createOsmRanking, fameScore, sightScore } from "./ranking";
 import {
   applySightScores,
+  DISTRICT_SHORTLIST_SIZE,
   mergeCityScores,
   namesByItem,
   readSightScores,
@@ -64,6 +66,60 @@ describe("sightShortlist", () => {
       kind: { amenity: "cafe", tourism: "attraction" },
     });
     expect(sightShortlist([far, cafe], BUSAN)).toEqual([]);
+  });
+});
+
+describe("districts (ADR-0034)", () => {
+  function district(id: string, overrides: Partial<PackagedPlace> = {}) {
+    return sight(id, {
+      categories: ["districts"],
+      kind: { place: "quarter" },
+      tags: { wikidata: `Q${id}` },
+      sitelinks: 3,
+      ...overrides,
+    });
+  }
+
+  it("lists the best covered districts besides a full list of sights", () => {
+    const sights = Array.from({ length: SHORTLIST_SIZE }, (_, i) =>
+      sight(`n${1000 + i}`, { sitelinks: 50, tags: { wikidata: `Q${i}` } }),
+    );
+    const districts = Array.from(
+      { length: DISTRICT_SHORTLIST_SIZE + 5 },
+      (_, i) => district(`n${i + 1}`, { sitelinks: i + 1 }),
+    );
+    const list = sightShortlist([...sights, ...districts], BUSAN);
+    expect(list).toHaveLength(SHORTLIST_SIZE + DISTRICT_SHORTLIST_SIZE);
+    const listed = new Set(list.map((p) => p.id));
+    expect(listed.has(`n${DISTRICT_SHORTLIST_SIZE + 5}`)).toBe(true);
+    expect(listed.has("n1")).toBe(false);
+  });
+
+  it("lists a district again after it was scored, once", () => {
+    const scored = district("n1", { score: 9 });
+    expect(sightShortlist([scored], BUSAN).map((p) => p.id)).toEqual(["n1"]);
+  });
+
+  it("leaves out a district whose Wikidata link was rejected", () => {
+    const rejected = district("n1", { tags: undefined, sitelinks: undefined });
+    expect(sightShortlist([rejected], BUSAN)).toEqual([]);
+  });
+
+  it("is a sight only with a high enough score", () => {
+    expect(isSight(district("n1"))).toBe(false);
+    expect(isSight(district("n1", { score: 3 }))).toBe(false);
+    expect(placeTypesOf(district("n1", { score: 8 }))).toEqual([
+      "district",
+      "tourist_attraction",
+    ]);
+    expect(isSight(district("n1", { score: 8, tags: undefined }))).toBe(false);
+  });
+
+  it("tells Claude what kind of entry it is", () => {
+    const prompt = sightScoresPrompt("首爾", [
+      district("n1", { name: "인사동" }),
+    ]);
+    expect(prompt).toContain("인사동 (district)");
   });
 });
 

@@ -19,7 +19,7 @@ export async function loadNameTasks(
   const items = await loadWikidataItems(db);
   const rows = await db.$queryRaw<(NameTask & { wikidata: string | null })[]>`
     SELECT p.id, p.country,
-      CASE WHEN p.categories && '{sights,worship,markets,shopping}' THEN 'sight'
+      CASE WHEN p.categories && '{sights,worship,markets,shopping,districts}' THEN 'sight'
            WHEN p.categories && '{lodging}' THEN 'lodging'
            WHEN p.categories && '{stations}' THEN 'station'
            ELSE 'restaurant' END AS "group",

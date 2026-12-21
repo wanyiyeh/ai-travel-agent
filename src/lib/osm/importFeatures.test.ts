@@ -32,7 +32,17 @@ describe("osmiumFilterExpressions", () => {
     expect(
       expressions.filter((e) => e.startsWith("nwr/amenity=")),
     ).toHaveLength(1);
-    expect(expressions).toContain("nwr/place=city,town,village");
+    const place = expressions.filter((e) => e.startsWith("nwr/place="));
+    expect(place).toHaveLength(1);
+    expect(place[0].split("=")[1].split(",")).toEqual(
+      expect.arrayContaining([
+        "city",
+        "town",
+        "village",
+        "neighbourhood",
+        "quarter",
+      ]),
+    );
   });
 });
 
@@ -127,6 +137,44 @@ describe("featureToRow", () => {
         categories: ["worship"],
       },
     });
+  });
+
+  it("imports a named area only with a Wikidata entry (ADR-0034)", () => {
+    const area = (extra: Record<string, string>) =>
+      featureToRow(
+        feature({
+          "@type": "node",
+          "@id": 7,
+          name: "인사동",
+          place: "quarter",
+          ...extra,
+        }),
+      );
+    expect(area({ wikidata: "Q488678" })).toEqual({
+      table: "place",
+      row: expect.objectContaining({
+        kind: { place: "quarter" },
+        categories: ["districts"],
+      }),
+    });
+    expect(area({})).toBeUndefined();
+    // Another category still brings it in.
+    expect(area({ tourism: "attraction" })?.row).toMatchObject({
+      categories: ["sights"],
+    });
+  });
+
+  it("keeps a settlement a city, not a district", () => {
+    const row = featureToRow(
+      feature({
+        "@type": "node",
+        "@id": 8,
+        name: "鎌倉市",
+        place: "city",
+        wikidata: "Q1",
+      }),
+    );
+    expect(row?.table).toBe("city");
   });
 
   it("prefixes ways and relations", () => {

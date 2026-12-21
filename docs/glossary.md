@@ -52,6 +52,7 @@
 | 地點介紹       | `placeDescription` / `description`                               | OSM 地點打包時由 Claude 預寫的一兩句介紹；候選上叫 `placeDescription`，寫進項目後就是 `description`（ADR-0026）                      |
 | 種類說明       | `kindLineOf`                                                     | OSM 餐廳與住宿沒有地點介紹時，名稱下方用程式組的一行種類與料理（ADR-0028）                                                           |
 | 營業時間       | `openingHours` / `isClosedOn` / `isOpenAt`                       | OSM 地點的 `opening_hours` 原始字串；排程用 `src/lib/osm/openingHours.ts` 判斷某天公休、某時開不開，看不懂就是「不知道」（ADR-0033） |
+| 街區           | `districts` / `isDistrict` / `district`                          | OSM 有 wikidata 的地名（明洞、仁寺洞）；地點檔的類別是 `districts`、地點種類是 `district`，Claude 評到門檻才算景點（ADR-0034）       |
 | 機場查詢模組   | `airportIndex`（`lookupAirport`）                                | 依 IATA 代碼查城市、座標、國家、貨幣；人工清單 `AIRPORTS` 優先，生成資料補上（ADR-0011）                                             |
 | 生成的機場資料 | `airports.generated.json` / `countries.generated.json`           | `npm run build-airports` 從開放資料產生的機場與國家資料                                                                              |
 | 物價水準       | `priceLevel`                                                     | 一國物價相對美國的比例，由世界銀行的購買力平價換算係數除以匯率；用來粗估物價表沒有的貨幣                                             |
