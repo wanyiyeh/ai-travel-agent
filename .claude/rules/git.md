@@ -39,7 +39,7 @@
 
 1. 確認該 PR 最新一次 CI 通過（未通過先依上面分級處理）。
 2. 最後一個 commit 已把 `docs/STATUS.md` 寫成合併後的狀態。
-3. `gh pr merge <PR> --merge --delete-branch`（merge commit，不 squash、不 rebase）。
+3. `gh pr merge <PR> --merge --delete-branch`（merge commit，不 squash、不 rebase）。分支還被 worktree 使用時不加 `--delete-branch`，見 `CLAUDE.md` R9。
 4. `git switch` 到下一個工作分支或停在原處；確認 `main` 的 CI 通過。
 
 使用者自己在 GitHub 合併時也一樣：之後 `git fetch --prune`、切到 `main` 並快轉，再用 `git branch -d` 刪除 `git branch --merged origin/main` 列出的本機分支（`main` 除外），在回覆中列出刪了哪些。使用者 2026-10-20 同意不必每次詢問；`-D`、未合併的分支、遠端分支仍要先問。

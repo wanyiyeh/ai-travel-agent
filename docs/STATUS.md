@@ -23,8 +23,8 @@ R2 上是日韓的 `2026-12-17` 版（含重翻的譯名與 ADR-0032 保留的�
 
 ## 卡點與待決定
 
-- **OSM 本機環境**：worktree `.claude/worktrees/osm-check`（有自己的 `node_modules`、Prisma client、`.env`，見 R8）的分支已合併刪除，但**不要移除這個 worktree**：OSM 的本機檔案都在它的 `.cache/`。下次做 OSM 工作在那裡從 `origin/main` 開新分支。`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有可寫的 `R2_*`，所以會讀 R2。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
-- **OSM 本機檔案（不進 git）**：地點檔 `.cache/osm/packages/`（備份 `packages-before-adr30/`、`packages-before-retranslate/`）、介紹 `.cache/osm/descriptions/`、景點分數 `.cache/osm/sight-scores/`；檢查腳本 `.cache/trip-check.ts`、`gate-osm.ts`、`gate-meals.ts`、`disney-check.ts`、`top-scores.ts`、`find-place.ts`。
+- **OSM 本機檔案已遺失（2026-12-21）**：PR #481 合併時 `gh pr merge --delete-branch` 連 worktree `.claude/worktrees/osm-check` 一起刪掉（R9），裡面不進 git 的檔案都沒了：地點檔與舊版備份、介紹檔、景點分數快取、檢查腳本、含可寫 R2 金鑰的 `.env`。下次要重新打包或上傳前先補回：開新 worktree（R8），使用者把 `R2_*` 填進 `.env`（可寫金鑰沒存的話到 Cloudflare 重建一把 Object Read & Write），從 R2 下載 `current.json` 指向的地點檔與介紹格子，景點分數快取從地點檔的 `score`／`sameAs` 重建（免費，不用再呼叫 Claude）。舊版備份找不回來。沒受影響：`main` 的程式與文件、Docker 裡的 `travel_osm`（日韓 2026-12-17 的資料）、R2 與正式環境的設定、使用者的 `osm-translate`。
+- **OSM 本機環境**：`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有 `R2_*` 就讀 R2，否則讀本機 `.cache/osm/packages/`。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
 - **譯名**：原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini），打包用 `output/{jp,kr}.csv`。重翻的 181 筆已是人工覆寫。翻譯程式從快取重建的檔（`output/rebuilt-{jp,kr}.csv`）跟現在的 `jp.csv` 有 911 列不同（`kr.csv` 49 列，多是連鎖店名），不要拿重建的檔取代。
 - OSM 的已知限制：車站名稱有時不帶「站」（#486）、連鎖分店因為品牌的 wikidata 被當成知名地點（#487）、排程不參考營業時間（#484）。
 - 本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。
