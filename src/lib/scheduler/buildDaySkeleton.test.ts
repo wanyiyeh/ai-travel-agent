@@ -268,6 +268,24 @@ describe("buildDaySkeleton with opening hours", () => {
     ]);
   });
 
+  it("keeps a stop whose place closes after its first hour", () => {
+    const plain = buildDaySkeleton(day, options);
+    const last = plain[plain.length - 1];
+    // Closes 61 minutes into the last stop: the visit is cut short, not dropped.
+    const closesSoon = (c: StopCandidate, minute: number) =>
+      c.id === last.id && minute >= last.startMinute + 61;
+    expect(
+      ids(buildDaySkeleton(day, { ...options, closedAt: closesSoon })),
+    ).toEqual(ids(plain));
+    // Closes within the first hour: moved or dropped.
+    const closesSooner = (c: StopCandidate, minute: number) =>
+      c.id === last.id && minute >= last.startMinute + 30;
+    const moved = buildDaySkeleton(day, { ...options, closedAt: closesSooner });
+    expect(moved.find((s) => s.id === last.id)?.startMinute ?? -1).not.toBe(
+      last.startMinute,
+    );
+  });
+
   it("changes nothing when every stop is open", () => {
     const plain = buildDaySkeleton(day, options);
     expect(

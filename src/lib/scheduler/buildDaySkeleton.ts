@@ -39,8 +39,9 @@ export type BuildDaySkeletonOptions = {
   /**
    * Whether a stop's place is closed at a minute of the day (an OSM place's
    * opening_hours, ADR-0033); omit, or say false, when that isn't known. A
-   * stop whose time slot starts or ends while it's closed swaps places with
-   * another stop when that helps, and is dropped when nothing does.
+   * stop that starts while its place is closed, or closes within
+   * MIN_OPEN_VISIT_MINUTES, swaps places with another stop when that helps,
+   * and is dropped when nothing does.
    */
   closedAt?: (candidate: StopCandidate, minute: number) => boolean;
 };
@@ -48,6 +49,15 @@ export type BuildDaySkeletonOptions = {
 export type SkeletonStop = ScheduledStop & { lat: number; lng: number };
 
 const DEFAULT_MEAL_TYPES = ["restaurant", "meal"];
+
+/**
+ * How long a stop's place must stay open after it starts for the slot to
+ * count as open (closedAt). The visit may run past closing: a museum that
+ * closes at 17:00 still makes a 15:15 stop, the end of its long slot cut
+ * short. Requiring the whole slot dropped 東京國立博物館 from a 上野 day where
+ * every place closes at 17:00 (PLAN-011).
+ */
+const MIN_OPEN_VISIT_MINUTES = 60;
 
 /**
  * Composes selectAndOrderStops + assignTimeSlots into one day's worth of
@@ -104,9 +114,14 @@ export function buildDaySkeleton(
     );
   const inDark = (c: StopCandidate, slot: ScheduledStop) =>
     darkEarly && isOutdoorInDark(c) && slot.endMinute > sunsetMinute;
+  // Closed on arrival, or closing before the visit's first MIN_OPEN_VISIT_MINUTES.
   const whileClosed = (c: StopCandidate, slot: ScheduledStop) =>
     closedAt !== undefined &&
-    (closedAt(c, slot.startMinute) || closedAt(c, slot.endMinute - 1));
+    (closedAt(c, slot.startMinute) ||
+      closedAt(
+        c,
+        Math.min(slot.endMinute, slot.startMinute + MIN_OPEN_VISIT_MINUTES) - 1,
+      ));
 
   let scheduled = schedule(ordered);
   if (closedAt) {
