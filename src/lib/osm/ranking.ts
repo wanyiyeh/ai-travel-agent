@@ -21,6 +21,14 @@ const SITELINKS_FOR_MAX = 60;
  * and 国立新美術館 scored 9.8 and 9.5, so the one nearer the hotel won.
  */
 const FAME_EXPONENT = 2;
+/**
+ * Most of a city's scored sights share a few whole scores: in 서울 ten got
+ * an 8, and the nearest of them filled the days whatever they were. Up to
+ * this much of a point goes by Wikipedia coverage, so among equal scores 宗廟
+ * (47 editions) comes before 南山골한옥마을 (8). Under one point, so coverage
+ * never outranks a higher score (#500).
+ */
+const COVERAGE_TIEBREAK_MAX = 0.9;
 
 /** Two entries with one name closer than this are one place. */
 const SAME_PLACE_MAX_KM = 1;
@@ -52,6 +60,22 @@ export function fameScore(
   return p.score !== undefined
     ? claudeSightScore(p.score)
     : sightScore(p.sitelinks);
+}
+
+/**
+ * The fame the engine schedules a sight by: fameScore, with a scored sight's
+ * coverage breaking ties between equal scores (COVERAGE_TIEBREAK_MAX). Only
+ * the scheduling uses it, not which places are offered: ranking by it put
+ * 代々木公園 in 東京's pool, and 皇居 dropped out.
+ */
+export function sightRating(
+  p: Pick<PackagedPlace, "score" | "sitelinks">,
+): number {
+  if (p.score === undefined) return sightScore(p.sitelinks);
+  const coverage = Math.min(1, (p.sitelinks ?? 0) / SITELINKS_FOR_MAX);
+  return claudeSightScore(
+    Math.min(10, p.score + COVERAGE_TIEBREAK_MAX * coverage),
+  );
 }
 
 type ChainKey = (p: PackagedPlace) => string;
@@ -177,6 +201,6 @@ export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
 
   return {
     rank,
-    fameOf: (p) => (!isFood(p) && isSight(p) ? fameScore(p) : undefined),
+    fameOf: (p) => (!isFood(p) && isSight(p) ? sightRating(p) : undefined),
   };
 }
