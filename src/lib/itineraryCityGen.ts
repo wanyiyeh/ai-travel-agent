@@ -122,7 +122,7 @@ import {
   requestPlaceSourceAssumingKey,
 } from "@/lib/requestSources";
 import { osmFieldsOf } from "@/lib/placeStorage";
-import { isClosedOn } from "@/lib/osm/openingHours";
+import { isClosedOn, isOpenAt } from "@/lib/osm/openingHours";
 
 /**
  * Whether the place behind a stop is closed all of `date` by its OSM
@@ -138,6 +138,20 @@ function closedOnDate(
     date !== undefined &&
     isClosedOn(candidateById.get(c.id)?.openingHours, date) === true
   );
+}
+
+/**
+ * For buildDaySkeleton: whether the place behind a stop is closed at a
+ * minute of `date` by its OSM opening_hours (ADR-0033), false when that isn't
+ * known. Undefined without a date, so the day is planned as before.
+ */
+function closedAtOn(
+  candidateById: Map<string, PlaceCandidate>,
+  date: string | undefined,
+): ((c: StopCandidate, minute: number) => boolean) | undefined {
+  if (date === undefined) return undefined;
+  return (c, minute) =>
+    isOpenAt(candidateById.get(c.id)?.openingHours, date, minute) === false;
 }
 
 /**
@@ -557,6 +571,7 @@ async function generateTransitDayStopsViaScheduler(
         origin: coords,
         ...(shelter.isOutdoor ? { isOutdoor: shelter.isOutdoor } : {}),
         fixedBlocks,
+        closedAt: closedAtOn(candidateById, date),
       }),
       dayEndMinute,
     );
@@ -760,6 +775,7 @@ export async function generateDepartureDayStops(
       origin: anchor,
       ...(shelter.isOutdoor ? { isOutdoor: shelter.isOutdoor } : {}),
       fixedBlocks: fixed.map((e) => e.block),
+      closedAt: closedAtOn(candidateById, date),
     };
     const skeleton = buildDaySkeleton(dayPool, {
       ...skeletonOptions,
@@ -2288,6 +2304,7 @@ async function generateDayStopsViaScheduler(
               fixedBlocks: blocksOf(dayIdx),
               sunsetMinute: conditionsByDay[dayIdx]?.sunsetMinute,
               isOutdoorInDark: outdoorOf,
+              closedAt: closedAtOn(candidateById, datesByDay[dayIdx]),
             }),
             dayEndMinute,
           )
