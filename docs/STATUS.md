@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-分支 `fix/restructure-opening-hours-dates`（#511）：重新規劃新增的移動日與三餐依落在第幾天算日期，跟生成一樣檢查營業時間；等 CI 與合併。
+沒有進行中的分支。#511（PR #512）已合併：重新規劃新增的移動日與三餐依落在第幾天算日期，跟生成一樣檢查營業時間；這些天的天氣還沒補。
 
 [PLAN-011](plans/PLAN-011-osm-opening-hours.md)（#503，PR #509）已合併：OSM 行程排程讀營業時間，景點不排在公休日、一天內時段外的先換順序再拿掉、三餐不挑沒營業的店（[ADR-0033](adr/0033-osm-opening-hours-own-subset-parser.md)）。
 
