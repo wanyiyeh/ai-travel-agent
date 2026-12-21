@@ -6,39 +6,26 @@
 
 ## 現在在做什麼
 
-[PLAN-010](plans/PLAN-010-osm-trip-generation.md)（in-progress，父 issue #470，分支 `plan-010-osm-generation`，草稿 PR #481，CI 通過）：日本、韓國的新行程改用 OpenStreetMap，用 `OSM_PLACE_COUNTRIES` 加管理者身分開啟，整份行程不呼叫 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0031。
+[PLAN-010](plans/PLAN-010-osm-trip-generation.md)（in-progress，父 issue #470）的程式已合併進 `main`（PR #481）：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。任務 1～9、11 與 #492 都已關閉，只剩 #480（上傳與驗收）。
 
-| 任務                          | 狀態                                            |
-| ----------------------------- | ----------------------------------------------- |
-| 1 載入成本 #471               | 完成（PR 合併時關閉）                           |
-| 2 匯入與打包 #472             | 完成，issue 還開著                              |
-| 3 名稱翻譯 #473               | 完成；錯誤 wikidata 譯名的重翻做完（#480 留言） |
-| 4 景點排序 #474               | 關閉（Claude 景點評分，ADR-0031）               |
-| 5 地點來源介面 #475           | 完成（PR 合併時關閉）                           |
-| 6 資料模型 #476               | 完成，issue 還開著                              |
-| 7 生成 #477、8 編輯 #478      | 程式完成，issue 還開著                          |
-| 9 畫面 #479、11 地點介紹 #485 | 關閉                                            |
-| 10 上傳與驗收 #480            | 進行中：重翻後的日韓 `2026-12-17` 版已上傳 R2   |
+R2 上是日韓的 `2026-12-17` 版（含重翻的譯名與 ADR-0032 保留的同名譯名）。Vercel Production 已設 `R2_*`（唯讀金鑰，本機驗證讀得到）與 `OSM_PLACE_COUNTRIES=JP,KR`。
 
-PR #481 合併時會關閉 #471～#473、#475～#478、#492；#480 還有剩下的工作，沒有列進去。
-
-驗收結果（PLAN-009 的 5 天設定）：必去清單東京 9/14（PLAN-009 是 7/14）、首爾 7/14（PLAN-009 是 9/14）。首爾偏低是因為站數太少（#490）。釜山的景點品質差，使用者決定照現狀驗收。
+驗收結果（PLAN-009 的 5 天設定）：必去清單東京 9/14（PLAN-009 是 7/14）、首爾 7/14（9/14，#490）。釜山的景點品質差，使用者決定照現狀驗收。迪士尼的設施沒有被排成獨立的一站（兩座樂園本身也沒被排進去，見 #480 留言）。
 
 ## 下一步
 
-1. #480 還剩：
-   - 使用者在 Vercel Production 設定 R2 唯讀金鑰與 `OSM_PLACE_COUNTRIES`（`docs/deploy.md` 第 6 節）。
-2. #492 完成（[ADR-0032](adr/0032-human-confirmed-translations-skip-wikidata-label-check.md)，PR #481 合併時關閉）：重翻的 181 筆已匯入翻譯程式的人工覆寫，46 筆同名地點改顯示中文，2026-12-21 已上傳 R2。翻譯程式從快取重建的檔（`output/rebuilt-{jp,kr}.csv`）跟現在的 `jp.csv` 有 911 列不同（`kr.csv` 49 列，多是連鎖店名），不要拿重建的檔取代。
-3. #489（箱根等町村找不到中心）、#490（首爾站數少）、#491（商圈與街區不在地點檔）使用者決定 PR #481 合併後再做。合併前只剩第 1 點；做完把 PR #481 轉成 ready，等使用者說「合併」。
-4. 依賴套件：#413 卡在 #467（`eslint-config-next` 16.5 的 hooks 規則），目前的 Dependabot 群組 PR 是 #488。下一張是 #250（CSP 強制執行）。
-5. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
-6. 聊天：#434 先觀察；#363、#364 之後再設計。
-7. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
+1. **正式環境確認（#480 的最後一項）**：合併後的 Production 部署完成後，用管理者帳號產生一份東京行程。沒有「照片與詳情」、列表有「© OpenStreetMap contributors」、地圖模式顯示「這份行程暫時沒有地圖」就是讀到 R2；讀不到時看 Vercel Logs 的 `[osm] place files`。會花一份行程的 Claude 文案費用，Google 0 次。通過後關閉 #480，PLAN-010 改 `status: done`、關閉 #470（功能頁與 ADR 已寫好）。
+2. 合併後再做的 OSM 工作：#489（箱根等町村找不到中心）、#490（首爾站數少）、#491（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
+3. 依賴套件：#413 卡在 #467（`eslint-config-next` 16.5 的 hooks 規則），目前的 Dependabot 群組 PR 是 #488。下一張是 #250（CSP 強制執行）。
+4. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
+5. 聊天：#434 先觀察；#363、#364 之後再設計。
+6. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
-- **OSM 本機環境**：在 worktree `.claude/worktrees/osm-check` 開發（有自己的 `node_modules`、Prisma client、`.env`，見 R8）。`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有 `R2_*`，所以會讀 R2。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
-- **OSM 本機檔案（不進 git）**：地點檔 `.cache/osm/packages/`（ADR-0030 之前的備份在 `packages-before-adr30/`，重翻之前的在 `packages-before-retranslate/`）、介紹 `.cache/osm/descriptions/`、景點分數 `.cache/osm/sight-scores/`；檢查腳本 `.cache/trip-check.ts`、`gate-osm.ts`、`gate-meals.ts`、`top-scores.ts`、`find-place.ts`。譯名的原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini）。
+- **OSM 本機環境**：worktree `.claude/worktrees/osm-check`（有自己的 `node_modules`、Prisma client、`.env`，見 R8）的分支已合併刪除，但**不要移除這個 worktree**：OSM 的本機檔案都在它的 `.cache/`。下次做 OSM 工作在那裡從 `origin/main` 開新分支。`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有可寫的 `R2_*`，所以會讀 R2。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
+- **OSM 本機檔案（不進 git）**：地點檔 `.cache/osm/packages/`（備份 `packages-before-adr30/`、`packages-before-retranslate/`）、介紹 `.cache/osm/descriptions/`、景點分數 `.cache/osm/sight-scores/`；檢查腳本 `.cache/trip-check.ts`、`gate-osm.ts`、`gate-meals.ts`、`disney-check.ts`、`top-scores.ts`、`find-place.ts`。
+- **譯名**：原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini），打包用 `output/{jp,kr}.csv`。重翻的 181 筆已是人工覆寫。翻譯程式從快取重建的檔（`output/rebuilt-{jp,kr}.csv`）跟現在的 `jp.csv` 有 911 列不同（`kr.csv` 49 列，多是連鎖店名），不要拿重建的檔取代。
 - OSM 的已知限制：車站名稱有時不帶「站」（#486）、連鎖分店因為品牌的 wikidata 被當成知名地點（#487）、排程不參考營業時間（#484）。
 - 本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。
 - 每日 Google 上限 US$3 只夠約 7 次生成，低於 app 的全站每日上限（#213、#255）。
