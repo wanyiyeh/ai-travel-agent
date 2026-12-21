@@ -37,7 +37,7 @@
 
 使用者說「合併 / merge」才執行：
 
-1. 確認該 PR 最新一次 CI 通過（未通過先依上面分級處理）。
+1. 確認該 PR 最新一次 CI 通過（未通過先依上面分級處理）。PR 有新的 migration 時，先確認 Neon 已套用（`CLAUDE.md` R10）。
 2. 最後一個 commit 已把 `docs/STATUS.md` 寫成合併後的狀態。
 3. `gh pr merge <PR> --merge --delete-branch`（merge commit，不 squash、不 rebase）。分支還被 worktree 使用時不加 `--delete-branch`，見 `CLAUDE.md` R9。
 4. `git switch` 到下一個工作分支或停在原處；確認 `main` 的 CI 通過。
