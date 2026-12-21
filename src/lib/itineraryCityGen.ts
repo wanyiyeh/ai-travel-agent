@@ -27,7 +27,10 @@ import {
   type MealLodgingPools,
 } from "@/lib/mealLodgingPicks";
 import { placeCandidatesToStopCandidates } from "@/lib/scheduler/placeCandidatesToStopCandidates";
-import type { StopCandidate } from "@/lib/scheduler/selectAndOrderStops";
+import {
+  scoreCandidate,
+  type StopCandidate,
+} from "@/lib/scheduler/selectAndOrderStops";
 import {
   distributeStopsPerDay,
   fillShortDays,
@@ -37,7 +40,10 @@ import {
   buildDaySkeleton,
   type SkeletonStop,
 } from "@/lib/scheduler/buildDaySkeleton";
-import { computeDepartureDayBudget } from "@/lib/scheduler/departureDayBudget";
+import {
+  computeDepartureDayBudget,
+  stopsBeforeCutoff,
+} from "@/lib/scheduler/departureDayBudget";
 import { estimateStopCapacity } from "@/lib/scheduler/stopCapacity";
 import {
   LAST_STOP_NOTE,
@@ -700,24 +706,31 @@ export async function generateDepartureDayStops(
     const interestWeights = shelter.weights(
       interestWeightsOf(preferenceIntent.interestBoost),
     );
-    const skeleton = buildDaySkeleton(
-      shelter.pool(candidates, estimatedCount),
-      {
-        count: estimatedCount,
-        pace: preferenceIntent.pace ?? undefined,
-        dayStartMinute,
-        dayEndMinute: cutoffMinute,
-        ...weatherOptions(conditions, interestWeights, candidateById),
-        anchor,
-        origin: anchor,
-        ...(shelter.isOutdoor ? { isOutdoor: shelter.isOutdoor } : {}),
-        fixedBlocks: fixed.map((e) => e.block),
-      },
+    const dayPool = shelter.pool(candidates, estimatedCount);
+    const skeletonOptions = {
+      pace: preferenceIntent.pace ?? undefined,
+      dayStartMinute,
+      dayEndMinute: cutoffMinute,
+      ...weatherOptions(conditions, interestWeights, candidateById),
+      anchor,
+      origin: anchor,
+      ...(shelter.isOutdoor ? { isOutdoor: shelter.isOutdoor } : {}),
+      fixedBlocks: fixed.map((e) => e.block),
+    };
+    const skeleton = buildDaySkeleton(dayPool, {
+      ...skeletonOptions,
+      count: estimatedCount,
+    });
+    // The stops the day picked, rescheduled without the least wanted one
+    // when they run past the cutoff (departureDayBudget.ts).
+    const poolById = new Map(dayPool.map((c) => [c.id, c]));
+    const withinCutoff = stopsBeforeCutoff(
+      skeleton.flatMap((s) => poolById.get(s.id) ?? []),
+      (stops) =>
+        buildDaySkeleton(stops, { ...skeletonOptions, count: stops.length }),
+      (stop) => scoreCandidate(stop, interestWeights, anchor),
+      cutoffMinute,
     );
-
-    // assignTimeSlots schedules strictly in order, so filtering by cutoff
-    // only ever trims a trailing overrun — never leaves a gap mid-day.
-    const withinCutoff = skeleton.filter((s) => s.endMinute <= cutoffMinute);
     if (withinCutoff.length === 0) return fixedEventStopsOnly(fixed);
 
     return await stopsWithFixedEvents(

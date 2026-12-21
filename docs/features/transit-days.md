@@ -1,10 +1,11 @@
 ---
 status: stable
-updated: 2026-12-13
+updated: 2026-12-21
 source:
   - src/lib/transitStop.ts
   - src/lib/itineraryCityGen.ts
   - src/lib/assembleItineraryDays.ts
+  - src/lib/scheduler/departureDayBudget.ts
   - src/lib/transitDayMeals.ts
   - src/lib/restructureTransitMeals.ts
   - src/app/api/v1/itinerary/[id]/restructure/route.ts
@@ -43,6 +44,7 @@ flowchart TD
 | 早餐                   | 出發城市的 `meals.breakfast`，跟其他天一樣由規則挑選                                                                                                                                                                                                                                                                                                                                                      |
 | 午餐、點心、晚餐       | 抵達城市的餐點                                                                                                                                                                                                                                                                                                                                                                                            |
 | 重新規劃產生的移動日   | 依序補空位，不為它多查（`fillTransitMeals`）：<br>1. 抵達城市這次本來就要查候選時（新城市、或有新增天數的城市），多挑一天給午餐、點心、晚餐<br>2. 被換掉的舊移動日的餐點：出發城市相同就沿用它的早餐，抵達城市相同就沿用午餐、點心、晚餐（在兩個城市之間插入新城市時，兩天新移動日都補得到）<br>3. 從新城市出發的移動日，早餐在新城市的候選裡多挑一份<br>補不到的留空位；使用者刪掉的餐不補，已有的餐不換 |
+| 回程日的景點           | 從一早排到出發前（班機時間減去報到與到機場的時間）。排不下時，比較「從最後一站往前剪」和「先拿掉分數最低的一站、其餘重排」，取站數多的，一樣多取總分高的，所以不會比從尾巴剪少站（`src/lib/scheduler/departureDayBudget.ts` 的 `stopsBeforeCutoff`，#490）                                                                                                                                                |
 | 重新規劃後的回程日     | 回程日一定是最後一天，算在調整後的最後一個城市的天數裡。最後一個城市換了（後面加城市、把它移到中間、或刪掉它）時，回程日移到新的最後一個城市，原本城市的景點、三餐與天氣提醒清掉，三餐留空位讓使用者挑（出發前要玩多久因人而異）；使用者訂的固定行程保留（`returnDayIn`，#325、#420）                                                                                                                     |
 | 重新規劃時城市換了位置 | 移動日跟著新的下一站：下一站換了就重寫內容；變成最後一個城市就不要它的移動日（改由回程日收尾）；原本的最後一個城市移到中間、後面是既有城市時，新增一個前往那個城市的移動日。天數一起調整，讓既有的天都留著（`src/lib/restructureCities.ts` 的 `relinkCities`；`src/lib/restructureItinerary.ts` 的 `buildCityBlock`，[ADR-0017](../adr/0017-return-day-counts-toward-last-city.md)）                      |
 | 重新計算交通           | 交通站保留 LLM 寫的車程；交通站後面第一站寫「抵達〇〇後出發」                                                                                                                                                                                                                                                                                                                                             |

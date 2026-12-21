@@ -41,6 +41,23 @@ describe("tripStats", () => {
       unreadable: 1,
     });
   });
+
+  it("lets a long sight be matched farther along it (#490)", () => {
+    const stream = {
+      id: "Cheonggyecheon",
+      names: ["清溪川"],
+      lat: 37.569,
+      lng: 126.9787,
+    };
+    // OSM's 清溪川公園 point, 1.27 km east of ours.
+    const days: TripDay[] = [
+      { stops: [{ name: "清溪川公園", lat: 37.56894, lng: 126.99309 }] },
+    ];
+    expect(tripStats(days, [stream], googleNamesOf).mustSee).toEqual([]);
+    expect(
+      tripStats(days, [{ ...stream, maxKm: 3 }], googleNamesOf).mustSee,
+    ).toEqual(["Cheonggyecheon"]);
+  });
 });
 
 describe("mapsUrl", () => {

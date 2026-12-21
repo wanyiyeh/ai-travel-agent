@@ -69,6 +69,12 @@ export interface MustSee {
   names: string[];
   lat: number;
   lng: number;
+  /**
+   * How far from lat/lng a match may be, for a sight too long for one point
+   * (清溪川 runs 5.8 km; OSM puts it 1.27 km from ours, #490). Else the
+   * check's own distance.
+   */
+  maxKm?: number;
 }
 
 /** What the evaluation reads from a Google Nearby result, in memory only. */
@@ -182,7 +188,10 @@ export function mustSeeHitRate<T extends Located>(
   namesOf: (p: T) => string[],
 ): HitRate {
   const missed = mustSee
-    .filter((m) => !findNamedNear(m.names, m, pool, namesOf, MUST_SEE_MATCH_KM))
+    .filter(
+      (m) =>
+        !findNamedNear(m.names, m, pool, namesOf, m.maxKm ?? MUST_SEE_MATCH_KM),
+    )
     .map((m) => m.id);
   return {
     hits: mustSee.length - missed.length,

@@ -184,6 +184,8 @@ export const CITIES: EvalCity[] = [
         names: ["清溪川", "청계천", "Cheonggyecheon"],
         lat: 37.569,
         lng: 126.9787,
+        // The stream runs 5.8 km east from here; OSM's point is 1.27 km along (#490).
+        maxKm: 3,
       },
       {
         id: "Changgyeonggung",
