@@ -34,11 +34,25 @@ vi.mock("@/lib/cityStayDays", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/cityStayDays")>()),
   buildStayDays: (...args: unknown[]) => stayDaysMock(...args),
 }));
-type MealOptions = { extraDays?: number; usedPlaceIds?: Iterable<string> };
+type MealOptions = {
+  extraDays?: number;
+  usedPlaceIds?: Iterable<string>;
+  firstDate?: string;
+  extraDates?: Array<string | undefined>;
+};
 const mealCalls: { city: string; options?: MealOptions }[] = [];
+// Each new transit day's route and date (its 10th argument).
+const transitCalls: { from: string; to: string; date?: string }[] = [];
 vi.mock("@/lib/itineraryCityGen", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/itineraryCityGen")>()),
-  generateTransitDayStops: async () => [],
+  generateTransitDayStops: async (
+    from: string,
+    to: string,
+    ...rest: unknown[]
+  ) => {
+    transitCalls.push({ from, to, date: rest[7] as string | undefined });
+    return [];
+  },
   generateMealsAndAccommodation: async (
     city: string,
     nights: number,
@@ -461,6 +475,32 @@ describe("restructure with a new city before an existing one", () => {
     expect(updateMock.mock.calls[0][0].data.title).toBe("東京京都 7 天");
   });
 
+  // #511: new days were planned undated, so a place closed that day could be picked.
+  it("dates the new transit days and 名古屋's meals by where they land", async () => {
+    transitCalls.length = 0;
+    mealCalls.length = 0;
+    await restructure([
+      { name: "東京", isNew: false, targetDays: 1, keepDayIds: ["d1", "d2"] },
+      { name: "名古屋", isNew: true, targetDays: 2 },
+      {
+        name: "京都",
+        isNew: false,
+        targetDays: 4,
+        keepDayIds: ["d3", "d4", "d5"],
+      },
+    ]);
+    // Day 2 to 名古屋, day 3 in 名古屋, day 4 to 京都.
+    expect(transitCalls).toEqual([
+      { from: "東京", to: "名古屋", date: "2026-11-12" },
+      { from: "名古屋", to: "京都", date: "2026-11-14" },
+    ]);
+    expect(mealCalls.find((c) => c.city === "名古屋")?.options).toMatchObject({
+      firstDate: "2026-11-13",
+      // Arriving on the transit day; breakfast before leaving for 京都.
+      extraDates: ["2026-11-12", "2026-11-14"],
+    });
+  });
+
   // #290: these transit days used to have no meals at all, not even slots to pick.
   // #295: then no breakfast, and none at all into 京都; the replaced 東京 → 京都 day had them.
   it("gives both new transit days their meals, from the day they replace and 名古屋's picks", async () => {
@@ -582,6 +622,7 @@ describe("restructure with existing cities removed or reordered", () => {
   });
 
   it("points every transit day at the city after it when two cities swap", async () => {
+    transitCalls.length = 0;
     await restructure([
       { name: "京都", isNew: false, targetDays: 2, keepDayIds: ["d3", "d4"] },
       { name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d2"] },
@@ -595,6 +636,26 @@ describe("restructure with existing cities removed or reordered", () => {
       "大阪5",
       "返程日",
     ]);
+    // The refreshed days keep their place: day 2 and day 4 (#511).
+    expect(transitCalls).toEqual([
+      { from: "京都", to: "東京", date: "2026-11-12" },
+      { from: "東京", to: "大阪", date: "2026-11-14" },
+    ]);
+  });
+
+  it("plans the refreshed transit days undated when the trip has no departure date", async () => {
+    const trip = await findFirst.getMockImplementation()?.();
+    findFirst.mockResolvedValueOnce({
+      ...trip,
+      config: { ...trip.config, flightInfo: { arrivalCity: "NRT" } },
+    });
+    transitCalls.length = 0;
+    await restructure([
+      { name: "京都", isNew: false, targetDays: 2, keepDayIds: ["d3", "d4"] },
+      { name: "東京", isNew: false, targetDays: 2, keepDayIds: ["d1", "d2"] },
+      { name: "大阪", isNew: false, targetDays: 2, keepDayIds: ["d5", "d6"] },
+    ]);
+    expect(transitCalls.map((c) => c.date)).toEqual([undefined, undefined]);
   });
 
   // #420: the last city moved before another, or removed, broke the route.

@@ -25,7 +25,11 @@ import {
   MAX_TEXT_LENGTH,
   MAX_TRIP_DAYS,
 } from "@/lib/inputLimits";
-import { bookedEventLabel, bookedEventOn } from "@/lib/fixedEvents";
+import {
+  bookedEventLabel,
+  bookedEventOn,
+  dateOfTripDay,
+} from "@/lib/fixedEvents";
 import { llmModel } from "@/lib/llm";
 import { osmFieldsOf } from "@/lib/placeStorage";
 
@@ -268,6 +272,17 @@ async function buildCityBlock(
   const nextCity = idx < cities.length - 1 ? cities[idx + 1] : undefined;
   // The last city's count includes the day flying home, added after the blocks.
   const returnSlot = !nextCity && returnDayId ? 1 : 0;
+  // A new day's date, so places closed that day are left out (ADR-0033).
+  // A trip saved without a departure date plans as before, undated.
+  const dateOf = (dayNumber: number) =>
+    stay.departureDate
+      ? dateOfTripDay(stay.departureDate, dayNumber)
+      : undefined;
+  // The day leaving for the next city closes this block, right before the
+  // next one starts.
+  const leavingDate = nextCity
+    ? dateOf(blockStartDay + city.targetDays - 1)
+    : undefined;
 
   if (!city.isNew) {
     const kept = city.keepDayIds
@@ -329,6 +344,11 @@ async function buildCityBlock(
         currency,
         budget,
         preferenceIntent,
+        [],
+        [],
+        [],
+        undefined,
+        leavingDate,
       ).catch(() => []);
       structuralKept = [
         ...structuralKept,
@@ -360,6 +380,11 @@ async function buildCityBlock(
         currency,
         budget,
         preferenceIntent,
+        [],
+        [],
+        [],
+        undefined,
+        leavingDate,
       ).catch(() => []);
       structuralKept = structuralKept.map((d, i) =>
         i === outboundIdx
@@ -396,6 +421,11 @@ async function buildCityBlock(
         currency,
         budget,
         preferenceIntent,
+        [],
+        [],
+        [],
+        undefined,
+        dateOf(blockStartDay),
       ).catch(() => []);
       leadingInDay = {
         id: crypto.randomUUID(),
@@ -446,6 +476,12 @@ async function buildCityBlock(
               // meals after arriving — no extra search (#290).
               extraDays: leadingInDay ? 1 : 0,
               usedPlaceIds: keptMealPlaceIds(city.name, cities, daysById),
+              // The new days follow the leading-in day and the kept
+              // sightseeing days; the extra day is the leading-in day itself.
+              firstDate: dateOf(
+                blockStartDay + (leadingInDay ? 1 : 0) + sightseeingKept.length,
+              ),
+              extraDates: leadingInDay ? [dateOf(blockStartDay)] : undefined,
             },
           ).catch(
             (): Awaited<ReturnType<typeof generateMealsAndAccommodation>> => ({
@@ -539,6 +575,11 @@ async function buildCityBlock(
       currency,
       budget,
       preferenceIntent,
+      [],
+      [],
+      [],
+      undefined,
+      dateOf(blockStartDay),
     ).catch((err) => {
       console.error(
         "[Restructure] generateTransitDayStops failed:",
@@ -561,6 +602,15 @@ async function buildCityBlock(
       {
         extraDays: leavesForAnotherCity ? 2 : 1,
         usedPlaceIds: keptMealPlaceIds(city.name, cities, daysById),
+        // The nights start the day after the transit day, which takes the
+        // first extra day; the second is the next city's transit day.
+        firstDate: dateOf(blockStartDay + 1),
+        extraDates: [
+          dateOf(blockStartDay),
+          ...(leavesForAnotherCity
+            ? [dateOf(blockStartDay + city.targetDays)]
+            : []),
+        ],
       },
     ).catch((): Awaited<ReturnType<typeof generateMealsAndAccommodation>> => ({
       accommodation: {} as Record<string, unknown>,
