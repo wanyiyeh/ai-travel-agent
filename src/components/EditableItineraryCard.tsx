@@ -258,28 +258,34 @@ export default function EditableItineraryCard({
   chatPicker,
   onChatPickerDone,
 }: EditableItineraryCardProps) {
-  const [itinerary, setItinerary] = useState(data.data);
+  const [itinerary, setItinerary] = useState(() => ({
+    ...data.data,
+    days: withPlaceNames(data.data.days, placeNames),
+  }));
   const [editingStop, setEditingStop] = useState<EditingStop | null>(null);
 
-  useEffect(() => {
+  // Props copied into state are synced during render, not in an effect, so
+  // the stale itinerary is never painted (react.dev "you might not need an
+  // effect"). A new data.data replaces the itinerary; new placeNames alone
+  // go into the itinerary in state, so edits already there are kept.
+  const [syncedData, setSyncedData] = useState(data.data);
+  const [syncedNames, setSyncedNames] = useState(placeNames);
+  if (syncedData !== data.data) {
+    setSyncedData(data.data);
+    setSyncedNames(placeNames);
     setItinerary({
       ...data.data,
       days: withPlaceNames(data.data.days, placeNames),
     });
-    // placeNames is applied by its own effect below; re-running this one for
-    // it would replace edits made since data.data arrived.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.data]);
-  // Names fetched for newly opened days go into the itinerary in state,
-  // so edits already there are kept.
-  useEffect(() => {
+  } else if (syncedNames !== placeNames) {
+    setSyncedNames(placeNames);
     setItinerary((prev) => {
       const days = withPlaceNames(prev.days, placeNames);
       return days.every((d, i) => d === prev.days[i])
         ? prev
         : { ...prev, days };
     });
-  }, [placeNames]);
+  }
   const [loading, setLoading] = useState<string | null>(null);
   // Only the first day starts open: each open day's place names are fetched
   // from Google (ADR-0004), so the rest wait until they're opened.
@@ -289,9 +295,11 @@ export default function EditableItineraryCard({
   // Latest values for the async refresh after enrich-all-stops below, which
   // starts on load but finishes after the reader may have opened more days.
   const collapsedDaysRef = useRef(collapsedDays);
-  collapsedDaysRef.current = collapsedDays;
   const placeNamesRef = useRef(placeNames);
-  placeNamesRef.current = placeNames;
+  useEffect(() => {
+    collapsedDaysRef.current = collapsedDays;
+    placeNamesRef.current = placeNames;
+  }, [collapsedDays, placeNames]);
 
   const requestNames = (dayNums: number[]) => {
     const missing = daysMissingNames(
@@ -880,29 +888,40 @@ export default function EditableItineraryCard({
     setChatMealRequest(null);
     onChatPickerDone?.(picked);
   };
+  // A new request's pickers open during render, like a prop synced into
+  // state; telling the parent and scrolling wait for the effect below.
+  const [openedPickerToken, setOpenedPickerToken] = useState<number | null>(
+    null,
+  );
+  if (chatPicker && chatPicker.token !== openedPickerToken) {
+    setOpenedPickerToken(chatPicker.token);
+    const day = itinerary.days.find((d) => d.id === chatPicker.dayId);
+    if (day) {
+      setCollapsedDays((prev) => {
+        const next = new Set(prev);
+        next.delete(day.day);
+        return next;
+      });
+      if (chatPicker.picker === "stop") setPickingStopId(chatPicker.stopId);
+      if (chatPicker.picker === "meal") {
+        setChatMealRequest(chatPicker.request);
+        setPickingMeal({
+          dayId: chatPicker.dayId,
+          mealType: chatPicker.mealType,
+        });
+      }
+      if (chatPicker.picker === "accommodation")
+        setPickingAccommodationDayId(chatPicker.dayId);
+      if (chatPicker.picker === "suggestions")
+        handleStartBulkEdit(chatPicker.dayId, day.stops);
+    }
+  }
   useEffect(() => {
     if (!chatPicker) return;
     const day = itinerary.days.find((d) => d.id === chatPicker.dayId);
     if (!day) return onChatPickerDone?.(false);
     chatPickerOpen.current = { kind: chatPicker.picker, added: false };
     requestNames([day.day]);
-    setCollapsedDays((prev) => {
-      const next = new Set(prev);
-      next.delete(day.day);
-      return next;
-    });
-    if (chatPicker.picker === "stop") setPickingStopId(chatPicker.stopId);
-    if (chatPicker.picker === "meal") {
-      setChatMealRequest(chatPicker.request);
-      setPickingMeal({
-        dayId: chatPicker.dayId,
-        mealType: chatPicker.mealType,
-      });
-    }
-    if (chatPicker.picker === "accommodation")
-      setPickingAccommodationDayId(chatPicker.dayId);
-    if (chatPicker.picker === "suggestions")
-      handleStartBulkEdit(chatPicker.dayId, day.stops);
     // Bring the opened picker into view: the hotel and suggestions sit at
     // the bottom of the day, often off screen. Fall back to the day's top.
     setTimeout(() => {
@@ -1739,6 +1758,202 @@ export default function EditableItineraryCard({
           const isCollapsed = !expandAll && collapsedDays.has(day.day);
           const isTransitDay = day.isTransitDay === true;
           const isLocked = day.isLocked === true;
+          // The open day's list is built here, not in a function called
+          // during render: the React Compiler rules would read the pickers'
+          // callbacks there as touching refs during render.
+          let lastTimeOfDay: string | undefined = undefined;
+          const timeline = dayTimelineOf(day);
+          const itemIds = daySortableIds(day);
+          const mealsDraggable =
+            !readOnly &&
+            !!day.id &&
+            bulkEditDayId !== day.id &&
+            pickingMeal?.dayId !== day.id;
+          // The ride isn't a place, so it takes no number in the day's list.
+          const transitIdx = transitStopIndex(day.stops, day);
+          const timeHeader = (timeOfDay: string | undefined) => {
+            if (timeOfDay === undefined || timeOfDay === lastTimeOfDay)
+              return null;
+            lastTimeOfDay = timeOfDay;
+            return (
+              <div className="flex items-center gap-2 py-2 mb-1">
+                <span className="text-xs font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+                  {TIME_OF_DAY_LABELS[timeOfDay]}
+                </span>
+                <div className="flex-1 h-px bg-zinc-100 dark:bg-zinc-800" />
+              </div>
+            );
+          };
+          const stopsList = isCollapsed ? null : (
+            <div className="space-y-0">
+              {timeline.map((item, i) => {
+                if (item.kind === "meal") {
+                  const { mealType, meal } = item;
+                  const isPickingThis =
+                    day.id != null &&
+                    pickingMeal?.dayId === day.id &&
+                    pickingMeal.mealType === mealType;
+                  const row = (dragHandle?: HTMLAttributes<HTMLDivElement>) => (
+                    <MealTimelineRow
+                      mealType={mealType}
+                      meal={meal}
+                      currency={itinerary.currency}
+                      editable={day.id != null}
+                      isPicking={isPickingThis}
+                      onPick={() =>
+                        setPickingMeal({ dayId: day.id!, mealType })
+                      }
+                      onSaveCost={(value) =>
+                        handleUpdateMealCost(day.id!, mealType, value)
+                      }
+                      repeatNote={repeatNoteFor(day.day, mealType)}
+                      dragHandle={dragHandle}
+                      onDelete={
+                        bulkEditDayId === day.id
+                          ? undefined
+                          : () => handleDeleteMeal(day.id!, mealType)
+                      }
+                    />
+                  );
+                  return (
+                    <div key={`meal-${mealType}`} className="py-3">
+                      {timeHeader(MEAL_TIME_OF_DAY[mealType])}
+                      {day.id && isMovableMeal(mealType) ? (
+                        <SortableMeal
+                          id={mealDragId(day.id, mealType)}
+                          disabled={!mealsDraggable}
+                        >
+                          {row}
+                        </SortableMeal>
+                      ) : (
+                        row()
+                      )}
+                      {isPickingThis && (
+                        <div
+                          id={pickerAnchorId("meal")}
+                          className="scroll-mt-24"
+                        >
+                          <MealPicker
+                            itineraryId={data.id}
+                            dayId={day.id!}
+                            mealType={mealType}
+                            currency={itinerary.currency}
+                            mealLabel={MEAL_META[mealType].label}
+                            request={chatMealRequest}
+                            onCancel={() => {
+                              setPickingMeal(null);
+                              finishChatPicker("meal", false);
+                            }}
+                            onSelected={(picked) => {
+                              updateDayMeal(day.id!, mealType, picked);
+                              setPickingMeal(null);
+                              finishChatPicker("meal", true);
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                const { stop, stopIndex: idx } = item;
+                return (
+                  <div key={stop.id || idx}>
+                    {timeHeader(stop.time_of_day)}
+                    {stop.transport_from_prev && (
+                      <div className="flex items-center gap-2 py-1.5 pl-1 mb-1">
+                        <svg
+                          className="w-3.5 h-3.5 text-zinc-300 dark:text-zinc-600 shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M19 14l-7 7m0 0l-7-7m7 7V3"
+                          />
+                        </svg>
+                        <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                          {/* transport_from_prev is computed stop-to-stop, so
+                          after a meal it isn't the leg from the restaurant. */}
+                          {timeline[i - 1]?.kind === "meal"
+                            ? "從上一個景點："
+                            : ""}
+                          {stop.transport_from_prev}
+                        </span>
+                      </div>
+                    )}
+                    {idx === transitIdx ? (
+                      <TransitLegRow
+                        stop={stop}
+                        currency={itinerary.currency}
+                      />
+                    ) : (
+                      <SortableStop
+                        stop={stop}
+                        index={
+                          transitIdx >= 0 && idx > transitIdx ? idx - 1 : idx
+                        }
+                        showTourLinks={!day.tourKeyword}
+                        currency={itinerary.currency}
+                        editingStop={editingStop}
+                        isLoading={loading === stop.id}
+                        bulkMode={bulkEditDayId === day.id}
+                        selected={!!stop.id && bulkKeepIds.has(stop.id)}
+                        onToggleSelect={handleToggleBulkKeep}
+                        isDuplicate={
+                          !!stop.id && duplicateStopInfo.has(stop.id)
+                        }
+                        duplicateReason={
+                          stop.id && duplicateStopInfo.has(stop.id)
+                            ? `與第 ${duplicateStopInfo.get(stop.id)!.originDay} 天的「${duplicateStopInfo.get(stop.id)!.name}」重複，建議進行編輯`
+                            : undefined
+                        }
+                        onEdit={handleEdit}
+                        onSaveEdit={handleSaveEdit}
+                        onCancelEdit={() => setEditingStop(null)}
+                        onEditChange={setEditingStop}
+                        onDelete={(s) => day.id && handleDeleteStop(day.id, s)}
+                        deleteDisabled={bulkEditDayId !== null}
+                        onSwap={(s) => s.id && setPickingStopId(s.id)}
+                        isPicking={pickingStopId === stop.id}
+                        onMove={(s, targetDayId) =>
+                          day.id && handleMoveStop(day.id, s, targetDayId)
+                        }
+                        moveTargets={itinerary.days
+                          .filter((d) => d.id && d.id !== day.id)
+                          .map((d) => ({
+                            id: d.id!,
+                            label: `第 ${d.day} 天${d.theme ? "・" + d.theme : ""}`,
+                          }))}
+                      />
+                    )}
+                    {pickingStopId === stop.id && day.id && stop.id && (
+                      <div id={pickerAnchorId("stop")} className="scroll-mt-24">
+                        <StopPicker
+                          itineraryId={data.id}
+                          dayId={day.id}
+                          stopId={stop.id}
+                          currency={itinerary.currency}
+                          onCancel={() => {
+                            setPickingStopId(null);
+                            finishChatPicker("stop", false);
+                          }}
+                          onSelected={(updatedStop) => {
+                            updateStop(day.id!, stop.id!, updatedStop);
+                            setPickingStopId(null);
+                            finishChatPicker("stop", true);
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          );
 
           // Cross-border connector appears before each transit day (when prev day is non-transit)
           const showCrossBorderConnector =
@@ -2070,477 +2285,250 @@ export default function EditableItineraryCard({
                     </p>
                   )}
 
-                {!isCollapsed &&
-                  (() => {
-                    let lastTimeOfDay: string | undefined = undefined;
-                    const timeline = dayTimelineOf(day);
-                    const itemIds = daySortableIds(day);
-                    const mealsDraggable =
-                      !readOnly &&
-                      !!day.id &&
-                      bulkEditDayId !== day.id &&
-                      pickingMeal?.dayId !== day.id;
-                    // The ride isn't a place, so it takes no number in the day's list.
-                    const transitIdx = transitStopIndex(day.stops, day);
-                    const timeHeader = (timeOfDay: string | undefined) => {
-                      if (
-                        timeOfDay === undefined ||
-                        timeOfDay === lastTimeOfDay
-                      )
-                        return null;
-                      lastTimeOfDay = timeOfDay;
-                      return (
-                        <div className="flex items-center gap-2 py-2 mb-1">
-                          <span className="text-xs font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
-                            {TIME_OF_DAY_LABELS[timeOfDay]}
+                {!isCollapsed && (
+                  <div className="p-4 sm:p-5">
+                    {day.tourKeyword && (
+                      <p className="mb-3 text-sm text-zinc-500 dark:text-zinc-400">
+                        🎫 也可以跟團去：
+                        {tourLinks(day.tourKeyword).map((link, i) => (
+                          <span key={link.site}>
+                            {i > 0 && "・"}
+                            <a
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 dark:text-blue-400 hover:underline"
+                            >
+                              {link.site}
+                            </a>
                           </span>
-                          <div className="flex-1 h-px bg-zinc-100 dark:bg-zinc-800" />
-                        </div>
-                      );
-                    };
-                    const stopsList = (
-                      <div className="space-y-0">
-                        {timeline.map((item, i) => {
-                          if (item.kind === "meal") {
-                            const { mealType, meal } = item;
-                            const isPickingThis =
-                              day.id != null &&
-                              pickingMeal?.dayId === day.id &&
-                              pickingMeal.mealType === mealType;
-                            const row = (
-                              dragHandle?: HTMLAttributes<HTMLDivElement>,
-                            ) => (
-                              <MealTimelineRow
-                                mealType={mealType}
-                                meal={meal}
-                                currency={itinerary.currency}
-                                editable={day.id != null}
-                                isPicking={isPickingThis}
-                                onPick={() =>
-                                  setPickingMeal({ dayId: day.id!, mealType })
-                                }
-                                onSaveCost={(value) =>
-                                  handleUpdateMealCost(day.id!, mealType, value)
-                                }
-                                repeatNote={repeatNoteFor(day.day, mealType)}
-                                dragHandle={dragHandle}
-                                onDelete={
-                                  bulkEditDayId === day.id
-                                    ? undefined
-                                    : () => handleDeleteMeal(day.id!, mealType)
-                                }
-                              />
-                            );
-                            return (
-                              <div key={`meal-${mealType}`} className="py-3">
-                                {timeHeader(MEAL_TIME_OF_DAY[mealType])}
-                                {day.id && isMovableMeal(mealType) ? (
-                                  <SortableMeal
-                                    id={mealDragId(day.id, mealType)}
-                                    disabled={!mealsDraggable}
-                                  >
-                                    {row}
-                                  </SortableMeal>
-                                ) : (
-                                  row()
-                                )}
-                                {isPickingThis && (
-                                  <div
-                                    id={pickerAnchorId("meal")}
-                                    className="scroll-mt-24"
-                                  >
-                                    <MealPicker
-                                      itineraryId={data.id}
-                                      dayId={day.id!}
-                                      mealType={mealType}
-                                      currency={itinerary.currency}
-                                      mealLabel={MEAL_META[mealType].label}
-                                      request={chatMealRequest}
-                                      onCancel={() => {
-                                        setPickingMeal(null);
-                                        finishChatPicker("meal", false);
-                                      }}
-                                      onSelected={(picked) => {
-                                        updateDayMeal(
-                                          day.id!,
-                                          mealType,
-                                          picked,
-                                        );
-                                        setPickingMeal(null);
-                                        finishChatPicker("meal", true);
-                                      }}
-                                    />
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          }
-
-                          const { stop, stopIndex: idx } = item;
-                          return (
-                            <div key={stop.id || idx}>
-                              {timeHeader(stop.time_of_day)}
-                              {stop.transport_from_prev && (
-                                <div className="flex items-center gap-2 py-1.5 pl-1 mb-1">
-                                  <svg
-                                    className="w-3.5 h-3.5 text-zinc-300 dark:text-zinc-600 shrink-0"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M19 14l-7 7m0 0l-7-7m7 7V3"
-                                    />
-                                  </svg>
-                                  <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                                    {/* transport_from_prev is computed stop-to-stop, so
-                                    after a meal it isn't the leg from the restaurant. */}
-                                    {timeline[i - 1]?.kind === "meal"
-                                      ? "從上一個景點："
-                                      : ""}
-                                    {stop.transport_from_prev}
-                                  </span>
-                                </div>
-                              )}
-                              {idx === transitIdx ? (
-                                <TransitLegRow
-                                  stop={stop}
-                                  currency={itinerary.currency}
-                                />
-                              ) : (
-                                <SortableStop
-                                  stop={stop}
-                                  index={
-                                    transitIdx >= 0 && idx > transitIdx
-                                      ? idx - 1
-                                      : idx
-                                  }
-                                  showTourLinks={!day.tourKeyword}
-                                  currency={itinerary.currency}
-                                  editingStop={editingStop}
-                                  isLoading={loading === stop.id}
-                                  bulkMode={bulkEditDayId === day.id}
-                                  selected={
-                                    !!stop.id && bulkKeepIds.has(stop.id)
-                                  }
-                                  onToggleSelect={handleToggleBulkKeep}
-                                  isDuplicate={
-                                    !!stop.id && duplicateStopInfo.has(stop.id)
-                                  }
-                                  duplicateReason={
-                                    stop.id && duplicateStopInfo.has(stop.id)
-                                      ? `與第 ${duplicateStopInfo.get(stop.id)!.originDay} 天的「${duplicateStopInfo.get(stop.id)!.name}」重複，建議進行編輯`
-                                      : undefined
-                                  }
-                                  onEdit={handleEdit}
-                                  onSaveEdit={handleSaveEdit}
-                                  onCancelEdit={() => setEditingStop(null)}
-                                  onEditChange={setEditingStop}
-                                  onDelete={(s) =>
-                                    day.id && handleDeleteStop(day.id, s)
-                                  }
-                                  deleteDisabled={bulkEditDayId !== null}
-                                  onSwap={(s) => s.id && setPickingStopId(s.id)}
-                                  isPicking={pickingStopId === stop.id}
-                                  onMove={(s, targetDayId) =>
-                                    day.id &&
-                                    handleMoveStop(day.id, s, targetDayId)
-                                  }
-                                  moveTargets={itinerary.days
-                                    .filter((d) => d.id && d.id !== day.id)
-                                    .map((d) => ({
-                                      id: d.id!,
-                                      label: `第 ${d.day} 天${d.theme ? "・" + d.theme : ""}`,
-                                    }))}
-                                />
-                              )}
-                              {pickingStopId === stop.id &&
-                                day.id &&
-                                stop.id && (
-                                  <div
-                                    id={pickerAnchorId("stop")}
-                                    className="scroll-mt-24"
-                                  >
-                                    <StopPicker
-                                      itineraryId={data.id}
-                                      dayId={day.id}
-                                      stopId={stop.id}
-                                      currency={itinerary.currency}
-                                      onCancel={() => {
-                                        setPickingStopId(null);
-                                        finishChatPicker("stop", false);
-                                      }}
-                                      onSelected={(updatedStop) => {
-                                        updateStop(
-                                          day.id!,
-                                          stop.id!,
-                                          updatedStop,
-                                        );
-                                        setPickingStopId(null);
-                                        finishChatPicker("stop", true);
-                                      }}
-                                    />
-                                  </div>
-                                )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-
-                    return (
-                      <div className="p-4 sm:p-5">
-                        {day.tourKeyword && (
-                          <p className="mb-3 text-sm text-zinc-500 dark:text-zinc-400">
-                            🎫 也可以跟團去：
-                            {tourLinks(day.tourKeyword).map((link, i) => (
-                              <span key={link.site}>
-                                {i > 0 && "・"}
-                                <a
-                                  href={link.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-blue-600 dark:text-blue-400 hover:underline"
-                                >
-                                  {link.site}
-                                </a>
-                              </span>
-                            ))}
-                          </p>
-                        )}
-                        {day.id ? (
-                          <DayStopsZone
-                            dayId={day.id}
-                            stopIds={stopIds}
-                            itemIds={itemIds}
-                            isTransitDay={isTransitDay}
+                        ))}
+                      </p>
+                    )}
+                    {day.id ? (
+                      <DayStopsZone
+                        dayId={day.id}
+                        stopIds={stopIds}
+                        itemIds={itemIds}
+                        isTransitDay={isTransitDay}
+                      >
+                        {stopsList}
+                      </DayStopsZone>
+                    ) : (
+                      <SortableContext
+                        items={stopIds}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        {stopsList}
+                      </SortableContext>
+                    )}
+                    {mealNotice && mealNotice.dayId === day.id && (
+                      <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
+                        {mealNotice.text}
+                      </p>
+                    )}
+                    {day.id && (day.skippedMeals?.length ?? 0) > 0 && (
+                      <p
+                        className="mt-3 flex flex-wrap gap-3 text-sm"
+                        data-print-hidden
+                      >
+                        {day.skippedMeals!.map((mealType) => (
+                          <button
+                            key={mealType}
+                            onClick={() => handleRestoreMeal(day.id!, mealType)}
+                            className="text-blue-600 dark:text-blue-400 hover:underline"
                           >
-                            {stopsList}
-                          </DayStopsZone>
-                        ) : (
-                          <SortableContext
-                            items={stopIds}
-                            strategy={verticalListSortingStrategy}
-                          >
-                            {stopsList}
-                          </SortableContext>
-                        )}
-                        {mealNotice && mealNotice.dayId === day.id && (
-                          <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
-                            {mealNotice.text}
-                          </p>
-                        )}
-                        {day.id && (day.skippedMeals?.length ?? 0) > 0 && (
-                          <p
-                            className="mt-3 flex flex-wrap gap-3 text-sm"
-                            data-print-hidden
-                          >
-                            {day.skippedMeals!.map((mealType) => (
-                              <button
-                                key={mealType}
-                                onClick={() =>
-                                  handleRestoreMeal(day.id!, mealType)
-                                }
-                                className="text-blue-600 dark:text-blue-400 hover:underline"
-                              >
-                                ＋ 加回{MEAL_META[mealType].label}
-                              </button>
-                            ))}
-                          </p>
-                        )}
-                        {/* Free: a Google Maps search around the night's lodging, no Places call. */}
-                        {day.accommodation?.lat != null &&
-                          day.accommodation?.lng != null && (
-                            <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
-                              🛒{" "}
-                              <a
-                                href={buildNearbySearchUrl(
-                                  "supermarket",
-                                  day.accommodation.lat,
-                                  day.accommodation.lng,
-                                )}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-600 dark:text-blue-400 hover:underline"
-                              >
-                                住宿附近的超市
-                              </a>
-                              （想自己煮，或買熟食、便當回住宿吃也可以）
-                            </p>
-                          )}
-                        {withPet &&
-                          day.accommodation?.lat != null &&
-                          day.accommodation?.lng != null && (
-                            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                              🐾{" "}
-                              <a
-                                href={buildNearbySearchUrl(
-                                  "動物醫院",
-                                  day.accommodation.lat,
-                                  day.accommodation.lng,
-                                )}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-600 dark:text-blue-400 hover:underline"
-                              >
-                                住宿附近的動物醫院
-                              </a>
-                            </p>
-                          )}
-
-                        {bulkEditDayId === day.id && day.id && (
-                          <div className="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-3">
-                            {bulkError && (
-                              <p className="text-sm text-red-600 dark:text-red-400">
-                                {bulkError}
-                              </p>
+                            ＋ 加回{MEAL_META[mealType].label}
+                          </button>
+                        ))}
+                      </p>
+                    )}
+                    {/* Free: a Google Maps search around the night's lodging, no Places call. */}
+                    {day.accommodation?.lat != null &&
+                      day.accommodation?.lng != null && (
+                        <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
+                          🛒{" "}
+                          <a
+                            href={buildNearbySearchUrl(
+                              "supermarket",
+                              day.accommodation.lat,
+                              day.accommodation.lng,
                             )}
-                            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                              保留 {bulkKeepIds.size} 個、刪除{" "}
-                              {
-                                day.stops.filter(
-                                  (s) => s.id && !bulkKeepIds.has(s.id),
-                                ).length
-                              }{" "}
-                              個
-                            </p>
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() => handleApplyBulkDelete(day.id!)}
-                                disabled={bulkBusy}
-                                className="px-4 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                              >
-                                {bulkBusy ? "處理中…" : "套用"}
-                              </button>
-                              <button
-                                onClick={handleCancelBulkEdit}
-                                disabled={bulkBusy}
-                                className="px-4 py-1.5 bg-zinc-100 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 text-sm rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-600 disabled:opacity-50 transition-colors"
-                              >
-                                取消
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {bulkEditDayId === day.id && day.id && (
-                          <div
-                            id={pickerAnchorId("suggestions")}
-                            className="scroll-mt-24"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 dark:text-blue-400 hover:underline"
                           >
-                            <DayBulkEditPanel
-                              itineraryId={data.id}
-                              dayId={day.id}
-                              reusableStops={reusableStopsFor(
-                                itinerary.days,
-                                day,
-                                dayCentroid,
-                              )}
-                              onCancel={() => handleFinishBulkEdit(day.id!)}
-                              onConfirmAdd={(stops) =>
-                                handleConfirmBulkAdd(day.id!, stops)
-                              }
-                            />
-                          </div>
-                        )}
+                            住宿附近的超市
+                          </a>
+                          （想自己煮，或買熟食、便當回住宿吃也可以）
+                        </p>
+                      )}
+                    {withPet &&
+                      day.accommodation?.lat != null &&
+                      day.accommodation?.lng != null && (
+                        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                          🐾{" "}
+                          <a
+                            href={buildNearbySearchUrl(
+                              "動物醫院",
+                              day.accommodation.lat,
+                              day.accommodation.lng,
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            住宿附近的動物醫院
+                          </a>
+                        </p>
+                      )}
 
-                        {/* Add stop */}
-                        {day.id && bulkEditDayId !== day.id && (
-                          <div className="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800">
-                            {addingToDay === day.id ? (
-                              <div className="flex gap-2">
-                                <input
-                                  type="text"
-                                  autoFocus
-                                  value={newStopName}
-                                  onChange={(e) =>
-                                    setNewStopName(e.target.value)
-                                  }
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter")
-                                      handleAddStop(day.id!);
-                                    if (e.key === "Escape") {
-                                      setAddingToDay(null);
-                                      setNewStopName("");
-                                    }
-                                  }}
-                                  placeholder="輸入景點名稱，例：環球影城"
-                                  disabled={addingStop}
-                                  className="flex-1 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-                                />
-                                <button
-                                  onClick={() => handleAddStop(day.id!)}
-                                  disabled={addingStop || !newStopName.trim()}
-                                  className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors shrink-0"
-                                >
-                                  {addingStop ? (
-                                    <svg
-                                      className="w-4 h-4 animate-spin"
-                                      fill="none"
-                                      viewBox="0 0 24 24"
-                                    >
-                                      <circle
-                                        className="opacity-25"
-                                        cx="12"
-                                        cy="12"
-                                        r="10"
-                                        stroke="currentColor"
-                                        strokeWidth="4"
-                                      />
-                                      <path
-                                        className="opacity-75"
-                                        fill="currentColor"
-                                        d="M4 12a8 8 0 018-8v8H4z"
-                                      />
-                                    </svg>
-                                  ) : (
-                                    "新增"
-                                  )}
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setAddingToDay(null);
-                                    setNewStopName("");
-                                  }}
-                                  disabled={addingStop}
-                                  className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 text-sm rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-600 disabled:opacity-50 transition-colors shrink-0"
-                                >
-                                  取消
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  setAddingToDay(day.id!);
+                    {bulkEditDayId === day.id && day.id && (
+                      <div className="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-3">
+                        {bulkError && (
+                          <p className="text-sm text-red-600 dark:text-red-400">
+                            {bulkError}
+                          </p>
+                        )}
+                        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                          保留 {bulkKeepIds.size} 個、刪除{" "}
+                          {
+                            day.stops.filter(
+                              (s) => s.id && !bulkKeepIds.has(s.id),
+                            ).length
+                          }{" "}
+                          個
+                        </p>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleApplyBulkDelete(day.id!)}
+                            disabled={bulkBusy}
+                            className="px-4 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                          >
+                            {bulkBusy ? "處理中…" : "套用"}
+                          </button>
+                          <button
+                            onClick={handleCancelBulkEdit}
+                            disabled={bulkBusy}
+                            className="px-4 py-1.5 bg-zinc-100 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 text-sm rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-600 disabled:opacity-50 transition-colors"
+                          >
+                            取消
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {bulkEditDayId === day.id && day.id && (
+                      <div
+                        id={pickerAnchorId("suggestions")}
+                        className="scroll-mt-24"
+                      >
+                        <DayBulkEditPanel
+                          itineraryId={data.id}
+                          dayId={day.id}
+                          reusableStops={reusableStopsFor(
+                            itinerary.days,
+                            day,
+                            dayCentroid,
+                          )}
+                          onCancel={() => handleFinishBulkEdit(day.id!)}
+                          onConfirmAdd={(stops) =>
+                            handleConfirmBulkAdd(day.id!, stops)
+                          }
+                        />
+                      </div>
+                    )}
+
+                    {/* Add stop */}
+                    {day.id && bulkEditDayId !== day.id && (
+                      <div className="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+                        {addingToDay === day.id ? (
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={newStopName}
+                              onChange={(e) => setNewStopName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") handleAddStop(day.id!);
+                                if (e.key === "Escape") {
+                                  setAddingToDay(null);
                                   setNewStopName("");
-                                }}
-                                disabled={!!editingStop || !!loading}
-                                className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 disabled:opacity-30 transition-colors"
-                              >
+                                }
+                              }}
+                              placeholder="輸入景點名稱，例：環球影城"
+                              disabled={addingStop}
+                              className="flex-1 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                            />
+                            <button
+                              onClick={() => handleAddStop(day.id!)}
+                              disabled={addingStop || !newStopName.trim()}
+                              className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors shrink-0"
+                            >
+                              {addingStop ? (
                                 <svg
-                                  className="w-4 h-4"
+                                  className="w-4 h-4 animate-spin"
                                   fill="none"
-                                  stroke="currentColor"
                                   viewBox="0 0 24 24"
                                 >
+                                  <circle
+                                    className="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    strokeWidth="4"
+                                  />
                                   <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M12 4v16m8-8H4"
+                                    className="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v8H4z"
                                   />
                                 </svg>
-                                新增景點
-                              </button>
-                            )}
+                              ) : (
+                                "新增"
+                              )}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setAddingToDay(null);
+                                setNewStopName("");
+                              }}
+                              disabled={addingStop}
+                              className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 text-sm rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-600 disabled:opacity-50 transition-colors shrink-0"
+                            >
+                              取消
+                            </button>
                           </div>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setAddingToDay(day.id!);
+                              setNewStopName("");
+                            }}
+                            disabled={!!editingStop || !!loading}
+                            className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 disabled:opacity-30 transition-colors"
+                          >
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M12 4v16m8-8H4"
+                              />
+                            </svg>
+                            新增景點
+                          </button>
                         )}
                       </div>
-                    );
-                  })()}
+                    )}
+                  </div>
+                )}
 
                 {!isCollapsed && day.accommodation?.name !== "無需住宿" && (
                   <div className="px-5 pb-5">

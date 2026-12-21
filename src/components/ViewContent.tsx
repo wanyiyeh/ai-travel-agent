@@ -257,13 +257,18 @@ export default function ViewContent({ id }: ViewContentProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  useEffect(() => {
-    const currency = data?.data?.currency;
-    if (!currency) return;
-
-    // Static table paints instantly; the live rate (if it arrives before the
-    // user edits the field by hand) then overwrites it.
+  // Static table paints instantly (set during render when the currency
+  // changes); the live rate (if it arrives before the user edits the field
+  // by hand) then overwrites it.
+  const currency = data?.data?.currency;
+  const [ratedCurrency, setRatedCurrency] = useState<string>();
+  if (currency && currency !== ratedCurrency) {
+    setRatedCurrency(currency);
     setExchangeRate(DEFAULT_EXCHANGE_RATES[currency] ?? 35);
+  }
+
+  useEffect(() => {
+    if (!currency) return;
 
     let cancelled = false;
     fetch(`/api/v1/exchange-rate?base=${currency}`)
@@ -279,7 +284,7 @@ export default function ViewContent({ id }: ViewContentProps) {
     return () => {
       cancelled = true;
     };
-  }, [data?.data?.currency]);
+  }, [currency]);
 
   if (loading && !data) {
     return (
