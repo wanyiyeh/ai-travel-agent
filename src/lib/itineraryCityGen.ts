@@ -1232,16 +1232,20 @@ export async function generateMealsAndAccommodation(
   // which the new days skip while the pool has others (#316).
   // firstDate: the date (YYYY-MM-DD) of the stay's first meal day, the rest
   // and the extra days following it: meals skip places closed then (ADR-0033).
+  // extraDates: the extra days' own dates, when they don't follow the stay
+  // (重新規劃 puts the first one on the transit day before it).
   {
     extraDays = 0,
     earlierDays = 0,
     usedPlaceIds = [],
     firstDate,
+    extraDates,
   }: {
     extraDays?: number;
     earlierDays?: number;
     usedPlaceIds?: Iterable<string>;
     firstDate?: string;
+    extraDates?: Array<string | undefined>;
   } = {},
 ): Promise<{
   accommodation: Record<string, unknown>;
@@ -1294,9 +1298,11 @@ export async function generateMealsAndAccommodation(
     0,
     // Earlier stays' days are only replayed for the history: no dates.
     Array.from({ length: earlierDays + stayDays + extraDays }, (_, i) =>
-      firstDate && i >= earlierDays
-        ? dateOfTripDay(firstDate, i - earlierDays + 1)
-        : undefined,
+      extraDates && i >= earlierDays + stayDays
+        ? extraDates[i - earlierDays - stayDays]
+        : firstDate && i >= earlierDays
+          ? dateOfTripDay(firstDate, i - earlierDays + 1)
+          : undefined,
     ),
   ).slice(earlierDays);
   // None that close: no 小酌 that night.
