@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-010-osm-generation
 issue: 470 # 父 issue
 created: 2026-12-18
