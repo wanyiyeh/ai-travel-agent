@@ -30,6 +30,7 @@
     "osm-score": "tsx scripts/osm-score.ts",
     "osm-upload": "tsx scripts/osm-upload.ts",
     "osm-download": "tsx scripts/osm-download.ts",
+    "osm-must-see": "tsx scripts/osm-must-see.ts",
     "claim-demo-itineraries": "tsx scripts/claim-demo-itineraries.ts",
     "cleanup-expired-guests": "tsx scripts/cleanup-expired-guests.ts",
     "purge-expired-coords": "tsx scripts/purge-expired-coords.ts",

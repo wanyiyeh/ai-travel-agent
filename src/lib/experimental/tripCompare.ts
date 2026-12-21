@@ -79,7 +79,8 @@ export function tripStats(
           (s) =>
             s.lat !== undefined &&
             s.lng !== undefined &&
-            haversineKm(m.lat, m.lng, s.lat, s.lng) <= MUST_SEE_MAX_KM &&
+            haversineKm(m.lat, m.lng, s.lat, s.lng) <=
+              (m.maxKm ?? MUST_SEE_MAX_KM) &&
             namesMatch(m.names, namesOf(s)),
         ),
       )

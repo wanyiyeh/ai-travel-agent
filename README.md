@@ -152,6 +152,7 @@ flowchart LR
 | `npm run osm-score -- <國家>`            | PLAN-010：請 Claude 替清單裡的城市的景點評分並寫進打包好的地點檔（ADR-0031），結果存到 `.cache/osm/sight-scores/`；預設只印名單與估算（免費），`--show=<城市>` 印出那個城市的請求，`--yes` 才呼叫 Claude（付費，每城市 1 次，評過的不再呼叫）                                     |
 | `npm run osm-upload -- <國家>`           | PLAN-010：把打包好的地點檔與介紹檔上傳到 R2，最後才把 `current.json` 換成這一版（ADR-0029）；預設只列出要傳什麼與版本變化，`--yes` 才上傳；需要可寫的 R2 金鑰，在免費額度內                                                                                                       |
 | `npm run osm-download -- [國家]`         | #497：把 R2 上目前上線的地點檔與介紹檔下載回 `.cache/osm/`，並用地點檔的分數重建景點分數快取（重新打包不用再請 Claude 評分）；不指定國家就下載 `current.json` 裡的全部；本機已有的檔案不覆蓋，`--force` 才覆蓋；唯讀的 R2 金鑰就夠，在免費額度內                                  |
+| `npm run osm-must-see`                   | #490：用本機的地點檔走正式的 OSM 生成路徑，排出東京、首爾各一份 5 天行程（PLAN-009 的設定），印每天的站與必去清單命中數；`-- --city=seoul` 只跑一個城市；免費（Claude 用假回應、不讀 R2、不呼叫 Google），需要的臨時資料庫見腳本開頭註解                                          |
 
 `scripts/vercel-ignore-build.sh` 不是 npm 指令：Vercel 部署前執行它，只改文件時跳過建置（見 `docs/runbook.md`）。
 
