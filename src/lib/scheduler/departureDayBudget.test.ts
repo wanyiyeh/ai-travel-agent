@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { computeDepartureDayBudget } from "@/lib/scheduler/departureDayBudget";
+import {
+  computeDepartureDayBudget,
+  stopsBeforeCutoff,
+} from "@/lib/scheduler/departureDayBudget";
 
 describe("computeDepartureDayBudget", () => {
   it("ends the stops half an hour before leaving on a 國內 trip, not 3 hours", () => {
-    expect(computeDepartureDayBudget(16 * 60 + 30, 9 * 60, 0, 30).cutoffMinute).toBe(16 * 60);
+    expect(
+      computeDepartureDayBudget(16 * 60 + 30, 9 * 60, 0, 30).cutoffMinute,
+    ).toBe(16 * 60);
   });
 
   it("fits the max stop count when there's most of a day before the flight", () => {
@@ -55,6 +60,67 @@ describe("computeDepartureDayBudget", () => {
 describe("computeDepartureDayBudget with a car to return", () => {
   it("ends the day's stops earlier by the extra time", () => {
     // 17:00 flight: 3h buffer -> 14:00, minus 30 minutes to return the car.
-    expect(computeDepartureDayBudget(17 * 60, 9 * 60, 30).cutoffMinute).toBe(13 * 60 + 30);
+    expect(computeDepartureDayBudget(17 * 60, 9 * 60, 30).cutoffMinute).toBe(
+      13 * 60 + 30,
+    );
+  });
+});
+
+describe("stopsBeforeCutoff (#490)", () => {
+  type Stop = { id: string; minutes: number; score: number };
+  // Back to back from 9:00 with an hour's lunch at noon, like the return day.
+  const schedule = (stops: Stop[]) => {
+    let at = 9 * 60;
+    return stops.map((s) => {
+      if (at >= 12 * 60 && at < 13 * 60) at = 13 * 60;
+      const out = { id: s.id, endMinute: at + s.minutes };
+      at += s.minutes + 15;
+      return out;
+    });
+  };
+  const score = (s: Stop) => s.score;
+  const ids = (out: { id: string }[]) => out.map((s) => s.id);
+  const cutoff = 14 * 60 + 50;
+
+  it("keeps the day as scheduled when everything ends by the cutoff", () => {
+    const stops = [
+      { id: "a", minutes: 60, score: 1 },
+      { id: "b", minutes: 60, score: 9 },
+    ];
+    expect(ids(stopsBeforeCutoff(stops, schedule, score, cutoff))).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  it("drops a long, little-wanted first stop rather than the wanted ones behind it", () => {
+    // 首爾's return day: a 3-hour museum first, then 清溪川 and 宗廟.
+    const stops = [
+      { id: "museum", minutes: 180, score: 4.9 },
+      { id: "stream", minutes: 150, score: 7.1 },
+      { id: "palace", minutes: 120, score: 7.1 },
+    ];
+    expect(ids(stopsBeforeCutoff(stops, schedule, score, cutoff))).toEqual([
+      "stream",
+      "palace",
+    ]);
+  });
+
+  it("never keeps fewer stops than trimming the tail", () => {
+    // Dropping the short low one first leaves only the long one.
+    const stops = [
+      { id: "short", minutes: 60, score: 1 },
+      { id: "short2", minutes: 60, score: 2 },
+      { id: "long", minutes: 300, score: 9 },
+    ];
+    expect(ids(stopsBeforeCutoff(stops, schedule, score, cutoff))).toEqual([
+      "short",
+      "short2",
+    ]);
+  });
+
+  it("returns nothing when not even one stop fits", () => {
+    const stops = [{ id: "a", minutes: 600, score: 5 }];
+    expect(stopsBeforeCutoff(stops, schedule, score, cutoff)).toEqual([]);
   });
 });
