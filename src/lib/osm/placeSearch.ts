@@ -72,28 +72,73 @@ const CITY_PLACE_RANK: Record<string, number> = { city: 2, town: 1 };
 const isNode = (c: Pick<PackagedCity, "id">) => c.id.startsWith("n");
 
 /**
- * The city a name means, the biggest one when several share it. A city's
- * node comes before its boundary: the node is where mappers put the city,
- * while a boundary's point is the middle of its area, which for 釜山 is in
- * the sea and for 高崎 11 km out of town; the boundary's population is often
- * the larger one.
+ * Trip stops that are not the name of a city, town or village, or that name
+ * a different one first (#489): the municipality each lies in, by its local
+ * name, and a centre of our own where the municipality's point is far from
+ * the place people go (由布市's is 11 km from 由布院, 廿日市市's across the
+ * water from 宮島, 京都市's 8 km from 嵐山). 草津 is 群馬's hot spring town,
+ * not 滋賀's 草津市; 嵐山 is 京都's, not 埼玉's 嵐山町.
+ */
+const CITY_ALIASES: Record<
+  string,
+  { city: string; center?: { lat: number; lng: number } }
+> = {
+  草津: { city: "草津町" },
+  白川鄉: { city: "白川村" },
+  白川郷: { city: "白川村" },
+  河口湖: { city: "富士河口湖町" },
+  由布院: { city: "由布市", center: { lat: 33.2627, lng: 131.3553 } },
+  湯布院: { city: "由布市", center: { lat: 33.2627, lng: 131.3553 } },
+  宮島: { city: "廿日市市", center: { lat: 34.296, lng: 132.3198 } },
+  嵐山: { city: "京都市", center: { lat: 35.0129, lng: 135.6777 } },
+};
+const ALIAS_BY_FOLDED = new Map(
+  Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),
+);
+
+/**
+ * The city a name means. Its name as written comes first (「高山村」 is the
+ * village, not 高山市); then a city over a town over a village, and the
+ * biggest when several share it. A city's node comes before its boundary:
+ * the node is where mappers put the city, while a boundary's point is the
+ * middle of its area, which for 釜山 is in the sea and for 高崎 11 km out of
+ * town; the boundary's population is often the larger one.
  */
 export function findCity(
   cities: readonly PackagedCity[],
   query: string,
 ): PackagedCity | undefined {
-  // 「京都市」 is found by 「京都」 and the other way round.
-  const bare = (s: string) => foldName(s).replace(/(特別市|廣域市|市)$/u, "");
-  const wanted = bare(query);
-  if (!wanted) return undefined;
-  return cities
-    .filter((c) => namesOf(c).some((n) => bare(n) === wanted))
-    .sort(
-      (a, b) =>
-        (CITY_PLACE_RANK[b.place] ?? 0) - (CITY_PLACE_RANK[a.place] ?? 0) ||
-        Number(isNode(b)) - Number(isNode(a)) ||
-        (b.population ?? 0) - (a.population ?? 0),
-    )[0];
+  const alias = ALIAS_BY_FOLDED.get(foldName(query));
+  if (alias) {
+    const city = findCity(cities, alias.city);
+    if (city) return alias.center ? { ...city, ...alias.center } : city;
+  }
+  // 「京都市」 is found by 「京都」, 「箱根町」 by 「箱根」, and the other way
+  // round. A name that already ends in one (「羽村」 for 羽村市) matches
+  // before its own stem does.
+  const strip = (s: string) => s.replace(/(特別市|廣域市|市|町|村)$/u, "");
+  const q = foldName(query);
+  const qStem = strip(q);
+  if (!qStem) return undefined;
+  const matchOf = (c: PackagedCity) =>
+    Math.max(
+      ...namesOf(c).map((name) => {
+        const n = foldName(name);
+        if (n === q) return 3;
+        if (strip(n) === q) return 2;
+        return strip(n) === qStem ? 1 : 0;
+      }),
+    );
+  const matched = cities
+    .map((c) => ({ c, match: matchOf(c) }))
+    .filter(({ match }) => match > 0);
+  return matched.sort(
+    ({ c: a, match: ma }, { c: b, match: mb }) =>
+      mb - ma ||
+      (CITY_PLACE_RANK[b.place] ?? 0) - (CITY_PLACE_RANK[a.place] ?? 0) ||
+      Number(isNode(b)) - Number(isNode(a)) ||
+      (b.population ?? 0) - (a.population ?? 0),
+  )[0]?.c;
 }
 
 /**
