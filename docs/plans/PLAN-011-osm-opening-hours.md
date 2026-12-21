@@ -1,7 +1,7 @@
 ---
-status: draft # draft | approved | in-progress | done
+status: in-progress # draft | approved | in-progress | done
 branch: plan-011-osm-opening-hours
-issue: # 父 issue 編號，approved 後填寫
+issue: 503
 created: 2026-12-21
 ---
 
@@ -59,11 +59,11 @@ OSM 行程排景點與挑三餐時，參考地點的 `opening_hours`：不把景
 
 ## 任務拆解
 
-1. 營業時間解析器 `src/lib/osm/openingHours.ts` 與單元測試（→ #）
-2. 景點分天避開公休日：`partitionCandidatesWithSeeds` 的 `closedOn`，接上觀光日、抵達日、回程日，生成與重新規劃都傳日期（→ #）
-3. 一天內的時段：`buildDaySkeleton` 的 `closedAt`，先調順序、不行再拿掉（→ #）
-4. 三餐避開沒營業的時段：`pickMeals`／`pickForSlot` 帶日期與代表時間（→ #）
-5. 整合測試、`osm-must-see` 與 `dev:free` 驗證、文件（→ #）
+1. 營業時間解析器 `src/lib/osm/openingHours.ts` 與單元測試（→ #504）
+2. 景點分天避開公休日：`partitionCandidatesWithSeeds` 的 `closedOn`，接上觀光日、抵達日、回程日，生成與重新規劃都傳日期（→ #505）
+3. 一天內的時段：`buildDaySkeleton` 的 `closedAt`，先調順序、不行再拿掉（→ #506）
+4. 三餐避開沒營業的時段：`pickMeals`／`pickForSlot` 帶日期與代表時間（→ #507）
+5. 整合測試、`osm-must-see` 與 `dev:free` 驗證、文件（→ #508）
 
 ## 完成後遷移清單
 
