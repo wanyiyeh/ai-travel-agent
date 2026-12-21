@@ -238,6 +238,50 @@ describe("generate-stream with OpenStreetMap turned on", () => {
     expect(urls.filter((u) => isHost(u, "googleapis.com"))).toEqual([]);
   });
 
+  // PLAN-011: day 1, 2026-11-10, is a Tuesday (ADR-0033).
+  it("keeps sights off their day off and lunch off places not open yet", async () => {
+    const file = syntheticJapanFile();
+    const hoursDir = mkdtempSync(join(tmpdir(), "osm-hours-"));
+    const TUESDAY_OFF = "We-Mo 09:00-17:00; Tu off";
+    const EVENINGS = "17:00-23:00";
+    let sights = 0;
+    let restaurants = 0;
+    file.places = file.places.map((p) => {
+      if (p.categories.includes("sights") && sights++ % 2 === 0)
+        return { ...p, tags: { ...p.tags, opening_hours: TUESDAY_OFF } };
+      if (p.categories.includes("restaurants") && restaurants++ % 2 === 0)
+        return { ...p, tags: { ...p.tags, opening_hours: EVENINGS } };
+      return p;
+    });
+    writeFileSync(
+      join(hoursDir, "jp-2026-12-17.json.br"),
+      encodePlaceFile(file),
+    );
+    vi.stubEnv("OSM_PLACE_FILE_DIR", hoursDir);
+
+    const events = await readEvents(await generate("198.51.100.153"));
+    const complete = events.find((e) => e.type === "complete") as
+      { id: string } | undefined;
+    expect(events.find((e) => e.type === "error")).toBeUndefined();
+    const saved = await prisma.itinerary.findUnique({
+      where: { id: complete!.id },
+    });
+    const days = saved!.days as unknown as SavedDay[];
+
+    const day1Stops = days[0].stops.filter((s) => s.placeId);
+    expect(day1Stops.length).toBeGreaterThan(0);
+    expect(day1Stops.map((s) => s.openingHours)).not.toContain(TUESDAY_OFF);
+    // They go on the other days instead.
+    expect(
+      days.slice(1).flatMap((d) => d.stops.map((s) => s.openingHours)),
+    ).toContain(TUESDAY_OFF);
+    for (const day of days)
+      expect(day.meals?.lunch?.openingHours).not.toBe(EVENINGS);
+    expect(days.flatMap((d) => [d.meals?.dinner?.openingHours])).toContain(
+      EVENINGS,
+    );
+  });
+
   it("makes the trip from Google when the place file can't be read", async () => {
     vi.stubEnv("OSM_PLACE_FILE_DIR", join(fileDir, "missing"));
     vi.spyOn(console, "warn").mockImplementation(() => {});

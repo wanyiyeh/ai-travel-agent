@@ -565,6 +565,11 @@ export async function buildStayDays(
     seasonalByDay,
     conditionsByDay,
     ownTitleDays,
+    Array.from({ length: count }, (_, i) =>
+      ctx.departureDate
+        ? dateOfTripDay(ctx.departureDate, firstDayNumber + i)
+        : undefined,
+    ),
   );
   for (const dayStops of stopsByDay) {
     for (const stop of dayStops) {

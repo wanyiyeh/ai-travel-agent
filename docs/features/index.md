@@ -12,7 +12,7 @@
 | [手機版排版](mobile-layout.md)                      | stable | 2026-11-24 |
 | [行程聊天助理](itinerary-chat.md)                   | stable | 2026-12-12 |
 | [設計系統](design-system.md)                        | draft  | 2026-12-04 |
-| [OpenStreetMap 行程](osm-trips.md)                  | draft  | 2026-12-20 |
+| [OpenStreetMap 行程](osm-trips.md)                  | draft  | 2026-12-21 |
 
 ## 功能頁模板
 

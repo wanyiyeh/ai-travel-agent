@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FlightInfo, PreferenceIntent, TripPreferences } from "@/lib/schemas";
+import type {
+  FlightInfo,
+  PreferenceIntent,
+  TripPreferences,
+} from "@/lib/schemas";
 import { NEUTRAL_PREFERENCE_INTENT } from "@/lib/schemas";
 import { airportTransferMinutes } from "@/lib/airportTransfer";
 import { computeArrivalDayStartMinute } from "@/lib/scheduler/arrivalDayStart";
@@ -36,7 +40,8 @@ vi.mock("@/lib/itineraryCityGen", async (importOriginal) => ({
     coreIdsByDay: coreIdsMock(...args),
   }),
   generateTransitDayStops: (...args: unknown[]) => transitStopsMock(...args),
-  generateDepartureDayStops: (...args: unknown[]) => departureStopsMock(...args),
+  generateDepartureDayStops: (...args: unknown[]) =>
+    departureStopsMock(...args),
   generateMealsAndAccommodation: (...args: unknown[]) => mealsMock(...args),
 }));
 
@@ -57,7 +62,9 @@ vi.mock("@/lib/suburbTrips", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/suburbTrips")>()),
   findSuburbPlace: (...args: unknown[]) => findSuburbMock(...args),
 }));
-vi.mock("@/lib/placesTextSearch", () => ({ getCityCenter: async () => ({ lat: 35.68, lng: 139.76 }) }));
+vi.mock("@/lib/placesTextSearch", () => ({
+  getCityCenter: async () => ({ lat: 35.68, lng: 139.76 }),
+}));
 vi.mock("@/lib/carRental", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/carRental")>()),
   findCarRental: (...args: unknown[]) => findRentalMock(...args),
@@ -115,7 +122,10 @@ const DEPARTURE_BUDGET = 3;
 const DEPARTURE_INTENT = 4;
 const MEALS_BUDGET = 3;
 
-function run(prompt: string | undefined, preferences: TripPreferences | undefined) {
+function run(
+  prompt: string | undefined,
+  preferences: TripPreferences | undefined,
+) {
   return assembleItineraryDays(flight, prompt, preferences, "test-model");
 }
 
@@ -141,9 +151,11 @@ beforeEach(() => {
     ],
   });
   dayStopsMock.mockImplementation(async (_city: string, count: number) =>
-    Array.from({ length: count }, () => [])
+    Array.from({ length: count }, () => []),
   );
-  themeByDayMock.mockImplementation((_city: string, count: number) => Array.from({ length: count }, () => undefined));
+  themeByDayMock.mockImplementation((_city: string, count: number) =>
+    Array.from({ length: count }, () => undefined),
+  );
   transitStopsMock.mockResolvedValue([]);
   departureStopsMock.mockResolvedValue([]);
   mealsMock.mockImplementation(async (_city: string, nights: number) => ({
@@ -164,30 +176,52 @@ beforeEach(() => {
 describe("assembleItineraryDays — transit day", () => {
   it("tells the transit day what was already seen in the city it leaves", async () => {
     dayStopsMock.mockImplementation(async (city: string, count: number) =>
-      Array.from({ length: count }, (_, i) => (city === "東京" ? [{ name: `東京景點${i}`, placeId: `t${i}` }] : []))
+      Array.from({ length: count }, (_, i) =>
+        city === "東京" ? [{ name: `東京景點${i}`, placeId: `t${i}` }] : [],
+      ),
     );
 
     await run(undefined, undefined);
 
-    expect(transitStopsMock.mock.calls[0][7]).toEqual(["東京景點0", "東京景點1", "東京景點2"]);
+    expect(transitStopsMock.mock.calls[0][7]).toEqual([
+      "東京景點0",
+      "東京景點1",
+      "東京景點2",
+    ]);
   });
 });
 
 describe("assembleItineraryDays — form field wiring", () => {
   it("passes the form's pace/budget/interests and free text to planTrip", async () => {
-    const prefs: TripPreferences = { pace: "intensive", budget: "luxury", interests: ["food"], travelers: 3 };
+    const prefs: TripPreferences = {
+      pace: "intensive",
+      budget: "luxury",
+      interests: ["food"],
+      travelers: 3,
+    };
     await run("想多逛美術館", prefs);
 
-    expect(planTripMock).toHaveBeenCalledWith(flight, "想多逛美術館", prefs, "test-model");
+    expect(planTripMock).toHaveBeenCalledWith(
+      flight,
+      "想多逛美術館",
+      prefs,
+      "test-model",
+    );
   });
 
   it("budget (預算) reaches every attraction, meal and lodging generator", async () => {
     await run(undefined, { budget: "budget" });
 
-    expect(dayStopsMock.mock.calls.map((c) => c[DAY_STOPS_BUDGET])).toEqual(["budget", "budget"]);
+    expect(dayStopsMock.mock.calls.map((c) => c[DAY_STOPS_BUDGET])).toEqual([
+      "budget",
+      "budget",
+    ]);
     expect(transitStopsMock.mock.calls[0][TRANSIT_BUDGET]).toBe("budget");
     expect(departureStopsMock.mock.calls[0][DEPARTURE_BUDGET]).toBe("budget");
-    expect(mealsMock.mock.calls.map((c) => c[MEALS_BUDGET])).toEqual(["budget", "budget"]);
+    expect(mealsMock.mock.calls.map((c) => c[MEALS_BUDGET])).toEqual([
+      "budget",
+      "budget",
+    ]);
   });
 
   it("arrival time (抵達時間) pushes back only the first city's first day", async () => {
@@ -195,7 +229,10 @@ describe("assembleItineraryDays — form field wiring", () => {
 
     // Landing at 成田: immigration, then the ride into 東京 (airportTransfer.ts).
     expect(dayStopsMock.mock.calls[0][DAY_STOPS_FIRST_START]).toBe(
-      computeArrivalDayStartMinute(15 * 60, 60 + airportTransferMinutes("NRT")!)
+      computeArrivalDayStartMinute(
+        15 * 60,
+        60 + airportTransferMinutes("NRT")!,
+      ),
     );
     expect(dayStopsMock.mock.calls[1][DAY_STOPS_FIRST_START]).toBeUndefined();
   });
@@ -224,8 +261,12 @@ describe("assembleItineraryDays — form field wiring", () => {
 
     await run(undefined, undefined);
 
-    for (const call of dayStopsMock.mock.calls) expect(call[DAY_STOPS_LODGING]).toEqual({ lat: 35.68, lng: 139.77 });
-    expect(departureStopsMock.mock.calls[0][DEPARTURE_LODGING]).toEqual({ lat: 35.68, lng: 139.77 });
+    for (const call of dayStopsMock.mock.calls)
+      expect(call[DAY_STOPS_LODGING]).toEqual({ lat: 35.68, lng: 139.77 });
+    expect(departureStopsMock.mock.calls[0][DEPARTURE_LODGING]).toEqual({
+      lat: 35.68,
+      lng: 139.77,
+    });
   });
 
   it("leaves the lodging location unset when the hotel has no coordinates", async () => {
@@ -245,17 +286,23 @@ describe("assembleItineraryDays — form field wiring", () => {
       ],
     });
     dayStopsMock.mockImplementation(async (city: string, count: number) =>
-      Array.from({ length: count }, (_, i) => [{ placeId: `${city}-${i}` }])
+      Array.from({ length: count }, (_, i) => [{ placeId: `${city}-${i}` }]),
     );
 
     await run(undefined, undefined);
 
     // calls: 東京 (first stay), 鎌倉 — the final 東京 block is only a transit + departure day
     const lockedForDeparture = departureStopsMock.mock.calls[0][5] as string[];
-    expect(lockedForDeparture).toEqual(expect.arrayContaining(["東京-0", "東京-1"]));
+    expect(lockedForDeparture).toEqual(
+      expect.arrayContaining(["東京-0", "東京-1"]),
+    );
     // the transit day arriving back in 東京 mustn't repeat them either
-    const backToTokyo = transitStopsMock.mock.calls.find((c) => c[1] === "東京")!;
-    expect(backToTokyo[5]).toEqual(expect.arrayContaining(["東京-0", "東京-1"]));
+    const backToTokyo = transitStopsMock.mock.calls.find(
+      (c) => c[1] === "東京",
+    )!;
+    expect(backToTokyo[5]).toEqual(
+      expect.arrayContaining(["東京-0", "東京-1"]),
+    );
   });
 
   // #312: back in 雷克雅維克, day 10 had day 1's restaurants again.
@@ -274,31 +321,62 @@ describe("assembleItineraryDays — form field wiring", () => {
 
     // 東京 first: 2 days + the morning leaving; 鎌倉: transit + 1 day + the morning leaving
     expect(mealsMock.mock.calls.map((c) => [c[0], c[5]])).toEqual([
-      ["東京", { extraDays: 1, earlierDays: 0 }],
-      ["鎌倉", { extraDays: 1, earlierDays: 0 }],
-      ["東京", { extraDays: 0, earlierDays: 3 }],
+      ["東京", { extraDays: 1, earlierDays: 0, firstDate: "2026-12-01" }],
+      ["鎌倉", { extraDays: 1, earlierDays: 0, firstDate: "2026-12-03" }],
+      ["東京", { extraDays: 0, earlierDays: 3, firstDate: "2026-12-05" }],
     ]);
   });
 
   it("gives transit days the meals after arriving, and keeps every other day's meals aligned", async () => {
-    mealsMock.mockImplementation(async (city: string, mealDays: number, _c: unknown, _b: unknown, _p: unknown, options?: { extraDays?: number }) => ({
-      accommodation: { name: `${city} Hotel` },
-      mealsByDay: Array.from({ length: mealDays }, (_, i) => ({ breakfast: `${city}-B${i}`, lunch: `${city}-L${i}` })),
-      ...(options?.extraDays ? { extraMealsByDay: [{ breakfast: `${city}-leaving`, lunch: `${city}-extra` }] } : {}),
-    }));
+    mealsMock.mockImplementation(
+      async (
+        city: string,
+        mealDays: number,
+        _c: unknown,
+        _b: unknown,
+        _p: unknown,
+        options?: { extraDays?: number },
+      ) => ({
+        accommodation: { name: `${city} Hotel` },
+        mealsByDay: Array.from({ length: mealDays }, (_, i) => ({
+          breakfast: `${city}-B${i}`,
+          lunch: `${city}-L${i}`,
+        })),
+        ...(options?.extraDays
+          ? {
+              extraMealsByDay: [
+                { breakfast: `${city}-leaving`, lunch: `${city}-extra` },
+              ],
+            }
+          : {}),
+      }),
+    );
 
     const result = await run(undefined, undefined);
-    const days = result!.days as Array<{ isTransitDay?: boolean; meals?: Record<string, unknown> }>;
+    const days = result!.days as Array<{
+      isTransitDay?: boolean;
+      meals?: Record<string, unknown>;
+    }>;
 
     // 東京: 3 sightseeing days. 大阪 (2 days): transit day + 1 sightseeing day + the return day.
     expect(mealsMock.mock.calls.map((c) => [c[0], c[1], c[5]])).toEqual([
-      ["東京", 3, { extraDays: 1, earlierDays: 0 }],
-      ["大阪", 3, { extraDays: 0, earlierDays: 0 }],
+      ["東京", 3, { extraDays: 1, earlierDays: 0, firstDate: "2026-12-01" }],
+      ["大阪", 3, { extraDays: 0, earlierDays: 0, firstDate: "2026-12-04" }],
     ]);
-    expect(days.map((d) => d.meals?.lunch)).toEqual(["東京-L0", "東京-L1", "東京-L2", "大阪-L0", "大阪-L1", "大阪-L2"]);
+    expect(days.map((d) => d.meals?.lunch)).toEqual([
+      "東京-L0",
+      "東京-L1",
+      "東京-L2",
+      "大阪-L0",
+      "大阪-L1",
+      "大阪-L2",
+    ]);
     const transit = days.find((d) => d.isTransitDay)!;
     // breakfast is still in 東京 that morning (ADR-0009)
-    expect(transit.meals).toEqual({ breakfast: "東京-leaving", lunch: "大阪-L0" });
+    expect(transit.meals).toEqual({
+      breakfast: "東京-leaving",
+      lunch: "大阪-L0",
+    });
   });
 
   it("pace (步調) reaches the per-day scheduler", async () => {
@@ -311,7 +389,9 @@ describe("assembleItineraryDays — form field wiring", () => {
     await run(undefined, { interests: ["culture", "nature"] });
 
     for (const intent of intentsPassed()) {
-      expect(intent.interestBoost).toEqual(expect.arrayContaining(["culture", "nature"]));
+      expect(intent.interestBoost).toEqual(
+        expect.arrayContaining(["culture", "nature"]),
+      );
     }
   });
 
@@ -325,34 +405,54 @@ describe("assembleItineraryDays — form field wiring", () => {
 
     await run("早點出門，不想走太多路", undefined);
 
-    expect(parseIntentMock).toHaveBeenCalledWith("早點出門，不想走太多路", "test-model");
+    expect(parseIntentMock).toHaveBeenCalledWith(
+      "早點出門，不想走太多路",
+      "test-model",
+    );
     for (const intent of intentsPassed()) {
-      expect(intent).toMatchObject({ startTimePreference: "early", avoid: ["long_walks"] });
+      expect(intent).toMatchObject({
+        startTimePreference: "early",
+        avoid: ["long_walks"],
+      });
     }
   });
 
   it("dietary restrictions from free text reach the meal generator", async () => {
-    parseIntentMock.mockResolvedValue({ ...NEUTRAL_PREFERENCE_INTENT, dietaryRestrictions: ["no_seafood"] });
+    parseIntentMock.mockResolvedValue({
+      ...NEUTRAL_PREFERENCE_INTENT,
+      dietaryRestrictions: ["no_seafood"],
+    });
 
     await run("不吃海鮮", undefined);
 
     expect(mealsMock).toHaveBeenCalled();
     for (const call of mealsMock.mock.calls) {
-      expect(call).toContainEqual(expect.objectContaining({ dietaryRestrictions: ["no_seafood"] }));
+      expect(call).toContainEqual(
+        expect.objectContaining({ dietaryRestrictions: ["no_seafood"] }),
+      );
     }
   });
 
   it("gives every night a 小酌 except the return day, which ends at the airport", async () => {
     mealsMock.mockImplementation(async (_city: string, nights: number) => ({
       accommodation: { name: "Hotel" },
-      mealsByDay: Array.from({ length: nights }, () => ({ dinner: { name: "D" }, nightcap: { name: "Bar" } })),
+      mealsByDay: Array.from({ length: nights }, () => ({
+        dinner: { name: "D" },
+        nightcap: { name: "Bar" },
+      })),
     }));
 
     const result = await run(undefined, { drinks: ["alcohol"] });
 
     const days = result!.days;
-    expect(days.slice(0, -1).every((d) => (d.meals as { nightcap?: unknown }).nightcap)).toBe(true);
-    expect((days[days.length - 1].meals as { nightcap?: unknown }).nightcap).toBeUndefined();
+    expect(
+      days
+        .slice(0, -1)
+        .every((d) => (d.meals as { nightcap?: unknown }).nightcap),
+    ).toBe(true);
+    expect(
+      (days[days.length - 1].meals as { nightcap?: unknown }).nightcap,
+    ).toBeUndefined();
   });
 
   it("drinks (飲品) reach the meal generator", async () => {
@@ -360,18 +460,24 @@ describe("assembleItineraryDays — form field wiring", () => {
 
     expect(mealsMock).toHaveBeenCalled();
     for (const call of mealsMock.mock.calls) {
-      expect(call).toContainEqual(expect.objectContaining({ drinks: ["coffee", "tea"] }));
+      expect(call).toContainEqual(
+        expect.objectContaining({ drinks: ["coffee", "tea"] }),
+      );
     }
   });
 });
 
 describe("assembleItineraryDays — themed days", () => {
   it("titles a sightseeing day by its theme, and a day without one as 探索", async () => {
-    themeByDayMock.mockImplementation((city: string) => (city === "東京" ? ["culture", undefined, "nature"] : ["culture"]));
+    themeByDayMock.mockImplementation((city: string) =>
+      city === "東京" ? ["culture", undefined, "nature"] : ["culture"],
+    );
 
     const result = await run(undefined, undefined);
 
-    expect(result!.days.filter((d) => !d.isTransitDay).map((d) => d.theme)).toEqual([
+    expect(
+      result!.days.filter((d) => !d.isTransitDay).map((d) => d.theme),
+    ).toEqual([
       "東京 文化巡禮",
       "東京 探索",
       "東京 自然漫遊",
@@ -384,20 +490,34 @@ describe("assembleItineraryDays — themed days", () => {
     await run(undefined, undefined);
 
     // 東京 has 3 sightseeing days, so 大阪's first day is the trip's 4th.
-    expect(dayStopsMock.mock.calls.map((c) => c[DAY_STOPS_FIRST_THEME])).toEqual([0, 3]);
+    expect(
+      dayStopsMock.mock.calls.map((c) => c[DAY_STOPS_FIRST_THEME]),
+    ).toEqual([0, 3]);
   });
 });
 
 // 固定行程: each event reaches the day it falls on.
 describe("assembleItineraryDays — fixed events", () => {
-  const concert = { type: "concert" as const, date: "2026-12-02", startTime: "18:00", venueName: "東京巨蛋" };
-  const lunch = { type: "reservation" as const, date: "2026-12-03", startTime: "12:00", venueName: "叙々苑" };
+  const concert = {
+    type: "concert" as const,
+    date: "2026-12-02",
+    startTime: "18:00",
+    venueName: "東京巨蛋",
+  };
+  const lunch = {
+    type: "reservation" as const,
+    date: "2026-12-03",
+    startTime: "12:00",
+    venueName: "叙々苑",
+  };
 
   it("plans each event on the trip day its date falls on", async () => {
     await run(undefined, { fixedEvents: [concert, lunch] });
 
     // Trip starts 12-01: 東京 days 1-3 are 12-01..12-03.
-    const tokyoDays = planEventsMock.mock.calls.filter((c) => c[1] === "東京").map((c) => c[0]);
+    const tokyoDays = planEventsMock.mock.calls
+      .filter((c) => c[1] === "東京")
+      .map((c) => c[0]);
     expect(tokyoDays).toEqual([[], [concert], [lunch]]);
   });
 
@@ -411,12 +531,22 @@ describe("assembleItineraryDays — fixed events", () => {
     await run(undefined, { fixedEvents: [concert] });
 
     const tokyoCall = dayStopsMock.mock.calls.find((c) => c[0] === "東京")!;
-    expect(tokyoCall[9]).toEqual([[], [{ block, stop: { id: "concert" } }], []]);
+    expect(tokyoCall[9]).toEqual([
+      [],
+      [{ block, stop: { id: "concert" } }],
+      [],
+    ]);
   });
 
   // 2d-2: a show in 大阪 on the day the trip moves there.
   it("hands a transit day's events to the transit-day generator, planned in the city being reached", async () => {
-    const osakaShow = { type: "show" as const, date: "2026-12-04", startTime: "19:00", venueName: "大阪城ホール", city: "大阪" };
+    const osakaShow = {
+      type: "show" as const,
+      date: "2026-12-04",
+      startTime: "19:00",
+      venueName: "大阪城ホール",
+      city: "大阪",
+    };
     const block = { startMinute: 18 * 60 + 30, endMinute: 21 * 60 + 30 };
     planEventsMock.mockImplementation(async (events: unknown[]) => ({
       fixed: events.length ? [{ block, stop: { id: "show" } }] : [],
@@ -425,38 +555,63 @@ describe("assembleItineraryDays — fixed events", () => {
 
     await run(undefined, { fixedEvents: [osakaShow] });
 
-    expect(planEventsMock).toHaveBeenCalledWith([osakaShow], "大阪", undefined, expect.anything());
-    expect(transitStopsMock.mock.calls[0][6]).toEqual([{ block, stop: { id: "show" } }]);
+    expect(planEventsMock).toHaveBeenCalledWith(
+      [osakaShow],
+      "大阪",
+      undefined,
+      expect.anything(),
+    );
+    expect(transitStopsMock.mock.calls[0][6]).toEqual([
+      { block, stop: { id: "show" } },
+    ]);
   });
 
   it("plans an event booked on the return date on the last day", async () => {
     // 12-01 to 12-06 is 5 days (12-01..12-05), so 4 to allocate: 東京 3, then
     // 大阪's transit day; day 5 is the return day. (The shared fixture's
     // 東京 3 + 大阪 2 doesn't match these dates.)
-    planTripMock.mockResolvedValue({ title: "t", currency: "JPY", cities: [{ name: "東京", days: 3 }, { name: "大阪", days: 1 }] });
+    planTripMock.mockResolvedValue({
+      title: "t",
+      currency: "JPY",
+      cities: [
+        { name: "東京", days: 3 },
+        { name: "大阪", days: 1 },
+      ],
+    });
     const lastLunch = { ...lunch, date: "2026-12-06" };
 
     const result = await run(undefined, { fixedEvents: [lastLunch] });
 
     expect(result!.days).toHaveLength(5);
-    const lastCall = planEventsMock.mock.calls[planEventsMock.mock.calls.length - 1];
+    const lastCall =
+      planEventsMock.mock.calls[planEventsMock.mock.calls.length - 1];
     expect(lastCall[0]).toEqual([lastLunch]);
   });
 
   it("lets a reservation replace that day's meal", async () => {
-    planEventsMock.mockImplementation(async (events: Array<{ type: string }>) => ({
-      fixed: [],
-      meals: events.some((e) => e.type === "reservation") ? { lunch: { name: "叙々苑", fixedEvent: { type: "reservation" } } } : {},
-    }));
+    planEventsMock.mockImplementation(
+      async (events: Array<{ type: string }>) => ({
+        fixed: [],
+        meals: events.some((e) => e.type === "reservation")
+          ? { lunch: { name: "叙々苑", fixedEvent: { type: "reservation" } } }
+          : {},
+      }),
+    );
     mealsMock.mockImplementation(async (_city: string, nights: number) => ({
       accommodation: { name: "Hotel" },
-      mealsByDay: Array.from({ length: nights }, () => ({ lunch: { name: "Ramen" }, dinner: { name: "Sushi" } })),
+      mealsByDay: Array.from({ length: nights }, () => ({
+        lunch: { name: "Ramen" },
+        dinner: { name: "Sushi" },
+      })),
     }));
 
     const result = await run(undefined, { fixedEvents: [lunch] });
 
     const day3 = result!.days.find((d) => d.day === 3)!;
-    expect(day3.meals).toMatchObject({ lunch: { name: "叙々苑" }, dinner: { name: "Sushi" } });
+    expect(day3.meals).toMatchObject({
+      lunch: { name: "叙々苑" },
+      dinner: { name: "Sushi" },
+    });
   });
 });
 
@@ -464,14 +619,21 @@ describe("assembleItineraryDays — fixed events", () => {
 describe("assembleItineraryDays — self-drive", () => {
   beforeEach(() => {
     findRentalMock.mockReset();
-    findRentalMock.mockImplementation(async (iata: string) => ({ placeId: iata, name: `${iata} Rental`, lat: 0, lng: 0 }));
+    findRentalMock.mockImplementation(async (iata: string) => ({
+      placeId: iata,
+      name: `${iata} Rental`,
+      lat: 0,
+      lng: 0,
+    }));
   });
 
   it("starts day 1 with picking up the car at the arrival airport's counter", async () => {
     await run(undefined, { transport: "drive" });
 
     const firstDayEvents = dayStopsMock.mock.calls[0][9][0];
-    expect(firstDayEvents[0].stop).toMatchObject({ name: "機場取車：NRT Rental" });
+    expect(firstDayEvents[0].stop).toMatchObject({
+      name: "機場取車：NRT Rental",
+    });
     // Once through immigration; the drive into the city comes after.
     expect(firstDayEvents[0].block.startMinute).toBe(15 * 60 + 60);
   });
@@ -479,7 +641,9 @@ describe("assembleItineraryDays — self-drive", () => {
   it("returns the car at the departure airport's counter on the last day", async () => {
     await run(undefined, { transport: "drive" });
 
-    const makeReturn = departureStopsMock.mock.calls[0][8] as (minute: number) => Record<string, unknown>;
+    const makeReturn = departureStopsMock.mock.calls[0][8] as (
+      minute: number,
+    ) => Record<string, unknown>;
     expect(makeReturn(13 * 60)).toMatchObject({ name: "機場還車：KIX Rental" });
   });
 
@@ -493,12 +657,22 @@ describe("assembleItineraryDays — self-drive", () => {
 
 // 3b: a day out of the city (suburbTrips.ts). 東京 has 3 sightseeing days in the fixture.
 describe("assembleItineraryDays — suburb trips", () => {
-  const takao = { placeId: "takao", name: "高尾山", lat: 35.625, lng: 139.243, address: "", types: ["hiking_area"] };
+  const takao = {
+    placeId: "takao",
+    name: "高尾山",
+    lat: 35.625,
+    lng: 139.243,
+    address: "",
+    types: ["hiking_area"],
+  };
 
   beforeEach(() => {
     vi.stubEnv("GOOGLE_PLACES_API_KEY", "key");
     findSuburbMock.mockResolvedValue({ place: takao, group: "land" });
-    restaurantNearMock.mockResolvedValue({ name: "Takao Soba", placeId: "soba" });
+    restaurantNearMock.mockResolvedValue({
+      name: "Takao Soba",
+      placeId: "soba",
+    });
   });
 
   afterEach(() => {
@@ -511,14 +685,29 @@ describe("assembleItineraryDays — suburb trips", () => {
     const day2 = result!.days[1];
     expect(day2.theme).toBe("東京 一日遊：高尾山");
     expect(day2.isLocked).toBe(true);
-    expect((day2.meals as { lunch: { name: string } }).lunch.name).toBe("Takao Soba");
-    const blocks = dayStopsMock.mock.calls[0][9][1].map((e: { block: { endMinute: number } }) => e.block.endMinute);
+    expect((day2.meals as { lunch: { name: string } }).lunch.name).toBe(
+      "Takao Soba",
+    );
+    const blocks = dayStopsMock.mock.calls[0][9][1].map(
+      (e: { block: { endMinute: number } }) => e.block.endMinute,
+    );
     expect(blocks).toContain(18 * 60);
   });
 
   it("spends a whole day in a classic town first, sight by sight, with lunch there", async () => {
-    const at = (placeId: string) => ({ placeId, name: placeId, lat: 35.23, lng: 139.1, address: "", types: ["tourist_attraction"] });
-    findClassicMock.mockResolvedValue({ town: "箱根", km: 78, sights: [at("箱根神社"), at("大涌谷")] });
+    const at = (placeId: string) => ({
+      placeId,
+      name: placeId,
+      lat: 35.23,
+      lng: 139.1,
+      address: "",
+      types: ["tourist_attraction"],
+    });
+    findClassicMock.mockResolvedValue({
+      town: "箱根",
+      km: 78,
+      sights: [at("箱根神社"), at("大涌谷")],
+    });
 
     const result = await run(undefined, undefined);
 
@@ -526,7 +715,10 @@ describe("assembleItineraryDays — suburb trips", () => {
     expect(day2.theme).toBe("東京 一日遊：箱根");
     expect(day2.isLocked).toBe(true);
     expect(restaurantNearMock.mock.calls[0][2]).toBe("在箱根吃午餐");
-    const events = dayStopsMock.mock.calls[0][9][1] as { stop: { placeId: string }; block: { endMinute: number } }[];
+    const events = dayStopsMock.mock.calls[0][9][1] as {
+      stop: { placeId: string };
+      block: { endMinute: number };
+    }[];
     expect(events.map((e) => e.stop.placeId)).toEqual(["箱根神社", "大涌谷"]);
     expect(events.at(-1)!.block.endMinute).toBe(18 * 60);
     expect(findSuburbMock).not.toHaveBeenCalled();
@@ -534,7 +726,14 @@ describe("assembleItineraryDays — suburb trips", () => {
   });
 
   it("keeps a half day nearby, without looking for a classic town", async () => {
-    planTripMock.mockResolvedValue({ title: "t", currency: "JPY", cities: [{ name: "東京", days: 2 }, { name: "大阪", days: 3 }] });
+    planTripMock.mockResolvedValue({
+      title: "t",
+      currency: "JPY",
+      cities: [
+        { name: "東京", days: 2 },
+        { name: "大阪", days: 3 },
+      ],
+    });
 
     await run(undefined, undefined);
 
@@ -544,23 +743,35 @@ describe("assembleItineraryDays — suburb trips", () => {
 
   it("looks further for a day trip's lunch, then says to eat out there rather than in town", async () => {
     // 支笏洞爺國立公園: its coordinate is the middle of the park, nothing within 3km
-    restaurantNearMock.mockResolvedValueOnce(undefined).mockResolvedValueOnce({ name: "Lakeside Soba", placeId: "soba" });
+    restaurantNearMock
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ name: "Lakeside Soba", placeId: "soba" });
 
     const result = await run(undefined, { transport: "drive" });
 
-    expect(restaurantNearMock.mock.calls.map((c) => c[3])).toEqual([3000, 10000]);
-    expect((result!.days[1].meals as { lunch: { name: string } }).lunch.name).toBe("Lakeside Soba");
+    expect(restaurantNearMock.mock.calls.map((c) => c[3])).toEqual([
+      3000, 10000,
+    ]);
+    expect(
+      (result!.days[1].meals as { lunch: { name: string } }).lunch.name,
+    ).toBe("Lakeside Soba");
 
     restaurantNearMock.mockReset();
     restaurantNearMock.mockResolvedValue(undefined);
     mealsMock.mockImplementation(async (_city: string, nights: number) => ({
       accommodation: { name: "Hotel" },
-      mealsByDay: Array.from({ length: nights }, () => ({ lunch: { name: "City Sushi", placeId: "city" } })),
+      mealsByDay: Array.from({ length: nights }, () => ({
+        lunch: { name: "City Sushi", placeId: "city" },
+      })),
     }));
 
     const nothingNear = await run(undefined, { transport: "drive" });
 
-    const lunch = (nothingNear!.days[1].meals as { lunch: { name: string; placeId?: string } }).lunch;
+    const lunch = (
+      nothingNear!.days[1].meals as {
+        lunch: { name: string; placeId?: string };
+      }
+    ).lunch;
     expect(lunch.name).toBe("高尾山附近用餐");
     expect(lunch).not.toHaveProperty("placeId");
   });
@@ -568,7 +779,9 @@ describe("assembleItineraryDays — suburb trips", () => {
   it("checks the season on the day trip's own date", async () => {
     await run(undefined, undefined);
 
-    const accept = findSuburbMock.mock.calls[0][5] as (place: unknown) => Promise<boolean>;
+    const accept = findSuburbMock.mock.calls[0][5] as (
+      place: unknown,
+    ) => Promise<boolean>;
     await accept(takao);
     expect(inSeasonMock).toHaveBeenCalledWith(takao, "2026-12-02"); // 東京's second day
   });
@@ -576,7 +789,9 @@ describe("assembleItineraryDays — suburb trips", () => {
   it("turns down a day trip into another city on the route", async () => {
     await run(undefined, undefined);
 
-    const accept = findSuburbMock.mock.calls[0][5] as (place: unknown) => Promise<boolean>;
+    const accept = findSuburbMock.mock.calls[0][5] as (
+      place: unknown,
+    ) => Promise<boolean>;
     // getCityCenter is mocked to one point for every city, so 大阪's center sits on this place
     expect(await accept({ ...takao, lat: 35.68, lng: 139.76 })).toBe(false);
   });
@@ -589,7 +804,14 @@ describe("assembleItineraryDays — suburb trips", () => {
   });
 
   it("gives a two-day stay a half day, with the afternoon in the city", async () => {
-    planTripMock.mockResolvedValue({ title: "t", currency: "JPY", cities: [{ name: "東京", days: 2 }, { name: "大阪", days: 3 }] });
+    planTripMock.mockResolvedValue({
+      title: "t",
+      currency: "JPY",
+      cities: [
+        { name: "東京", days: 2 },
+        { name: "大阪", days: 3 },
+      ],
+    });
 
     const result = await run(undefined, undefined);
 
@@ -604,13 +826,22 @@ describe("assembleItineraryDays — suburb trips", () => {
 
     const result = await run(undefined, { transport: "drive" });
 
-    expect(result!.days.map((d) => d.theme)).not.toContainEqual(expect.stringContaining("一日遊"));
+    expect(result!.days.map((d) => d.theme)).not.toContainEqual(
+      expect.stringContaining("一日遊"),
+    );
   });
 });
 
 // 3c-2: a day around the month's seasonal places (seasonalHighlights.ts).
 describe("assembleItineraryDays — seasonal day", () => {
-  const place = (placeId: string) => ({ placeId, name: placeId, lat: 35.7, lng: 139.7, address: "", types: ["park"] });
+  const place = (placeId: string) => ({
+    placeId,
+    name: placeId,
+    lat: 35.7,
+    lng: 139.7,
+    address: "",
+    types: ["park"],
+  });
   const ginkgo = place("神宮外苑銀杏並木");
   const rikugien = place("六義園");
   const lights = place("東京中城");
@@ -626,7 +857,11 @@ describe("assembleItineraryDays — seasonal day", () => {
       ],
     });
     dayStopsMock.mockImplementation(async (_city: string, count: number) =>
-      Array.from({ length: count }, (_, i) => (i === 1 ? [{ placeId: "神宮外苑銀杏並木", description: "金黃色的銀杏大道。" }] : []))
+      Array.from({ length: count }, (_, i) =>
+        i === 1
+          ? [{ placeId: "神宮外苑銀杏並木", description: "金黃色的銀杏大道。" }]
+          : [],
+      ),
     );
   });
 
@@ -641,8 +876,13 @@ describe("assembleItineraryDays — seasonal day", () => {
     // the arrival day goes last, so 東京's second day
     expect(result!.days[1].theme).toBe("東京 季節限定：賞楓");
     const [call] = dayStopsMock.mock.calls;
-    expect(call[10][1].map((p: { placeId: string }) => p.placeId)).toEqual(["神宮外苑銀杏並木", "六義園"]);
-    expect(call[9][1].map((e: { stop: { placeId: string } }) => e.stop.placeId)).toEqual(["東京中城"]);
+    expect(call[10][1].map((p: { placeId: string }) => p.placeId)).toEqual([
+      "神宮外苑銀杏並木",
+      "六義園",
+    ]);
+    expect(
+      call[9][1].map((e: { stop: { placeId: string } }) => e.stop.placeId),
+    ).toEqual(["東京中城"]);
     expect(findSeasonalMock.mock.calls[0][3]).toBe("2026-12-02");
   });
 
@@ -650,7 +890,9 @@ describe("assembleItineraryDays — seasonal day", () => {
     const result = await run(undefined, undefined);
 
     const stops = result!.days[1].stops as { description: string }[];
-    expect(stops[0].description).toBe("金黃色的銀杏大道。 通常在 11 月下旬最美");
+    expect(stops[0].description).toBe(
+      "金黃色的銀杏大道。 通常在 11 月下旬最美",
+    );
   });
 
   it("is skipped when the traveler unticks it", async () => {
@@ -663,7 +905,13 @@ describe("assembleItineraryDays — seasonal day", () => {
 // 3c-4: each day's sunset, heat and rain (dayConditions.ts).
 describe("assembleItineraryDays — sunset and weather", () => {
   // 12月 東京: dark by about 16:30, rain on a third of the days.
-  const december = { avgMaxTempC: 12, avgSnowDepthM: 0, rainyDayShare: 0.3, sunsetFirstMinute: 988, sunsetLastMinute: 993 };
+  const december = {
+    avgMaxTempC: 12,
+    avgSnowDepthM: 0,
+    rainyDayShare: 0.3,
+    sunsetFirstMinute: 988,
+    sunsetLastMinute: 993,
+  };
 
   beforeEach(() => {
     vi.stubEnv("GOOGLE_PLACES_API_KEY", "key");
@@ -677,9 +925,19 @@ describe("assembleItineraryDays — sunset and weather", () => {
   it("passes each sightseeing day's sunset to the scheduler and shows it under the title", async () => {
     const result = await run(undefined, undefined);
 
-    const conditions = dayStopsMock.mock.calls[0][11] as { sunsetMinute: number; hot: boolean; rainy: boolean }[];
+    const conditions = dayStopsMock.mock.calls[0][11] as {
+      sunsetMinute: number;
+      hot: boolean;
+      rainy: boolean;
+    }[];
     expect(conditions).toHaveLength(3);
-    expect(conditions[0]).toEqual({ sunsetMinute: 988, hot: false, rainy: false, cold: false, month: 12 }); // 12月 1日
+    expect(conditions[0]).toEqual({
+      sunsetMinute: 988,
+      hot: false,
+      rainy: false,
+      cold: false,
+      month: 12,
+    }); // 12月 1日
     expect(climateMock.mock.calls[1][2]).toBe("2026-12-02");
     expect(result!.days[0].weatherNote).toBe("日落約 16:28");
   });
@@ -688,8 +946,16 @@ describe("assembleItineraryDays — sunset and weather", () => {
     const result = await run(undefined, undefined);
 
     // 12月 4日 and 6日: the sunset a minute or two later than on the 1st.
-    expect(transitStopsMock.mock.calls[0][8]).toMatchObject({ hot: false, rainy: false, month: 12 });
-    expect(departureStopsMock.mock.calls[0][11]).toMatchObject({ hot: false, rainy: false, month: 12 });
+    expect(transitStopsMock.mock.calls[0][8]).toMatchObject({
+      hot: false,
+      rainy: false,
+      month: 12,
+    });
+    expect(departureStopsMock.mock.calls[0][11]).toMatchObject({
+      hot: false,
+      rainy: false,
+      month: 12,
+    });
     const transitDay = result!.days.find((d) => d.isTransitDay);
     expect(transitDay?.weatherNote).toMatch(/^日落約 16:2\d$/);
     expect(result!.days.at(-1)?.weatherNote).toMatch(/^日落約 16:\d\d$/);
@@ -706,15 +972,30 @@ describe("assembleItineraryDays — sunset and weather", () => {
 
 // 影劇追星 (filmLocations.ts): a day at filming locations, on a day of its own.
 describe("assembleItineraryDays — film day", () => {
-  const at = (placeId: string) => ({ placeId, name: placeId, lat: 35.68, lng: 139.72, address: "", types: ["tourist_attraction"] });
+  const at = (placeId: string) => ({
+    placeId,
+    name: placeId,
+    lat: 35.68,
+    lng: 139.72,
+    address: "",
+    types: ["tourist_attraction"],
+  });
 
   beforeEach(() => {
     vi.stubEnv("GOOGLE_PLACES_API_KEY", "key");
     findFilmMock.mockResolvedValue({
       label: "《你的名字》",
       locations: [
-        { place: at("須賀神社"), work: "你的名字", note: "《你的名字》據說曾在這裡取景，出發前可以查證" },
-        { place: at("國立新美術館"), work: "你的名字", note: "《你的名字》據說曾在這裡取景，出發前可以查證" },
+        {
+          place: at("須賀神社"),
+          work: "你的名字",
+          note: "《你的名字》據說曾在這裡取景，出發前可以查證",
+        },
+        {
+          place: at("國立新美術館"),
+          work: "你的名字",
+          note: "《你的名字》據說曾在這裡取景，出發前可以查證",
+        },
       ],
     });
   });
@@ -724,22 +1005,32 @@ describe("assembleItineraryDays — film day", () => {
   });
 
   it("titles the day, keeps its places for it, and passes the titles on", async () => {
-    const result = await run(undefined, { interests: ["film"], filmTitles: ["你的名字"] });
+    const result = await run(undefined, {
+      interests: ["film"],
+      filmTitles: ["你的名字"],
+    });
 
     expect(result!.days[1].theme).toBe("東京 影劇朝聖：《你的名字》");
     expect(findFilmMock.mock.calls[0][3]).toEqual(["你的名字"]);
-    const reserved = dayStopsMock.mock.calls[0][10][1].map((p: { placeId: string }) => p.placeId);
+    const reserved = dayStopsMock.mock.calls[0][10][1].map(
+      (p: { placeId: string }) => p.placeId,
+    );
     expect(reserved).toEqual(["須賀神社", "國立新美術館"]);
   });
 
   it("takes another day than the seasonal one, and none of its places", async () => {
-    findSeasonalMock.mockResolvedValue({ label: "賞楓", highlights: [{ place: at("新宿御苑"), night: false, note: "" }] });
+    findSeasonalMock.mockResolvedValue({
+      label: "賞楓",
+      highlights: [{ place: at("新宿御苑"), night: false, note: "" }],
+    });
 
     const result = await run(undefined, { interests: ["film"] });
 
     expect(result!.days[1].theme).toBe("東京 季節限定：賞楓");
     expect(result!.days[2].theme).toBe("東京 影劇朝聖：《你的名字》");
-    expect([...(findFilmMock.mock.calls[0][5] as Set<string>)]).toContain("新宿御苑");
+    expect([...(findFilmMock.mock.calls[0][5] as Set<string>)]).toContain(
+      "新宿御苑",
+    );
   });
 
   it("is only planned for a traveler who chose 影劇追星", async () => {
@@ -769,7 +1060,14 @@ describe("assembleItineraryDays — 國內", () => {
 
   beforeEach(() => {
     findRentalMock.mockReset();
-    planTripMock.mockResolvedValue({ title: "南台灣", currency: "TWD", cities: [{ name: "台南", days: 3 }, { name: "高雄", days: 2 }] });
+    planTripMock.mockResolvedValue({
+      title: "南台灣",
+      currency: "TWD",
+      cities: [
+        { name: "台南", days: 3 },
+        { name: "高雄", days: 2 },
+      ],
+    });
   });
 
   it("opens day 1 with the way there and ends the last day with the way home", async () => {
@@ -778,14 +1076,18 @@ describe("assembleItineraryDays — 國內", () => {
     const firstDayEvents = dayStopsMock.mock.calls[0][9][0];
     expect(firstDayEvents[0].stop.name).toBe("從台北前往台南");
     expect(firstDayEvents[0].block.startMinute).toBe(8 * 60);
-    const lastDayEvents = departureStopsMock.mock.calls[0][7] as { stop: { name: string } }[];
+    const lastDayEvents = departureStopsMock.mock.calls[0][7] as {
+      stop: { name: string };
+    }[];
     expect(lastDayEvents.at(-1)!.stop.name).toBe("從高雄前往台北");
   });
 
   it("starts sightseeing soon after arriving and stops half an hour before leaving", async () => {
     await runDomestic(undefined);
 
-    expect(dayStopsMock.mock.calls[0][DAY_STOPS_FIRST_START]).toBe(11 * 60 + 45 + 15);
+    expect(dayStopsMock.mock.calls[0][DAY_STOPS_FIRST_START]).toBe(
+      11 * 60 + 45 + 15,
+    );
     expect(departureStopsMock.mock.calls[0][9]).toBe(30);
   });
 
@@ -794,21 +1096,32 @@ describe("assembleItineraryDays — 國內", () => {
 
     expect(findRentalMock).not.toHaveBeenCalled();
     expect(departureStopsMock.mock.calls[0][8]).toBeUndefined();
-    expect(dayStopsMock.mock.calls[0][DAY_STOPS_INTENT]).toMatchObject({ domestic: true, selfDrive: true });
+    expect(dayStopsMock.mock.calls[0][DAY_STOPS_INTENT]).toMatchObject({
+      domestic: true,
+      selfDrive: true,
+    });
   });
 });
 
 // 國內 interests (domesticInterests.ts). 東京 stands in for a city with 3 sightseeing days.
 describe("assembleItineraryDays — 夜市, 溫泉, 露營", () => {
-  const at = (name: string, types: string[] = ["tourist_attraction"]) => ({ placeId: name, name, lat: 35.68, lng: 139.76, address: "", types });
+  const at = (name: string, types: string[] = ["tourist_attraction"]) => ({
+    placeId: name,
+    name,
+    lat: 35.68,
+    lng: 139.76,
+    address: "",
+    types,
+  });
 
   beforeEach(() => {
     vi.stubEnv("GOOGLE_PLACES_API_KEY", "key");
     nightMarketsMock.mockReset();
     soakMock.mockReset();
     campsiteMock.mockReset();
-    nightMarketsMock.mockImplementation(async (_c: unknown, _k: unknown, count: number) =>
-      [at("大東夜市"), at("花園夜市")].slice(0, count)
+    nightMarketsMock.mockImplementation(
+      async (_c: unknown, _k: unknown, count: number) =>
+        [at("大東夜市"), at("花園夜市")].slice(0, count),
     );
     soakMock.mockResolvedValue(at("關子嶺溫泉公共浴池", ["public_bath"]));
     campsiteMock.mockResolvedValue(at("梅峰露營區", ["campground"]));
@@ -823,7 +1136,9 @@ describe("assembleItineraryDays — 夜市, 溫泉, 露營", () => {
   it("has dinner at a night market on the first and last evening of a three-day stay", async () => {
     const result = await run(undefined, { interests: ["night_market"] });
 
-    const dinners = result!.days.slice(0, 3).map((d) => (d.meals as { dinner?: { name: string } }).dinner?.name);
+    const dinners = result!.days
+      .slice(0, 3)
+      .map((d) => (d.meals as { dinner?: { name: string } }).dinner?.name);
     expect(dinners[0]).toBe("大東夜市");
     expect(dinners[2]).toBe("花園夜市");
   });
@@ -831,7 +1146,9 @@ describe("assembleItineraryDays — 夜市, 溫泉, 露營", () => {
   it("adds an early-evening soak when the lodging isn't a hot-spring stay", async () => {
     await run(undefined, { interests: ["hot_spring"] });
 
-    const events = (dayStopsMock.mock.calls[0][9] as { stop?: { name: string } }[][]).flat();
+    const events = (
+      dayStopsMock.mock.calls[0][9] as { stop?: { name: string } }[][]
+    ).flat();
     expect(events.map((e) => e.stop?.name)).toContain("關子嶺溫泉公共浴池");
   });
 
@@ -847,8 +1164,13 @@ describe("assembleItineraryDays — 夜市, 溫泉, 露營", () => {
   });
 
   it("camps one night, by car only", async () => {
-    const byCar = await run(undefined, { interests: ["camping"], transport: "drive" });
-    const stays = byCar!.days.map((d) => (d.accommodation as { name?: string } | undefined)?.name);
+    const byCar = await run(undefined, {
+      interests: ["camping"],
+      transport: "drive",
+    });
+    const stays = byCar!.days.map(
+      (d) => (d.accommodation as { name?: string } | undefined)?.name,
+    );
     expect(stays.filter((n) => n === "梅峰露營區")).toHaveLength(1);
 
     campsiteMock.mockClear();
@@ -878,9 +1200,18 @@ describe("assembleItineraryDays — back where the loop started", () => {
 
     const result = await run(undefined, undefined);
 
-    const stays = result!.days.map((d) => (d.accommodation as { name?: string } | null | undefined)?.name);
+    const stays = result!.days.map(
+      (d) => (d.accommodation as { name?: string } | null | undefined)?.name,
+    );
     // 東京 2 → 箱根 (transit + 1) → 東京 (transit) → return day
-    expect(stays).toEqual(["Hotel A", "Hotel A", "Ryokan B", "Ryokan B", "Hotel A", undefined]);
+    expect(stays).toEqual([
+      "Hotel A",
+      "Hotel A",
+      "Ryokan B",
+      "Ryokan B",
+      "Hotel A",
+      undefined,
+    ]);
   });
 });
 
@@ -890,7 +1221,9 @@ describe("assembleItineraryDays — to and from the airport", () => {
     await run(undefined, undefined);
 
     const inTransfer = airportTransferMinutes("NRT")!;
-    expect(dayStopsMock.mock.calls[0][DAY_STOPS_FIRST_START]).toBe(15 * 60 + 60 + inTransfer);
+    expect(dayStopsMock.mock.calls[0][DAY_STOPS_FIRST_START]).toBe(
+      15 * 60 + 60 + inTransfer,
+    );
     const outTransfer = airportTransferMinutes("KIX")!;
     expect(departureStopsMock.mock.calls[0][9]).toBe(120 + outTransfer);
     expect(departureStopsMock.mock.calls[0][10]).toBe(outTransfer);
@@ -900,8 +1233,12 @@ describe("assembleItineraryDays — to and from the airport", () => {
     await run(undefined, { transport: "drive" });
 
     const inTransfer = airportTransferMinutes("NRT")!;
-    expect(dayStopsMock.mock.calls[0][DAY_STOPS_FIRST_START]).toBe(15 * 60 + 60 + 45 + inTransfer);
-    const pickup = (dayStopsMock.mock.calls[0][9] as { block: { startMinute: number } }[][])[0][0];
+    expect(dayStopsMock.mock.calls[0][DAY_STOPS_FIRST_START]).toBe(
+      15 * 60 + 60 + 45 + inTransfer,
+    );
+    const pickup = (
+      dayStopsMock.mock.calls[0][9] as { block: { startMinute: number } }[][]
+    )[0][0];
     expect(pickup.block.startMinute).toBe(15 * 60 + 60);
   });
 });
@@ -909,37 +1246,63 @@ describe("assembleItineraryDays — to and from the airport", () => {
 // 市場美食: lunch at the day's market (cityStayDays.ts marketLunch).
 describe("assembleItineraryDays — 市場美食 lunch", () => {
   it("has lunch walking round the day's market", async () => {
-    themeByDayMock.mockImplementation((_city: string, count: number) => Array.from({ length: count }, (_, i) => (i === 0 ? "food" : undefined)));
+    themeByDayMock.mockImplementation((_city: string, count: number) =>
+      Array.from({ length: count }, (_, i) => (i === 0 ? "food" : undefined)),
+    );
     dayStopsMock.mockImplementation(async (_city: string, count: number) =>
       Array.from({ length: count }, (_, i) =>
-        i === 0 ? [{ name: "淺草寺", placeId: "p1" }, { name: "築地場外市場", placeId: "p2", lat: 35.66, lng: 139.77 }] : []
-      )
+        i === 0
+          ? [
+              { name: "淺草寺", placeId: "p1" },
+              { name: "築地場外市場", placeId: "p2", lat: 35.66, lng: 139.77 },
+            ]
+          : [],
+      ),
     );
     mealsMock.mockImplementation(async (_city: string, nights: number) => ({
       accommodation: { name: "Hotel" },
-      mealsByDay: Array.from({ length: nights }, () => ({ lunch: { name: "Ramen X" }, dinner: { name: "Sushi Y" } })),
+      mealsByDay: Array.from({ length: nights }, () => ({
+        lunch: { name: "Ramen X" },
+        dinner: { name: "Sushi Y" },
+      })),
     }));
 
     const result = await run(undefined, { interests: ["food"] });
 
-    const meals = result!.days[0].meals as { lunch: { name: string; description: string }; dinner: { name: string } };
-    expect(meals.lunch).toMatchObject({ name: "築地場外市場", description: "在築地場外市場邊逛邊吃當午餐", placeId: "p2" });
+    const meals = result!.days[0].meals as {
+      lunch: { name: string; description: string };
+      dinner: { name: string };
+    };
+    expect(meals.lunch).toMatchObject({
+      name: "築地場外市場",
+      description: "在築地場外市場邊逛邊吃當午餐",
+      placeId: "p2",
+    });
     expect(meals.dinner.name).toBe("Sushi Y");
-    expect((result!.days[1].meals as { lunch: { name: string } }).lunch.name).toBe("Ramen X");
+    expect(
+      (result!.days[1].meals as { lunch: { name: string } }).lunch.name,
+    ).toBe("Ramen X");
   });
 
   it("knows the market by its Google type when the name doesn't say so", async () => {
-    themeByDayMock.mockImplementation((_city: string, count: number) => Array.from({ length: count }, (_, i) => (i === 0 ? "food" : undefined)));
+    themeByDayMock.mockImplementation((_city: string, count: number) =>
+      Array.from({ length: count }, (_, i) => (i === 0 ? "food" : undefined)),
+    );
     // As scheduled for 東京: a market, by type, though its name says 商店街.
     dayStopsMock.mockImplementation(async (_city: string, count: number) =>
-      Array.from({ length: count }, (_, i) => (i === 0 ? [{ name: "上野阿美橫商店街", placeId: "ameyoko" }] : []))
+      Array.from({ length: count }, (_, i) =>
+        i === 0 ? [{ name: "上野阿美橫商店街", placeId: "ameyoko" }] : [],
+      ),
     );
-    coreIdsMock.mockImplementation((_city: string, count: number) => Array.from({ length: count }, (_, i) => (i === 0 ? ["ameyoko"] : [])));
+    coreIdsMock.mockImplementation((_city: string, count: number) =>
+      Array.from({ length: count }, (_, i) => (i === 0 ? ["ameyoko"] : [])),
+    );
 
     const result = await run(undefined, { interests: ["food"] });
 
-    expect((result!.days[0].meals as { lunch: { name: string } }).lunch.name).toBe("上野阿美橫商店街");
+    expect(
+      (result!.days[0].meals as { lunch: { name: string } }).lunch.name,
+    ).toBe("上野阿美橫商店街");
     coreIdsMock.mockReset();
   });
 });
-
