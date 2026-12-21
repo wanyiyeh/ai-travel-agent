@@ -8,6 +8,7 @@ import { join } from "path";
 
 import { z } from "zod";
 
+import { haversineKm } from "@/lib/geo";
 import type { PackagedPlace } from "@/lib/osm/placeFile";
 import {
   applySightScores,
@@ -61,6 +62,54 @@ export function saveSightScoreCache(cache: SightScoreCache): void {
     sightScoreCachePath(cache.country, cache.version),
     JSON.stringify(cache, null, 1),
   );
+}
+
+/** Model recorded for scores read back from a place file, not from Claude. */
+export const RESTORED_MODEL = "restored-from-place-file";
+
+/**
+ * A cache rebuilt from a scored place file (#497): each scored place goes to
+ * the nearest scored city, the one whose score merging keeps. Today's
+ * shortlists are not used: a place scored on an earlier list keeps its score
+ * in the file even when it has dropped off.
+ */
+export function cacheFromPlaceFile(
+  country: string,
+  version: string,
+  places: readonly PackagedPlace[],
+  cities: readonly {
+    name: string;
+    city: { id: string; lat: number; lng: number };
+  }[],
+): SightScoreCache {
+  const cache: SightScoreCache = {
+    format: CACHE_FORMAT,
+    country,
+    version,
+    cities: {},
+  };
+  if (cities.length === 0) return cache;
+  for (const p of places) {
+    if (p.score === undefined) continue;
+    let nearest = cities[0];
+    let nearestKm = Infinity;
+    for (const c of cities) {
+      const km = haversineKm(c.city.lat, c.city.lng, p.lat, p.lng);
+      if (km < nearestKm) [nearest, nearestKm] = [c, km];
+    }
+    const { name, city } = nearest;
+    cache.cities[name] ??= {
+      cityId: city.id,
+      model: RESTORED_MODEL,
+      center: { lat: city.lat, lng: city.lng },
+      scores: {},
+    };
+    cache.cities[name].scores[p.id] = {
+      score: p.score,
+      ...(p.sameAs ? { sameAs: p.sameAs } : {}),
+    };
+  }
+  return cache;
 }
 
 /** The places with the cache's scores written in, and how many got one. */
