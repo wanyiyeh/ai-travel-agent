@@ -228,6 +228,29 @@ describe("ranking with sight scores", () => {
     expect(fameScore(sight("n3", { sitelinks: 40 }))).toBe(sightScore(40));
   });
 
+  it("breaks ties between equal scores by coverage, never past a higher score", () => {
+    const covered = sight("n1", { score: 8, sitelinks: 47 });
+    const obscure = sight("n2", { score: 8, sitelinks: 8 });
+    const higher = sight("n3", { score: 9 });
+    const unscored = sight("n4", { sitelinks: 30 });
+    const { fameOf } = createOsmRanking([covered, obscure, higher, unscored]);
+    expect(fameOf(covered)).toBeGreaterThan(fameOf(obscure)!);
+    expect(fameOf(obscure)).toBeGreaterThan(fameScore(obscure));
+    expect(fameOf(sight("n5", { score: 8, sitelinks: 500 }))).toBeLessThan(
+      fameOf(higher)!,
+    );
+    expect(fameOf(sight("n6", { score: 10, sitelinks: 500 }))).toBe(10);
+    expect(fameOf(unscored)).toBe(sightScore(30));
+  });
+
+  it("offers places by score alone, coverage aside", () => {
+    const covered = sight("n1", { score: 8, sitelinks: 47 });
+    const named = sight("n2", { zh: "景點中文", score: 8, sitelinks: 0 });
+    const { rank } = createOsmRanking([covered, named]);
+    // Equal scores: the tie goes by names, as before, not coverage.
+    expect(rank([covered, named], BUSAN)[0].id).toBe("n2");
+  });
+
   it("drops a repeat unless nothing else answers", () => {
     const original = sight("n1", { score: 9 });
     const repeat = sight("n2", { name: "舊名", score: 9, sameAs: "n1" });
