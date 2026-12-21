@@ -6,7 +6,9 @@
 
 ## 現在在做什麼
 
-沒有進行中的分支。剛完成 #500：OSM 行程同樣是 Claude 8 分的景點，分天時改用維基百科版本數分高低（`src/lib/osm/ranking.ts` 的 `sightRating`），首爾的觀光日都是 8 分以上，宗廟排進第 3 天；東京、首爾的 `npm run osm-must-see` 仍是 9/14。今天稍早合併的 OSM 後續：#497、#489、#490；依賴套件 #495、#488，新版 `@anthropic-ai/sdk` 1.22 還沒真的呼叫過 Claude，下次生成行程時留意。
+分支 `plan-011-osm-opening-hours`（已 push，還沒開 PR）：#484 的 [PLAN-011](plans/PLAN-011-osm-opening-hours.md)（OSM 行程排程參考營業時間）是 **draft，等使用者確認**。[ADR-0033](adr/0033-osm-opening-hours-own-subset-parser.md) 已確認（使用者 2026-12-21）：自己寫子集解析器（日韓地點檔 95.2% 的營業時間只用常見寫法，`opening_hours` 套件是 LGPL、4.8 MB）、略過 `PH`、時段外的景點先調順序再拿掉。這個分支還沒有任何程式碼。
+
+今天稍早合併：#500（同分的 Claude 景點用維基百科版本數分高低，`src/lib/osm/ranking.ts` 的 `sightRating`）、#497、#489、#490；依賴套件 #495、#488，新版 `@anthropic-ai/sdk` 1.22 還沒真的呼叫過 Claude，下次生成行程時留意。
 
 [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（#470）結案：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。2026-12-21 在正式環境用首爾行程確認讀到 R2（#480）。
 
@@ -16,11 +18,12 @@ R2 上是日韓的 `2026-12-17` 版。Vercel Production 設了 `R2_*`（唯讀�
 
 ## 下一步
 
-1. OSM 的後續：#491（要重匯、重新打包、重評部分城市，付費先問）（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
-2. 安全性：#250（CSP 從 Report-Only 改成強制執行）。
-3. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
-4. 聊天：#434 先觀察；#363、#364 之後再設計。
-5. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
+1. PLAN-011：使用者確認後改成 `approved`，建父 issue（label `plan`）與 5 張子 issue、編號寫回計畫檔，再從第 1 張（解析器）開始。驗證全部免費（`npm test`、`test:integration`、`osm-must-see`、`dev:free`）。
+2. OSM 的其他後續：#491（要重匯、重新打包、重評部分城市，付費先問）（商圈與街區不在地點檔）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
+3. 安全性：#250（CSP 從 Report-Only 改成強制執行）。
+4. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
+5. 聊天：#434 先觀察；#363、#364 之後再設計。
+6. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
