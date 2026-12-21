@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-011-osm-opening-hours
 issue: 503
 created: 2026-12-21
@@ -67,6 +67,6 @@ OSM 行程排景點與挑三餐時，參考地點的 `opening_hours`：不把景
 
 ## 完成後遷移清單
 
-- [ ] 功能頁：docs/features/osm-trips.md（排程規則、已知限制：假日、臨時休館）
-- [ ] ADR：docs/adr/0033-osm-opening-hours-own-subset-parser.md（Accepted）
-- [ ] glossary 新詞（營業時間 `openingHours`）
+- [x] 功能頁：docs/features/osm-trips.md（排程規則、已知限制：假日、臨時休館）
+- [x] ADR：docs/adr/0033-osm-opening-hours-own-subset-parser.md（Accepted）
+- [x] glossary 新詞（營業時間 `openingHours`）
