@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-#489 已合併（PR #499）：OSM 行程的城市名找得到箱根、輕井澤等町村，白川鄉、宮島、由布院、河口湖、嵐山、草津用對照表（`CITY_ALIASES`）。本機 `.cache/osm/` 已用 `npm run osm-download` 從 R2 補回（#497）。
+#490（`fix/osm-seoul-stops`，PR 待合併）：回程日超時改成「不從尾巴剪、先拿掉分數最低的」擇優（Google 行程也套用，使用者同意），必去清單的清溪川放寬到 3 公里；新的檢查腳本 `npm run osm-must-see`（免費）結果東京 9/14、12 站，首爾 9/14、12 站。#489（町村中心）、#497（`osm-download`）已合併。
 
 [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（#470）結案：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。2026-12-21 在正式環境用首爾行程確認讀到 R2（#480）。
 
@@ -16,7 +16,7 @@ R2 上是日韓的 `2026-12-17` 版。Vercel Production 設了 `R2_*`（唯讀�
 
 ## 下一步
 
-1. OSM 的後續：#490（首爾站數少）、#491（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
+1. OSM 的後續：#500（Claude 分數換算後同分太多）、#491（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
 2. 安全性：#250（CSP 從 Report-Only 改成強制執行）。
 3. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
 4. 聊天：#434 先觀察；#363、#364 之後再設計。
@@ -25,6 +25,7 @@ R2 上是日韓的 `2026-12-17` 版。Vercel Production 設了 `R2_*`（唯讀�
 ## 卡點與待決定
 
 - **OSM 本機檔案**：主目錄的 `.cache/osm/` 已從 R2 補回（不再用 worktree，避免 R9）。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
+- **OSM 檢查**：`npm run osm-must-see` 需要臨時資料庫 `travel_osm_gate_app`（本機已建，見腳本開頭）。
 - **OSM 本機環境**：`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有 `R2_*` 就讀 R2，否則讀本機 `.cache/osm/packages/`（兩邊現在是同一版）。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
 - **譯名**：原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini），打包用 `output/{jp,kr}.csv`。重翻的 181 筆已是人工覆寫。翻譯程式從快取重建的檔（`output/rebuilt-{jp,kr}.csv`）跟現在的 `jp.csv` 有 911 列不同（`kr.csv` 49 列，多是連鎖店名），不要拿重建的檔取代。
 - OSM 的已知限制：車站名稱有時不帶「站」（#486）、連鎖分店因為品牌的 wikidata 被當成知名地點（#487）、排程不參考營業時間（#484）。
