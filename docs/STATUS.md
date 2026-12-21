@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-#467（PR #495）：`eslint-config-next` 升到 16.5，修好 React hooks 新規則的 8 個錯誤，CI 通過，等使用者在 `dev:free` 手動測試編輯卡片與唯讀檢視後合併。合併後 Dependabot 的群組 PR #488 會重建，看它的 CI 能不能過。
+#467 已合併（PR #495）：`eslint-config-next` 升到 16.5，修好 React hooks 新規則的 8 個錯誤。接著看 Dependabot 的群組 PR #488 重建後 CI 能不能過。
 
 [PLAN-010](plans/PLAN-010-osm-trip-generation.md)（#470）結案：管理者的日韓新行程改用 OpenStreetMap，整份行程不呼叫 Google；其他使用者與其他國家照舊用 Google。功能說明在 [OpenStreetMap 行程](features/osm-trips.md)，決策在 ADR-0021～0032。2026-12-21 在正式環境用首爾行程確認讀到 R2（#480）。
 
@@ -17,7 +17,7 @@ R2 上是日韓的 `2026-12-17` 版。Vercel Production 設了 `R2_*`（唯讀�
 ## 下一步
 
 1. OSM 的後續（做之前先補回本機檔案，見「卡點」）：#489（箱根等町村找不到中心）、#490（首爾站數少）、#491（商圈與街區不在地點檔）、#484（營業時間）；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
-2. 依賴套件：#495 合併後處理 #488（Dependabot 群組）。下一張是 #250（CSP 強制執行）。
+2. 依賴套件：#488（Dependabot 群組）。下一張是 #250（CSP 強制執行）。
 3. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
 4. 聊天：#434 先觀察；#363、#364 之後再設計。
 5. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
@@ -33,6 +33,6 @@ R2 上是日韓的 `2026-12-17` 版。Vercel Production 設了 `R2_*`（唯讀�
 - 開發時切到地圖模式會用真的 key 計費，連 `dev:free` 也一樣（#239）。
 - 開發前要先開 Docker Desktop 並 `npm run db:up`。Docker Desktop 卡在關閉中時：結束它、`wsl --shutdown`、再重開。
 - 手動測試 `dev:free`：PowerShell 先 `$env:TURNSTILE_SECRET_KEY=""` 略過人機驗證；訪客每人 1 次、同一 IP 每天 2 次。加 `ADMIN_EMAILS=""` 可用一般帳號身分測聊天額度與離題鎖。
-- `main` 上有些舊檔案沒照 Prettier 排版，改一行就會整個檔案重排（#416）；動 Pierce（shadcn/ui，ADR-0015）常改的 UI 檔前先看他的分支。#495 改了 `TicketsMockup.tsx` 的 `useFold` 幾行（他的 #403 也動這個檔，#403 本來就有衝突）。
+- `main` 上有些舊檔案沒照 Prettier 排版，改一行就會整個檔案重排（#416）；動 Pierce（shadcn/ui，ADR-0015）常改的 UI 檔前先看他的分支。#495 改了 `TicketsMockup.tsx` 的 `useFold` 幾行（他的 #403 也動這個檔，#403 本來就有衝突）。本機缺 OSM 地點檔時，OSM 行程的選擇器會顯示「地點資料暫時無法載入」，測編輯功能改用 Google 行程。
 - 本機 `npm run build` 會被 Next.js 版本的安全檢查擋下（CI 的 build 通過）。
 - 子地點判斷的類型清單只以 8 組實測決定（#272）；重新規劃的已知限制 #295、#378。
