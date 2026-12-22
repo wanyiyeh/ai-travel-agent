@@ -5,7 +5,7 @@
 import type { PackagedPlace } from "./placeFile";
 
 /**
- * A named area (明洞, 仁寺洞) is a sight only when Claude scored it at least
+ * A named area (仁寺洞, 三清洞) is a sight only when Claude scored it at least
  * this (ADR-0034): "popular, most itineraries include it" on the scoring
  * scale (sightScores.ts). Most quarters with a Wikidata entry are ordinary
  * residential ones, which Claude scores 1 to 3.

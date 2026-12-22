@@ -42,7 +42,7 @@ export const CATEGORY_TAGS = {
   lodging: { tourism: ["hotel", "guest_house", "hostel"] },
   stations: { railway: ["station"] },
   /**
-   * Named areas such as 明洞 and 仁寺洞 (#491, ADR-0034). Only those with a
+   * Named areas such as 仁寺洞 and 三清洞 (#491, ADR-0034). Only those with a
    * Wikidata entry are imported, and only Claude's score makes one a sight
    * (placeTypes.ts): most are ordinary residential quarters.
    */
