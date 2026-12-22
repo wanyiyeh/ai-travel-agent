@@ -1,4 +1,4 @@
-# ADR-0034：OSM 的街區（明洞、仁寺洞）由 Claude 評分決定是不是景點
+# ADR-0034：OSM 的街區（仁寺洞、三清洞）由 Claude 評分決定是不是景點
 
 日期：2026-12-21
 狀態：Accepted
@@ -7,7 +7,8 @@
 
 #491：首爾的必去清單漏掉仁寺洞，明洞只靠明洞天主教堂算命中；首爾第 5 天沒有必去景點。2026-12-21 查 Geofabrik 的日韓資料：
 
-- 明洞（`n415145396`，`place=neighbourhood`，Q484407）、仁寺洞（`n415153837`，`place=quarter`，Q488678）在 OSM 上是**地名節點**，沒有 `tourism` 標籤，所以匯入（`src/lib/osm/importFeatures.ts` 的 `CATEGORY_TAGS`）不收。
+- 仁寺洞（`n415153837`，`place=quarter`，Q488678）在 OSM 上是**地名節點**，沒有 `tourism` 標籤，所以匯入（`src/lib/osm/importFeatures.ts` 的 `CATEGORY_TAGS`）不收。
+- 首爾明洞只標成行政區邊界（relation `3884091`，`boundary=administrative`、`admin_level=8`，Q484407），沒有 `place` 標籤，這個決策收不到它（#515）。帶 Q484407 的 `n415145396` 在金海附近，是標錯的 wikidata，ADR-0030 的座標檢查會把連結剔除。
 - 阿美橫町已經在地點檔裡（`n4496960001`，`tourism=attraction`，7 分），東京漏掉它是排程沒選到，不是資料問題。
 - 東大門設計廣場只是 `building=public` 加 wikidata（`r10647068`），也不在地點檔裡，但不是街區，另開 issue。
 - 帶 wikidata 的 `place=neighbourhood|quarter` 很多，而且大多是一般行政區：東京 40 km 內 1,075 個（神樂坂、惠比壽，也有朝日ケ丘一丁目）、首爾 123 個（仁寺洞、三清洞，也有방화동）。只看有沒有 wikidata 分不出「去逛一區」和住宅區。
@@ -34,3 +35,4 @@
 - 地點檔多一個類別 `districts`，`PLACE_FILE_FORMAT` 不變（舊程式不認得的類別會被 schema 擋下，要先部署新程式再上傳新地點檔）。
 - 評分的提示詞變長（每城市多一批街區），費用仍在 ADR-0031 的量級。
 - 澀谷十字路口這類沒有 wikidata 的地點仍然不在（#491 的「不做的事」）。
+- 只標成行政區邊界的街區（首爾明洞）不在（#515）。

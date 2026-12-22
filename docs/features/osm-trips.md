@@ -71,7 +71,7 @@ flowchart TD
 | 名稱下方                                   | 知名地點顯示打包時預寫的介紹（[ADR-0027](../adr/0027-describe-only-known-osm-places.md)）；沒有介紹的餐廳與住宿顯示種類與料理（[ADR-0028](../adr/0028-kind-line-for-undescribed-osm-meals.md)）                                                                                                                                                                                                                                              |
 | 打包時的檢查                               | OSM 的 `wikidata` 要有座標、離地點夠近才算知名與採用中文名；宗教場所只收白名單裡的宗教（[ADR-0030](../adr/0030-verify-wikidata-is-the-place-and-allow-listed-religions.md)）；照抄錯誤條目中文名的譯名顯示原文，使用者確認過的除外（[ADR-0032](../adr/0032-human-confirmed-translations-skip-wikidata-label-check.md)）                                                                                                                      |
 | 景點排序                                   | 清單裡的城市由 Claude 在打包後評分，有分數的景點照分數排，同一參觀地點的重複那筆不當候選；其他景點照維基百科版本數。分天時，同分的景點再依維基百科版本數分高低，加成不到 1 分，不會超過分數較高的景點（`COVERAGE_TIEBREAK_MAX`），只影響排程、不影響候選池（[ADR-0031](../adr/0031-claude-sight-scores-in-osm-place-files.md)）                                                                                                              |
-| 街區                                       | 有 wikidata 的地名（`place=neighbourhood\|quarter`，例如明洞、仁寺洞）匯入成 `districts`，每個評分城市另列一批給 Claude 評分；評到門檻才算景點，停留時間同一般景點，沒評到或低分的不出現在行程（[ADR-0034](../adr/0034-osm-districts-as-sights-by-claude-score.md)）                                                                                                                                                                         |
+| 街區                                       | 有 wikidata 的地名（`place=neighbourhood\|quarter`，例如仁寺洞、三清洞）匯入成 `districts`，每個評分城市另列一批給 Claude 評分；評到門檻才算景點，停留時間同一般景點，沒評到或低分的不出現在行程（[ADR-0034](../adr/0034-osm-districts-as-sights-by-claude-score.md)）                                                                                                                                                                       |
 | 連鎖店                                     | 同一個連鎖整份行程只排一家；分店沒有品牌標籤時，名稱以別家分店的品牌開頭、後面接空白就算同一連鎖（`src/lib/osm/ranking.ts` 的 `createChainKey`）                                                                                                                                                                                                                                                                                             |
 | 城市名稱                                   | 行程的城市名（`getCityCenter`）在地點檔的市、町、村裡找，去掉結尾的「市／町／村」比對，同名時市優先；箱根、輕井澤這類町村直接找得到。不是行政區的地名（白川鄉、宮島、由布院、河口湖、嵐山）與「草津」（群馬的草津町，不是滋賀的草津市）用 `src/lib/osm/placeSearch.ts` 的 `CITY_ALIASES` 對照                                                                                                                                                |
 | 營業時間                                   | 排程讀 OSM 的 `opening_hours`（[ADR-0033](../adr/0033-osm-opening-hours-own-subset-parser.md)）：景點不排在公休那天，有別天可放就換天，每天都公休的只在當天站數不夠時才放；一天內時段不完全在營業時間內的景點（抵達時沒開，或時段結束前就關門），先跟其他景點換順序，換不開就拿掉；三餐不挑那餐時間沒營業的店，全都沒開才照挑。重新規劃新增的天依它落在第幾天算日期，同樣檢查。看不懂的寫法、Google 地點、沒有日期時一律當「不知道」，照舊排 |
@@ -97,7 +97,7 @@ flowchart TD
 
 - 營業時間略過國定假日（`PH`）的規則，也不知道 OSM 沒寫的臨時休館（年末休館等），可能排到當天沒開的地點（#510）。
 - 同一車站的名稱有時帶「站」有時不帶（#486）。
-- 沒有 wikidata 的地點不算街區（澀谷十字路口）；只標成建築、沒有景點標籤的知名地點（東大門設計廣場）不在地點檔裡（#513）。
+- 沒有 wikidata 的地點不算街區（澀谷十字路口）；只標成建築、沒有景點標籤的知名地點（東大門設計廣場）不在地點檔裡（#513）；只標成行政區邊界的街區（首爾明洞）也不在（#515）。
 
 ## 相關連結
 
