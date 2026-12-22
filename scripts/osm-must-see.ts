@@ -57,7 +57,8 @@ async function main() {
   const { runMetered } = await import("@/lib/usageMeter");
   const { runWithTripSources } = await import("@/lib/requestSourceContext");
   const { osmTripSources } = await import("@/lib/osm/osmTripSources");
-  const { loadPlaceFiles } = await import("@/lib/osm/placeFileStore");
+  const { loadPlaceFiles, localPlaceFileReader } =
+    await import("@/lib/osm/placeFileStore");
   const { namesOf } = await import("@/lib/osm/placeSearch");
   const { tripStats } = await import("@/lib/experimental/tripCompare");
   const { prisma } = await import("@/lib/db");
@@ -65,8 +66,10 @@ async function main() {
   try {
     for (const city of cities) {
       const country = COUNTRY[city.key];
-      const files = await loadPlaceFiles([country]);
-      const sources = await osmTripSources([country]);
+      // Prisma loads .env again on import, R2_* included, so the reader is
+      // named rather than left to defaultPlaceFileReader.
+      const files = await loadPlaceFiles([country], localPlaceFileReader());
+      const sources = await osmTripSources([country], localPlaceFileReader());
       if (!files || !sources)
         throw new Error(
           `No local ${country} place file: run npm run osm-download`,
