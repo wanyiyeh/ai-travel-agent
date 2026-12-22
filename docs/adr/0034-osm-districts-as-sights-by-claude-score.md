@@ -21,7 +21,8 @@
 2. **評分名單**：每個評分城市在原本的景點名單（`SHORTLIST_SIZE`）之外，另加離中心 `SHORTLIST_RADIUS_KM` 內、依版本數排前面的一批街區（新常數 `DISTRICT_SHORTLIST_SIZE`，在 `src/lib/osm/sightScores.ts`）。分開算名額，街區不會擠掉原本的景點。提示詞加一句：街區以「值不值得專程去逛」評分，住宅區、一般行政區給 1～3 分。
 3. **是不是景點**：街區只有 Claude 給到門檻以上（新常數 `DISTRICT_MIN_SCORE`）才是景點（`placeTypesOf` 加上 `tourist_attraction`）。沒評到的城市（箱根等）和低分的街區都不是景點，不會出現在行程裡。
 4. **類型與停留時間**：街區的類型是我們自己的 `district`，不用 Google 的 `neighborhood`，Google 地點的類型對應不會因此改變。評到門檻的街區同時帶 `tourist_attraction`，規則引擎給它 `landmark` 的停留時間（`src/lib/scheduler/mapPlaceTypeToCategory.ts`，沒有改這個檔）。沒有營業時間，排程當成整天可去。
-5. **重新產生地點檔**：用 2026-12-21 的資料重新匯入、翻譯、打包，日韓 35 個城市全部重評（名單變了，分數是同城市相對比較，不能只補新的）。
+5. **每天最多一個街區**（使用者 2026-12-23 追加）：Claude 給銀座、秋葉原、淺草的分數跟地標一樣高，東京 5 天排進 4 個街區，擠掉了晴空塔和上野公園。分天時（`src/lib/scheduler/partitionCandidatesByDay.ts` 的 `onePerDay`）一天只收一個帶 `district` 類型的地點，裝不下就讓那天少一站，不收第二個。
+6. **重新產生地點檔**：用 2026-12-21 的資料重新匯入、翻譯、打包，日韓 35 個城市全部重評（名單變了，分數是同城市相對比較，不能只補新的）。
 
 ## 考慮過的替代方案
 

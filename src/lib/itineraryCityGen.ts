@@ -123,12 +123,21 @@ import {
 } from "@/lib/requestSources";
 import { osmFieldsOf } from "@/lib/placeStorage";
 import { isClosedOn, isOpenAt } from "@/lib/osm/openingHours";
+import { DISTRICT_TYPE } from "@/lib/osm/placeTypes";
 
 /**
  * Whether the place behind a stop is closed all of `date` by its OSM
  * opening_hours (ADR-0033). False when that isn't known: no date, a Google
  * place (no opening hours) or hours outside the parser's subset.
  */
+/** At most one district a day (ADR-0034): partitionCandidatesByDay's onePerDay. */
+function isDistrictStop(
+  candidateById: Map<string, PlaceCandidate>,
+  c: StopCandidate,
+): boolean {
+  return candidateById.get(c.id)?.types?.includes(DISTRICT_TYPE) === true;
+}
+
 function closedOnDate(
   candidateById: Map<string, PlaceCandidate>,
   c: StopCandidate,
@@ -528,6 +537,7 @@ async function generateTransitDayStopsViaScheduler(
       {
         maxApartKm: DAY_APART_KM,
         closedOn: (c) => closedOnDate(candidateById, c, date),
+        onePerDay: (c) => isDistrictStop(candidateById, c),
       },
     );
     let [arrivalGroup] = firstPass.days;
@@ -553,6 +563,7 @@ async function generateTransitDayStopsViaScheduler(
           {
             maxApartKm: DAY_APART_KM,
             closedOn: (c) => closedOnDate(candidateById, c, date),
+            onePerDay: (c) => isDistrictStop(candidateById, c),
           },
         );
       }
@@ -2252,6 +2263,7 @@ async function generateDayStopsViaScheduler(
         suburbReservedKm: SUBURB_HIGHLIGHT_KM,
         closedOn: (c, dayIdx) =>
           closedOnDate(candidateById, c, datesByDay[dayIdx]),
+        onePerDay: (c) => isDistrictStop(candidateById, c),
       },
     );
 
@@ -2295,6 +2307,7 @@ async function generateDayStopsViaScheduler(
           reservedDay: (c) => seasonalDayOf.get(c.id),
           closedOn: (c, dayIdx) =>
             closedOnDate(candidateById, c, datesByDay[dayIdx]),
+          onePerDay: (c) => isDistrictStop(candidateById, c),
         },
       );
     }

@@ -12,6 +12,8 @@ import type { PackagedPlace } from "./placeFile";
  */
 export const DISTRICT_MIN_SCORE = 6;
 const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
+/** The place type a district carries, in our own vocabulary (not Google's). */
+export const DISTRICT_TYPE = "district";
 
 /** A named area imported as a district (ADR-0034), whatever its score. */
 export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
@@ -140,7 +142,7 @@ export function placeTypesOf(
   else if (kind.historic === "castle") out.push("historical_landmark");
   if (kind.railway === "station") out.push("train_station", "subway_station");
   if (isDistrict(place)) {
-    out.push("district");
+    out.push(DISTRICT_TYPE);
     if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE)
       out.push("tourist_attraction");
   }
