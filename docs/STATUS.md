@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-沒有進行中的分支。隱私權頁（#261）已修正成與程式一致：Claude 的用途、刪除帳號後仍會到期刪除的訪客紀錄、登入用的暫時 cookie。#261 只剩使用者在 Google Cloud 的 OAuth 同意畫面（品牌塑造）填上正式網址的 `/privacy`，填好就關閉。
+沒有進行中的分支。#261 隱私權頁已完成並關閉：`/privacy` 與程式一致（PR #519），Google OAuth 同意畫面已填上首頁與隱私權連結。
 
 #491（PR #516）已合併：OSM 的街區匯入成 `districts`，Claude 評分到門檻才是景點，每天最多排一個（[ADR-0034](adr/0034-osm-districts-as-sights-by-claude-score.md)）。
 
