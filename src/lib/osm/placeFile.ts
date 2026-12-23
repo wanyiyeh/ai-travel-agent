@@ -207,7 +207,7 @@ export function toPackagedPlace(
 function chainKey(place: PackagedPlace): string {
   const has = (...cs: PlaceCategory[]) =>
     cs.some((c) => place.categories.includes(c));
-  const group = has("sights", "worship", "markets", "shopping")
+  const group = has("sights", "worship", "markets", "shopping", "districts")
     ? "sight"
     : has("lodging")
       ? "lodging"

@@ -672,3 +672,53 @@ describe("partitionCandidatesByDay closedOn", () => {
     ).toEqual(["seed", "open", "closed"]);
   });
 });
+
+describe("onePerDay (ADR-0034)", () => {
+  const isDistrict = (c: StopCandidate) => c.id.startsWith("district");
+
+  it("gives a day at most one district, even when districts score best", () => {
+    const pool = [
+      candidate("district1", 0, 0, 5),
+      candidate("district2", 0, 0.001, 5),
+      candidate("district3", 0, 0.002, 5),
+      candidate("landmark1", 0, 0.003, 4),
+      candidate("landmark2", 0, 0.004, 4),
+      candidate("landmark3", 0, 0.005, 4),
+    ];
+    const days = partitionCandidatesByDay(pool, [3, 3], {}, undefined, {
+      onePerDay: isDistrict,
+    });
+    for (const day of days) expect(day.filter(isDistrict)).toHaveLength(1);
+    // The third district is left over rather than doubled up on a day.
+    expect(days.flat().map((c) => c.id)).not.toContain("district3");
+    expect(days.flat()).toHaveLength(5);
+  });
+
+  it("leaves a day short rather than take a second district", () => {
+    const pool = [
+      candidate("district1", 0, 0, 5),
+      candidate("district2", 0, 0.001, 5),
+      candidate("landmark1", 0, 0.002, 4),
+    ];
+    const [day] = partitionCandidatesByDay(pool, [3], {}, undefined, {
+      onePerDay: isDistrict,
+    });
+    expect(day.map((c) => c.id)).toEqual(["district1", "landmark1"]);
+  });
+
+  it("doesn't top up a day that already has a district with another", () => {
+    const seed = candidate("district1", 0, 0, 5);
+    const days = fillShortDays(
+      [[seed]],
+      [seed],
+      [3],
+      [
+        candidate("district2", 0, 0.001, 5),
+        candidate("landmark1", 0, 0.002, 4),
+      ],
+      {},
+      { onePerDay: isDistrict },
+    );
+    expect(days[0].map((c) => c.id)).toEqual(["district1", "landmark1"]);
+  });
+});

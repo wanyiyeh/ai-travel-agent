@@ -1,37 +1,32 @@
 # STATUS
 
-更新：2026-12-21
+更新：2026-12-23
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
 ## 現在在做什麼
 
-沒有進行中的分支。#252 已結案：重新規劃精靈的城市名稱早在 PR #341 就只放在 user 訊息，鎖定景點的名稱不進 prompt；補上兩個 fallback prompt 的測試。#511（PR #512）已合併：重新規劃新增的移動日與三餐依落在第幾天算日期，跟生成一樣檢查營業時間；這些天的天氣還沒補。
+#491（PR #516，分支 `feat/osm-neighbourhood-sights`）：OSM 的街區（`place=neighbourhood|quarter` 且有 wikidata）匯入成 `districts`，另列一批給 Claude 評分，評到門檻才是景點，每天最多排一個（[ADR-0034](adr/0034-osm-districts-as-sights-by-claude-score.md)）。程式、測試、文件與資料都做完，CI 通過後等使用者說合併。
 
-[PLAN-011](plans/PLAN-011-osm-opening-hours.md)（#503，PR #509）已合併：OSM 行程排程讀營業時間，景點不排在公休日、一天內時段外的先換順序再拿掉、三餐不挑沒營業的店（[ADR-0033](adr/0033-osm-opening-hours-own-subset-parser.md)）。
-
-景點的時段要整段都在營業時間內（使用者 2026-12-21 決定：地點會準時關門）。`osm-must-see` 的東京因此從 9/14 變 8/14、11 站（上野那天東京國立博物館 17:00 關門被拿掉），首爾 9/14 不變。驗收標準改成「每天至少 1 個必去景點、沒有一天因營業時間變成 0 個」：東京每天都有；首爾第 5 天 0 個是改動前就有的，記在 #491。
-
-解析器在 2026-12-17 版日韓地點檔看得懂 96.8% 的營業時間。已知限制開了 #510（國定假日、臨時休館）。
-
-今天稍早合併：#500、#497、#489、#490；依賴套件 #495、#488，新版 `@anthropic-ai/sdk` 1.22 還沒真的呼叫過 Claude，下次生成行程時留意。
-
-[PLAN-010](plans/PLAN-010-osm-trip-generation.md)（#470）已結案，功能說明在 [OpenStreetMap 行程](features/osm-trips.md)。R2 上是日韓的 `2026-12-17` 版；Vercel Production 設了 `R2_*`（唯讀）與 `OSM_PLACE_COUNTRIES=JP,KR`。
+- 本機 `.cache/osm/packages/` 有正式的 `{jp,kr}-2026-12-20.json.br`（已含 35 個城市的 Claude 分數，花了約 US$0.18），**還沒上傳 R2**；R2 和 Production 仍是 2026-12-17 版。
+- `osm-must-see`：東京 7/14、首爾 11/14。東京的驗收條件由使用者 2026-12-23 同意從 8/14 改成 7/14（晴空塔被銀座、秋葉原、阿美橫町取代）。
+- 譯名：日本 71 筆知名地點 Gemini 沒把握，Claude 依台灣慣例填了 49 筆、用 osm-translate 的 `import-review` 匯入（標成 `source=human`，使用者沒有逐筆看過），其餘 22 筆留空顯示原文。
+- 首爾明洞只標成行政區邊界，進不了（#515）。
 
 ## 下一步
 
-1. 營業時間還沒在 `dev:free` 手動看過：用 `$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free` 試一份東京 7 天行程，看週一沒有新宿御苑、午餐沒有晚上才開的店。
-2. OSM 的其他後續：#491（含首爾第 5 天沒有必去景點；要重匯、重新打包、重評部分城市，付費先問）；#510；迪士尼樂園沒被排進行程、「本殿」名稱太籠統（#480 留言）要不要開 issue 由使用者決定。
-3. 安全性：#250（CSP 從 Report-Only 改成強制執行）。
-4. Vercel 用量：一兩週後看 Usage 的 Functions Storage（2026-12-13 是 7.37 GB / 10 GB）。
-5. 聊天：#434 先觀察；#363、#364 之後再設計。
-6. 使用者操作：#181 預算通知確認；#214 公開範例（會花錢，先問）→ #215；#261 OAuth 同意畫面填 `/privacy`。本機 Anthropic key 2 月 22 日到期。
+1. 使用者說合併後：等 Production 部署好新程式，**再**上傳新地點檔（`npm run osm-upload`；舊程式的 schema 不認得 `districts`，順序反了 OSM 行程會讀不到地點檔）。
+2. 新上榜的街區（銀座、秋葉原、仁寺洞等）還沒有介紹：要不要跑 `osm-describe`（付費，先用不加 `--yes` 的試算估價再問）。
+3. 街區沒有營業時間：新宿黃金街（晚上才熱鬧）會排在下午，要不要開 issue 由使用者決定。
+4. OSM 的其他後續：#513（東大門設計廣場）、#515（明洞）、#510；營業時間還沒在 `dev:free` 手動看過。
+5. 安全性 #250；聊天 #434、#363、#364；使用者操作 #181、#214 → #215、#261。本機 Anthropic key 2 月 22 日到期；新版 `@anthropic-ai/sdk` 1.22 還沒真的呼叫過 Claude。
 
 ## 卡點與待決定
 
-- **OSM 本機檔案**：主目錄的 `.cache/osm/` 已從 R2 補回（不再用 worktree，避免 R9）。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
-- **OSM 檢查**：`npm run osm-must-see` 需要臨時資料庫 `travel_osm_gate_app`（本機已建，見腳本開頭）。
-- **OSM 本機環境**：`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有 `R2_*` 就讀 R2，否則讀本機 `.cache/osm/packages/`（兩邊現在是同一版）。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
+- **OSM 本機檔案**：主目錄的 `.cache/osm/`（不再用 worktree，避免 R9）現在有 2026-12-20 的 `{jp,kr}.osm.pbf`；`probe-*`、`bbox-*` 是調查用的暫存檔，可以刪。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
+- **OSM 檢查**：`npm run osm-must-see` 需要臨時資料庫 `travel_osm_gate_app`（本機已建，見腳本開頭），只讀本機 `.cache/osm/packages/`。
+- **譯名流程**：osm-translate 讀的是它自己的 `input/todo-{jp,kr}.csv`，`osm-names -- export` 之後要複製過去（舊檔備份在同資料夾 `*.20261219.csv`）。
+- **OSM 本機環境**：`$env:OSM_PLACE_COUNTRIES="JP,KR"; npm run dev:free`；`.env` 有 `R2_*` 就讀 R2，否則讀本機 `.cache/osm/packages/`（本機是 2026-12-20 版，R2 還是 2026-12-17 版）。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
 - **譯名**：原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini），打包用 `output/{jp,kr}.csv`。重翻的 181 筆已是人工覆寫。翻譯程式從快取重建的檔（`output/rebuilt-{jp,kr}.csv`）跟現在的 `jp.csv` 有 911 列不同（`kr.csv` 49 列，多是連鎖店名），不要拿重建的檔取代。
 - OSM 的已知限制：車站名稱有時不帶「站」（#486）、連鎖分店因為品牌的 wikidata 被當成知名地點（#487）、營業時間不知道假日（#510）。
 - 本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。

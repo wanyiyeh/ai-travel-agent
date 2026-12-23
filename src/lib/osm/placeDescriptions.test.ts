@@ -60,6 +60,19 @@ describe("descriptionInput", () => {
     expect(isDescribed(place({ sitelinks: undefined }))).toBe(false);
   });
 
+  it("describes a district only once its score made it a sight", () => {
+    const district = (score?: number) =>
+      place({
+        categories: ["districts"],
+        kind: { place: "quarter" },
+        tags: { wikidata: "Q488678" },
+        ...(score !== undefined ? { score } : {}),
+      });
+    expect(isDescribed(district())).toBe(false);
+    expect(isDescribed(district(2))).toBe(false);
+    expect(isDescribed(district(8))).toBe(true);
+  });
+
   it("leaves stations out", () => {
     expect(isDescribed(place({ categories: ["stations"] }))).toBe(false);
     expect(isDescribed(place({ categories: ["stations", "sights"] }))).toBe(

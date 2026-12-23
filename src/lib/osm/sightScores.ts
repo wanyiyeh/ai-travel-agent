@@ -14,7 +14,7 @@ import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 
 import type { PackagedCity, PackagedPlace } from "./placeFile";
 import { displayNameOf, findCity, namesOf } from "./placeSearch";
-import { isFood, isSight, placeTypesOf } from "./placeTypes";
+import { isDistrict, isFood, isSight, placeTypesOf } from "./placeTypes";
 import { withoutDuplicates } from "./ranking";
 
 type LatLng = { lat: number; lng: number };
@@ -72,6 +72,12 @@ export const SHORTLIST_SIZE = 200;
 /** Day trips further out keep their coverage score. */
 export const SHORTLIST_RADIUS_KM = 40;
 /**
+ * Named areas scored besides the sights (ADR-0034), the best covered first:
+ * around Tokyo over a thousand quarters have a Wikidata entry, nearly all
+ * residential, and sharing SHORTLIST_SIZE would push real sights out.
+ */
+export const DISTRICT_SHORTLIST_SIZE = 40;
+/**
  * Two entries further apart than this are not one visit, whatever Claude
  * says: it sees names, not places, and marked same-named shrines 20 km apart
  * as repeats. The real repeats of the 2026-12-17 file (江戸城 and 皇居, 1.1 km)
@@ -107,17 +113,21 @@ const detailOf = (p: PackagedPlace) =>
  * The sights around `center` to score: the best covered ones first, then,
  * while the list isn't full, the ones without a Wikidata entry that most is
  * known about, so a city with few covered sights still gets its mislabelled
- * places marked down (ADR-0031). Returned in an order that gives nothing away.
+ * places marked down (ADR-0031). The best covered districts come on top
+ * (DISTRICT_SHORTLIST_SIZE, ADR-0034): only a score makes one a sight.
+ * Returned in an order that gives nothing away.
  */
 export function sightShortlist(
   places: readonly PackagedPlace[],
   center: LatLng,
 ): PackagedPlace[] {
-  const near = places.filter(
+  const inReach = places.filter(
     (p) =>
-      isSight(p) &&
-      !isFood(p) &&
       haversineKm(center.lat, center.lng, p.lat, p.lng) <= SHORTLIST_RADIUS_KM,
+  );
+  // A district scored before is a sight now; it is still listed as a district.
+  const near = inReach.filter(
+    (p) => isSight(p) && !isFood(p) && !isDistrict(p),
   );
   const by = (key: (p: PackagedPlace) => number) => (list: PackagedPlace[]) =>
     list
@@ -129,9 +139,16 @@ export function sightShortlist(
     near.filter((p) => p.sitelinks),
   );
   const unknown = by(detailOf)(near.filter((p) => !p.sitelinks));
-  return withoutDuplicates([...known, ...unknown])
-    .slice(0, SHORTLIST_SIZE)
-    .sort((a, b) => a.id.localeCompare(b.id));
+  const sights = withoutDuplicates([...known, ...unknown]).slice(
+    0,
+    SHORTLIST_SIZE,
+  );
+  // A district's wikidata tag is gone when it named something else
+  // (ADR-0030); its sitelinks went with it.
+  const districts = by((p) => p.sitelinks ?? 0)(
+    inReach.filter((p) => isDistrict(p) && p.tags?.wikidata && p.sitelinks),
+  ).slice(0, DISTRICT_SHORTLIST_SIZE);
+  return [...sights, ...districts].sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export const SIGHT_SCORES_SYSTEM = `你是熟悉日本與韓國的旅遊編輯。使用者訊息裡有一個城市和一份編號的地點清單。請替每個地點評分：第一次到這個城市的一般台灣旅客，有多值得專程去？
@@ -145,6 +162,7 @@ export const SIGHT_SCORES_SYSTEM = `你是熟悉日本與韓國的旅遊編輯�
 規則：
 - 依旅客實際造訪的熱門程度評分，不是依歷史地位、建築價值或百科知名度。宗教場所用同一個標準，只看旅客會不會專程去
 - 把分數拉開：10 分最多 12 個，7 分以上最多 40 個；小城市的代表景點少，就給得更少
+- 類別是 district 的是一個地區的名稱：依旅客會不會專程去那一區走走、逛街評分，例如熱門的商圈、老街區；一般住宅區、行政區給 1～3 分
 - 清單裡有兩筆其實是同一個參觀地點（例如同一處的今名與舊名）時，較少用的那一筆在 sameAs 填另一筆的編號；其他填 null。只是相鄰，或一個在另一個裡面但會分開參觀的，不算同一個
 - 每個編號都要回答一次，不可以新增清單以外的編號；不認得的地點給低分
 ${UNTRUSTED_INPUT_RULE}`;

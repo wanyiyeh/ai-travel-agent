@@ -88,6 +88,14 @@ export type PartitionOptions = {
    * only after everything open there.
    */
   closedOn?: (c: StopCandidate, dayIdx: number) => boolean;
+  /**
+   * Candidates of which a day takes at most one (an OSM district, ADR-0034).
+   * Claude scores 銀座, 秋葉原 and 淺草 as high as the landmarks, and a Tokyo
+   * stay spent four of its stops on districts while 東京晴空塔 and 上野恩賜公園
+   * were left out. A day with no room left for one stays short rather than
+   * take a second.
+   */
+  onePerDay?: (c: StopCandidate) => boolean;
 };
 
 export type PartitionResult = {
@@ -182,6 +190,9 @@ export function partitionCandidatesWithSeeds(
       perDayCounts.every((_, d) => !allowedOn(c, d) || closedOn(c, d));
     const open = (c: StopCandidate) =>
       allowedOn(c, dayIdx) && (!closedHere(c) || closedWherever(c));
+    // Set once the day has its seed; the seed itself is never refused.
+    let day: StopCandidate[] = [];
+    const roomFor = (c: StopCandidate) => withinOnePerDay(day, c, options);
 
     remaining.sort(
       (a, b) =>
@@ -213,7 +224,7 @@ export function partitionCandidatesWithSeeds(
       seeds.push(undefined);
       return;
     }
-    const day = take(groupOf(seed));
+    day = take(groupOf(seed));
     const unlimited =
       options.reservedDay?.(seed) === dayIdx &&
       (options.suburbReservedKm === undefined ||
@@ -241,9 +252,10 @@ export function partitionCandidatesWithSeeds(
           !remaining.includes(candidate) ||
           !open(candidate) ||
           !wanted(candidate) ||
-          !inReach(candidate)
+          !inReach(candidate) ||
+          !roomFor(candidate)
         )
-          continue; // taken with its group, not wanted, or too far
+          continue; // taken with its group, not wanted, too far, or a second of its kind
         const group = groupOf(candidate);
         if (day.length + group.length <= limit) day.push(...take(group));
       }
@@ -286,7 +298,7 @@ export function fillShortDays(
   interestWeights: Record<string, number> = {},
   options: Pick<
     PartitionOptions,
-    "spreadKm" | "maxApartKm" | "reservedDay" | "closedOn"
+    "spreadKm" | "maxApartKm" | "reservedDay" | "closedOn" | "onePerDay"
   > = {},
 ): StopCandidate[][] {
   const remaining = [...extra];
@@ -312,6 +324,7 @@ export function fillShortDays(
         if (!remaining.includes(candidate)) continue; // taken with its group
         if (!allowClosed && closed(candidate)) continue;
         if (!withinApart(filled, candidate, options, dayIdx, seed)) continue;
+        if (!withinOnePerDay(filled, candidate, options)) continue;
         const group = groupOf(candidate);
         if (filled.length + group.length > target) continue;
         for (const c of group) remaining.splice(remaining.indexOf(c), 1);
@@ -320,6 +333,16 @@ export function fillShortDays(
     }
     return filled;
   });
+}
+
+/** Whether the day still has room for `c` under `onePerDay`. */
+function withinOnePerDay(
+  day: StopCandidate[],
+  c: StopCandidate,
+  options: Pick<PartitionOptions, "onePerDay">,
+): boolean {
+  const { onePerDay } = options;
+  return !onePerDay || !onePerDay(c) || !day.some(onePerDay);
 }
 
 /** Whether `c` is within maxApartKm of each of the day's places — reserved ones aside, except the seed. */
