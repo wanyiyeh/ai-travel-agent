@@ -15,6 +15,13 @@ const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
 /** The place type a district carries, in our own vocabulary (not Google's). */
 export const DISTRICT_TYPE = "district";
 
+/**
+ * The type a district that is a sight also carries when Claude marked it as
+ * mainly an evening out (新宿ゴールデン街, ADR-0035): it is planned after
+ * dinner, never among the day's stops.
+ */
+export const NIGHT_DISTRICT_TYPE = "night_district";
+
 /** A named area imported as a district (ADR-0034), whatever its score. */
 export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
   DISTRICT_PLACES.has(p.kind.place ?? "");
@@ -85,7 +92,7 @@ const listOf = (value: string | undefined) =>
  * gets never changes what a Google place's types map to.
  */
 export function placeTypesOf(
-  place: Pick<PackagedPlace, "kind" | "tags" | "score">,
+  place: Pick<PackagedPlace, "kind" | "tags" | "score" | "night">,
 ): string[] {
   const { kind } = place;
   const tags = place.tags ?? {};
@@ -143,8 +150,10 @@ export function placeTypesOf(
   if (kind.railway === "station") out.push("train_station", "subway_station");
   if (isDistrict(place)) {
     out.push(DISTRICT_TYPE);
-    if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE)
+    if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE) {
       out.push("tourist_attraction");
+      if (place.night) out.push(NIGHT_DISTRICT_TYPE);
+    }
   }
   return [...new Set(out)];
 }
@@ -161,7 +170,9 @@ const FOOD_AMENITIES = new Set([
 export const isFood = (p: Pick<PackagedPlace, "kind">) =>
   FOOD_AMENITIES.has(p.kind.amenity ?? "") || p.kind.shop === "bakery";
 
-export const isSight = (p: Pick<PackagedPlace, "kind" | "tags" | "score">) =>
+export const isSight = (
+  p: Pick<PackagedPlace, "kind" | "tags" | "score" | "night">,
+) =>
   placeTypesOf(p).includes("tourist_attraction") ||
   !!p.kind.leisure ||
   !!p.kind.historic;

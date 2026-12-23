@@ -78,7 +78,8 @@ function save(path: string, data: Buffer, force: boolean): boolean {
   return true;
 }
 
-const scoreKey = (p: PackagedPlace) => `${p.score ?? "-"}|${p.sameAs ?? "-"}`;
+const scoreKey = (p: PackagedPlace) =>
+  `${p.score ?? "-"}|${p.night ? "night" : "-"}|${p.sameAs ?? "-"}`;
 
 async function downloadCountry(
   r2: R2Store,
@@ -137,6 +138,7 @@ async function downloadCountry(
   const unscored = file.places.map((p) => {
     const rest = { ...p };
     delete rest.score;
+    delete rest.night;
     delete rest.sameAs;
     return rest;
   });

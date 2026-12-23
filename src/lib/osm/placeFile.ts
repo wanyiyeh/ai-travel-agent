@@ -54,6 +54,8 @@ const packagedPlaceSchema = z.object({
   tags: z.record(z.string(), z.string()).optional(),
   /** Claude's 1-10 for a first-time visitor (ADR-0031, sightScores.ts). */
   score: z.number().int().min(1).max(10).optional(),
+  /** A district Claude marked as mainly an evening out (ADR-0035). */
+  night: z.literal(true).optional(),
   /** The entry this one repeats, one visit under another name (ADR-0031). */
   sameAs: z
     .string()
