@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "隱私權說明 — AI Travel Agent"
 
 // The periods below are read from the code that enforces them, so this page
 // changes with it (#261).
-const UPDATED = "2026-11-28";
+const UPDATED = "2026-12-23";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (ms: number) => Math.round(ms / DAY_MS);
 
@@ -91,6 +91,10 @@ export default function PrivacyPage() {
                   {days(SESSION_MAX_AGE_S * 1000)} 天，登出即清除。
                 </li>
               </ul>
+              <p className="mt-1">
+                登入過程另有幾個暫時的
+                cookie（防止偽造請求、記住登入後要回到的頁面），淺色／深色主題的選擇則存在瀏覽器裡；這些只用於網站運作，不用於追蹤。
+              </p>
             </li>
           </ul>
           <p>
@@ -133,7 +137,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Anthropic（Claude）</strong>
-              ：規劃城市、天數與交通時，會送出你的旅行條件與輸入的文字；使用行程助理時，會送出你的訊息、最近幾則對話，以及行程的日期、城市與時段摘要（都不含你的
+              ：產生或修改行程時（規劃城市與交通、推薦景點、住宿與餐點、為你新增的地點寫介紹），會送出你的旅行條件與輸入的文字；使用行程助理時，會送出你的訊息、最近幾則對話，以及行程的日期、城市與時段摘要（都不含你的
               email 或名字，也不含 Google 的地點資料）。依 Anthropic
               的商業條款，API 資料不會用來訓練模型；Anthropic 依其政策可能保留
               API 資料一段時間，用於偵測濫用。
@@ -242,7 +246,7 @@ export default function PrivacyPage() {
               >
                 帳號頁
               </Link>
-              刪除，帳號、所有行程與使用紀錄會立即永久刪除。
+              刪除，帳號、所有行程與帳號的使用紀錄會立即永久刪除。登入前以訪客身分留下的使用紀錄與限制請求頻率的計數，會在上面的期限到時自動刪除。
             </li>
             <li>
               Google 登入授權：網站沒有保存，請到 Google

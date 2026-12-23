@@ -6,7 +6,9 @@
 
 ## 現在在做什麼
 
-沒有進行中的分支。#491（PR #516）已合併：OSM 的街區匯入成 `districts`，Claude 評分到門檻才是景點，每天最多排一個（[ADR-0034](adr/0034-osm-districts-as-sights-by-claude-score.md)）。
+沒有進行中的分支。隱私權頁（#261）已修正成與程式一致：Claude 的用途、刪除帳號後仍會到期刪除的訪客紀錄、登入用的暫時 cookie。#261 只剩使用者在 Google Cloud 的 OAuth 同意畫面（品牌塑造）填上正式網址的 `/privacy`，填好就關閉。
+
+#491（PR #516）已合併：OSM 的街區匯入成 `districts`，Claude 評分到門檻才是景點，每天最多排一個（[ADR-0034](adr/0034-osm-districts-as-sights-by-claude-score.md)）。
 
 - R2 與 Production 都已是 2026-12-20 版（jp、kr，`current.json` 已切換）。新街區的介紹用 `osm-describe` 的批次補寫（jp 32、kr 16 則，其餘沿用 12-17 版，不到 US$0.01）。
 - `osm-must-see`：東京 7/14、首爾 11/14。
@@ -14,7 +16,7 @@
 
 ## 下一步
 
-1. 街區沒有營業時間：新宿黃金街（晚上才熱鬧）會排在下午，要不要開 issue 由使用者決定。
+1. #518 夜間街區（新宿黃金街）：先寫 ADR 草稿選方向，建議「Claude 評分時標適合晚上」加上排程端排在最後一站（重跑 `osm-score` 約 US$0.2，要先問）。
 2. 上線後用 OSM 行程實際看一次東京、首爾的街區排法（銀座、仁寺洞等）。
 3. OSM 的其他後續：#513（東大門設計廣場）、#515（明洞）、#510；營業時間還沒在 `dev:free` 手動看過。
 4. 安全性 #250；聊天 #434、#363、#364；使用者操作 #181、#214 → #215、#261。本機 Anthropic key 2 月 22 日到期；新版 `@anthropic-ai/sdk` 1.22 還沒真的呼叫過 Claude。
