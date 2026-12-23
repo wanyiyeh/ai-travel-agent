@@ -38,24 +38,25 @@
 
 ## 地點資料
 
-| 詞             | 程式碼                                                           | 定義                                                                                                                                 |
-| -------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 補資料         | enrich                                                           | 用 Google 為景點補座標、地址、評分、照片                                                                                             |
-| 補資料失敗     | `enrichFailure`                                                  | 記在項目上的查詢失敗，一段時間內不重查                                                                                               |
-| 可疑地點       | `suspicious`                                                     | 離預期城市太遠，可能比對到別處的同名地點                                                                                             |
-| 地點快取       | `Place` / `PlaceQuery`                                           | 查詢字串到 Google 地點的快取                                                                                                         |
-| 地點來源       | `placeSource`                                                    | 行程的地點從哪裡來：`google` 或 `osm`（OpenStreetMap）                                                                               |
-| OSM 地點編號   | `toOsmPlaceId` / `isOsmPlaceId`                                  | `osm:` 加 OSM 元素編號的 place ID，表示地點來自 OSM、可以保存（ADR-0024）                                                            |
-| 請求的地點來源 | `runWithTripSources` / `enterTripSources` / `requestPlaceSource` | 這個請求在做的行程該用哪個地點來源；沒設定就是 Google（ADR-0025）                                                                    |
-| 原文名稱       | `originalName`                                                   | OSM 地點在當地的名稱；`name` 是顯示用的繁體中文                                                                                      |
-| 知名度         | `fame`                                                           | OSM 景點有多知名（依維基百科版本數），規則引擎拿來代替評分；不是評分，不顯示也不存                                                   |
-| 地點介紹       | `placeDescription` / `description`                               | OSM 地點打包時由 Claude 預寫的一兩句介紹；候選上叫 `placeDescription`，寫進項目後就是 `description`（ADR-0026）                      |
-| 種類說明       | `kindLineOf`                                                     | OSM 餐廳與住宿沒有地點介紹時，名稱下方用程式組的一行種類與料理（ADR-0028）                                                           |
-| 營業時間       | `openingHours` / `isClosedOn` / `isOpenAt`                       | OSM 地點的 `opening_hours` 原始字串；排程用 `src/lib/osm/openingHours.ts` 判斷某天公休、某時開不開，看不懂就是「不知道」（ADR-0033） |
-| 街區           | `districts` / `isDistrict` / `district`                          | OSM 有 wikidata 的地名（仁寺洞、三清洞）；地點檔的類別是 `districts`、地點種類是 `district`，Claude 評到門檻才算景點（ADR-0034）     |
-| 機場查詢模組   | `airportIndex`（`lookupAirport`）                                | 依 IATA 代碼查城市、座標、國家、貨幣；人工清單 `AIRPORTS` 優先，生成資料補上（ADR-0011）                                             |
-| 生成的機場資料 | `airports.generated.json` / `countries.generated.json`           | `npm run build-airports` 從開放資料產生的機場與國家資料                                                                              |
-| 物價水準       | `priceLevel`                                                     | 一國物價相對美國的比例，由世界銀行的購買力平價換算係數除以匯率；用來粗估物價表沒有的貨幣                                             |
+| 詞             | 程式碼                                                           | 定義                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 補資料         | enrich                                                           | 用 Google 為景點補座標、地址、評分、照片                                                                                               |
+| 補資料失敗     | `enrichFailure`                                                  | 記在項目上的查詢失敗，一段時間內不重查                                                                                                 |
+| 可疑地點       | `suspicious`                                                     | 離預期城市太遠，可能比對到別處的同名地點                                                                                               |
+| 地點快取       | `Place` / `PlaceQuery`                                           | 查詢字串到 Google 地點的快取                                                                                                           |
+| 地點來源       | `placeSource`                                                    | 行程的地點從哪裡來：`google` 或 `osm`（OpenStreetMap）                                                                                 |
+| OSM 地點編號   | `toOsmPlaceId` / `isOsmPlaceId`                                  | `osm:` 加 OSM 元素編號的 place ID，表示地點來自 OSM、可以保存（ADR-0024）                                                              |
+| 請求的地點來源 | `runWithTripSources` / `enterTripSources` / `requestPlaceSource` | 這個請求在做的行程該用哪個地點來源；沒設定就是 Google（ADR-0025）                                                                      |
+| 原文名稱       | `originalName`                                                   | OSM 地點在當地的名稱；`name` 是顯示用的繁體中文                                                                                        |
+| 知名度         | `fame`                                                           | OSM 景點有多知名（依維基百科版本數），規則引擎拿來代替評分；不是評分，不顯示也不存                                                     |
+| 地點介紹       | `placeDescription` / `description`                               | OSM 地點打包時由 Claude 預寫的一兩句介紹；候選上叫 `placeDescription`，寫進項目後就是 `description`（ADR-0026）                        |
+| 種類說明       | `kindLineOf`                                                     | OSM 餐廳與住宿沒有地點介紹時，名稱下方用程式組的一行種類與料理（ADR-0028）                                                             |
+| 營業時間       | `openingHours` / `isClosedOn` / `isOpenAt`                       | OSM 地點的 `opening_hours` 原始字串；排程用 `src/lib/osm/openingHours.ts` 判斷某天公休、某時開不開，看不懂就是「不知道」（ADR-0033）   |
+| 街區           | `districts` / `isDistrict` / `district`                          | OSM 有 wikidata 的地名（仁寺洞、三清洞）；地點檔的類別是 `districts`、地點種類是 `district`，Claude 評到門檻才算景點（ADR-0034）       |
+| 夜間街區       | `night` / `NIGHT_DISTRICT_TYPE` / `night_district`               | Claude 標為晚上才值得去的街區（新宿黃金街）；地點檔的欄位是 `night`，地點種類多一個 `night_district`，排成晚餐後的固定行程（ADR-0035） |
+| 機場查詢模組   | `airportIndex`（`lookupAirport`）                                | 依 IATA 代碼查城市、座標、國家、貨幣；人工清單 `AIRPORTS` 優先，生成資料補上（ADR-0011）                                               |
+| 生成的機場資料 | `airports.generated.json` / `countries.generated.json`           | `npm run build-airports` 從開放資料產生的機場與國家資料                                                                                |
+| 物價水準       | `priceLevel`                                                     | 一國物價相對美國的比例，由世界銀行的購買力平價換算係數除以匯率；用來粗估物價表沒有的貨幣                                               |
 
 ## 使用者
 
