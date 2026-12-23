@@ -60,6 +60,12 @@ import {
   nightMarketDays,
   nightMarketDinner,
 } from "@/lib/domesticInterests";
+import {
+  findNightDistrict,
+  nightDistrictDayIndex,
+  nightDistrictEvent,
+  withEveningOut,
+} from "@/lib/nightDistrictEvenings";
 import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
 
@@ -517,6 +523,34 @@ export async function buildStayDays(
       else ctx.campNightPlanned = false;
     }
   }
+  // 夜間街區 (ADR-0035): a district that comes alive at night (新宿ゴールデン街)
+  // gets one evening after dinner, on a day whose evening is free; never with
+  // children or seniors along, and never moved into the day instead.
+  const nightDistrict = await (async () => {
+    if (preferenceIntent.kids || preferenceIntent.seniors) return undefined;
+    const placeSource = requestPlaceSource();
+    if (placeSource?.name !== "osm") return undefined;
+    const center = await getCityCenter(cityName, placeSource).catch(() => null);
+    if (!center) return undefined;
+    const place = await findNightDistrict(
+      center,
+      placeSource,
+      usedPlaceIds,
+    ).catch(() => undefined);
+    if (!place) return undefined;
+    const dayIndex = nightDistrictDayIndex(
+      sightseeingEvents.map((e) => e.fixed),
+      dayEndFor(preferenceIntent),
+      new Set([
+        ...nightMarketByDay.keys(),
+        ...(campNight ? [campNight.dayIndex] : []),
+      ]),
+    );
+    if (dayIndex === undefined) return undefined;
+    sightseeingEvents[dayIndex].fixed.push(nightDistrictEvent(place));
+    return { dayIndex, placeId: place.placeId };
+  })();
+
   // A concert at 東京巨蛋 shouldn't also turn up as a sightseeing stop there.
   for (const stop of sightseeingEvents.flatMap(eventStops)) {
     if (typeof stop.placeId === "string") usedPlaceIds.add(stop.placeId);
@@ -583,6 +617,24 @@ export async function buildStayDays(
     const seasonal = seasonalDay?.dayIndex === i ? seasonalDay : undefined;
     const film = filmDay?.dayIndex === i ? filmDay : undefined;
     const note = weatherNote(conditionsByDay[i]);
+    const dayMeals: Record<string, unknown> = {
+      ...(mealsByDay[i] ?? {}),
+      ...sightseeingEvents[i].meals,
+      ...(trip?.lunch ? { lunch: trip.lunch } : {}),
+      // 市場美食: lunch is had walking round the day's market.
+      ...(dayTheme === "food" &&
+      !trip &&
+      !seasonal &&
+      !film &&
+      marketOf(stops, coreIdsByDay[i])
+        ? { lunch: marketLunch(marketOf(stops, coreIdsByDay[i])!) }
+        : {}),
+      ...(nightMarketByDay.has(i) ? { dinner: nightMarketByDay.get(i) } : {}),
+    };
+    const { meals, mealPositions } =
+      nightDistrict?.dayIndex === i
+        ? withEveningOut(stops, dayMeals, nightDistrict.placeId)
+        : { meals: dayMeals, mealPositions: undefined };
     return {
       id: crypto.randomUUID(),
       theme: trip
@@ -595,20 +647,8 @@ export async function buildStayDays(
       waypointCity: cityName,
       stops: seasonal || film ? withSeasonalNotes(stops, seasonalNotes) : stops,
       accommodation: campNight?.dayIndex === i ? campNight.stay : accommodation,
-      meals: {
-        ...(mealsByDay[i] ?? {}),
-        ...sightseeingEvents[i].meals,
-        ...(trip?.lunch ? { lunch: trip.lunch } : {}),
-        // 市場美食: lunch is had walking round the day's market.
-        ...(dayTheme === "food" &&
-        !trip &&
-        !seasonal &&
-        !film &&
-        marketOf(stops, coreIdsByDay[i])
-          ? { lunch: marketLunch(marketOf(stops, coreIdsByDay[i])!) }
-          : {}),
-        ...(nightMarketByDay.has(i) ? { dinner: nightMarketByDay.get(i) } : {}),
-      },
+      meals,
+      ...(mealPositions ? { mealPositions } : {}),
       // A whole day out stays as planned when the trip is restructured.
       ...(trip?.kind === "day" ? { isLocked: true } : {}),
       ...(note ? { weatherNote: note } : {}),
