@@ -6,16 +6,16 @@
 
 ## 現在在做什麼
 
-沒有進行中的分支。#518 夜間街區已完成並關閉（PR #521，[ADR-0035](adr/0035-osm-night-districts-as-evening-events.md)）：新宿黃金街這類地方不排在白天，改成晚餐後的固定行程。jp、kr 的 2026-12-20 地點檔（含夜間標記）已上傳 R2；正式環境已經在跑的實例會繼續用記憶體裡的舊檔，直到實例被回收。
+分支 `plan-012-chat-osm-place-facts`（PR #528 草稿，[PLAN-012](plans/PLAN-012-chat-osm-place-facts.md)，父 issue #523，[ADR-0036](adr/0036-chat-answers-place-facts-from-osm.md) Proposed）：日韓（OSM）行程的聊天用地點檔的資料回答單一地點的事實（介紹、料理、營業時間、行程那天有沒有開）。Google 行程不變；#363 已關閉（wontfix）。分支開在 worktree `.claude/worktrees/plan-012`，主目錄不受影響。
 
-- 生效的夜間地點：jp 新宿黃金街、六本木、宗右衛門町、錦三丁目、流川、中洲屋台街、榮町商店街夜市、國際通屋台村；kr 安吉郎烤腸街、BIG-O、浪漫布帳馬車街。首爾沒有。
-- `osm-must-see`：東京 7/14、首爾 11/14。
+- 完成：#524 `get_place` 工具（`src/lib/chat/placeFacts.ts`）、#525 依 `isOsmRequest()` 切換提示詞與工具，加上 `MOCK_AI` 假回覆。單元與整合測試都通過，CI 通過。
+- #526：`scripts/eval-chat.ts` 加了 8 個 `o-*` 案例（東京那份測試行程複製成 OSM 行程，營業時間等欄位是編的），每個案例會印出 ok／FAIL。還沒實跑。
 
 ## 下一步
 
-1. 有空時在 `dev:free` 看一份東京 OSM 行程：晚餐排在黃金街之前、當天沒有小酌（單元測試已驗，畫面還沒看過）。
-2. OSM 的其他後續：#513（東大門設計廣場）、#515（明洞）、#510；營業時間還沒在 `dev:free` 手動看過。
-3. 安全性 #250；聊天 #434、#363、#364；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期；新版 `@anthropic-ai/sdk` 1.22 已在 jp 夜間標記實跑過，正常。
+1. 使用者同意後（R1）實跑 `o-*` 案例 2 次：約 50 次 Claude 呼叫、不到 US$0.10。worktree 要先從主目錄複製 `.env`（R8），用 Bash 跑 `npm run eval-chat -- --only=o-hours,...`（PowerShell 會吃掉 `--` 後面的參數）。結果寫進 PR #528。
+2. #527 文件遷移：`docs/features/itinerary-chat.md`、`osm-trips.md`；ADR-0036 改成 Accepted，計畫改成 `done`。
+3. 之後：開放日韓 OSM 給所有使用者（還沒開 issue）；有空時在 `dev:free` 看東京 OSM 行程的黃金街排法；OSM 後續 #513、#515、#510；安全性 #250；聊天 #434、#364；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
