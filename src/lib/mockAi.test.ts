@@ -9,6 +9,7 @@ vi.mock("@/lib/placesTextSearch", () => ({
 
 import {
   mockChatReply,
+  mockChatToolRounds,
   mockMealCandidates,
   mockMealsAndLodgingReply,
   mockTripPlanReply,
@@ -91,6 +92,34 @@ describe("mockMealCandidates", () => {
     // Picked and stored as an id only (ADR-0004), it shows the same name again.
     expect(parseMockId(candidates[1].placeId).name).toBe("Mock 拉麵");
     expect(candidates).toHaveLength(4);
+  });
+});
+
+describe("mock place questions (ADR-0036)", () => {
+  const days = [{ id: "d1", waypointCity: "東京", stops: [{ id: "s1" }] }];
+
+  it("has an OpenStreetMap trip look day 1's first stop up and answer from it", () => {
+    expect(mockChatToolRounds(days, "幾點開", { osm: true })).toEqual([
+      [
+        {
+          name: "get_place",
+          input: { dayNumber: 1, item: "stop", stopNumber: 1, meal: null },
+        },
+      ],
+    ]);
+    const reply = mockChatReply(days, ["東京"], "幾點開", { osm: true });
+    expect(reply.reply).toContain("照地點資料回答");
+    expect(reply.places).toEqual([]);
+  });
+
+  it("still points a Google trip at the details button", () => {
+    expect(mockChatToolRounds(days, "幾點開")[0].map((c) => c.name)).toEqual([
+      "get_day",
+      "compare_days",
+    ]);
+    expect(mockChatReply(days, ["東京"], "幾點開")).toMatchObject({
+      places: [{ dayNumber: 1, stopNumber: 1 }],
+    });
   });
 });
 

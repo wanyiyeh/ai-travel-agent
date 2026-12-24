@@ -17,6 +17,7 @@ import {
   type ShownName,
 } from "@/lib/chat/context";
 import { chatTools } from "@/lib/chat/tools";
+import { isOsmRequest } from "@/lib/requestSourceContext";
 import {
   buildChangePlan,
   stopAt,
@@ -140,7 +141,18 @@ const CLASSIFY_SYSTEM = `你是旅遊行程助理的分類器。判斷旅客的�
 - 不確定屬於哪一類時，confident 填 false
 ${UNTRUSTED_INPUT_RULE}`;
 
-const REPLY_SYSTEM = `你是旅遊行程助理，只談使用者訊息裡的這一趟行程（包括可以加進這趟行程的城市），用繁體中文、簡短回答（150 字以內）。
+// How a question about a place itself is answered (PLAN-012, ADR-0036): a
+// Google trip's model has no place data and sends the traveler to the
+// details button; an OpenStreetMap trip's looks the place up with get_place.
+const GOOGLE_PLACE_FACTS_RULE =
+  "- 旅客問地點本身的事實（營業時間、地址、評價、門票）時，你沒有這些資料，不要猜：在 places 列出相關的站，回覆請旅客點「照片與詳情」查看";
+const OSM_PLACE_FACTS_RULE = `- 旅客問行程裡某個地點本身的事實（是什麼地方、料理、營業時間、那天有沒有開）時，用 get_place 查，一次查一個地點；只根據查到的結果回答，places 填 []
+- 行程那一天有沒有營業，照 get_place 的判斷回答，不要自己推算星期；提到營業時間時，附上它給的國定假日提醒
+- get_place 沒有的項目（地址、價格、門票、評價、電話）說地點資料裡沒有，不要猜，也不要請旅客點任何按鈕查看`;
+
+const replySystem = (
+  placeFactsRule: string,
+) => `你是旅遊行程助理，只談使用者訊息裡的這一趟行程（包括可以加進這趟行程的城市），用繁體中文、簡短回答（150 字以內）。
 
 地點沒有名稱，只用「第N天第K站」稱呼，回覆也這樣稱呼，畫面會補上名稱。旅客訊息裡的「第N天第K站」是系統替旅客換上的位置。
 不要自己編造景點、店家的名稱，也不要編造營業時間、價格或交通時間。城市名稱可以用你自己知道的。
@@ -154,7 +166,7 @@ const REPLY_SYSTEM = `你是旅遊行程助理，只談使用者訊息裡的這�
 問行程
 - 只根據查到的行程資料回答
 - 旅客問兩站之間的交通時，你看不到交通時間：在 transportCards 列出後一站（第N天第K站，K 至少為 2），回覆說「交通方式如下」，畫面會顯示
-- 旅客問地點本身的事實（營業時間、地址、評價、門票）時，你沒有這些資料，不要猜：在 places 列出相關的站，回覆請旅客點「照片與詳情」查看
+${placeFactsRule}
 
 修改某一天（actions）
 - 每個修改一個 action，依套用的順序排列；旅客確認後整份一起套用，回覆要說明「確認後才會修改」
@@ -191,6 +203,8 @@ const REPLY_SYSTEM = `你是旅遊行程助理，只談使用者訊息裡的這�
 - 不確定旅客指的是哪一個：同名的地點在好幾天、要刪城市卻沒說哪一個
 - 旅客的要求互相矛盾
 - 說「行程太滿」卻沒說哪天：先用 compare_days 找出最滿的一天，回覆是哪一天，問要拿掉那天的哪一站`;
+const REPLY_SYSTEM = replySystem(GOOGLE_PLACE_FACTS_RULE);
+const OSM_REPLY_SYSTEM = replySystem(OSM_PLACE_FACTS_RULE);
 
 function historyText(history: ChatTurn[]): string {
   return history
@@ -253,16 +267,18 @@ async function tripReply(
   message: string,
   onProgress: (text: string) => void,
 ) {
+  // The request's trip source (ADR-0025) decides the place-facts rule and tool.
+  const osm = isOsmRequest();
   return generateObjectWithTools({
-    system: REPLY_SYSTEM + UNTRUSTED_INPUT_RULE,
+    system: (osm ? OSM_REPLY_SYSTEM : REPLY_SYSTEM) + UNTRUSTED_INPUT_RULE,
     user: replyUser(input, message),
     schema: TripReplySchema,
-    tools: chatTools(input.days, input.departureDate),
+    tools: chatTools(input.days, input.departureDate, { osm }),
     maxToolRounds: CHAT_MAX_TOOL_ROUNDS,
     effort: REPLY_EFFORT,
     maxTokens: REPLY_MAX_TOKENS,
     signal: input.signal,
-    mockToolRounds: () => mockChatToolRounds(input.days),
+    mockToolRounds: () => mockChatToolRounds(input.days, message, { osm }),
     onToolRound: (calls) => {
       // Several lookups in one round read as one line.
       const lines = [...new Set(calls.map(toolProgress))];
@@ -272,7 +288,8 @@ async function tripReply(
       isUnfinished: (reply) => isUnfinishedReply(reply.reply),
       message: UNFINISHED_REPLY_RETRY,
     },
-    mock: () => mockChatReply(input.days, tripCities(input.days), message),
+    mock: () =>
+      mockChatReply(input.days, tripCities(input.days), message, { osm }),
   });
 }
 
@@ -293,6 +310,7 @@ export const CHAT_PROGRESS = {
   comparing: "比較每一天…",
   planning: "整理修改計畫…",
   day: (dayNumber: number) => `查第 ${dayNumber} 天…`,
+  place: (dayNumber: number) => `查第 ${dayNumber} 天的地點…`,
 } as const;
 
 /** A tool call as the owner reads it: which day is being looked up. */
@@ -300,6 +318,8 @@ function toolProgress(call: { name: string; input: unknown }): string {
   const dayNumber = (call.input as { dayNumber?: unknown } | null)?.dayNumber;
   if (call.name === "get_day" && typeof dayNumber === "number")
     return CHAT_PROGRESS.day(dayNumber);
+  if (call.name === "get_place" && typeof dayNumber === "number")
+    return CHAT_PROGRESS.place(dayNumber);
   if (call.name === "compare_days") return CHAT_PROGRESS.comparing;
   return CHAT_PROGRESS.reading;
 }

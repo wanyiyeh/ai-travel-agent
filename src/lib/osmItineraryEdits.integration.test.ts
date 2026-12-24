@@ -286,6 +286,20 @@ describe("editing an OpenStreetMap trip", () => {
     expectNoGoogle();
   });
 
+  // PLAN-012 (ADR-0036): the mock looks day 1's first stop up with the real
+  // get_place, which reads only the saved trip.
+  it("answers a question about a place from the trip's own fields", async () => {
+    const res = await chatRoute.POST(post({ message: "第1天第1站幾點開" }), {
+      params: Promise.resolve({ id: itineraryId }),
+    });
+    expect(res.status).toBe(200);
+    const { messages } = (await res.json()) as {
+      messages: { role: string; content: string }[];
+    };
+    expect(messages.at(-1)?.content).toContain("照地點資料回答");
+    expectNoGoogle();
+  });
+
   it("picks a new restaurant from the file when a chat change is confirmed", async () => {
     vi.stubEnv("MOCK_AI", "");
     const current = await days();
