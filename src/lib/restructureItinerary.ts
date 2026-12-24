@@ -18,12 +18,13 @@ import { blockStartDays } from "@/lib/restructureLayout";
 import { parsePreferenceIntent } from "@/lib/preferenceIntent";
 import { mergePreferenceIntent } from "@/lib/mergePreferenceIntent";
 import { TripPreferencesSchema, type PreferenceIntent } from "@/lib/schemas";
-import type { BudgetLevel } from "@/lib/fetchCityRestaurants";
+import type { BudgetLevel, PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import {
   MAX_CITY_DAYS,
   MAX_NAME_LENGTH,
   MAX_TEXT_LENGTH,
   MAX_TRIP_DAYS,
+  MUST_SEE_PER_DAY,
 } from "@/lib/inputLimits";
 import {
   bookedEventLabel,
@@ -31,7 +32,7 @@ import {
   dateOfTripDay,
 } from "@/lib/fixedEvents";
 import { llmModel } from "@/lib/llm";
-import { osmFieldsOf } from "@/lib/placeStorage";
+import { isOsmPlaceId, osmFieldsOf } from "@/lib/placeStorage";
 
 // 重新規劃 (ADR-0014): rebuilds a trip's days from the cities it should have,
 // in order, without writing anything. restructure/route.ts writes the result
@@ -49,25 +50,53 @@ const LockedAttractionSchema = z.object({
   priceLevel: z.number().nullable().optional(),
 });
 
+// A place the traveler wants to see in a new city (ADR-0037): an
+// OpenStreetMap place, whose details may be kept (ADR-0024), planned as an
+// ordinary stop. Only OSM trips have them, so only osm: IDs are taken.
+const MustSeeSchema = z.object({
+  placeId: z
+    .string()
+    .max(MAX_NAME_LENGTH)
+    .refine(isOsmPlaceId, "必去景點只能是 OpenStreetMap 的地點"),
+  name: z.string().min(1).max(MAX_NAME_LENGTH),
+  originalName: z.string().max(MAX_NAME_LENGTH).optional(),
+  lat: z.number(),
+  lng: z.number(),
+  address: z.string().max(MAX_TEXT_LENGTH).default(""),
+  types: z.array(z.string().max(MAX_NAME_LENGTH)).max(20).default([]),
+  openingHours: z.string().max(MAX_TEXT_LENGTH).optional(),
+  website: z.string().max(MAX_TEXT_LENGTH).optional(),
+  placeDescription: z.string().max(MAX_TEXT_LENGTH).optional(),
+});
+
 // One entry per city the user wants in the final trip, in final order.
 // `targetDays` is the city's total day count — for a new city this includes
 // its leading transit day; for an existing city it includes its structural
 // (transit/return) days.
-export const CitySchema = z.object({
-  name: z.string().min(1).max(MAX_NAME_LENGTH),
-  isNew: z.boolean(),
-  targetDays: z.number().int().min(1).max(MAX_CITY_DAYS),
-  keepDayIds: z
-    .array(z.string().max(MAX_NAME_LENGTH))
-    .max(MAX_CITY_DAYS)
-    .default([]),
-  // Each locked attraction fills a whole day, so a city can't have more of
-  // them than days.
-  lockedAttractions: z
-    .array(LockedAttractionSchema)
-    .max(MAX_CITY_DAYS)
-    .default([]),
-});
+export const CitySchema = z
+  .object({
+    name: z.string().min(1).max(MAX_NAME_LENGTH),
+    isNew: z.boolean(),
+    targetDays: z.number().int().min(1).max(MAX_CITY_DAYS),
+    keepDayIds: z
+      .array(z.string().max(MAX_NAME_LENGTH))
+      .max(MAX_CITY_DAYS)
+      .default([]),
+    // Each locked attraction fills a whole day, so a city can't have more of
+    // them than days.
+    lockedAttractions: z
+      .array(LockedAttractionSchema)
+      .max(MAX_CITY_DAYS)
+      .default([]),
+    mustSee: z
+      .array(MustSeeSchema)
+      .max(MAX_CITY_DAYS * MUST_SEE_PER_DAY)
+      .default([]),
+  })
+  .refine((c) => c.isNew || c.mustSee.length === 0, {
+    message: "只有新加入的城市可以指定必去景點",
+    path: ["mustSee"],
+  });
 
 // Every city and day here is generated in parallel (Claude + Google per
 // city), so the whole request is held to the same trip-length cap as a
@@ -86,6 +115,7 @@ export const RestructureRequestSchema = z.object({
 });
 
 export type CityInput = z.infer<typeof CitySchema>;
+export type MustSeePlace = z.infer<typeof MustSeeSchema>;
 type LockedAttraction = z.infer<typeof LockedAttractionSchema>;
 
 function makeLockedStop(
@@ -209,6 +239,7 @@ async function newStayDays(
   mealsByDay: Record<string, unknown>[],
   usedPlaceIds: Set<string>,
   stay: StayContext,
+  mustSee: PlaceCandidate[] = [],
 ): Promise<Record<string, unknown>[]> {
   if (count <= 0) return [];
   const { days } = await buildStayDays(
@@ -220,6 +251,7 @@ async function newStayDays(
       mealsByDay,
       usedPlaceIds,
       firstThemeIndex: firstDayNumber - 1,
+      ...(mustSee.length ? { mustSee } : {}),
     },
     stay,
   ).catch((err) => {
@@ -635,6 +667,7 @@ async function buildCityBlock(
     mealsAndAccommodation.mealsByDay.slice(0, aiDayCount),
     new Set(lockedPlaceIds),
     stay,
+    city.mustSee,
   );
 
   const transitDay = {
@@ -679,6 +712,30 @@ async function buildCityBlock(
         }
       : {}),
   };
+}
+
+/**
+ * A note for each must-see place (ADR-0037) that isn't on any of the new
+ * days, most often because it's closed every day the city has.
+ */
+export function mustSeeLeftOut(
+  cities: CityInput[],
+  days: Record<string, unknown>[],
+): string[] {
+  const planned = new Set(
+    days.flatMap((d) =>
+      Array.isArray(d.stops)
+        ? (d.stops as Record<string, unknown>[]).map((s) => s.placeId)
+        : [],
+    ),
+  );
+  return cities.flatMap((city) =>
+    city.mustSee
+      .filter((p) => !planned.has(p.placeId))
+      .map(
+        (p) => `「${p.name}」沒有排進${city.name}的行程（可能那幾天都沒營業）`,
+      ),
+  );
 }
 
 /** A restructure worked out in memory, for the caller to write. */
@@ -909,6 +966,7 @@ export async function restructureItinerary(
       warnings.push(`第 ${dayNum} 天（${d.theme}）沒有任何景點`);
     }
   }
+  warnings.push(...mustSeeLeftOut(cities, finalDays));
   if (warnings.length > 0) {
     console.warn("[Restructure] saved with issues:", logId, warnings);
   }

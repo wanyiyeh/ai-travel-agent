@@ -62,6 +62,14 @@ beforeEach(() => {
   generateObject.mockReset();
 });
 
+/** A city step as the plan keeps it: must-see names become matched places (ADR-0037). */
+const withoutNames = (cities: { mustSee: string }[]) =>
+  cities.map((city) => {
+    const kept: Partial<typeof city> = { ...city };
+    delete kept.mustSee;
+    return kept;
+  });
+
 describe("isUnfinishedReply", () => {
   it("flags a blank reply or a promise to look things up, not an answer", () => {
     expect(isUnfinishedReply("  ")).toBe(true);
@@ -224,8 +232,22 @@ describe("answerChatMessage", () => {
 
   it("proposes the whole route as a change plan, or nothing when the model asks", async () => {
     const cities = [
-      { name: "東京", days: 1, isNew: false, firstDay: 1, keepDays: null },
-      { name: "京都", days: 2, isNew: false, firstDay: 2, keepDays: null },
+      {
+        name: "東京",
+        days: 1,
+        isNew: false,
+        firstDay: 1,
+        keepDays: null,
+        mustSee: "",
+      },
+      {
+        name: "京都",
+        days: 2,
+        isNew: false,
+        firstDay: 2,
+        keepDays: null,
+        mustSee: "",
+      },
     ];
     generateObject
       .mockImplementationOnce(classify("trip"))
@@ -236,7 +258,7 @@ describe("answerChatMessage", () => {
       action: "change_plan",
       params: {
         steps: [],
-        cities,
+        cities: withoutNames(cities),
         cityPreview: [
           { name: "東京", daysBefore: 1, daysAfter: 1 },
           { name: "京都", daysBefore: 1, daysAfter: 2, newDays: 1 },
@@ -259,8 +281,22 @@ describe("answerChatMessage", () => {
   it("offers no restructure the wizard's rules can't build, and says why", async () => {
     // 札幌 isn't in the trip, so it can't be an existing city.
     const swapped = [
-      { name: "東京", days: 1, isNew: false, firstDay: 1, keepDays: null },
-      { name: "札幌", days: 1, isNew: false, firstDay: null, keepDays: null },
+      {
+        name: "東京",
+        days: 1,
+        isNew: false,
+        firstDay: 1,
+        keepDays: null,
+        mustSee: "",
+      },
+      {
+        name: "札幌",
+        days: 1,
+        isNew: false,
+        firstDay: null,
+        keepDays: null,
+        mustSee: "",
+      },
     ];
     generateObject
       .mockImplementationOnce(classify("trip"))
@@ -273,8 +309,22 @@ describe("answerChatMessage", () => {
   // PLAN-007: one reply can change the route and a day it keeps as it is.
   it("puts a route change and day steps in one plan", async () => {
     const cities = [
-      { name: "東京", days: 1, isNew: false, firstDay: 1, keepDays: null },
-      { name: "京都", days: 2, isNew: false, firstDay: 2, keepDays: null },
+      {
+        name: "東京",
+        days: 1,
+        isNew: false,
+        firstDay: 1,
+        keepDays: null,
+        mustSee: "",
+      },
+      {
+        name: "京都",
+        days: 2,
+        isNew: false,
+        firstDay: 2,
+        keepDays: null,
+        mustSee: "",
+      },
     ];
     generateObject
       .mockImplementationOnce(classify("trip"))
@@ -291,7 +341,7 @@ describe("answerChatMessage", () => {
     expect(plan).toMatchObject({
       action: "change_plan",
       params: {
-        cities,
+        cities: withoutNames(cities),
         steps: [
           {
             action: "remove_stop",

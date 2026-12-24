@@ -1,7 +1,8 @@
 import { bookedEventLabel, bookedEventOn } from "@/lib/fixedEvents";
 import { iataToCity } from "@/lib/iataCity";
 import type { FixedEvent } from "@/lib/schemas";
-import { MAX_TRIP_DAYS } from "@/lib/inputLimits";
+import { MAX_TRIP_DAYS, MUST_SEE_PER_DAY } from "@/lib/inputLimits";
+import type { MustSeePlace } from "@/lib/restructureItinerary";
 import {
   MAX_TARGET_DAYS,
   computeCityDiff,
@@ -43,6 +44,11 @@ export interface ProposedCity {
   firstDay?: number | null;
   /** Days of this stay to keep, by today's numbers; absent before #532. */
   keepDays?: number[] | null;
+  /**
+   * A new city's must-see places, as matched in the trip's place file
+   * (ADR-0037); absent before PLAN-013.
+   */
+  mustSee?: MustSeePlace[] | null;
 }
 
 /** restructure/route.ts's request body. */
@@ -53,6 +59,7 @@ export interface RestructureRequest {
     targetDays: number;
     keepDayIds: string[];
     lockedAttractions: [];
+    mustSee: MustSeePlace[];
   }[];
 }
 
@@ -68,6 +75,8 @@ export interface CityPreview {
   newDays: number;
   /** The whole city leaves the trip; its days are all in removedDayNumbers. */
   removed?: true;
+  /** A new city's must-see places, by name (ADR-0037). */
+  mustSee?: string[];
 }
 
 export type RestructurePlan =
@@ -187,6 +196,27 @@ function keepNamedDays(
       ...city.structuralDayIds,
     ]),
   };
+}
+
+/**
+ * Why a city can't take these must-see places (ADR-0037), or null: only a
+ * new city has them, on its sightseeing days (not the day arriving or the
+ * day flying home), at most MUST_SEE_PER_DAY a day.
+ */
+function mustSeeProblem(
+  city: CityEntryState,
+  mustSee: MustSeePlace[],
+): string | null {
+  if (mustSee.length === 0) return null;
+  if (!city.isNew)
+    return `「${city.name}」已經在行程裡，只有新加入的城市可以先指定必去景點，改好後可以在那天加景點`;
+  const sightseeing = city.targetDays - 1 - Number(city.returnHere ?? false);
+  if (sightseeing <= 0)
+    return `「${city.name}」只有移動日，沒有可以排必去景點的天`;
+  const cap = sightseeing * MUST_SEE_PER_DAY;
+  if (mustSee.length > cap)
+    return `「${city.name}」的 ${sightseeing} 天最多排 ${cap} 個必去景點`;
+  return null;
 }
 
 export function planRestructure(
@@ -316,8 +346,12 @@ export function planRestructure(
   }
   const total = planned.reduce((sum, c) => sum + c.targetDays, 0);
   if (total > MAX_TRIP_DAYS) return fail(`整趟行程最多 ${MAX_TRIP_DAYS} 天`);
+  for (const [i, city] of planned.entries()) {
+    const problem = mustSeeProblem(city, proposed[i].mustSee ?? []);
+    if (problem) return fail(problem);
+  }
 
-  const preview = planned.map((city): CityPreview => {
+  const preview = planned.map((city, i): CityPreview => {
     const diff = computeCityDiff(city);
     return {
       name: city.name,
@@ -331,6 +365,9 @@ export function planRestructure(
       newDays: city.isNew
         ? city.targetDays - Number(city.returnHere ?? false)
         : diff.addedAiDays,
+      ...(proposed[i].mustSee?.length
+        ? { mustSee: proposed[i].mustSee!.map((p) => p.name) }
+        : {}),
     };
   });
   const lastDayId = lites[lites.length - 1]?.id;
@@ -359,12 +396,13 @@ export function planRestructure(
   return {
     ok: true,
     request: {
-      cities: planned.map((c) => ({
+      cities: planned.map((c, i) => ({
         name: c.name,
         isNew: c.isNew,
         targetDays: c.targetDays,
         keepDayIds: c.existingDayIds.filter((id) => c.keepDayIds.has(id)),
         lockedAttractions: [],
+        mustSee: proposed[i].mustSee ?? [],
       })),
     },
     preview: [...preview, ...removedCities],

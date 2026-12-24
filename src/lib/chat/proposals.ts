@@ -13,7 +13,9 @@ import {
 } from "@/lib/chat/changePlan";
 import {
   droppedBookedDay,
+  mustSeeLeftOut,
   restructureItinerary,
+  type CityInput,
   type RestructureResult,
 } from "@/lib/restructureItinerary";
 import { retitleForDayCount } from "@/lib/tripTitle";
@@ -207,6 +209,7 @@ async function confirmChangePlan(
   // The route is rebuilt from the trip the day steps left: they only edit
   // days it carries over as they are.
   let route: RestructureResult | undefined;
+  let routeCities: CityInput[] = [];
   if (params.cities?.length) {
     const plan = planRestructure(applied.days, itinerary.config, params.cities);
     if (!plan.ok) return giveUp("stale", plan.problem);
@@ -220,6 +223,7 @@ async function confirmChangePlan(
       plan.request.cities,
     );
     if (dropped) return giveUp("stale", dropped);
+    routeCities = plan.request.cities;
     try {
       route = await restructureItinerary(
         applied.days,
@@ -284,10 +288,13 @@ async function confirmChangePlan(
       return giveUp("stale", "行程在套用途中改過了");
     throw error;
   }
+  // A must-see place the new city's days couldn't take (ADR-0037).
+  const notes = route ? mustSeeLeftOut(routeCities, route.days) : [];
   return Response.json({
     status: "applied",
     recalculateDayIds: applied.recalculateDayIds,
     ...(applied.then && { picker: applied.then }),
+    ...(notes.length > 0 && { notes }),
   });
 }
 

@@ -68,6 +68,8 @@ import {
 } from "@/lib/nightDistrictEvenings";
 import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
+import { isClosedOn } from "@/lib/osm/openingHours";
+import { MUST_SEE_PER_DAY } from "@/lib/inputLimits";
 
 // A city's sightseeing days, with everything the form's preferences add to
 // them: the day's theme, a day trip, the seasonal and film days, booked
@@ -204,7 +206,37 @@ export type StayDaysInput = {
   firstDayStartMinute?: number;
   /** Blocks opening the first day: picking up the rental car, the 國內 way there. */
   firstDayFixed?: DayFixedEvents;
+  /** Places the traveler named in chat for a new city (ADR-0037), planned as ordinary stops. */
+  mustSee?: PlaceCandidate[];
 };
+
+/**
+ * Which day each must-see place goes on: in order, the first day from the
+ * start that it's open on (by its OSM opening_hours) and that has fewer than
+ * MUST_SEE_PER_DAY of them, skipping `skipDays` (a day out of the city).
+ * A place closed on every free day is left out; so is one named twice.
+ */
+export function mustSeeByDay(
+  mustSee: readonly PlaceCandidate[],
+  datesByDay: readonly (string | undefined)[],
+  skipDays: ReadonlySet<number> = new Set(),
+): (PlaceCandidate[] | undefined)[] {
+  const byDay = datesByDay.map(() => undefined as PlaceCandidate[] | undefined);
+  const placed = new Set<string>();
+  for (const place of mustSee) {
+    if (placed.has(place.placeId)) continue;
+    const dayIndex = datesByDay.findIndex(
+      (date, i) =>
+        !skipDays.has(i) &&
+        (byDay[i]?.length ?? 0) < MUST_SEE_PER_DAY &&
+        !(date !== undefined && isClosedOn(place.openingHours, date) === true),
+    );
+    if (dayIndex === -1) continue;
+    byDay[dayIndex] = [...(byDay[dayIndex] ?? []), place];
+    placed.add(place.placeId);
+  }
+  return byDay;
+}
 
 /**
  * The days, in order, without day numbers, and how many of them took a theme
@@ -575,6 +607,20 @@ export async function buildStayDays(
     );
   })();
 
+  const datesByDay = Array.from({ length: count }, (_, i) =>
+    ctx.departureDate
+      ? dateOfTripDay(ctx.departureDate, firstDayNumber + i)
+      : undefined,
+  );
+  // Never on the day out of the city: the traveler wants to see it here.
+  const mustSee = input.mustSee?.length
+    ? mustSeeByDay(
+        input.mustSee.filter((p) => !usedPlaceIds.has(p.placeId)),
+        datesByDay,
+        new Set(suburbTrip ? [suburbTrip.dayIndex] : []),
+      )
+    : [];
+
   // A day trip, seasonal or film day is titled by it, so the theme rotation skips it.
   const ownTitleDays = new Set(
     [suburbTrip?.dayIndex, seasonalDay?.dayIndex, filmDay?.dayIndex].filter(
@@ -599,11 +645,8 @@ export async function buildStayDays(
     seasonalByDay,
     conditionsByDay,
     ownTitleDays,
-    Array.from({ length: count }, (_, i) =>
-      ctx.departureDate
-        ? dateOfTripDay(ctx.departureDate, firstDayNumber + i)
-        : undefined,
-    ),
+    datesByDay,
+    mustSee,
   );
   for (const dayStops of stopsByDay) {
     for (const stop of dayStops) {

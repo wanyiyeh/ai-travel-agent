@@ -1,6 +1,6 @@
 ---
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 source:
   - src/lib/chat/autoPick.ts
   - src/lib/mealCandidates.ts
@@ -14,12 +14,14 @@ source:
   - src/lib/chat/context.ts
   - src/lib/chat/tools.ts
   - src/lib/chat/placeFacts.ts
+  - src/lib/chat/mustSee.ts
   - src/lib/chat/changePlan.ts
   - src/lib/llm.ts
   - src/lib/chat/proposals.ts
   - src/lib/chat/proposalRules.ts
   - src/lib/chat/restructureProposal.ts
   - src/lib/restructureItinerary.ts
+  - src/lib/cityStayDays.ts
   - src/lib/chat/display.ts
   - src/lib/chat/constants.ts
   - src/lib/quota.ts
@@ -30,8 +32,8 @@ source:
   - src/components/SortableStop.tsx
   - src/components/MealTimelineRow.tsx
   - src/components/ViewContent.tsx
-adr: [4, 8, 12, 13, 14, 16, 17, 18, 36]
-plan: [PLAN-004, PLAN-007, PLAN-012]
+adr: [4, 8, 12, 13, 14, 16, 17, 18, 36, 37]
+plan: [PLAN-004, PLAN-007, PLAN-012, PLAN-013]
 ---
 
 # 行程聊天助理
@@ -94,6 +96,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 最後一個城市也可以刪掉或移到中間：回程那天移到新的最後一個城市，算進它的天數（見[移動日](transit-days.md)、[ADR-0017](../adr/0017-return-day-counts-toward-last-city.md)）。
 - 行程從去程降落的城市開始時，修改後要從它或新城市開始；在回程起飛的城市結束時，修改後也要在它結束。城市名稱照 `src/lib/airports.ts` 的機場表比對。
 - 保留哪幾天：預設照 `src/lib/restructureCities.ts` 的 `defaultKeepIds`（預訂行程的天優先，其餘從前面的天開始）。旅客指定要留的天時（「京都留第6天」），模型填那個城市的 `keepDays`：指定的天先留，再來是預訂行程的天，剩下的名額照預設補；移動日、回程日不論有沒有指定都會留（`planRestructure` 的 `keepNamedDays`，#532）。指定的天不在那個城市那一段、比調整後能保留的天數多、或指定在新城市上，都整份不給計畫並說明。
+- 必去景點（[ADR-0037](../adr/0037-chat-must-see-sights-for-new-osm-cities.md)）：OSM 行程加新城市時，旅客說「想去清水寺」，模型把旅客說的名稱填進那個新城市的 `mustSee`。產生計畫時伺服器在地點檔比對（`src/lib/chat/mustSee.ts` 的 `withMustSeePlaces`）：新城市中心附近、依名稱找到的第一個不是餐廳或住宿的地點，同一個地點只算一次；比對到的地點存進計畫，預覽卡註明「京都必去：清水寺」。找不到、Google 行程、指定在既有城市、新城市沒有觀光日（只有移動日與回程日），或比觀光日能放的多，都整份不給計畫並說明。確認後當成一般景點交給規則引擎排（`src/lib/cityStayDays.ts` 的 `mustSeeByDay`：從第一個觀光日開始、那天有營業且還沒滿的那天，不排在郊區一日遊那天），停留時間與時段跟其他景點一樣，那天其他景點照常排；每一天都沒營業而沒排進去的，確認後卡片下方說明。
 
 **改城市的修改計畫**（#407）：計畫可以帶一個城市步驟（`ChangePlanParams` 的 `cities`），預覽卡第一列是路線前後，下面註明會重新產生幾天、哪幾天進垃圾桶。同一份計畫的其他步驟沿用現在的天數，只能改重新規劃會原樣保留的天（`planRestructure` 的 `keptAsIsDayIds`：保留下來、不是移動日、不是最後一個城市換了時的最後一天），其他天整份不提供。這時 baseline 涵蓋每一天。確認時先在記憶體套用其他步驟，再用 `src/lib/restructureItinerary.ts` 的 `restructureItinerary` 重新規劃（跟 restructure 端點同一段程式），最後把新的天、`config` 與進垃圾桶的天與站一次寫入；總天數變了時，行程標題裡寫的天數（例如「首爾 5 天」「京阪五日遊」「5天4夜」）跟著改寫，標題沒寫天數就不動（`src/lib/tripTitle.ts` 的 `retitleForDayCount`，restructure 端點也一樣，#378）；重新規劃失敗標成失敗、什麼都不寫。舊的 `restructure` 提案卡仍照原本的方式確認。
 
@@ -140,11 +143,13 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 訊息長度、建議問題：`src/lib/chat/constants.ts` 的 `CHAT_MESSAGE_MAX_LENGTH`、`SUGGESTED_QUESTIONS`
 - 名稱比對：`src/lib/chat/context.ts` 的 `MIN_MATCHED_NAME_LENGTH`；一次最多送來的名稱數：`src/lib/chat/conversation.ts` 的 `CHAT_MAX_SHOWN_NAMES`
 - 選字結束後仍算輸入法的時間：`src/lib/chat/display.ts` 的 `AFTER_COMPOSITION_MS`
+- 必去景點每天上限：`src/lib/inputLimits.ts` 的 `MUST_SEE_PER_DAY`；離新城市中心多遠內算附近：`src/lib/chat/mustSee.ts` 的 `MUST_SEE_MAX_KM`
 
 ## 成本
 
 - 每則訊息呼叫 Claude 兩次（分類、回覆），離題與旅遊知識只呼叫一次；回覆每多用一輪工具多一次，最多多 `CHAT_MAX_TOOL_ROUNDS` 次。實測平均每則約 2 次、不到 US$0.002、6 秒，見 [runbook](../runbook.md#聊天助理2026-12-13)。不呼叫 Google。計入 `chat` 額度與全站每日上限；Claude 失敗不存、不扣。
 - OSM 行程問地點事實時，`get_place` 多一輪工具（多一次 Claude 呼叫）。`npm run eval-chat` 的 `o-*` 案例實測 8 題各跑 2 次：平均每題約 3 次呼叫、約 US$0.0016、5 秒，0 個 Google 請求。
+- 必去景點的比對只讀地點檔，不多呼叫 Claude、也不查 Google。`eval-chat` 的 `m-*` 案例（真的日本地點檔）實測 3 題各跑 2 次：每題 2 次呼叫、10～13 秒，加名古屋確認後重新規劃多 2～3 次；兩輪共 17 次、約 US$0.012，0 個 Google 請求。
 - 修改計畫的每個自動挑選算一次 AI 編輯額度（`paid_edit`），確認時整份先檢查，不夠就整份不套用、提案留在待確認；查 Google 只在確認後。改城市的計畫另算一次（跟精靈的重新規劃一樣），確認時才查 Google、呼叫 Claude 排新的天。舊的提案卡與舊的重新規劃提案卡沿用原本的編輯與額度。都不重複扣 `chat`。
 - `MOCK_AI`（`dev:free`、整合測試）的回覆由 `src/lib/mockAi.ts` 依關鍵字產生，只改第 1 天，完全不花錢。
 
@@ -155,9 +160,9 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 名稱比對只認得畫面上已展開的天；沒展開的天，助理會反問是第幾站（#379）。
 - 重新規劃只能從聊天進入，精靈已刪除（[ADR-0019](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)）。精靈有、聊天沒有的功能：
   - 推薦的城市只靠模型自己的知識，沒有交通方式與時間（#534）。
-  - 新城市不能先指定必去景點（`lockedAttractions` 一律送空的），要先改城市、再請助理加景點（#533）。
+  - 只有 OSM 行程的新城市能先指定必去景點；Google 行程與既有城市要先改城市、再在那天加景點（ADR-0037、#543）。同名的地點不反問，取第一個結果，靠預覽卡確認。
 
 ## 相關連結
 
-- 計畫：[PLAN-004](../plans/PLAN-004-itinerary-chat.md)、[PLAN-012](../plans/PLAN-012-chat-osm-place-facts.md)
-- ADR：[ADR-0013 伺服器分類與授權](../adr/0013-chat-server-side-authorization.md)、[ADR-0014 聊天取代精靈](../adr/0014-restructure-via-chat.md)、[ADR-0019 刪除精靈](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)、[ADR-0008 LLM 不看 Google 內容](../adr/0008-no-google-content-in-llm-input.md)、[ADR-0004 Google 內容不儲存](../adr/0004-google-maps-content-storage.md)
+- 計畫：[PLAN-004](../plans/PLAN-004-itinerary-chat.md)、[PLAN-012](../plans/PLAN-012-chat-osm-place-facts.md)、[PLAN-013](../plans/PLAN-013-chat-must-see-new-osm-cities.md)
+- ADR：[ADR-0013 伺服器分類與授權](../adr/0013-chat-server-side-authorization.md)、[ADR-0014 聊天取代精靈](../adr/0014-restructure-via-chat.md)、[ADR-0019 刪除精靈](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)、[ADR-0008 LLM 不看 Google 內容](../adr/0008-no-google-content-in-llm-input.md)、[ADR-0004 Google 內容不儲存](../adr/0004-google-maps-content-storage.md)、[ADR-0037 新城市的必去景點](../adr/0037-chat-must-see-sights-for-new-osm-cities.md)

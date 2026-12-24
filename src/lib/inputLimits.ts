@@ -10,6 +10,11 @@ export const MAX_TRIP_DAYS = 30;
 // same number plus MAX_TRIP_DAYS across all cities.
 export const MAX_CITY_DAYS = 14;
 
+// At most this many of the traveler's must-see places on one day of a new
+// city (ADR-0037), so each day still has room for the city's other sights.
+// The chat refuses more than a city's days can take; the scheduler spreads them.
+export const MUST_SEE_PER_DAY = 2;
+
 // The style blurb is spliced into several LLM prompts, so its length is
 // the caller's lever on token cost. The form's own input stops at
 // PROMPT_INPUT_MAX_LENGTH; the server allows more because the form appends

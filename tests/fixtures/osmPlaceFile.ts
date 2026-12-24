@@ -12,6 +12,8 @@ import {
 export const TOKYO = { lat: 35.6812, lng: 139.7671 };
 /** Where Tokyo trips look for meals and lodging (stayAreas.ts). */
 export const SHINJUKU = { lat: 35.6896, lng: 139.7006 };
+/** A second city, for a trip that adds one (ADR-0037). */
+export const KYOTO = { lat: 35.0116, lng: 135.7681 };
 
 type Kind = {
   kind: Record<string, string>;
@@ -87,6 +89,22 @@ export function syntheticJapanFile(): PlaceFile {
       ...ring("テストホテル", "hotel", 15, 6000, SHINJUKU),
       ...ring("テスト駅", "station", 16, 7000),
       ...ring("テスト駅西", "station", 8, 7500, SHINJUKU),
+      ...ring("京都テスト名所", "sight", 20, 8000, KYOTO),
+      ...ring("京都テストラーメン", "restaurant", 30, 8100, KYOTO),
+      ...ring("京都テストカフェ", "cafe", 10, 8200, KYOTO),
+      ...ring("京都テストホテル", "hotel", 8, 8300, KYOTO),
+      ...ring("京都テスト駅", "station", 8, 8400, KYOTO),
+      // A sight to name in chat (「想去清水寺」), away from the rings.
+      {
+        id: "n8950",
+        name: "清水寺",
+        zh: "清水寺",
+        lat: Number((KYOTO.lat - 0.017).toFixed(5)),
+        lng: Number((KYOTO.lng + 0.017).toFixed(5)),
+        categories: ["sights"],
+        kind: { amenity: "place_of_worship" },
+        sitelinks: 60,
+      },
     ],
     cities: [
       {
@@ -98,6 +116,16 @@ export function syntheticJapanFile(): PlaceFile {
         lat: TOKYO.lat,
         lng: TOKYO.lng,
         population: 14000000,
+      },
+      {
+        id: "r2",
+        place: "city",
+        name: "京都市",
+        zh: "京都",
+        en: "Kyoto",
+        lat: KYOTO.lat,
+        lng: KYOTO.lng,
+        population: 1460000,
       },
     ],
   };

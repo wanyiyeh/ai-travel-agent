@@ -277,6 +277,17 @@ const CHAT_MOCK_KEYWORDS: [ChatMockCategory, RegExp][] = [
 
 const PLACE_FACT_WORDS = /幾點開|營業|地址|評價|門票/;
 const ROUTE_WORDS = /多待|少待|天數|加一個城市|城市/;
+// 「加京都兩天，想去清水寺、伏見稻荷」: a new city with must-see places (ADR-0037).
+const MUST_SEE_WORDS =
+  /加(\S{1,8}?)([1-9]|[一二兩三四五])天[，,、\s]*想去([^。！!？?]+)/;
+const CHINESE_DAYS: Record<string, number> = {
+  一: 1,
+  二: 2,
+  兩: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+};
 const EDIT_WORDS = /刪|換|移到|加一個|加回|不要|想吃/;
 
 const MOCK_MEAL_WORDS: [string, string][] = [
@@ -417,8 +428,47 @@ function mockRoute(days: unknown, cities: string[], message: string) {
           firstDay:
             counted.findIndex((d) => d.waypointCity === name) + 1 || null,
           keepDays: null,
+          mustSee: "",
         }))
       : null,
+  };
+}
+
+// The new city first, which the flights always allow, and the trip's cities
+// as they are; the must-see names as the traveler wrote them.
+function mockMustSeeRoute(
+  days: unknown,
+  cities: string[],
+  match: RegExpExecArray,
+) {
+  const counted = Array.isArray(days)
+    ? (days as { waypointCity?: string }[])
+    : [];
+  const [, city, count, names] = match;
+  return {
+    reply: `加入${city}，確認前畫面會列出找到的必去景點。${MOCK_NOTE}`,
+    cities: [
+      {
+        name: city,
+        days: CHINESE_DAYS[count] ?? Number(count),
+        isNew: true,
+        firstDay: null,
+        keepDays: null,
+        mustSee: names
+          .split(/[、,，和]/)
+          .map((n) => n.trim())
+          .filter(Boolean)
+          .join("、"),
+      },
+      ...cities.map((name) => ({
+        name,
+        days: counted.filter((d) => d.waypointCity === name).length || 1,
+        isNew: false,
+        firstDay: counted.findIndex((d) => d.waypointCity === name) + 1 || null,
+        keepDays: null,
+        mustSee: "",
+      })),
+    ],
   };
 }
 
@@ -444,6 +494,8 @@ export function mockChatReply(
       reply: `請點「照片與詳情」查看。${MOCK_NOTE}`,
       places: hasStop ? [{ dayNumber: 1, stopNumber: 1 }] : [],
     };
+  const mustSee = osm ? MUST_SEE_WORDS.exec(message) : null;
+  if (mustSee) return { ...empty, ...mockMustSeeRoute(days, cities, mustSee) };
   if (ROUTE_WORDS.test(message))
     return { ...empty, ...mockRoute(days, cities, message) };
   if (EDIT_WORDS.test(message))

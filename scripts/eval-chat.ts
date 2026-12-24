@@ -24,6 +24,11 @@
  * and the request inside OSM sources, as the chat route sets them. Their
  * reply and progress are checked for the words listed with them.
  *
+ * The m-* cases (PLAN-013) add a city with must-see places, so they search
+ * the trip's real OpenStreetMap place files (OSM_PLACE_FILE_DIR or R2, as
+ * the app loads them) and confirm inside the same sources. Their days stay
+ * as they are, without osmDays' made-up fields.
+ *
  * Writes the full results to eval-results/chat-<timestamp>.json.
  */
 
@@ -71,6 +76,10 @@ interface Case {
   progressIncludes?: string;
   /** Text the change plan's params must have, e.g. '"keepDays":[2]'. */
   planIncludes?: string[];
+  /** Search the trip's real place files (osm only): the m-* cases. */
+  placeFiles?: true;
+  /** How many must-see places the plan found, all on a day once confirmed. */
+  mustSee?: number;
 }
 
 const OSM_DAY_CODES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -331,6 +340,39 @@ const CASES: Case[] = [
     expect: "answer",
     replyIncludes: ["沒有"],
   },
+  // PLAN-013 (ADR-0037): a new city with the places the traveler named,
+  // found in the real place file and planned as ordinary stops.
+  // Between two cities, where the route is plain: on the one-city tokyo trip
+  // the model put a new city after 東京, where the flight home leaves from,
+  // or wouldn't put it first (#544).
+  {
+    id: "m-nagoya",
+    trip: "kansai",
+    osm: true,
+    placeFiles: true,
+    message: "在京都和東京中間加名古屋兩天，想去名古屋城",
+    expect: "plan",
+    confirm: true,
+    mustSee: 1,
+  },
+  {
+    id: "m-two",
+    trip: "kansai",
+    osm: true,
+    placeFiles: true,
+    message: "在京都和東京中間加名古屋兩天，想去名古屋城和熱田神宮",
+    expect: "plan",
+    mustSee: 2,
+  },
+  {
+    id: "m-not-found",
+    trip: "tokyo",
+    osm: true,
+    placeFiles: true,
+    message: "加京都兩天，想去星空水晶神殿",
+    expect: "answer",
+    replyIncludes: ["找不到"],
+  },
 ];
 
 // Anthropic list price for the default model (docs/runbook.md), per token.
@@ -368,6 +410,8 @@ async function main() {
     await import("../src/lib/osm/osmPlaceSource");
   const { estimateTravelTimeSource } =
     await import("../src/lib/estimateTravelTimeSource");
+  const { loadItinerarySources } =
+    await import("../src/lib/osm/itinerarySources");
   // get_place reads only the saved trip, so the OSM source needs no files.
   const osmSources = {
     place: createOsmPlaceSource([]),
@@ -438,18 +482,30 @@ async function main() {
           id: `eval-chat-${stamp}-${c.id}`,
           userId: user.id,
           isPublic: false,
-          ...(c.osm
-            ? {
-                placeSource: "osm",
-                days: osmDays(
-                  rest.days,
-                  (rest.config as { flightInfo?: { departureDate?: string } })
-                    ?.flightInfo?.departureDate ?? "",
-                ),
-              }
-            : {}),
+          ...(c.placeFiles
+            ? { placeSource: "osm" }
+            : c.osm
+              ? {
+                  placeSource: "osm",
+                  days: osmDays(
+                    rest.days,
+                    (rest.config as { flightInfo?: { departureDate?: string } })
+                      ?.flightInfo?.departureDate ?? "",
+                  ),
+                }
+              : {}),
         } as never,
       });
+
+      // The m-* cases search the trip's real place files, as the chat route loads them.
+      const loaded = c.placeFiles
+        ? await loadItinerarySources(itinerary)
+        : undefined;
+      if (loaded && !("place" in loaded))
+        throw new Error(`${c.id}: the place files couldn't be loaded`);
+      const sources = loaded ?? osmSources;
+      const inSources = <T>(fn: () => Promise<T>) =>
+        c.osm ? runWithTripSources(sources, fn) : fn();
 
       process.stdout.write(`${c.id} … `);
       const progress: string[] = [];
@@ -463,9 +519,7 @@ async function main() {
             { message: c.message, shownNames: [] } as never,
             true,
           );
-        const res = c.osm
-          ? await runWithTripSources(osmSources, send)
-          : await send();
+        const res = await inSources(send);
         const lines = (await res.text())
           .split("\n")
           .filter(Boolean)
@@ -506,10 +560,12 @@ async function main() {
           where: { id: itinerary.id },
         });
         const done = await measured(`${c.id} confirm`, async () => {
-          const res = await decideProposal(fresh, plan.id, "confirm", {
-            request: new Request("http://localhost/eval", { method: "POST" }),
-            actor,
-          });
+          const res = await inSources(() =>
+            decideProposal(fresh, plan.id, "confirm", {
+              request: new Request("http://localhost/eval", { method: "POST" }),
+              actor,
+            }),
+          );
           return { status: res.status, body: await res.json() };
         });
         confirmed = {
@@ -519,6 +575,36 @@ async function main() {
           google: done.google,
         };
       }
+
+      // The must-see places the plan found, and whether confirming planned each.
+      const found = (
+        (plan?.params as { cities?: { mustSee?: { placeId: string }[] }[] })
+          ?.cities ?? []
+      ).flatMap((city) => city.mustSee ?? []);
+      const plannedIds = confirmed
+        ? new Set(
+            (
+              (
+                await prisma.itinerary.findUniqueOrThrow({
+                  where: { id: itinerary.id },
+                })
+              ).days as { stops?: { placeId?: string }[] }[]
+            ).flatMap((d) => (d.stops ?? []).map((s) => s.placeId)),
+          )
+        : undefined;
+      const mustSeeFailures =
+        c.mustSee === undefined
+          ? []
+          : [
+              ...(found.length === c.mustSee
+                ? []
+                : [`plan found ${found.length} must-see, wanted ${c.mustSee}`]),
+              ...(plannedIds
+                ? found
+                    .filter((p) => !plannedIds.has(p.placeId))
+                    .map((p) => `${p.placeId} is on no day`)
+                : []),
+            ];
 
       const got: Expect = streamError
         ? "fixed"
@@ -547,6 +633,7 @@ async function main() {
         ...(c.planIncludes ?? [])
           .filter((t) => !JSON.stringify(plan?.params ?? null).includes(t))
           .map((t) => `plan lacks ${t}`),
+        ...mustSeeFailures,
         ...(c.progressIncludes &&
         !progress.some((p) => p.includes(c.progressIncludes!))
           ? [`no progress line with 「${c.progressIncludes}」`]

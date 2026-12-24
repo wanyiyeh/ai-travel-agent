@@ -26,6 +26,8 @@ export interface DecisionResult {
   recalculateDayId?: string | null;
   /** The days a change plan touched, whose transport lines to recalculate. */
   recalculateDayIds?: string[];
+  /** What a confirmed change couldn't do: a must-see place left out (ADR-0037). */
+  notes?: string[];
   error?: string;
 }
 

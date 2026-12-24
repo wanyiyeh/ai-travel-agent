@@ -44,6 +44,12 @@ export async function POST(
     const sources = await loadItinerarySources(itinerary);
     if (sources instanceof NextResponse) return sources;
     if (sources) enterTripSources(sources);
+    // Must-see places are OpenStreetMap places (ADR-0037); a Google trip has none.
+    if (!sources && cities.some((c) => c.mustSee.length > 0))
+      return NextResponse.json(
+        { error: "只有 OpenStreetMap 行程可以指定必去景點" },
+        { status: 400 },
+      );
     // A booked day is always kept, so a request that drops one is refused — before it's charged.
     const dropped = droppedBookedDay(itinerary.days, itinerary.config, cities);
     if (dropped) return NextResponse.json({ error: dropped }, { status: 400 });

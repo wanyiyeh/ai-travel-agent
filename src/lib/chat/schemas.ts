@@ -89,6 +89,12 @@ const RouteCity = z.object({
   // Days of this stay the traveler asked to keep, as the trip numbers them
   // now (#532); null when they didn't say, or for a new city.
   keepDays: z.array(DayNumber).nullable(),
+  // Places the traveler wants to see in a new city, as they named them,
+  // separated by 「、」 (ADR-0037); the server finds them in the trip's place
+  // file. Empty when they didn't say, for an existing city, or on a Google
+  // trip. A plain string: a nullable array made the reply's strict grammar
+  // too large for the API.
+  mustSee: z.string(),
 });
 
 /** A reply about the trip: an answer, cards, and at most one change plan. */
