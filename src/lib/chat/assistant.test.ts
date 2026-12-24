@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 /** A city step as the plan keeps it: must-see names become matched places (ADR-0037). */
-const withoutNames = (cities: { mustSee: string[] | null }[]) =>
+const withoutNames = (cities: { mustSee: string }[]) =>
   cities.map((city) => {
     const kept: Partial<typeof city> = { ...city };
     delete kept.mustSee;
@@ -238,7 +238,7 @@ describe("answerChatMessage", () => {
         isNew: false,
         firstDay: 1,
         keepDays: null,
-        mustSee: null,
+        mustSee: "",
       },
       {
         name: "京都",
@@ -246,7 +246,7 @@ describe("answerChatMessage", () => {
         isNew: false,
         firstDay: 2,
         keepDays: null,
-        mustSee: null,
+        mustSee: "",
       },
     ];
     generateObject
@@ -287,7 +287,7 @@ describe("answerChatMessage", () => {
         isNew: false,
         firstDay: 1,
         keepDays: null,
-        mustSee: null,
+        mustSee: "",
       },
       {
         name: "札幌",
@@ -295,7 +295,7 @@ describe("answerChatMessage", () => {
         isNew: false,
         firstDay: null,
         keepDays: null,
-        mustSee: null,
+        mustSee: "",
       },
     ];
     generateObject
@@ -315,7 +315,7 @@ describe("answerChatMessage", () => {
         isNew: false,
         firstDay: 1,
         keepDays: null,
-        mustSee: null,
+        mustSee: "",
       },
       {
         name: "京都",
@@ -323,7 +323,7 @@ describe("answerChatMessage", () => {
         isNew: false,
         firstDay: 2,
         keepDays: null,
-        mustSee: null,
+        mustSee: "",
       },
     ];
     generateObject

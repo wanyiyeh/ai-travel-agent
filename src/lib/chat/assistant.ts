@@ -154,9 +154,9 @@ const OSM_PLACE_FACTS_RULE = `- 旅客問行程裡某個地點本身的事實（
 // Must-see places for a new city (PLAN-013, ADR-0037): only an OpenStreetMap
 // trip matches them in its place file; a Google trip adds them afterwards.
 const GOOGLE_MUST_SEE_RULE =
-  "- mustSee 一律填 null；旅客想在新城市去某個景點時，照樣給 cities，回覆說城市改好後，可以在那天用「加景點」搜尋";
-const OSM_MUST_SEE_RULE = `- 旅客想在新加入的城市去特定的景點（例如「加京都兩天，想去清水寺」）時，在那個新城市的 mustSee 列出旅客說的景點名稱，照旅客的寫法，不要自己補；其他城市、旅客沒說時填 null。確認前畫面會列出找到的景點
-- 旅客想在既有城市加景點時，mustSee 填 null，回覆說可以在那天用「加景點」搜尋`;
+  "- mustSee 一律填空字串；旅客想在新城市去某個景點時，照樣給 cities，回覆說城市改好後，可以在那天用「加景點」搜尋";
+const OSM_MUST_SEE_RULE = `- 旅客想在新加入的城市去特定的景點（例如「加京都兩天，想去清水寺」）時，在那個新城市的 mustSee 寫旅客說的景點名稱，照旅客的寫法、用「、」分隔，不要自己補；其他城市、旅客沒說時填空字串。確認前畫面會列出找到的景點
+- 旅客想在既有城市加景點時，mustSee 填空字串，回覆說可以在那天用「加景點」搜尋`;
 
 const replySystem = (
   placeFactsRule: string,

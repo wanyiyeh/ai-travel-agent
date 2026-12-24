@@ -16,13 +16,17 @@ import type { ProposedCity } from "@/lib/chat/restructureProposal";
 /** A must-see place further than this from the new city's center is another city's. */
 export const MUST_SEE_MAX_KM = 30;
 
+/** How the model separates the names (「、」), and what else it may use. */
+const MUST_SEE_SEPARATORS = /[、,，;；\n]/;
+
 /** Where a Google trip's traveler can add the place instead. */
 export const MUST_SEE_GOOGLE_TRIP =
   "這份行程不能在加城市時先指定必去景點；城市改好後，可以在那天用「加景點」搜尋";
 
 /** A city step as the model gives it: the places by the names the traveler used. */
 export type CityWithMustSee = Omit<ProposedCity, "mustSee"> & {
-  mustSee?: string[] | null;
+  /** The names, separated by 「、」; empty when there are none. */
+  mustSee?: string | null;
 };
 
 function mustSeePlaceOf(p: PlaceCandidate): MustSeePlace {
@@ -53,7 +57,12 @@ export async function withMustSeePlaces(
   { ok: true; cities: ProposedCity[] } | { ok: false; problem: string }
 > {
   const named = (c: CityWithMustSee) => [
-    ...new Set((c.mustSee ?? []).map((n) => n.trim()).filter(Boolean)),
+    ...new Set(
+      (c.mustSee ?? "")
+        .split(MUST_SEE_SEPARATORS)
+        .map((n) => n.trim())
+        .filter(Boolean),
+    ),
   ];
   const strip = (city: CityWithMustSee): ProposedCity => {
     const kept: CityWithMustSee = { ...city };

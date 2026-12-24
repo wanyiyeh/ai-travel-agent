@@ -46,7 +46,7 @@ const osm = createOsmPlaceSource([
 const inOsmTrip = <T>(fn: () => Promise<T>) =>
   runWithTripSources({ place: osm, travel: estimateTravelTimeSource }, fn);
 
-const kyoto = (mustSee: string[] | null) => ({
+const kyoto = (mustSee: string) => ({
   name: "京都",
   days: 3,
   isNew: true,
@@ -60,13 +60,13 @@ const tokyo = {
   isNew: false,
   firstDay: 1,
   keepDays: null,
-  mustSee: null,
+  mustSee: "",
 };
 
 describe("withMustSeePlaces", () => {
   it("finds each name in the new city's place file", async () => {
     const result = await inOsmTrip(() =>
-      withMustSeePlaces([tokyo, kyoto(["清水寺", " 清水寺 "])]),
+      withMustSeePlaces([tokyo, kyoto("清水寺、 清水寺 ")]),
     );
     if (!result.ok) throw new Error(result.problem);
     expect(result.cities[0]).not.toHaveProperty("mustSee");
@@ -81,7 +81,7 @@ describe("withMustSeePlaces", () => {
 
   it("says which names it couldn't find, and never takes a restaurant", async () => {
     const result = await inOsmTrip(() =>
-      withMustSeePlaces([kyoto(["清水拉麵", "存在しない寺"])]),
+      withMustSeePlaces([kyoto("清水拉麵、存在しない寺")]),
     );
     expect(result).toEqual({
       ok: false,
@@ -91,7 +91,7 @@ describe("withMustSeePlaces", () => {
 
   it("refuses them for a city already on the trip", async () => {
     const result = await inOsmTrip(() =>
-      withMustSeePlaces([{ ...tokyo, mustSee: ["テスト名所1"] }]),
+      withMustSeePlaces([{ ...tokyo, mustSee: "テスト名所1" }]),
     );
     expect(result).toMatchObject({
       ok: false,
@@ -103,13 +103,13 @@ describe("withMustSeePlaces", () => {
     const google = { name: "google" } as PlaceSource;
     const result = await runWithTripSources(
       { place: google, travel: estimateTravelTimeSource },
-      () => withMustSeePlaces([kyoto(["清水寺"])]),
+      () => withMustSeePlaces([kyoto("清水寺")]),
     );
     expect(result).toEqual({ ok: false, problem: MUST_SEE_GOOGLE_TRIP });
   });
 
   it("leaves a route without them as it is, without a search", async () => {
-    const result = await withMustSeePlaces([tokyo, kyoto(null)]);
+    const result = await withMustSeePlaces([tokyo, kyoto("")]);
     expect(result).toEqual({
       ok: true,
       cities: [

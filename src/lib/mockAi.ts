@@ -428,7 +428,7 @@ function mockRoute(days: unknown, cities: string[], message: string) {
           firstDay:
             counted.findIndex((d) => d.waypointCity === name) + 1 || null,
           keepDays: null,
-          mustSee: null,
+          mustSee: "",
         }))
       : null,
   };
@@ -457,7 +457,8 @@ function mockMustSeeRoute(
         mustSee: names
           .split(/[、,，和]/)
           .map((n) => n.trim())
-          .filter(Boolean),
+          .filter(Boolean)
+          .join("、"),
       },
       ...cities.map((name) => ({
         name,
@@ -465,7 +466,7 @@ function mockMustSeeRoute(
         isNew: false,
         firstDay: counted.findIndex((d) => d.waypointCity === name) + 1 || null,
         keepDays: null,
-        mustSee: null,
+        mustSee: "",
       })),
     ],
   };
