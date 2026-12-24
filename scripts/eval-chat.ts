@@ -26,7 +26,8 @@
  *
  * The m-* cases (PLAN-013) add a city with must-see places, so they search
  * the trip's real OpenStreetMap place files (OSM_PLACE_FILE_DIR or R2, as
- * the app loads them) and confirm inside the same sources.
+ * the app loads them) and confirm inside the same sources. Their days stay
+ * as they are, without osmDays' made-up fields.
  *
  * Writes the full results to eval-results/chat-<timestamp>.json.
  */
@@ -341,22 +342,25 @@ const CASES: Case[] = [
   },
   // PLAN-013 (ADR-0037): a new city with the places the traveler named,
   // found in the real place file and planned as ordinary stops.
+  // Between two cities, where the route is plain: on the one-city tokyo trip
+  // the model put a new city after 東京, where the flight home leaves from,
+  // or wouldn't put it first (#544).
   {
-    id: "m-kiyomizu",
-    trip: "tokyo",
+    id: "m-nagoya",
+    trip: "kansai",
     osm: true,
     placeFiles: true,
-    message: "加京都兩天，想去清水寺",
+    message: "在京都和東京中間加名古屋兩天，想去名古屋城",
     expect: "plan",
     confirm: true,
     mustSee: 1,
   },
   {
     id: "m-two",
-    trip: "tokyo",
+    trip: "kansai",
     osm: true,
     placeFiles: true,
-    message: "加京都三天，想去清水寺和伏見稻荷大社",
+    message: "在京都和東京中間加名古屋兩天，想去名古屋城和熱田神宮",
     expect: "plan",
     mustSee: 2,
   },
@@ -478,16 +482,18 @@ async function main() {
           id: `eval-chat-${stamp}-${c.id}`,
           userId: user.id,
           isPublic: false,
-          ...(c.osm
-            ? {
-                placeSource: "osm",
-                days: osmDays(
-                  rest.days,
-                  (rest.config as { flightInfo?: { departureDate?: string } })
-                    ?.flightInfo?.departureDate ?? "",
-                ),
-              }
-            : {}),
+          ...(c.placeFiles
+            ? { placeSource: "osm" }
+            : c.osm
+              ? {
+                  placeSource: "osm",
+                  days: osmDays(
+                    rest.days,
+                    (rest.config as { flightInfo?: { departureDate?: string } })
+                      ?.flightInfo?.departureDate ?? "",
+                  ),
+                }
+              : {}),
         } as never,
       });
 

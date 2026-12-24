@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-013-chat-must-see
 issue: 536
 created: 2026-12-25
@@ -74,6 +74,6 @@ flowchart LR
 
 ## 完成後遷移清單
 
-- [ ] 功能頁：`docs/features/itinerary-chat.md`（規則、已知限制拿掉這一項）、`docs/features/osm-trips.md`
-- [ ] ADR：ADR-0037 已是 Accepted，有改動再補
-- [ ] glossary 新詞：必去景點（`mustSee`）
+- [x] 功能頁：`docs/features/itinerary-chat.md`（規則、已知限制拿掉這一項）、`docs/features/osm-trips.md`
+- [x] ADR：ADR-0037 已是 Accepted，有改動再補
+- [x] glossary 新詞：必去景點（`mustSee`）
