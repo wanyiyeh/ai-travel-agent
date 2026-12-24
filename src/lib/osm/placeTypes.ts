@@ -37,16 +37,16 @@ const isPlainAttraction = (p: Pick<PackagedPlace, "kind">) =>
   Object.keys(p.kind).every((k) => k === "tourism" || k === "place");
 
 /**
- * What Claude is asked about for night (ADR-0035): a district sight
- * (DISTRICT_MIN_SCORE), or a plain attraction with a score, which only the
- * places that can reach a trip have.
+ * What Claude is asked about for night (ADR-0035): a district sight, or a
+ * plain attraction scored as high. An evening out is a highlight of the
+ * day, so a little-known one is not worth it; and the low-scored ones Claude
+ * marked night in the first run were red-light districts (飛田新地, 吉原).
  */
 export const isNightCandidate = (
   p: Pick<PackagedPlace, "kind" | "tags" | "score">,
 ) =>
-  isDistrict(p)
-    ? !!p.tags?.wikidata && (p.score ?? 0) >= DISTRICT_MIN_SCORE
-    : isPlainAttraction(p) && p.score !== undefined;
+  (p.score ?? 0) >= DISTRICT_MIN_SCORE &&
+  (isDistrict(p) ? !!p.tags?.wikidata : isPlainAttraction(p));
 
 const CUISINE_TYPES: Record<string, string> = {
   ramen: "ramen_restaurant",

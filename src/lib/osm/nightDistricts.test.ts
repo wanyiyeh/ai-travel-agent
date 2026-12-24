@@ -83,6 +83,11 @@ describe("night districts (ADR-0035)", () => {
         district("n5", { kind: { tourism: "attraction" } }),
         // Unscored: not on the shortlist that reaches trips.
         district("n6", { kind: { tourism: "attraction" }, score: undefined }),
+        // A little-known one is not worth an evening (飛田新地 scored 2).
+        district("n8", {
+          kind: { tourism: "attraction" },
+          score: DISTRICT_MIN_SCORE - 1,
+        }),
         district("n7", { kind: { tourism: "museum" } }),
       ],
       TOKYO,
