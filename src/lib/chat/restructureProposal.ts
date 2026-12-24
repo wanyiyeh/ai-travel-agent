@@ -2,6 +2,7 @@ import { bookedEventLabel, bookedEventOn } from "@/lib/fixedEvents";
 import { iataToCity } from "@/lib/iataCity";
 import type { FixedEvent } from "@/lib/schemas";
 import { MAX_TRIP_DAYS } from "@/lib/inputLimits";
+import type { MustSeePlace } from "@/lib/restructureItinerary";
 import {
   MAX_TARGET_DAYS,
   computeCityDiff,
@@ -53,6 +54,7 @@ export interface RestructureRequest {
     targetDays: number;
     keepDayIds: string[];
     lockedAttractions: [];
+    mustSee: MustSeePlace[];
   }[];
 }
 
@@ -365,6 +367,7 @@ export function planRestructure(
         targetDays: c.targetDays,
         keepDayIds: c.existingDayIds.filter((id) => c.keepDayIds.has(id)),
         lockedAttractions: [],
+        mustSee: [],
       })),
     },
     preview: [...preview, ...removedCities],

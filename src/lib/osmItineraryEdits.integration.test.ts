@@ -13,7 +13,7 @@ import {
   type MockInstance,
 } from "vitest";
 
-import { syntheticJapanFile } from "@tests/fixtures/osmPlaceFile";
+import { KYOTO, syntheticJapanFile } from "@tests/fixtures/osmPlaceFile";
 import { signInAs } from "@tests/setup/mockAuth";
 import { prisma, j } from "@/lib/db";
 import { buildChangePlan } from "@/lib/chat/changePlan";
@@ -406,6 +406,92 @@ describe("editing an OpenStreetMap trip", () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe(OSM_NEW_CITY_LIMIT);
     expectNoGoogle();
+  });
+
+  it("plans a new city's must-see place as an ordinary stop, and says which it couldn't (ADR-0037)", async () => {
+    const before = await days();
+    const kiyomizu = {
+      placeId: "osm:w8900",
+      name: "清水寺",
+      originalName: "清水寺",
+      lat: KYOTO.lat - 0.017,
+      lng: KYOTO.lng + 0.017,
+      types: ["tourist_attraction", "place_of_worship"],
+      openingHours: "06:00-18:00",
+    };
+    const neverOpen = {
+      ...kiyomizu,
+      placeId: "osm:n8901",
+      name: "閉館中の館",
+      openingHours: "Mo-Su off",
+    };
+    const res = await restructureRoute.POST(
+      post({
+        cities: [
+          {
+            name: "東京",
+            isNew: false,
+            targetDays: before.length - 1,
+            keepDayIds: before.slice(0, -1).map((d) => d.id),
+          },
+          {
+            name: "京都",
+            isNew: true,
+            targetDays: 3,
+            mustSee: [kiyomizu, neverOpen],
+          },
+        ],
+      }),
+      { params: Promise.resolve({ id: itineraryId }) },
+    );
+    expect(res.status).toBe(200);
+    const { warnings } = (await res.json()) as { warnings: string[] };
+    // Only the place closed every day is left out.
+    expect(warnings.filter((w) => w.includes("沒有排進"))).toEqual([
+      expect.stringContaining("「閉館中の館」沒有排進京都的行程"),
+    ]);
+
+    const after = await days();
+    const day = after.find((d) =>
+      d.stops.some((s) => s.placeId === kiyomizu.placeId),
+    );
+    expect(day).toBeDefined();
+    const stop = day!.stops.find(
+      (s) => s.placeId === kiyomizu.placeId,
+    ) as Item & {
+      duration_minutes?: number;
+    };
+    expect(stop.duration_minutes).toBeLessThan(480);
+    expect(day!.stops.length).toBeGreaterThan(1);
+    expect((day as SavedDay & { isLocked?: boolean }).isLocked).not.toBe(true);
+    expect(allOsm(day!.stops)).toBe(true);
+    expectNoGoogle();
+  });
+
+  it("takes must-see places only for a new city", async () => {
+    const before = await days();
+    const res = await restructureRoute.POST(
+      post({
+        cities: [
+          {
+            name: "東京",
+            isNew: false,
+            targetDays: before.length,
+            keepDayIds: before.map((d) => d.id),
+            mustSee: [
+              {
+                placeId: "osm:n1000",
+                name: "テスト名所1",
+                lat: 35.68,
+                lng: 139.77,
+              },
+            ],
+          },
+        ],
+      }),
+      { params: Promise.resolve({ id: itineraryId }) },
+    );
+    expect(res.status).toBe(400);
   });
 
   it("says the places can't be loaded, rather than asking Google, when the file is gone", async () => {

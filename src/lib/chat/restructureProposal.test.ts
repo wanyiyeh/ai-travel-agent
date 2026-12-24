@@ -40,6 +40,7 @@ describe("planRestructure", () => {
         targetDays: 3,
         keepDayIds: ["d1", "d2", "d3"],
         lockedAttractions: [],
+        mustSee: [],
       },
       {
         name: "京都",
@@ -47,6 +48,7 @@ describe("planRestructure", () => {
         targetDays: 3,
         keepDayIds: ["d4", "d5"],
         lockedAttractions: [],
+        mustSee: [],
       },
     ]);
     expect(plan.preview[1]).toEqual({
@@ -92,6 +94,7 @@ describe("planRestructure", () => {
         targetDays: 2,
         keepDayIds: ["d1", "d2", "d3"],
         lockedAttractions: [],
+        mustSee: [],
       },
       {
         name: "名古屋",
@@ -99,6 +102,7 @@ describe("planRestructure", () => {
         targetDays: 2,
         keepDayIds: [],
         lockedAttractions: [],
+        mustSee: [],
       },
       // 京都 gains its arrival day from 名古屋 and still keeps day 4.
       {
@@ -107,6 +111,7 @@ describe("planRestructure", () => {
         targetDays: 3,
         keepDayIds: ["d4", "d5"],
         lockedAttractions: [],
+        mustSee: [],
       },
     ]);
     expect(plan.preview.map((c) => c.removedDayNumbers)).toEqual([[], [], []]);
@@ -369,6 +374,7 @@ describe("planRestructure removing and reordering cities", () => {
         targetDays: 2,
         keepDayIds: ["t1", "t2"],
         lockedAttractions: [],
+        mustSee: [],
       },
       {
         name: "大阪",
@@ -376,6 +382,7 @@ describe("planRestructure removing and reordering cities", () => {
         targetDays: 2,
         keepDayIds: ["t5", "t6"],
         lockedAttractions: [],
+        mustSee: [],
       },
     ]);
     expect(plan.preview[2]).toEqual({
