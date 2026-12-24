@@ -16,15 +16,37 @@ const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
 export const DISTRICT_TYPE = "district";
 
 /**
- * The type a district that is a sight also carries when Claude marked it as
- * mainly an evening out (新宿ゴールデン街, ADR-0035): it is planned after
- * dinner, never among the day's stops.
+ * The type a night candidate also carries when Claude marked it as mainly an
+ * evening out (新宿ゴールデン街, ADR-0035): it is planned after dinner, never
+ * among the day's stops.
  */
 export const NIGHT_DISTRICT_TYPE = "night_district";
 
 /** A named area imported as a district (ADR-0034), whatever its score. */
 export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
   DISTRICT_PLACES.has(p.kind.place ?? "");
+
+/**
+ * An area tagged only as an attraction, with no museum, temple, park or shop
+ * tag that would say what it is: 新宿ゴールデン街 (tourism=attraction) and
+ * 思い出横丁 (place=locality too) are bar alleys mapped this way, not as
+ * districts (ADR-0035).
+ */
+const isPlainAttraction = (p: Pick<PackagedPlace, "kind">) =>
+  p.kind.tourism === "attraction" &&
+  Object.keys(p.kind).every((k) => k === "tourism" || k === "place");
+
+/**
+ * What Claude is asked about for night (ADR-0035): a district sight
+ * (DISTRICT_MIN_SCORE), or a plain attraction with a score, which only the
+ * places that can reach a trip have.
+ */
+export const isNightCandidate = (
+  p: Pick<PackagedPlace, "kind" | "tags" | "score">,
+) =>
+  isDistrict(p)
+    ? !!p.tags?.wikidata && (p.score ?? 0) >= DISTRICT_MIN_SCORE
+    : isPlainAttraction(p) && p.score !== undefined;
 
 const CUISINE_TYPES: Record<string, string> = {
   ramen: "ramen_restaurant",
@@ -152,9 +174,9 @@ export function placeTypesOf(
     out.push(DISTRICT_TYPE);
     if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE) {
       out.push("tourist_attraction");
-      if (place.night) out.push(NIGHT_DISTRICT_TYPE);
     }
   }
+  if (place.night && isNightCandidate(place)) out.push(NIGHT_DISTRICT_TYPE);
   return [...new Set(out)];
 }
 

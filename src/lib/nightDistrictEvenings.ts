@@ -6,10 +6,11 @@ import { NIGHT_DISTRICT_TYPE } from "@/lib/osm/placeTypes";
 import { osmFieldsOf } from "@/lib/placeStorage";
 import type { PlaceSource } from "@/lib/placeSource";
 
-// ADR-0035 (#518): a district that is mainly an evening out (新宿ゴールデン街,
-// marked by Claude in the place file) is never one of the day's stops
-// (placeCandidatesToStopCandidates leaves it out). One a city stay gets is an
-// evening after dinner instead, like an illumination (nightHighlightEvent).
+// ADR-0035 (#518): a district or bar alley that is mainly an evening out
+// (新宿ゴールデン街, marked by Claude in the place file) is never one of the
+// day's stops (placeCandidatesToStopCandidates leaves it out). One a city
+// stay gets is an evening after dinner instead, like an illumination
+// (nightHighlightEvent).
 
 /** After dinner (assignTimeSlots' dinner window opens at 18:00), before the last trains. */
 export const NIGHT_DISTRICT_START_MINUTE = 20 * 60;
@@ -73,7 +74,7 @@ export function nightDistrictEvent(
       id: crypto.randomUUID(),
       placeId: place.placeId,
       name: place.name,
-      description: "晚上才熱鬧的街區，晚餐後去逛逛",
+      description: "晚上才熱鬧的地方，晚餐後去逛逛",
       duration_minutes: NIGHT_DISTRICT_MINUTES,
       time_of_day: "evening",
       lat: place.lat,

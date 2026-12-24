@@ -41,7 +41,7 @@ function district(id: string, overrides: Partial<PackagedPlace> = {}) {
 }
 
 describe("night districts (ADR-0035)", () => {
-  it("are a night district only as a district sight", () => {
+  it("are night only as a district sight or a plain attraction", () => {
     expect(placeTypesOf(district("n1", { night: true }))).toContain(
       NIGHT_DISTRICT_TYPE,
     );
@@ -52,15 +52,27 @@ describe("night districts (ADR-0035)", () => {
         district("n1", { night: true, score: DISTRICT_MIN_SCORE - 1 }),
       ),
     ).not.toContain(NIGHT_DISTRICT_TYPE);
-    // Only districts: a mark on another kind of place means nothing.
-    expect(
-      placeTypesOf(
-        district("n1", { night: true, kind: { tourism: "attraction" } }),
-      ),
-    ).not.toContain(NIGHT_DISTRICT_TYPE);
+    // 新宿ゴールデン街 and 思い出横丁 are mapped as plain attractions.
+    for (const kind of <Record<string, string>[]>[
+      { tourism: "attraction" },
+      { place: "locality", tourism: "attraction" },
+    ]) {
+      expect(placeTypesOf(district("n1", { night: true, kind }))).toContain(
+        NIGHT_DISTRICT_TYPE,
+      );
+    }
+    // A mark on any other kind of place means nothing.
+    for (const kind of <Record<string, string>[]>[
+      { tourism: "museum" },
+      { tourism: "attraction", amenity: "place_of_worship" },
+    ]) {
+      expect(placeTypesOf(district("n1", { night: true, kind }))).not.toContain(
+        NIGHT_DISTRICT_TYPE,
+      );
+    }
   });
 
-  it("asks only about the city's district sights", () => {
+  it("asks about the city's district sights and plain attractions", () => {
     const far = SHORTLIST_RADIUS_KM / 111 + 0.1;
     const list = nightDistrictShortlist(
       [
@@ -69,10 +81,13 @@ describe("night districts (ADR-0035)", () => {
         district("n2", { score: DISTRICT_MIN_SCORE - 1 }),
         district("n4", { lat: TOKYO.lat + far }),
         district("n5", { kind: { tourism: "attraction" } }),
+        // Unscored: not on the shortlist that reaches trips.
+        district("n6", { kind: { tourism: "attraction" }, score: undefined }),
+        district("n7", { kind: { tourism: "museum" } }),
       ],
       TOKYO,
     );
-    expect(list.map((p) => p.id)).toEqual(["n1", "n3"]);
+    expect(list.map((p) => p.id)).toEqual(["n1", "n3", "n5"]);
   });
 
   it("sends OpenStreetMap names inside the untrusted wrapper", () => {

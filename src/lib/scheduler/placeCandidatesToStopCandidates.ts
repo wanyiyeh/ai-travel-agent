@@ -139,7 +139,7 @@ export function placeCandidatesToStopCandidates(
   places.forEach((place, index) => {
     const nameKey = place.name.trim().toLowerCase();
     if (
-      // An evening-only district (新宿ゴールデン街) goes after dinner as a
+      // An evening-only place (新宿ゴールデン街) goes after dinner as a
       // fixed event (nightDistrictEvenings.ts, ADR-0035), never in the day.
       place.types?.includes(NIGHT_DISTRICT_TYPE) ||
       candidateById.has(place.placeId) ||

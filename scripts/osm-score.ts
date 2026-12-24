@@ -18,7 +18,8 @@
  * no upload.
  *
  * Then, for a scored city not asked yet, one more request: which of its
- * district sights are mainly an evening out (ADR-0035, nightDistricts.ts).
+ * district sights and plain attractions are mainly an evening out
+ * (ADR-0035, nightDistricts.ts).
  * Kept in the same cache file (nightAsked on the city, night on the score).
  */
 
@@ -199,9 +200,10 @@ async function main() {
 }
 
 /**
- * ADR-0035: asks, for each scored city not asked yet, which of its district
- * sights are night ones, and marks them on every city's score of that place
- * (scores are merged by the nearest city). A city without district sights is
+ * ADR-0035: asks, for each scored city not asked yet, which of its night
+ * candidates (district sights, plain attractions) are night ones, and marks
+ * them on every city's score of that place (scores are merged by the
+ * nearest city). A city without candidates is
  * marked asked without a request.
  */
 async function markNightDistricts(
@@ -224,7 +226,7 @@ async function markNightDistricts(
       continue;
     }
     const prompt = nightDistrictsPrompt(name, shortlist);
-    console.log(`${name}: ${shortlist.length} district sights to ask about`);
+    console.log(`${name}: ${shortlist.length} night candidates to ask about`);
     todo.push({ name, shortlist, prompt });
     inTokens += estimateTokens(NIGHT_DISTRICTS_SYSTEM + prompt);
     outTokens += shortlist.length * OUTPUT_TOKENS_PER_DISTRICT;

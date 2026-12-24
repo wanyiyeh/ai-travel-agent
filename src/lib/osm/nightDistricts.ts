@@ -1,8 +1,9 @@
-// ADR-0035 (#518): Claude marks which of a scored city's district sights are
-// mainly an evening out (新宿ゴールデン街, a bar street mostly shut by day).
-// Districts have no opening_hours in OSM, so nothing else tells the scheduler
-// not to send someone there at 14:00. Asked once per city after the scores,
-// separately from them, so the scores (and osm-must-see) stay as they were.
+// ADR-0035 (#518): Claude marks which of a scored city's district sights and
+// plain attractions are mainly an evening out (新宿ゴールデン街, a bar alley
+// mostly shut by day). These have no opening_hours in OSM, so nothing else
+// tells the scheduler not to send someone there at 14:00. Asked once per city
+// after the scores, separately from them, so the scores (and osm-must-see)
+// stay as they were.
 // Pure: scripts/osm-score.ts makes the requests.
 
 import { z } from "zod";
@@ -12,18 +13,18 @@ import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 
 import type { PackagedPlace } from "./placeFile";
 import { displayNameOf, namesOf } from "./placeSearch";
-import { isDistrict, placeTypesOf } from "./placeTypes";
+import { isNightCandidate } from "./placeTypes";
 import { SHORTLIST_RADIUS_KM } from "./sightScores";
 
 type LatLng = { lat: number; lng: number };
 
-/** A line names at most this many: a few names identify a district. */
+/** A line names at most this many: a few names identify a place. */
 const MAX_NAMES_PER_LINE = 3;
 
 /**
- * The districts around `center` that are sights (scored at least
- * DISTRICT_MIN_SCORE), ordered by id so the list gives nothing away. Only
- * these can reach a trip, so only these are asked about.
+ * The night candidates around `center` (isNightCandidate), ordered by id so
+ * the list gives nothing away. Only these can reach a trip, so only these
+ * are asked about.
  */
 export function nightDistrictShortlist(
   places: readonly PackagedPlace[],
@@ -32,18 +33,17 @@ export function nightDistrictShortlist(
   return places
     .filter(
       (p) =>
-        isDistrict(p) &&
-        placeTypesOf(p).includes("tourist_attraction") &&
+        isNightCandidate(p) &&
         haversineKm(center.lat, center.lng, p.lat, p.lng) <=
           SHORTLIST_RADIUS_KM,
     )
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export const NIGHT_DISTRICTS_SYSTEM = `你是熟悉日本與韓國的旅遊編輯。使用者訊息裡有一個城市和一份編號的街區清單。請判斷每個街區是不是「晚上才值得去」：
+export const NIGHT_DISTRICTS_SYSTEM = `你是熟悉日本與韓國的旅遊編輯。使用者訊息裡有一個城市和一份編號的地點清單，大多是街區、橫丁或景點。請判斷每個地點是不是「晚上才值得去」：
 
-- night 填 true：以酒吧、居酒屋、夜市、夜間娛樂為主，白天大多數店家沒開，旅客通常晚餐後才去（例如酒吧街、橫丁）
-- night 填 false：白天就能逛的商圈、老街、購物區，即使晚上也熱鬧（例如銀座、仁寺洞、明洞）
+- night 填 true：一小片以酒吧、居酒屋、夜間娛樂為主的地方，白天大多數店家沒開，旅客通常晚餐後才去（例如新宿黃金街、思い出橫丁、中洲的屋台街）
+- night 填 false：白天就能逛的地方，即使晚上也熱鬧。包括大型轉運站周邊與整個鬧區（例如池袋、新宿、澀谷）、散步或購物的街區（例如神樂坂、銀座、仁寺洞、明洞），以及寺廟、公園、建築等一般景點
 - 拿不準就填 false
 - 每個編號都要回答一次，不可以新增清單以外的編號
 ${UNTRUSTED_INPUT_RULE}`;
@@ -71,7 +71,7 @@ export function nightDistrictsPrompt(
     ].slice(0, MAX_NAMES_PER_LINE);
     return `${i + 1}. ${names.join(" / ")}`;
   });
-  return `城市與街區清單：\n${wrapUntrusted(`${city}\n${lines.join("\n")}`)}`;
+  return `城市與地點清單：\n${wrapUntrusted(`${city}\n${lines.join("\n")}`)}`;
 }
 
 /** The OSM ids of the list Claude marked as night; anything else is not. */

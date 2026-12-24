@@ -523,7 +523,7 @@ export async function buildStayDays(
       else ctx.campNightPlanned = false;
     }
   }
-  // 夜間街區 (ADR-0035): a district that comes alive at night (新宿ゴールデン街)
+  // 夜間街區 (ADR-0035): a district or alley alive at night (新宿ゴールデン街)
   // gets one evening after dinner, on a day whose evening is free; never with
   // children or seniors along, and never moved into the day instead.
   const nightDistrict = await (async () => {
