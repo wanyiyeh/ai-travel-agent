@@ -913,6 +913,74 @@ describe("generateThemedDayStops — seasonal day", () => {
   });
 });
 
+describe("generateThemedDayStops — must-see places (ADR-0037)", () => {
+  const moderate = { ...NEUTRAL_PREFERENCE_INTENT, pace: "moderate" as const };
+  // Out of the pool and away from it, so only being kept for the day brings it in.
+  const kiyomizu: PlaceCandidate = {
+    ...POOL[0],
+    name: "kiyomizu",
+    placeId: "kiyomizu",
+    lat: 35.72,
+    types: ["tourist_attraction", "place_of_worship"],
+  };
+  const dayStops = (
+    mustSeeByDay: (PlaceCandidate[] | undefined)[],
+    seasonal: (PlaceCandidate[] | undefined)[] = [],
+  ) =>
+    generateThemedDayStops(
+      "東京",
+      2,
+      "JPY",
+      [],
+      undefined,
+      moderate,
+      undefined,
+      undefined,
+      0,
+      [],
+      seasonal,
+      [],
+      new Set(),
+      [],
+      mustSeeByDay,
+    );
+
+  it("plans it as an ordinary stop on its day, with other places", async () => {
+    const { stopsByDay } = await dayStops([undefined, [kiyomizu]]);
+    const ids = stopsByDay.map((day) => day.map((s) => String(s.placeId)));
+    expect(ids[1]).toContain("kiyomizu");
+    expect(ids[1].length).toBeGreaterThan(1);
+    expect(ids[0]).not.toContain("kiyomizu");
+    const stop = stopsByDay[1].find((s) => s.placeId === "kiyomizu")!;
+    expect(stop.duration_minutes).toBeLessThan(480);
+  });
+
+  it("shares a seasonal day with its highlights", async () => {
+    const ginkgo = {
+      ...kiyomizu,
+      name: "ginkgo",
+      placeId: "ginkgo",
+      lat: 35.721,
+      types: ["park"],
+    };
+    const { stopsByDay } = await dayStops(
+      [undefined, [kiyomizu]],
+      [undefined, [ginkgo]],
+    );
+    expect(stopsByDay[1].map((s) => String(s.placeId))).toEqual(
+      expect.arrayContaining(["kiyomizu", "ginkgo"]),
+    );
+  });
+
+  it("changes nothing without any", async () => {
+    const without = await dayStops([]);
+    const empty = await dayStops([undefined, undefined]);
+    expect(empty.stopsByDay.map((d) => d.map((s) => s.placeId))).toEqual(
+      without.stopsByDay.map((d) => d.map((s) => s.placeId)),
+    );
+  });
+});
+
 // 固定行程: the booked time is locked and the day is planned around it.
 describe("generateThemedDayStops — fixed events", () => {
   const concertStop = {

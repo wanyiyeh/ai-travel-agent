@@ -2031,6 +2031,7 @@ async function generateDayStopsViaScheduler(
   conditionsByDay: (DayConditions | undefined)[] = [],
   ownTitleDays: ReadonlySet<number> = new Set(),
   datesByDay: (string | undefined)[] = [],
+  mustSeeByDay: (PlaceCandidate[] | undefined)[] = [],
 ): Promise<ThemedDayStops | null> {
   try {
     const placeSource = requestPlaceSourceAssumingKey();
@@ -2100,13 +2101,19 @@ async function generateDayStopsViaScheduler(
             new Set(lockedPlaceIds),
           )
         : [];
-    const reservedByDay = wanted.length
-      ? Array.from({ length: dayCount }, (_, i) =>
-          i === shoppingDay
-            ? [...(seasonalByDay[i] ?? []), ...wanted]
-            : seasonalByDay[i],
-        )
-      : seasonalByDay;
+    // The traveler's must-see places (ADR-0037) are kept for their day the
+    // same way, as ordinary stops: the day keeps its own title.
+    const reservedByDay =
+      wanted.length || mustSeeByDay.some((m) => m?.length)
+        ? Array.from({ length: dayCount }, (_, i) => {
+            const reserved = [
+              ...(seasonalByDay[i] ?? []),
+              ...(i === shoppingDay ? wanted : []),
+              ...(mustSeeByDay[i] ?? []),
+            ];
+            return reserved.length ? uniqueByPlaceId(reserved) : undefined;
+          })
+        : seasonalByDay;
     // Each place's best rank in a search it came from — Google ranks by
     // popularity — counting only places that are what one of the city's
     // themes is about (東京鐵塔 led the culture search as an observation deck).
@@ -2432,6 +2439,8 @@ export async function generateThemedDayStops(
   ownTitleDays: ReadonlySet<number> = new Set(),
   // Each day's date (YYYY-MM-DD): a place goes on a day it's open (ADR-0033).
   datesByDay: (string | undefined)[] = [],
+  // Each day's must-see places the traveler named in chat (ADR-0037), on that day only.
+  mustSeeByDay: (PlaceCandidate[] | undefined)[] = [],
 ): Promise<ThemedDayStops> {
   const scheduled = await generateDayStopsViaScheduler(
     cityName,
@@ -2448,6 +2457,7 @@ export async function generateThemedDayStops(
     conditionsByDay,
     ownTitleDays,
     datesByDay,
+    mustSeeByDay,
   );
   if (scheduled) return scheduled;
   const llmDays = await generateDayStopsWithLLM(cityName, stayDays, currency);
