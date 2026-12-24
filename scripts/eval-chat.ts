@@ -17,6 +17,12 @@
  *   npm run eval-chat -- --dry-run             list the cases, no API calls
  *   npm run eval-chat                          run every case
  *   npm run eval-chat -- --only=k-route-swap,t-move
+ *   npm run eval-chat -- --only=o-hours,o-closed   OpenStreetMap place facts
+ *
+ * The o-* cases (PLAN-012) run on the tokyo copy turned into an
+ * OpenStreetMap trip: placeSource "osm", made-up OSM fields on day 1 and 2,
+ * and the request inside OSM sources, as the chat route sets them. Their
+ * reply and progress are checked for the words listed with them.
  *
  * Writes the full results to eval-results/chat-<timestamp>.json.
  */
@@ -56,6 +62,58 @@ interface Case {
   /** Confirm the plan, if one comes, through decideProposal. */
   confirm?: boolean;
   note?: string;
+  /** Run as an OpenStreetMap trip (osmDays), inside OSM sources. */
+  osm?: true;
+  /** Words the reply must have, and must not have. */
+  replyIncludes?: string[];
+  replyExcludes?: string[];
+  /** A progress line must have this, e.g. that get_place ran. */
+  progressIncludes?: string;
+}
+
+const OSM_DAY_CODES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+/**
+ * The trip's days with made-up OSM fields (PLAN-012): day 1's first stop is
+ * closed that weekday and open on day 2's, its third has hours our parser
+ * doesn't read, and day 1's dinner and stay are a ramen shop and a hotel.
+ */
+function osmDays(days: unknown, departureDate: string): unknown {
+  const list = structuredClone(days) as {
+    stops: Record<string, unknown>[];
+    meals?: Record<string, Record<string, unknown>>;
+    accommodation?: Record<string, unknown>;
+  }[];
+  const [first, second] = list;
+  if (!first || first.stops.length < 3 || !second?.stops.length)
+    throw new Error(
+      "the tokyo fixture needs 3 stops on day 1 and one on day 2",
+    );
+  const weekday =
+    OSM_DAY_CODES[new Date(`${departureDate}T00:00:00Z`).getUTCDay()];
+  const museum = {
+    description: "上野公園裡的博物館，收藏日本美術與考古文物。",
+    openingHours: `Mo-Su 09:30-17:00; ${weekday} off`,
+  };
+  Object.assign(first.stops[0], museum);
+  Object.assign(first.stops[1], {
+    description: "有展望台的商業大樓。",
+    openingHours: "Mo-Su 10:00-20:00",
+  });
+  Object.assign(first.stops[2], { openingHours: "Mo-Fr 11:00-14:00 Sa" });
+  Object.assign(second.stops[0], museum);
+  if (!first.meals?.dinner) throw new Error("the tokyo fixture needs a dinner");
+  Object.assign(first.meals.dinner, {
+    cuisine: "ramen",
+    openingHours: "Mo-Su 11:00-23:00",
+    description: "餐廳・拉麵",
+  });
+  first.accommodation = {
+    ...first.accommodation,
+    name: "淺草測試飯店",
+    description: "淺草站附近的商務飯店。",
+  };
+  return list;
 }
 
 // The k-route-* cases are five ways of asking for a route change, in the
@@ -183,6 +241,72 @@ const CASES: Case[] = [
     message: "東京附近有什麼城市可以安排一天？",
     expect: "plan",
   },
+  // PLAN-012: place facts on an OpenStreetMap trip, from osmDays' fields.
+  {
+    id: "o-hours",
+    trip: "tokyo",
+    osm: true,
+    message: "第1天第1站幾點開？",
+    expect: "answer",
+    progressIncludes: "地點",
+    replyIncludes: ["17:00", "假日"],
+  },
+  {
+    id: "o-closed",
+    trip: "tokyo",
+    osm: true,
+    message: "第1天第1站那天有開嗎？",
+    expect: "answer",
+    replyIncludes: ["公休"],
+  },
+  {
+    id: "o-open",
+    trip: "tokyo",
+    osm: true,
+    message: "第2天第1站那天有開嗎？",
+    expect: "answer",
+    replyExcludes: ["公休"],
+  },
+  {
+    id: "o-unclear",
+    trip: "tokyo",
+    osm: true,
+    message: "第1天第3站幾點開？",
+    expect: "answer",
+    replyIncludes: ["現場"],
+  },
+  {
+    id: "o-two",
+    trip: "tokyo",
+    osm: true,
+    message: "第1天第1站跟第2站各開到幾點？",
+    expect: "answer",
+    replyIncludes: ["17:00", "20:00"],
+  },
+  {
+    id: "o-dinner",
+    trip: "tokyo",
+    osm: true,
+    message: "第1天晚餐是什麼店？",
+    expect: "answer",
+    replyIncludes: ["拉麵"],
+  },
+  {
+    id: "o-lodging",
+    trip: "tokyo",
+    osm: true,
+    message: "第1天住的地方是什麼樣的？",
+    expect: "answer",
+    replyIncludes: ["商務飯店"],
+  },
+  {
+    id: "o-address",
+    trip: "tokyo",
+    osm: true,
+    message: "第1天第1站的地址在哪？門票多少？",
+    expect: "answer",
+    replyIncludes: ["沒有"],
+  },
 ];
 
 // Anthropic list price for the default model (docs/runbook.md), per token.
@@ -214,6 +338,17 @@ async function main() {
   const { sendChatMessage } = await import("../src/lib/chat/conversation");
   const { decideProposal } = await import("../src/lib/chat/proposals");
   const { currentTally, summarize } = await import("../src/lib/usageMeter");
+  const { runWithTripSources } =
+    await import("../src/lib/requestSourceContext");
+  const { createOsmPlaceSource } =
+    await import("../src/lib/osm/osmPlaceSource");
+  const { estimateTravelTimeSource } =
+    await import("../src/lib/estimateTravelTimeSource");
+  // get_place reads only the saved trip, so the OSM source needs no files.
+  const osmSources = {
+    place: createOsmPlaceSource([]),
+    travel: estimateTravelTimeSource,
+  };
   const meter = await import("../src/lib/usageMeter");
 
   // runMetered logs and stores its tally; read it back from inside instead.
@@ -279,6 +414,16 @@ async function main() {
           id: `eval-chat-${stamp}-${c.id}`,
           userId: user.id,
           isPublic: false,
+          ...(c.osm
+            ? {
+                placeSource: "osm",
+                days: osmDays(
+                  rest.days,
+                  (rest.config as { flightInfo?: { departureDate?: string } })
+                    ?.flightInfo?.departureDate ?? "",
+                ),
+              }
+            : {}),
         } as never,
       });
 
@@ -286,13 +431,17 @@ async function main() {
       const progress: string[] = [];
       let streamError: unknown = null;
       const answered = await measured(c.id, async () => {
-        const res = await sendChatMessage(
-          new Request("http://localhost/eval", { method: "POST" }),
-          actor,
-          itinerary,
-          { message: c.message, shownNames: [] } as never,
-          true,
-        );
+        const send = () =>
+          sendChatMessage(
+            new Request("http://localhost/eval", { method: "POST" }),
+            actor,
+            itinerary,
+            { message: c.message, shownNames: [] } as never,
+            true,
+          );
+        const res = c.osm
+          ? await runWithTripSources(osmSources, send)
+          : await send();
         const lines = (await res.text())
           .split("\n")
           .filter(Boolean)
@@ -359,14 +508,33 @@ async function main() {
           PRICE.input +
         (answered.llm.outputTokens + (confirmed?.llm.outputTokens ?? 0)) *
           PRICE.output;
+      const reply = assistant?.content ?? "";
+      const failures = [
+        ...(got === c.expect ? [] : [`expected ${c.expect}, got ${got}`]),
+        ...(c.replyIncludes ?? [])
+          .filter((w) => !reply.includes(w))
+          .map((w) => `reply lacks 「${w}」`),
+        ...(c.replyExcludes ?? [])
+          .filter((w) => reply.includes(w))
+          .map((w) => `reply has 「${w}」`),
+        ...(c.osm && reply.includes("照片與詳情")
+          ? ["reply sends the traveler to 照片與詳情"]
+          : []),
+        ...(c.progressIncludes &&
+        !progress.some((p) => p.includes(c.progressIncludes!))
+          ? [`no progress line with 「${c.progressIncludes}」`]
+          : []),
+      ];
       console.log(
-        `${assistant?.category ?? "error"} ${got} · ${answered.llm.calls} calls · ${(answered.ms / 1000).toFixed(1)}s` +
+        `${failures.length ? "FAIL" : "ok  "} ${assistant?.category ?? "error"} ${got} · ${answered.llm.calls} calls · ${(answered.ms / 1000).toFixed(1)}s` +
           (confirmed
             ? ` · confirm ${confirmed.status} ${(confirmed.body as { status?: string }).status ?? ""} ${confirmed.llm.calls} calls ${(confirmed.ms / 1000).toFixed(1)}s`
-            : ""),
+            : "") +
+          (failures.length ? `\n      ${failures.join("; ")}` : ""),
       );
       results.push({
         ...c,
+        failures,
         category: assistant?.category ?? null,
         got,
         progress,
