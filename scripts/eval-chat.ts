@@ -270,7 +270,8 @@ const CASES: Case[] = [
     osm: true,
     message: "第2天第1站那天有開嗎？",
     expect: "answer",
-    replyExcludes: ["公休"],
+    // Not 「no 公休」: quoting the hours (「週二公休」) is right.
+    replyIncludes: ["有營業"],
   },
   {
     id: "o-unclear",
