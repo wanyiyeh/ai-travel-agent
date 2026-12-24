@@ -42,7 +42,7 @@
 | 0034 | [OSM 的街區（明洞、仁寺洞）由 Claude 評分決定是不是景點](0034-osm-districts-as-sights-by-claude-score.md)                               | Accepted                     | 2026-12-21 |
 | 0035 | [晚上才熱鬧的街區由 Claude 標記，排成晚餐後的固定行程](0035-osm-night-districts-as-evening-events.md)                                   | Accepted                     | 2026-12-24 |
 | 0036 | [OSM 行程的聊天助理用地點檔的資料回答地點事實，不接 Google 地圖工具](0036-chat-answers-place-facts-from-osm.md)                         | Accepted                     | 2026-12-24 |
-| 0037 | [OSM 行程從聊天加新城市時，必去景點在伺服器用地點檔比對，當成一般景點排進新城市的行程](0037-chat-must-see-sights-for-new-osm-cities.md) | Proposed                     | 2026-12-25 |
+| 0037 | [OSM 行程從聊天加新城市時，必去景點在伺服器用地點檔比對，當成一般景點排進新城市的行程](0037-chat-must-see-sights-for-new-osm-cities.md) | Accepted                     | 2026-12-25 |
 
 ## 模板
 
