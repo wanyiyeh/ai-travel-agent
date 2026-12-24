@@ -77,6 +77,7 @@ const OSM_DAY_CODES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
  * The trip's days with made-up OSM fields (PLAN-012): day 1's first stop is
  * closed that weekday and open on day 2's, its third has hours our parser
  * doesn't read, and day 1's dinner and stay are a ramen shop and a hotel.
+ * Each gets an "osm:" place ID: saving keeps OSM fields only on those.
  */
 function osmDays(days: unknown, departureDate: string): unknown {
   const list = structuredClone(days) as {
@@ -91,25 +92,29 @@ function osmDays(days: unknown, departureDate: string): unknown {
     );
   const weekday =
     OSM_DAY_CODES[new Date(`${departureDate}T00:00:00Z`).getUTCDay()];
+  const osmId = (n: number) => ({ placeId: `osm:n900000${n}` });
   const museum = {
     description: "上野公園裡的博物館，收藏日本美術與考古文物。",
     openingHours: `Mo-Su 09:30-17:00; ${weekday} off`,
   };
-  Object.assign(first.stops[0], museum);
-  Object.assign(first.stops[1], {
+  Object.assign(first.stops[0], museum, osmId(1));
+  Object.assign(first.stops[1], osmId(2), {
     description: "有展望台的商業大樓。",
     openingHours: "Mo-Su 10:00-20:00",
   });
-  Object.assign(first.stops[2], { openingHours: "Mo-Fr 11:00-14:00 Sa" });
-  Object.assign(second.stops[0], museum);
+  Object.assign(first.stops[2], osmId(3), {
+    openingHours: "Mo-Fr 11:00-14:00 Sa",
+  });
+  Object.assign(second.stops[0], museum, osmId(1));
   if (!first.meals?.dinner) throw new Error("the tokyo fixture needs a dinner");
-  Object.assign(first.meals.dinner, {
+  Object.assign(first.meals.dinner, osmId(4), {
     cuisine: "ramen",
     openingHours: "Mo-Su 11:00-23:00",
     description: "餐廳・拉麵",
   });
   first.accommodation = {
     ...first.accommodation,
+    ...osmId(5),
     name: "淺草測試飯店",
     description: "淺草站附近的商務飯店。",
   };
