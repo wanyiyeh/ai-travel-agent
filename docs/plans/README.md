@@ -22,7 +22,7 @@
 | [PLAN-009](PLAN-009-osm-quality-gate.md)           | OSM 行程的品質關卡                                          | done        | #454     |
 | [PLAN-010](PLAN-010-osm-trip-generation.md)        | 日本、韓國的行程改用 OpenStreetMap 產生                     | done        | #470     |
 | [PLAN-011](PLAN-011-osm-opening-hours.md)          | OSM 行程排程參考營業時間                                    | done        | #503     |
-| [PLAN-012](PLAN-012-chat-osm-place-facts.md)       | OSM 行程的聊天助理回答地點事實                              | in-progress | #523     |
+| [PLAN-012](PLAN-012-chat-osm-place-facts.md)       | OSM 行程的聊天助理回答地點事實                              | done        | #523     |
 
 ## 模板
 

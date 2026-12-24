@@ -6,16 +6,16 @@
 
 ## 現在在做什麼
 
-分支 `plan-012-chat-osm-place-facts`（PR #528 草稿，[PLAN-012](plans/PLAN-012-chat-osm-place-facts.md)，父 issue #523，[ADR-0036](adr/0036-chat-answers-place-facts-from-osm.md) Proposed）：日韓（OSM）行程的聊天用地點檔的資料回答單一地點的事實（介紹、料理、營業時間、行程那天有沒有開）。Google 行程不變；#363 已關閉（wontfix）。分支開在 worktree `.claude/worktrees/plan-012`，主目錄不受影響。
+PR #528（[PLAN-012](plans/PLAN-012-chat-osm-place-facts.md)，父 issue #523，[ADR-0036](adr/0036-chat-answers-place-facts-from-osm.md)）等使用者決定合併：日韓（OSM）行程的聊天用 `get_place` 查存檔的介紹、料理、營業時間，程式判斷行程那天有沒有開。Google 行程不變；#363 已關閉（wontfix）。沒有新的 migration。
 
-- 完成：#524 `get_place` 工具（`src/lib/chat/placeFacts.ts`）、#525 依 `isOsmRequest()` 切換提示詞與工具，加上 `MOCK_AI` 假回覆。單元與整合測試都通過，CI 通過。
-- #526：`scripts/eval-chat.ts` 加了 8 個 `o-*` 案例（東京那份測試行程複製成 OSM 行程，營業時間等欄位是編的），每個案例會印出 ok／FAIL。還沒實跑。
+- 驗收：`eval-chat` 的 8 個 `o-*` 案例跑 2 次，16 題全部通過，0 個 Google 請求，共 49 次 Claude 呼叫、約 US$0.026。之前有一輪的測試資料少了 `osm:` place ID，營業時間被存檔時拿掉，那輪約 US$0.013，不算數。
+- 分支在 worktree `.claude/worktrees/plan-012`（裡面有從主目錄複製的 `.env`）。合併時不要加 `--delete-branch`（R9），合併後再刪遠端分支，worktree 由使用者決定是否移除。
 
 ## 下一步
 
-1. 使用者同意後（R1）實跑 `o-*` 案例 2 次：約 50 次 Claude 呼叫、不到 US$0.10。worktree 要先從主目錄複製 `.env`（R8），用 Bash 跑 `npm run eval-chat -- --only=o-hours,...`（PowerShell 會吃掉 `--` 後面的參數）。結果寫進 PR #528。
-2. #527 文件遷移：`docs/features/itinerary-chat.md`、`osm-trips.md`；ADR-0036 改成 Accepted，計畫改成 `done`。
-3. 之後：開放日韓 OSM 給所有使用者（還沒開 issue）；有空時在 `dev:free` 看東京 OSM 行程的黃金街排法；OSM 後續 #513、#515、#510；安全性 #250；聊天 #434、#364；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
+1. 合併 PR #528 後，在 `dev:free` 的東京 OSM 行程問一次「第1天第1站幾點開」，看畫面上的回覆（整合測試已經驗過同一段假回覆）。
+2. 開放日韓 OSM 給所有使用者（還沒開 issue）；附近找店（PLAN-012 決定這次不做，要做時再開 issue）。
+3. 有空時在 `dev:free` 看東京 OSM 行程的黃金街排法；OSM 後續 #513、#515、#510；安全性 #250；聊天 #434、#364；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
