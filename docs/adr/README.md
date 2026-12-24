@@ -40,6 +40,7 @@
 | 0032 | [人工確認過的譯名不做 wikidata 標籤檢查](0032-human-confirmed-translations-skip-wikidata-label-check.md)                              | Accepted                     | 2026-12-20 |
 | 0033 | [OSM 營業時間用自己寫的子集解析器，看不懂就當「不知道」](0033-osm-opening-hours-own-subset-parser.md)                                 | Accepted                     | 2026-12-21 |
 | 0034 | [OSM 的街區（明洞、仁寺洞）由 Claude 評分決定是不是景點](0034-osm-districts-as-sights-by-claude-score.md)                             | Accepted                     | 2026-12-21 |
+| 0036 | [OSM 行程的聊天助理用地點檔的資料回答地點事實，不接 Google 地圖工具](0036-chat-answers-place-facts-from-osm.md)                       | Proposed                     | 2026-12-24 |
 
 ## 模板
 
