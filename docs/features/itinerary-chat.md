@@ -93,6 +93,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 行程可以回到同一個城市（東京 → 京都 → 東京）：連續的天算一段（`src/lib/restructureCities.ts` 的 `groupExistingDays`），模型用 `firstDay`（那一段現在的第一天）指出是哪一段，只有一段的城市直接用名稱對上、不看 `firstDay`（`src/lib/chat/restructureProposal.ts` 的 `planRestructure`）；再回去的那一段當成新城市產生。同一個城市不能連續排兩段。精靈會分段顯示，但只有聊天能新增這種路線。
 - 最後一個城市也可以刪掉或移到中間：回程那天移到新的最後一個城市，算進它的天數（見[移動日](transit-days.md)、[ADR-0017](../adr/0017-return-day-counts-toward-last-city.md)）。
 - 行程從去程降落的城市開始時，修改後要從它或新城市開始；在回程起飛的城市結束時，修改後也要在它結束。城市名稱照 `src/lib/airports.ts` 的機場表比對。
+- 保留哪幾天：預設照 `src/lib/restructureCities.ts` 的 `defaultKeepIds`（預訂行程的天優先，其餘從前面的天開始）。旅客指定要留的天時（「京都留第6天」），模型填那個城市的 `keepDays`：指定的天先留，再來是預訂行程的天，剩下的名額照預設補；移動日、回程日不論有沒有指定都會留（`planRestructure` 的 `keepNamedDays`，#532）。指定的天不在那個城市那一段、比調整後能保留的天數多、或指定在新城市上，都整份不給計畫並說明。
 
 **改城市的修改計畫**（#407）：計畫可以帶一個城市步驟（`ChangePlanParams` 的 `cities`），預覽卡第一列是路線前後，下面註明會重新產生幾天、哪幾天進垃圾桶。同一份計畫的其他步驟沿用現在的天數，只能改重新規劃會原樣保留的天（`planRestructure` 的 `keptAsIsDayIds`：保留下來、不是移動日、不是最後一個城市換了時的最後一天），其他天整份不提供。這時 baseline 涵蓋每一天。確認時先在記憶體套用其他步驟，再用 `src/lib/restructureItinerary.ts` 的 `restructureItinerary` 重新規劃（跟 restructure 端點同一段程式），最後把新的天、`config` 與進垃圾桶的天與站一次寫入；總天數變了時，行程標題裡寫的天數（例如「首爾 5 天」「京阪五日遊」「5天4夜」）跟著改寫，標題沒寫天數就不動（`src/lib/tripTitle.ts` 的 `retitleForDayCount`，restructure 端點也一樣，#378）；重新規劃失敗標成失敗、什麼都不寫。舊的 `restructure` 提案卡仍照原本的方式確認。
 
@@ -153,9 +154,8 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 加景點時旅客描述的條件（例如「室內」）不影響候選，跟建議清單一樣只看附近的熱門景點。
 - 名稱比對只認得畫面上已展開的天；沒展開的天，助理會反問是第幾站（#379）。
 - 重新規劃只能從聊天進入，精靈已刪除（[ADR-0019](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)）。精靈有、聊天沒有的功能：
-  - 推薦的城市只靠模型自己的知識，沒有交通方式與時間。
-  - 新城市不能先指定必去景點（`lockedAttractions` 一律送空的），要先改城市、再請助理加景點。
-  - 不能指定每個城市保留哪幾天，一律用 `src/lib/restructureCities.ts` 的預設（三項都在 #434）。
+  - 推薦的城市只靠模型自己的知識，沒有交通方式與時間（#534）。
+  - 新城市不能先指定必去景點（`lockedAttractions` 一律送空的），要先改城市、再請助理加景點（#533）。
 
 ## 相關連結
 

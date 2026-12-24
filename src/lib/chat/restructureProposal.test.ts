@@ -220,6 +220,119 @@ describe("planRestructure", () => {
   });
 });
 
+// #532: the traveler names the days of a stay to keep.
+describe("planRestructure keeping the days the traveler named", () => {
+  const keeping = (name: string, n: number, keepDays: number[]) => ({
+    ...city(name, n),
+    keepDays,
+  });
+
+  it("keeps the named day instead of the default first one", () => {
+    // 東京 down to 2 days: by default day 1 stays and day 2 goes.
+    const plan = ok(
+      planRestructure(days, config, [keeping("東京", 2, [2]), city("京都", 2)]),
+    );
+    expect(plan.request.cities[0].keepDayIds).toEqual(["d2", "d3"]);
+    expect(plan.preview[0]).toMatchObject({ removedDayNumbers: [1] });
+  });
+
+  it("keeps a leaving day whether it's named or not", () => {
+    const plan = ok(
+      planRestructure(days, config, [
+        keeping("東京", 2, [3, 2]),
+        city("京都", 2),
+      ]),
+    );
+    expect(plan.request.cities[0].keepDayIds).toEqual(["d2", "d3"]);
+  });
+
+  it("fills the room left with the default's days", () => {
+    // 京都 up to 3 days keeps both of its days, the named one included.
+    const plan = ok(
+      planRestructure(days, config, [city("東京", 3), keeping("京都", 3, [5])]),
+    );
+    expect(plan.request.cities[1].keepDayIds).toEqual(["d4", "d5"]);
+  });
+
+  it("refuses a day that isn't the stay's", () => {
+    expect(
+      planRestructure(days, config, [keeping("東京", 2, [4]), city("京都", 2)]),
+    ).toEqual({ ok: false, problem: "第 4 天不在「東京」這一段" });
+    expect(
+      planRestructure(days, config, [keeping("東京", 2, [9]), city("京都", 2)]),
+    ).toEqual({ ok: false, problem: "第 9 天不在「東京」這一段" });
+  });
+
+  it("refuses more named days than the stay keeps at its new length", () => {
+    expect(
+      planRestructure(days, config, [
+        keeping("東京", 2, [1, 2]),
+        city("京都", 2),
+      ]),
+    ).toEqual({
+      ok: false,
+      problem: "「東京」調整後只能保留 1 天原本的行程，指定的天太多",
+    });
+  });
+
+  it("counts a booked day in the room, since it always stays", () => {
+    const booked = days.map((d) =>
+      d.id === "d2"
+        ? {
+            ...d,
+            stops: [
+              {
+                id: "e",
+                name: "演唱會",
+                fixedEvent: { type: "concert", startTime: "19:00" },
+              },
+            ],
+          }
+        : d,
+    );
+    const withEvent = {
+      preferences: {
+        fixedEvents: [
+          { type: "concert", date: "2026-12-02", startTime: "19:00" },
+        ],
+      },
+    };
+    expect(
+      planRestructure(booked, withEvent, [
+        keeping("東京", 2, [1]),
+        city("京都", 2),
+      ]),
+    ).toEqual({
+      ok: false,
+      problem:
+        "「東京」調整後只能保留 1 天原本的行程（含 1 天預訂的行程），指定的天太多",
+    });
+  });
+
+  it("refuses days to keep for a new city", () => {
+    expect(
+      planRestructure(days, config, [
+        city("東京", 3),
+        { ...city("大阪", 2, true), keepDays: [1] },
+        city("京都", 2),
+      ]),
+    ).toEqual({
+      ok: false,
+      problem: "「大阪」是新加入的城市，沒有原本的天可以保留",
+    });
+  });
+
+  it("goes by the default when keepDays is null, as before", () => {
+    const plan = ok(
+      planRestructure(days, config, [
+        { ...city("東京", 2), keepDays: null },
+        city("京都", 2),
+      ]),
+    );
+    expect(plan.request.cities[0].keepDayIds).toEqual(["d1", "d3"]);
+  });
+});
+
 // 東京 days 1–2 (day 2 to 京都), 京都 days 3–4 (day 4 to 大阪), 大阪 days 5–6 (day 6 flies home).
 const threeCities = [
   { id: "t1", day: 1, waypointCity: "東京", stops: [] },

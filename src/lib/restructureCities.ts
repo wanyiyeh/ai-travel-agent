@@ -230,7 +230,8 @@ export function minCityDays(city: CityEntryState): number {
 }
 
 // How many existing sightseeing days fit in the city's new total.
-function keepCap(city: CityEntryState): number {
+/** How many sightseeing days `city` can keep at its targetDays: the rest are new. */
+export function keepCap(city: CityEntryState): number {
   return Math.max(
     0,
     city.targetDays - structuralCount(city) - city.lockedAttractions.length,
