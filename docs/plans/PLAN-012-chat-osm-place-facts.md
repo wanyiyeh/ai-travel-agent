@@ -1,7 +1,7 @@
 ---
-status: draft # draft | approved | in-progress | done
+status: in-progress # draft | approved | in-progress | done
 branch: plan-012-chat-osm-place-facts
-issue: # 父 issue 編號，approved 後填寫
+issue: 523
 created: 2026-12-24
 ---
 
@@ -20,7 +20,7 @@ created: 2026-12-24
 - 不做旅遊知識與網路搜尋（#364），`travel_knowledge` 仍回固定文字
 - 不改名稱比對：沒展開的天仍認不得名稱（#379）
 - 不改修改計畫：問完之後要換店，仍走既有的「換餐廳」自動挑選
-- 「附近找店」（例如「第 2 天第 3 站附近有什麼拉麵」）：見「待決定」第 1 點，預設這次不做
+- 「附近找店」（例如「第 2 天第 3 站附近有什麼拉麵」）：見「已決定」第 1 點
 
 ## 驗收條件
 
@@ -60,22 +60,22 @@ flowchart LR
 ```
 
 - **工具**：`src/lib/chat/tools.ts` 的 `chatTools` 多收一個參數「是不是 OSM 行程」，是的話多給 `get_place`。輸入是天數，加上站序、`meal`（早餐、午餐、點心、晚餐）或 `lodging` 三者之一。
-- **工具結果**：種類（`kindLineOf`）、料理（`cuisineLabel`）、營業時間（`openingHoursLines`）、那天有沒有開（`isClosedOn`，日期由 `departureDate` 加天數算）、介紹（`description`）。只列有值的欄位，全部沒有就回「這一站沒有地點資料」。
+- **工具結果**：介紹（`description`；沒有介紹的三餐與住宿，存的是種類那一行，ADR-0028）、料理（`cuisineLabel`）、營業時間（`openingHoursLines`）、那天有沒有開（`isClosedOn`，日期由 `departureDate` 加天數算）。只列有值的欄位，全部沒有就回「這一站沒有地點資料」。
 - **提示詞**：`REPLY_SYSTEM` 的「旅客問地點本身的事實」那一段依行程來源換成兩個版本。行程來源從請求範圍讀（`src/lib/requestSourceContext.ts`，ADR-0025），不用一路傳參數。
 - **假回覆**：`src/lib/mockAi.ts` 遇到「營業」「幾點開」等關鍵字，回一則固定的地點回答。
 
-## 待決定（請使用者確認）
+## 已決定（使用者 2026-12-24）
 
-1. **附近找店要不要這次做**：用地點檔找某一站附近的餐廳或景點（`nearby`），只回答，不直接加進行程。建議**這次不做**，先上線單一地點的問題，用過之後再開 issue。做的話會多一個工具，回傳的地點名稱會進提示詞，也要另外決定旅客說「加第一家」時怎麼處理。
-2. **#363 怎麼處理**：建議關閉並標 `wontfix`，理由是改用 OSM；Google 行程等那些國家換成 OSM 時自然就有。另一個選項是保留 #363，給 Google 行程用。
-3. **Google 行程的回覆**：建議維持現狀（請旅客點「照片與詳情」）。
+1. 附近找店這次不做，先上線單一地點的問題，用過之後再開 issue
+2. #363 關閉並標 `wontfix`：改用 OSM，Google 行程等那些國家換成 OSM
+3. Google 行程的回覆維持現狀，請旅客點「照片與詳情」
 
 ## 任務拆解
 
-1. `get_place` 工具與單元測試：OSM 欄位、營業時間判斷、空資料、超出範圍；Google 行程不給工具
-2. OSM 版提示詞、依請求範圍切換，加上 `MOCK_AI` 假回覆；測試兩種提示詞
-3. `eval-chat` 新增 OSM 地點案例：`scripts/eval-chat.ts` 現在只有 Google 行程，要加一份帶 OSM 欄位的行程資料；使用者同意後實跑（R1），結果寫進 PR
-4. 文件：功能頁、ADR-0036 改成 Accepted、#363 依決定處理
+1. （#524）`get_place` 工具與單元測試：OSM 欄位、營業時間判斷、空資料、超出範圍；Google 行程不給工具
+2. （#525）OSM 版提示詞、依請求範圍切換，加上 `MOCK_AI` 假回覆；測試兩種提示詞
+3. （#526）`eval-chat` 新增 OSM 地點案例：`scripts/eval-chat.ts` 現在只有 Google 行程，要加一份帶 OSM 欄位的行程資料；使用者同意後實跑（R1），結果寫進 PR
+4. （#527）文件：功能頁、ADR-0036 改成 Accepted
 
 ## 完成後遷移清單
 
