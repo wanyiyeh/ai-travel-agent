@@ -6,16 +6,13 @@
 
 ## 現在在做什麼
 
-PR #528（[PLAN-012](plans/PLAN-012-chat-osm-place-facts.md)，父 issue #523，[ADR-0036](adr/0036-chat-answers-place-facts-from-osm.md)）等使用者決定合併：日韓（OSM）行程的聊天用 `get_place` 查存檔的介紹、料理、營業時間，程式判斷行程那天有沒有開。Google 行程不變；#363 已關閉（wontfix）。沒有新的 migration。
-
-- 驗收：`eval-chat` 的 8 個 `o-*` 案例跑 2 次，16 題全部通過，0 個 Google 請求，共 49 次 Claude 呼叫、約 US$0.026。之前有一輪的測試資料少了 `osm:` place ID，營業時間被存檔時拿掉，那輪約 US$0.013，不算數。
-- 分支在 worktree `.claude/worktrees/plan-012`（裡面有從主目錄複製的 `.env`）。合併時不要加 `--delete-branch`（R9），合併後再刪遠端分支，worktree 由使用者決定是否移除。
+沒有進行中的分支。PLAN-012 已完成（PR #528，[ADR-0036](adr/0036-chat-answers-place-facts-from-osm.md)）：日韓（OSM）行程的聊天用 `get_place` 查存檔的介紹、料理、營業時間，程式判斷行程那天有沒有開；Google 行程不變。`eval-chat` 的 `o-*` 案例 16 題全過，結果檔在主目錄 `eval-results/chat-2026-12-24T13-5*.json`。
 
 ## 下一步
 
-1. 合併 PR #528 後，在 `dev:free` 的東京 OSM 行程問一次「第1天第1站幾點開」，看畫面上的回覆（整合測試已經驗過同一段假回覆）。
-2. 開放日韓 OSM 給所有使用者（還沒開 issue）；附近找店（PLAN-012 決定這次不做，要做時再開 issue）。
-3. 有空時在 `dev:free` 看東京 OSM 行程的黃金街排法；OSM 後續 #513、#515、#510；安全性 #250；聊天 #434、#364；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
+1. #529 開放日韓 OSM 給所有使用者：先由使用者決定 issue 裡「開放前要先確認」的四點（沒有地圖能不能接受、#515／#513 先修或列為已知限制、Production 試用、`dev:free` 檢查），再實作。
+2. 在 `dev:free` 的東京 OSM 行程看三件事：聊天問「第1天第1站幾點開」的回覆、營業時間的排法、黃金街排在晚餐後（都已有自動測試，畫面還沒看過）。
+3. 附近找店（PLAN-012 決定這次不做，要做時再開 issue）；OSM 後續 #513、#515、#510；安全性 #250；聊天 #434、#364；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
