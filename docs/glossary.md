@@ -80,4 +80,5 @@
 | 工具迴圈   | `generateObjectWithTools`                                         | 助理回答前先呼叫唯讀工具（`get_day`、`compare_days`；OSM 行程另有 `get_place`）查行程，每一輪都計入上限與用量 |
 | 已失效     | `stale`                                                           | 確認時行程已經變了，提案對不上，請旅客重問                                                                    |
 | 離題鎖     | `QUOTAS.chat` 的離題上限                                          | 同一天離題訊息達上限後，當天聊天鎖住                                                                          |
+| 必去景點   | `mustSee`（`src/lib/chat/mustSee.ts`）                            | OSM 行程從聊天加新城市時旅客指定要去的景點，在地點檔比對後當成一般景點排進新城市（ADR-0037）                  |
 | 示範對話   | `readOnly`                                                        | 公開範例上，其他人唯讀看到的擁有者對話                                                                        |

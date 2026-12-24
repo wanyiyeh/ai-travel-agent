@@ -1,9 +1,10 @@
 ---
 status: draft
-updated: 2026-12-24
+updated: 2026-12-25
 source:
   - src/lib/osm/osmTripSources.ts
   - src/lib/chat/placeFacts.ts
+  - src/lib/chat/mustSee.ts
   - src/lib/osm/itinerarySources.ts
   - src/lib/osm/osmPlaceSource.ts
   - src/lib/osm/placeFileStore.ts
@@ -34,8 +35,8 @@ source:
   - scripts/osm-score.ts
   - scripts/osm-upload.ts
   - scripts/osm-download.ts
-adr: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
-plan: PLAN-010, PLAN-011, PLAN-012
+adr: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]
+plan: PLAN-010, PLAN-011, PLAN-012, PLAN-013
 ---
 
 # OpenStreetMap 行程
@@ -70,6 +71,7 @@ flowchart TD
 | OSM 請求裡有程式呼叫 Google                | `googleFetch.ts` 一律拒絕（[ADR-0025](../adr/0025-request-scoped-place-source.md)）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | 重新規劃加入地點檔沒有的城市               | 不允許，聊天說明原因（只有日本檔的行程加不了首爾）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | 聊天問地點事實                             | 用 `get_place` 查存檔的介紹、料理、營業時間，程式判斷那天有沒有開（[ADR-0036](../adr/0036-chat-answers-place-facts-from-osm.md)，見[行程聊天助理](itinerary-chat.md)）                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 聊天加新城市時指定必去景點                 | 在新城市附近的地點檔依名稱比對，當成一般景點排進新城市（[ADR-0037](../adr/0037-chat-must-see-sights-for-new-osm-cities.md)，見[行程聊天助理](itinerary-chat.md)）                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 儲存                                       | `placeId` 是 `osm:n123`；名稱、原文、座標、營業時間、網站、料理都保留，30 天刪座標與 Google 補座標都跳過                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | 畫面                                       | 沒有 Google 標誌與「照片與詳情」；點名稱用原文加座標開 Google 地圖；標示「© OpenStreetMap contributors」；地圖模式顯示「這份行程暫時沒有地圖」                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 名稱下方                                   | 知名地點顯示打包時預寫的介紹（[ADR-0027](../adr/0027-describe-only-known-osm-places.md)）；沒有介紹的餐廳與住宿顯示種類與料理（[ADR-0028](../adr/0028-kind-line-for-undescribed-osm-meals.md)）                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -105,4 +107,4 @@ flowchart TD
 
 ## 相關連結
 
-[PLAN-010](../plans/PLAN-010-osm-trip-generation.md)（#470）、[PLAN-011](../plans/PLAN-011-osm-opening-hours.md)（#503）、[PLAN-012](../plans/PLAN-012-chat-osm-place-facts.md)（#523）、[ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md)～[ADR-0036](../adr/0036-chat-answers-place-facts-from-osm.md)、資料來源見 [data-sources.md](../data-sources.md)
+[PLAN-010](../plans/PLAN-010-osm-trip-generation.md)（#470）、[PLAN-011](../plans/PLAN-011-osm-opening-hours.md)（#503）、[PLAN-012](../plans/PLAN-012-chat-osm-place-facts.md)（#523）、[PLAN-013](../plans/PLAN-013-chat-must-see-new-osm-cities.md)（#536）、[ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md)～[ADR-0037](../adr/0037-chat-must-see-sights-for-new-osm-cities.md)、資料來源見 [data-sources.md](../data-sources.md)
