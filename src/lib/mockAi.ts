@@ -416,6 +416,7 @@ function mockRoute(days: unknown, cities: string[], message: string) {
           isNew: false,
           firstDay:
             counted.findIndex((d) => d.waypointCity === name) + 1 || null,
+          keepDays: null,
         }))
       : null,
   };

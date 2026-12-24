@@ -7,6 +7,7 @@ import {
   computeCityDiff,
   computeStructuralDayIds,
   groupExistingDays,
+  keepCap,
   minCityDays,
   relinkCities,
   syncKeepDaysForTarget,
@@ -19,7 +20,8 @@ import {
 // rules (src/lib/restructureCities.ts, ADR-0014): existing cities can be
 // dropped or reordered, new cities can go anywhere, and each city keeps at
 // least its transit, return and booked days. Which existing days stay is the
-// wizard's default choice, since the chat can't ask day by day.
+// wizard's default choice, unless the traveler named days to keep (#532):
+// those stay first, and the default fills what room is left.
 //
 // One more rule keeps the route on the flights (#407): a route that starts at
 // the outbound flight's arrival city, or ends at the return flight's
@@ -39,6 +41,8 @@ export interface ProposedCity {
   isNew: boolean;
   /** An existing stay's first day now; absent on cards from before #407. */
   firstDay?: number | null;
+  /** Days of this stay to keep, by today's numbers; absent before #532. */
+  keepDays?: number[] | null;
 }
 
 /** restructure/route.ts's request body. */
@@ -143,6 +147,48 @@ function flightCities(config: unknown): {
 
 const fail = (problem: string): RestructurePlan => ({ ok: false, problem });
 
+/**
+ * `city` keeping the days the traveler named: those first, then its booked
+ * days, then the default's order for what room is left. Transit and return
+ * days stay anyway, named or not. A problem when a day isn't this stay's,
+ * or there's no room for them all at the city's new length.
+ */
+function keepNamedDays(
+  city: CityEntryState,
+  dayNumbers: number[],
+  dayIdOf: Map<number, string>,
+): CityEntryState | { problem: string } {
+  const named: string[] = [];
+  for (const n of [...new Set(dayNumbers)].sort((a, b) => a - b)) {
+    const id = dayIdOf.get(n);
+    if (!id || !city.existingDayIds.includes(id))
+      return { problem: `第 ${n} 天不在「${city.name}」這一段` };
+    if (!city.structuralDayIds.has(id)) named.push(id);
+  }
+  const sightseeing = city.existingDayIds.filter(
+    (id) => !city.structuralDayIds.has(id),
+  );
+  const booked = sightseeing.filter(
+    (id) => city.bookedDayIds.has(id) && !named.includes(id),
+  );
+  const cap = keepCap(city);
+  if (named.length + booked.length > cap)
+    return {
+      problem: `「${city.name}」調整後只能保留 ${cap} 天原本的行程${booked.length ? `（含 ${booked.length} 天預訂的行程）` : ""}，指定的天太多`,
+    };
+  const rest = sightseeing.filter(
+    (id) => !named.includes(id) && !booked.includes(id),
+  );
+  return {
+    ...city,
+    touchedKeep: true,
+    keepDayIds: new Set([
+      ...[...named, ...booked, ...rest].slice(0, cap),
+      ...city.structuralDayIds,
+    ]),
+  };
+}
+
 export function planRestructure(
   days: unknown,
   config: unknown,
@@ -158,6 +204,7 @@ export function planRestructure(
   // its first day. A lone block ignores firstDay, which the model sometimes
   // fills with the day the city starts on after the change (#429).
   const dayNumberOf = new Map(lites.map((d) => [d.id, d.day]));
+  const dayIdOf = new Map(lites.map((d) => [d.day, d.id]));
   const blockOf = new Map<ProposedCity, CityEntryState>();
   for (const p of proposed.filter((c) => !c.isNew)) {
     const named = existing.filter((c) => c.name === p.name);
@@ -183,6 +230,9 @@ export function planRestructure(
   }
   if (proposed.some((p) => p.isNew && !p.name.trim()))
     return fail("新城市的名稱不能空白");
+  const keptByNew = proposed.find((p) => p.isNew && p.keepDays?.length);
+  if (keptByNew)
+    return fail(`「${keptByNew.name}」是新加入的城市，沒有原本的天可以保留`);
   const names = proposed.map((p) => p.name.trim());
   const twice = names.find((name, i) => i > 0 && names[i - 1] === name);
   if (twice) return fail(`「${twice}」不能連續排兩段，請合併成一段再調整天數`);
@@ -257,7 +307,12 @@ export function planRestructure(
       return fail(`「${city.name}」的天數太少，至少要留下移動日和預訂的行程`);
     if (targetDays > MAX_TARGET_DAYS)
       return fail(`一個城市最多 ${MAX_TARGET_DAYS} 天`);
-    planned.push(syncKeepDaysForTarget({ ...city, targetDays }));
+    const keepDays = proposed[i].keepDays;
+    if (keepDays?.length) {
+      const kept = keepNamedDays({ ...city, targetDays }, keepDays, dayIdOf);
+      if ("problem" in kept) return fail(kept.problem);
+      planned.push(kept);
+    } else planned.push(syncKeepDaysForTarget({ ...city, targetDays }));
   }
   const total = planned.reduce((sum, c) => sum + c.targetDays, 0);
   if (total > MAX_TRIP_DAYS) return fail(`整趟行程最多 ${MAX_TRIP_DAYS} 天`);

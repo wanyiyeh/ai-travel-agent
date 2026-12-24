@@ -86,6 +86,9 @@ const RouteCity = z.object({
   // An existing city's stay, by its first day now: tells two stays in the
   // same city apart. Null for a new city.
   firstDay: z.number().int().min(1).nullable(),
+  // Days of this stay the traveler asked to keep, as the trip numbers them
+  // now (#532); null when they didn't say, or for a new city.
+  keepDays: z.array(DayNumber).nullable(),
 });
 
 /** A reply about the trip: an answer, cards, and at most one change plan. */
