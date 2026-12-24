@@ -1,6 +1,6 @@
 ---
 status: stable
-updated: 2026-12-13
+updated: 2026-12-24
 source:
   - src/lib/chat/autoPick.ts
   - src/lib/mealCandidates.ts
@@ -13,6 +13,7 @@ source:
   - src/lib/chat/schemas.ts
   - src/lib/chat/context.ts
   - src/lib/chat/tools.ts
+  - src/lib/chat/placeFacts.ts
   - src/lib/chat/changePlan.ts
   - src/lib/llm.ts
   - src/lib/chat/proposals.ts
@@ -29,8 +30,8 @@ source:
   - src/components/SortableStop.tsx
   - src/components/MealTimelineRow.tsx
   - src/components/ViewContent.tsx
-adr: [4, 8, 12, 13, 14, 16, 17, 18]
-plan: [PLAN-004, PLAN-007]
+adr: [4, 8, 12, 13, 14, 16, 17, 18, 36]
+plan: [PLAN-004, PLAN-007, PLAN-012]
 ---
 
 # 行程聊天助理
@@ -59,6 +60,8 @@ flowchart TD
 ```
 
 LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段、停留時間、移動日交通），看不到 Google 的地點名稱、地址或交通時間（ADR-0008）。航班（`flightSummary`：機場代碼與所在城市、日期、時間）放在 user 訊息裡。行程相關的回覆只拿到總覽（`tripOverview`），細節透過唯讀工具 `get_day`、`compare_days`（`src/lib/chat/tools.ts`）查；工具迴圈在 `src/lib/llm.ts` 的 `generateObjectWithTools`，每一輪都計入每日上限與用量（ADR-0016）。回覆用「第2天第3站」這類說法，畫面上最新一則回覆再補上名稱。
+
+**地點事實**（[ADR-0036](../adr/0036-chat-answers-place-facts-from-osm.md)）：OSM 行程多一個唯讀工具 `get_place`（`src/lib/chat/placeFacts.ts`），查某一站、某一餐或住宿存檔時帶的介紹、料理、營業時間，並由程式用行程日期判斷那天有沒有開（`isClosedOn`），附國定假日的提醒（`HOLIDAY_NOTE`）。結果不帶名稱與網址。提示詞依請求的行程來源（`isOsmRequest()`）分兩版：OSM 版要助理只照工具結果回答、沒有的資料（地址、價格、評價）說沒有；Google 版沒有這個工具，仍請旅客點「照片與詳情」。
 
 助理回答時，聊天面板顯示進度（「看一下行程…」、「查第 N 天…」、「整理修改計畫…」，文字在 `src/lib/chat/assistant.ts` 的 `CHAT_PROGRESS`）。工具迴圈每一輪透過 `onToolRound` 回報要查哪些天；面板送出時帶 `Accept: application/x-ndjson`，`src/lib/chat/conversation.ts` 就用串流回應，一行一個事件：進度、最後的結果（訊息與額度），或錯誤（附 requestId，什麼都不存、不計次）。額度與離題鎖的檢查在串流前，仍回一般 JSON 錯誤；沒帶這個 header 的請求照舊回整份 JSON。
 
@@ -140,12 +143,13 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 ## 成本
 
 - 每則訊息呼叫 Claude 兩次（分類、回覆），離題與旅遊知識只呼叫一次；回覆每多用一輪工具多一次，最多多 `CHAT_MAX_TOOL_ROUNDS` 次。實測平均每則約 2 次、不到 US$0.002、6 秒，見 [runbook](../runbook.md#聊天助理2026-12-13)。不呼叫 Google。計入 `chat` 額度與全站每日上限；Claude 失敗不存、不扣。
+- OSM 行程問地點事實時，`get_place` 多一輪工具（多一次 Claude 呼叫）。`npm run eval-chat` 的 `o-*` 案例實測 8 題各跑 2 次：平均每題約 3 次呼叫、約 US$0.0016、5 秒，0 個 Google 請求。
 - 修改計畫的每個自動挑選算一次 AI 編輯額度（`paid_edit`），確認時整份先檢查，不夠就整份不套用、提案留在待確認；查 Google 只在確認後。改城市的計畫另算一次（跟精靈的重新規劃一樣），確認時才查 Google、呼叫 Claude 排新的天。舊的提案卡與舊的重新規劃提案卡沿用原本的編輯與額度。都不重複扣 `chat`。
 - `MOCK_AI`（`dev:free`、整合測試）的回覆由 `src/lib/mockAi.ts` 依關鍵字產生，只改第 1 天，完全不花錢。
 
 ## 已知限制
 
-- 回答地點事實（營業時間、評價）要等 v1.5 接 Google 地圖工具（#363）；店家介紹與旅遊知識要等 v2（#364）。
+- Google 行程不回答地點事實，請旅客點「照片與詳情」；OSM 行程只能回答地點檔有的資料，沒有地址、價格、評價（ADR-0036）。旅遊知識要等 v2（#364）。
 - 加景點時旅客描述的條件（例如「室內」）不影響候選，跟建議清單一樣只看附近的熱門景點。
 - 名稱比對只認得畫面上已展開的天；沒展開的天，助理會反問是第幾站（#379）。
 - 重新規劃只能從聊天進入，精靈已刪除（[ADR-0019](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)）。精靈有、聊天沒有的功能：
@@ -155,5 +159,5 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 ## 相關連結
 
-- 計畫：[PLAN-004](../plans/PLAN-004-itinerary-chat.md)
+- 計畫：[PLAN-004](../plans/PLAN-004-itinerary-chat.md)、[PLAN-012](../plans/PLAN-012-chat-osm-place-facts.md)
 - ADR：[ADR-0013 伺服器分類與授權](../adr/0013-chat-server-side-authorization.md)、[ADR-0014 聊天取代精靈](../adr/0014-restructure-via-chat.md)、[ADR-0019 刪除精靈](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)、[ADR-0008 LLM 不看 Google 內容](../adr/0008-no-google-content-in-llm-input.md)、[ADR-0004 Google 內容不儲存](../adr/0004-google-maps-content-storage.md)

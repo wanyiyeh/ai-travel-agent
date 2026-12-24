@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { failWith, llmRequests, replyWith } from "@tests/contracts/llm";
 import { wrapUntrusted } from "@/lib/untrustedInput";
+import {
+  runWithTripSources,
+  type TripSources,
+} from "@/lib/requestSourceContext";
 
 const generateObject = vi.fn();
 vi.mock("@/lib/llm", async (importOriginal) => ({
@@ -434,5 +438,42 @@ describe("answerChatMessage", () => {
         expect(req.system).not.toContain(text);
       expect(req.user).toContain(wrapUntrusted(message));
     }
+  });
+});
+
+// PLAN-012 (ADR-0036): an OpenStreetMap trip looks a place up itself.
+describe("place facts by the trip's source", () => {
+  const osmSources = {
+    place: { name: "osm" },
+    travel: {},
+  } as unknown as TripSources;
+  const replyRequest = async (osm: boolean) => {
+    generateObject
+      .mockImplementationOnce(classify("trip"))
+      .mockImplementationOnce(tripReply({ reply: "第1天第1站週二公休。" }));
+    const ask = () => answerChatMessage(input("第1天第1站幾點開"));
+    await (osm ? runWithTripSources(osmSources, ask) : ask());
+    return llmRequests(generateObject)[1] as unknown as {
+      system: string;
+      tools: { name: string }[];
+    };
+  };
+
+  it("gives an OpenStreetMap trip get_place and the rule to use it", async () => {
+    const req = await replyRequest(true);
+    expect(req.tools.map((t) => t.name)).toEqual([
+      "get_day",
+      "compare_days",
+      "get_place",
+    ]);
+    expect(req.system).toContain("用 get_place 查");
+    expect(req.system).not.toContain("照片與詳情");
+  });
+
+  it("leaves a Google trip's prompt and tools as they were", async () => {
+    const req = await replyRequest(false);
+    expect(req.tools.map((t) => t.name)).toEqual(["get_day", "compare_days"]);
+    expect(req.system).toContain("請旅客點「照片與詳情」查看");
+    expect(req.system).not.toContain("get_place");
   });
 });

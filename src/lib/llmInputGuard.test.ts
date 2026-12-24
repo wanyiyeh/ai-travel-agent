@@ -140,5 +140,7 @@ describe("LLM input carries no Google Maps content (ADR-0008)", () => {
     const results = [tools[0].run({ dayNumber: 1 }), tools[1].run({})];
     expect(results[0]).toContain("停留約 60 分鐘");
     expectNoGoogleContent(...results);
+    // get_place reads a place's own fields: OpenStreetMap trips only (ADR-0036).
+    expect(tools.map((t) => t.name)).not.toContain("get_place");
   });
 });

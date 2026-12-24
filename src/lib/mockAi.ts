@@ -363,10 +363,30 @@ export function mockChatClassification(message: string) {
 }
 
 /** An itinerary question's tool calls under MOCK_AI: one round looking at day 1 and comparing the days. */
+function hasStopOnDayOne(days: unknown): boolean {
+  const firstDay = Array.isArray(days)
+    ? (days[0] as { stops?: unknown[] } | undefined)
+    : undefined;
+  return Array.isArray(firstDay?.stops) && firstDay.stops.length > 0;
+}
+
 export function mockChatToolRounds(
   days: unknown,
+  message = "",
+  { osm = false }: { osm?: boolean } = {},
 ): { name: string; input: unknown }[][] {
   const hasDay = Array.isArray(days) && days.length > 0;
+  // An OpenStreetMap trip looks a place up (ADR-0036), so dev:free runs the
+  // real get_place on day 1's first stop.
+  if (osm && hasStopOnDayOne(days) && PLACE_FACT_WORDS.test(message))
+    return [
+      [
+        {
+          name: "get_place",
+          input: { dayNumber: 1, item: "stop", stopNumber: 1, meal: null },
+        },
+      ],
+    ];
   return [
     [
       ...(hasDay ? [{ name: "get_day", input: { dayNumber: 1 } }] : []),
@@ -402,12 +422,21 @@ function mockRoute(days: unknown, cities: string[], message: string) {
 }
 
 /** A reply about the trip under MOCK_AI, in TripReplySchema's shape. */
-export function mockChatReply(days: unknown, cities: string[], message = "") {
-  const firstDay = Array.isArray(days)
-    ? (days[0] as { stops?: unknown[] } | undefined)
-    : undefined;
-  const hasStop = Array.isArray(firstDay?.stops) && firstDay.stops.length > 0;
+export function mockChatReply(
+  days: unknown,
+  cities: string[],
+  message = "",
+  { osm = false }: { osm?: boolean } = {},
+) {
+  const hasStop = hasStopOnDayOne(days);
   const empty = { transportCards: [], places: [], actions: [], cities: null };
+  if (osm && PLACE_FACT_WORDS.test(message))
+    return {
+      ...empty,
+      reply: hasStop
+        ? `第1天第1站的營業時間與介紹，照地點資料回答；國定假日可能不同。${MOCK_NOTE}`
+        : `第1天沒有景點可以查。${MOCK_NOTE}`,
+    };
   if (PLACE_FACT_WORDS.test(message))
     return {
       ...empty,

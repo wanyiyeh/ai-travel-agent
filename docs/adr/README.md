@@ -41,6 +41,7 @@
 | 0033 | [OSM 營業時間用自己寫的子集解析器，看不懂就當「不知道」](0033-osm-opening-hours-own-subset-parser.md)                                 | Accepted                     | 2026-12-21 |
 | 0034 | [OSM 的街區（明洞、仁寺洞）由 Claude 評分決定是不是景點](0034-osm-districts-as-sights-by-claude-score.md)                             | Accepted                     | 2026-12-21 |
 | 0035 | [晚上才熱鬧的街區由 Claude 標記，排成晚餐後的固定行程](0035-osm-night-districts-as-evening-events.md)                                 | Accepted                     | 2026-12-24 |
+| 0036 | [OSM 行程的聊天助理用地點檔的資料回答地點事實，不接 Google 地圖工具](0036-chat-answers-place-facts-from-osm.md)                       | Accepted                     | 2026-12-24 |
 
 ## 模板
 
