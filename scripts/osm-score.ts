@@ -16,6 +16,11 @@
  * Every run with kept scores writes them into .cache/osm/packages/<country>-
  * <version>.json.br. Only OpenStreetMap names and kinds are sent. No Google,
  * no upload.
+ *
+ * Then, for a scored city not asked yet, one more request: which of its
+ * district sights and plain attractions are mainly an evening out
+ * (ADR-0035, nightDistricts.ts).
+ * Kept in the same cache file (nightAsked on the city, night on the score).
  */
 
 import { existsSync, readFileSync, writeFileSync } from "fs";
@@ -27,6 +32,13 @@ import {
   placeFileName,
 } from "@/lib/osm/placeFile";
 import { localPlaceFileReader } from "@/lib/osm/placeFileStore";
+import {
+  NIGHT_DISTRICTS_SYSTEM,
+  nightDistrictShortlist,
+  nightDistrictsPrompt,
+  NightDistrictsReplySchema,
+  readNightDistricts,
+} from "@/lib/osm/nightDistricts";
 import { displayNameOf } from "@/lib/osm/placeSearch";
 import {
   namesByItem,
@@ -68,6 +80,8 @@ const OUTPUT_USD_PER_MTOK = 0.5;
 // three and a half characters a token; an answer is about 16 tokens a place.
 const ASCII_CHARS_PER_TOKEN = 3.5;
 const OUTPUT_TOKENS_PER_PLACE = 16;
+/** The night step's answer is shorter: a number and a boolean. */
+const OUTPUT_TOKENS_PER_DISTRICT = 10;
 /** A guess at the thinking a request adds, for the estimate's upper end. */
 const THINKING_TOKENS_GUESS = 4000;
 const TOP_SHOWN = 15;
@@ -173,6 +187,7 @@ async function main() {
   }
 
   if (Object.keys(cache.cities).length === 0) return;
+  await markNightDistricts(country, file.places, found, cache, yes);
   const applied = withCachedScores(file.places, cache);
   const data = encodePlaceFile({ ...file, places: applied.places });
   if (decodePlaceFile(data).places.length !== file.places.length)
@@ -182,6 +197,88 @@ async function main() {
     `${out}: ${applied.scored} places scored from ${applied.cities} cities ` +
       `(${sightScoreCachePath(country, file.version)})`,
   );
+}
+
+/**
+ * ADR-0035: asks, for each scored city not asked yet, which of its night
+ * candidates (district sights, plain attractions) are night ones, and marks
+ * them on every city's score of that place (scores are merged by the
+ * nearest city). A city without candidates is
+ * marked asked without a request.
+ */
+async function markNightDistricts(
+  country: string,
+  places: Parameters<typeof withCachedScores>[0],
+  found: ReturnType<typeof scoredCitiesIn>["found"],
+  cache: ReturnType<typeof loadSightScoreCache>,
+  yes: boolean,
+): Promise<void> {
+  const scored = withCachedScores(places, cache).places;
+  const todo = [];
+  let inTokens = 0;
+  let outTokens = 0;
+  for (const { name, city } of found) {
+    const kept = cache.cities[name];
+    if (!kept || kept.nightAsked) continue;
+    const shortlist = nightDistrictShortlist(scored, city);
+    if (shortlist.length === 0) {
+      kept.nightAsked = true;
+      continue;
+    }
+    const prompt = nightDistrictsPrompt(name, shortlist);
+    console.log(`${name}: ${shortlist.length} night candidates to ask about`);
+    todo.push({ name, shortlist, prompt });
+    inTokens += estimateTokens(NIGHT_DISTRICTS_SYSTEM + prompt);
+    outTokens += shortlist.length * OUTPUT_TOKENS_PER_DISTRICT;
+  }
+  saveSightScoreCache(cache);
+  if (todo.length === 0) return;
+  console.log(
+    `\nnight districts: ${todo.length} requests to make, about ${inTokens} ` +
+      `input and ${outTokens} output tokens, ` +
+      `US$${usd(inTokens, outTokens).toFixed(3)}; with thinking up to ` +
+      `US$${usd(inTokens, outTokens + todo.length * THINKING_TOKENS_GUESS).toFixed(3)}`,
+  );
+  if (!yes) {
+    console.log("Free run: nothing sent. Add --yes to ask (REAL Claude).");
+    return;
+  }
+
+  const { generateObject } = await import("@/lib/llm");
+  const { mockNightDistrictsReply } = await import("@/lib/mockAi");
+  const { runMetered } = await import("@/lib/usageMeter");
+  const { prisma } = await import("@/lib/db");
+  try {
+    for (const { name, shortlist, prompt } of todo) {
+      const reply = await runMetered(`osm-night ${country} ${name}`, () =>
+        generateObject({
+          system: NIGHT_DISTRICTS_SYSTEM,
+          user: prompt,
+          schema: NightDistrictsReplySchema,
+          effort: "low",
+          mock: () => mockNightDistrictsReply(shortlist.length),
+        }),
+      );
+      const night = readNightDistricts(shortlist, reply);
+      for (const c of Object.values(cache.cities)) {
+        for (const id of night) {
+          if (c.scores[id]) c.scores[id].night = true;
+        }
+      }
+      cache.cities[name].nightAsked = true;
+      // Kept after every city, so a failure later doesn't pay for it again.
+      saveSightScoreCache(cache);
+      const nameOf = new Map(shortlist.map((p) => [p.id, displayNameOf(p)]));
+      console.log(
+        `## ${name}: night ${night.size}/${shortlist.length}` +
+          (night.size
+            ? `: ${[...night].map((id) => nameOf.get(id)).join("、")}`
+            : ""),
+      );
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
 }
 
 main().catch((err) => {

@@ -29,10 +29,14 @@ const cacheSchema = z.object({
       cityId: z.string(),
       model: z.string(),
       center: z.object({ lat: z.number(), lng: z.number() }),
+      // Claude was asked which of the city's district sights are night ones
+      // (ADR-0035); those carry night on their score.
+      nightAsked: z.literal(true).optional(),
       scores: z.record(
         z.string(),
         z.object({
           score: z.number().int().min(1).max(10),
+          night: z.literal(true).optional(),
           sameAs: z.string().optional(),
         }),
       ),
@@ -89,6 +93,9 @@ export function cacheFromPlaceFile(
     cities: {},
   };
   if (cities.length === 0) return cache;
+  // A file with night marks went through the night step for every city it
+  // scored; one without any is asked again (ADR-0035).
+  const nightAsked = places.some((p) => p.night);
   for (const p of places) {
     if (p.score === undefined) continue;
     let nearest = cities[0];
@@ -102,10 +109,12 @@ export function cacheFromPlaceFile(
       cityId: city.id,
       model: RESTORED_MODEL,
       center: { lat: city.lat, lng: city.lng },
+      ...(nightAsked ? { nightAsked: true as const } : {}),
       scores: {},
     };
     cache.cities[name].scores[p.id] = {
       score: p.score,
+      ...(p.night ? { night: true as const } : {}),
       ...(p.sameAs ? { sameAs: p.sameAs } : {}),
     };
   }

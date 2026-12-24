@@ -90,6 +90,13 @@ export interface SightScore {
   score: number;
   /** The OSM id of the entry this one repeats. */
   sameAs?: string;
+  /** A district that is mainly an evening out (ADR-0035, nightDistricts.ts). */
+  night?: true;
+}
+
+/** `s` without its repeat link, keeping the rest. */
+function withoutRepeat(s: SightScore): SightScore {
+  return { score: s.score, ...(s.night ? { night: true } : {}) };
 }
 
 export const SightScoresReplySchema = z.object({
@@ -227,7 +234,7 @@ function withSoundRepeats(
 ): Map<string, SightScore> {
   for (const [id, s] of scores) {
     if (s.sameAs && (!scores.has(s.sameAs) || scores.get(s.sameAs)?.sameAs))
-      scores.set(id, { score: s.score });
+      scores.set(id, withoutRepeat(s));
   }
   return scores;
 }
@@ -286,39 +293,39 @@ export function mergeCityScores(
     const near =
       twin &&
       haversineKm(p.lat, p.lng, twin.lat, twin.lng) <= SAME_VISIT_MAX_KM;
-    merged.set(id, near ? score : { score: score.score });
+    merged.set(id, near ? score : withoutRepeat(score));
   }
   return withSoundRepeats(merged);
 }
 
 /**
  * The places with `scores` written in, replacing any from before. Other
- * entries for a scored Wikidata item share its score; a repeat (sameAs) stays
- * only on the entry Claude named.
+ * entries for a scored Wikidata item share its score and night mark; a
+ * repeat (sameAs) stays only on the entry Claude named.
  */
 export function applySightScores(
   places: readonly PackagedPlace[],
   scores: ReadonlyMap<string, SightScore>,
 ): PackagedPlace[] {
-  const byItem = new Map<string, number>();
+  const byItem = new Map<string, SightScore>();
   for (const p of places) {
     const s = scores.get(p.id);
     const item = p.tags?.wikidata;
-    if (s && !s.sameAs && item && !byItem.has(item)) byItem.set(item, s.score);
+    if (s && !s.sameAs && item && !byItem.has(item)) byItem.set(item, s);
   }
   return places.map((p) => {
     const rest = { ...p };
     delete rest.score;
+    delete rest.night;
     delete rest.sameAs;
-    const own = scores.get(p.id);
-    if (own)
-      return {
-        ...rest,
-        score: own.score,
-        ...(own.sameAs ? { sameAs: own.sameAs } : {}),
-      };
-    const shared = byItem.get(p.tags?.wikidata ?? "");
-    return shared !== undefined ? { ...rest, score: shared } : rest;
+    const own = scores.get(p.id) ?? byItem.get(p.tags?.wikidata ?? "");
+    if (!own) return rest;
+    return {
+      ...rest,
+      score: own.score,
+      ...(own.night ? { night: true as const } : {}),
+      ...(own.sameAs ? { sameAs: own.sameAs } : {}),
+    };
   });
 }
 
