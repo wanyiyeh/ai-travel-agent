@@ -151,6 +151,7 @@ export function describePlanCities(
     removedDayNumbers: number[];
     newDays: number;
     removed?: true;
+    mustSee?: string[];
   }[],
 ): { before: string; after: string; note: string } {
   const route = (cities: string[]) => cities.join(" → ");
@@ -169,6 +170,10 @@ export function describePlanCities(
     ...(removed.length > 0
       ? [`第 ${removed.join("、")} 天的內容會進垃圾桶`]
       : []),
+    // The places found for the traveler's names (ADR-0037), to check before confirming.
+    ...preview
+      .filter((c) => c.mustSee?.length)
+      .map((c) => `${c.name}必去：${c.mustSee!.join("、")}`),
   ].join("；");
   return { before: `城市：${before}`, after, note };
 }

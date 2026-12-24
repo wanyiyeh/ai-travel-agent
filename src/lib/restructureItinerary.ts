@@ -11,7 +11,6 @@ import {
 } from "@/lib/itineraryCityGen";
 import {
   buildStayDays,
-  MUST_SEE_PER_DAY,
   stayContextOf,
   type StayContext,
 } from "@/lib/cityStayDays";
@@ -25,6 +24,7 @@ import {
   MAX_NAME_LENGTH,
   MAX_TEXT_LENGTH,
   MAX_TRIP_DAYS,
+  MUST_SEE_PER_DAY,
 } from "@/lib/inputLimits";
 import {
   bookedEventLabel,

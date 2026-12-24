@@ -1572,7 +1572,7 @@ const SEED_SUPPLEMENT_RADIUS_M = 3000;
  */
 // A restaurant or a hotel among a theme's text results (「購物商圈」 brings
 // both). Not a café: 銀座 伊東屋, the stationery store, is typed one first.
-const isMealOrStay = (p: PlaceCandidate) =>
+export const isMealOrStay = (p: PlaceCandidate) =>
   Boolean(p.types?.includes("lodging")) ||
   /(^|_)restaurant$/.test(p.types?.[0] ?? "");
 

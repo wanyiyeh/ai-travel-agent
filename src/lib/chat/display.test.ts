@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Day } from "@/types/itinerary";
 import {
+  describePlanCities,
   describePlanStep,
   describeProposal,
   hasZhuyin,
@@ -224,5 +225,32 @@ describe("hasZhuyin", () => {
   it("passes ordinary messages", () => {
     expect(hasZhuyin("幾點開？")).toBe(false);
     expect(hasZhuyin("Day 2 can I add ramen")).toBe(false);
+  });
+});
+
+describe("describePlanCities — must-see places (ADR-0037)", () => {
+  it("lists what was found for the new city, to check before confirming", () => {
+    const { note } = describePlanCities([
+      {
+        name: "東京",
+        isNew: false,
+        daysBefore: 4,
+        daysAfter: 2,
+        removedDayNumbers: [3, 4],
+        newDays: 0,
+      },
+      {
+        name: "京都",
+        isNew: true,
+        daysBefore: 0,
+        daysAfter: 3,
+        removedDayNumbers: [],
+        newDays: 2,
+        mustSee: ["清水寺", "伏見稻荷大社"],
+      },
+    ]);
+    expect(note).toBe(
+      "會重新產生 2 天；第 3、4 天的內容會進垃圾桶；京都必去：清水寺、伏見稻荷大社",
+    );
   });
 });

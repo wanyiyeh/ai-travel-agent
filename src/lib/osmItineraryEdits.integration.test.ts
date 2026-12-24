@@ -468,6 +468,34 @@ describe("editing an OpenStreetMap trip", () => {
     expectNoGoogle();
   });
 
+  it("adds a city from the chat with the sight the traveler named (ADR-0037)", async () => {
+    const res = await chatRoute.POST(
+      post({ message: "加京都3天，想去清水寺" }),
+      { params: Promise.resolve({ id: itineraryId }) },
+    );
+    expect(res.status).toBe(200);
+    const { messages } = (await res.json()) as {
+      messages: {
+        proposals: {
+          id: string;
+          params: { cityPreview?: { mustSee?: string[] }[] };
+        }[];
+      }[];
+    };
+    const [proposal] = messages.at(-1)!.proposals;
+    expect(proposal.params.cityPreview?.[0].mustSee).toEqual(["清水寺"]);
+
+    const confirmed = await proposalRoute.POST(post({ decision: "confirm" }), {
+      params: Promise.resolve({ id: itineraryId, proposalId: proposal.id }),
+    });
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).not.toHaveProperty("notes");
+    const kyotoDays = (await days()).slice(0, 3);
+    const stops = kyotoDays.flatMap((d) => d.stops);
+    expect(stops.map((s) => s.placeId)).toContain("osm:n8950");
+    expectNoGoogle();
+  });
+
   it("takes must-see places only for a new city", async () => {
     const before = await days();
     const res = await restructureRoute.POST(

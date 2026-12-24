@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { NEUTRAL_PREFERENCE_INTENT } from "@/lib/schemas";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
+import { MUST_SEE_PER_DAY } from "@/lib/inputLimits";
 
 // stayContextOf only builds the trip's shared state; nothing here calls out.
 vi.mock("@/lib/db", () => ({ prisma: {}, j: (v: unknown) => v }));
 
-const { stayContextOf, mustSeeByDay, MUST_SEE_PER_DAY } =
-  await import("@/lib/cityStayDays");
+const { stayContextOf, mustSeeByDay } = await import("@/lib/cityStayDays");
 const { isInOtherCity } = await import("@/lib/suburbTrips");
 
 describe("stayContextOf — Taiwan's other towns", () => {

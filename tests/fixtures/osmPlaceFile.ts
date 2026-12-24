@@ -94,6 +94,17 @@ export function syntheticJapanFile(): PlaceFile {
       ...ring("京都テストカフェ", "cafe", 10, 8200, KYOTO),
       ...ring("京都テストホテル", "hotel", 8, 8300, KYOTO),
       ...ring("京都テスト駅", "station", 8, 8400, KYOTO),
+      // A sight to name in chat (「想去清水寺」), away from the rings.
+      {
+        id: "n8950",
+        name: "清水寺",
+        zh: "清水寺",
+        lat: Number((KYOTO.lat - 0.017).toFixed(5)),
+        lng: Number((KYOTO.lng + 0.017).toFixed(5)),
+        categories: ["sights"],
+        kind: { amenity: "place_of_worship" },
+        sitelinks: 60,
+      },
     ],
     cities: [
       {

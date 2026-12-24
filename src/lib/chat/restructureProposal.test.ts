@@ -645,3 +645,76 @@ describe("planRestructure with a city visited twice", () => {
     });
   });
 });
+
+describe("planRestructure — a new city's must-see places (ADR-0037)", () => {
+  const place = (n: number) => ({
+    placeId: `osm:n${n}`,
+    name: `景點${n}`,
+    lat: 34.4,
+    lng: 132.45,
+    address: "",
+    types: ["tourist_attraction"],
+  });
+  // 廣島 in the middle: its ride in, one sightseeing day, then on to 京都.
+  const withHiroshima = (mustSee: ReturnType<typeof place>[], n = 2) => [
+    city("東京", 3),
+    { ...city("廣島", n, true), mustSee },
+    city("京都", 2),
+  ];
+
+  it("plans them for the new city and lists them in the preview", () => {
+    const plan = ok(
+      planRestructure(days, config, withHiroshima([place(1), place(2)])),
+    );
+    const hiroshima = plan.request.cities[1];
+    expect(hiroshima.mustSee.map((p) => p.placeId)).toEqual([
+      "osm:n1",
+      "osm:n2",
+    ]);
+    expect(plan.request.cities[0].mustSee).toEqual([]);
+    expect(plan.preview[1].mustSee).toEqual(["景點1", "景點2"]);
+    expect(plan.preview[0]).not.toHaveProperty("mustSee");
+  });
+
+  it("refuses more than the city's days can take", () => {
+    const plan = planRestructure(
+      days,
+      config,
+      withHiroshima([place(1), place(2), place(3)]),
+    );
+    expect(plan).toEqual({
+      ok: false,
+      problem: "「廣島」的 1 天最多排 2 個必去景點",
+    });
+  });
+
+  it("refuses them for a city that only has its day arriving", () => {
+    const plan = planRestructure(days, config, withHiroshima([place(1)], 1));
+    expect(plan).toMatchObject({
+      ok: false,
+      problem: expect.stringContaining("只有移動日"),
+    });
+  });
+
+  it("refuses them for a city already on the trip", () => {
+    const plan = planRestructure(days, config, [
+      { ...city("東京", 4), mustSee: [place(1)] },
+      city("京都", 2),
+    ]);
+    expect(plan).toMatchObject({
+      ok: false,
+      problem: expect.stringContaining("只有新加入的城市"),
+    });
+  });
+
+  it("plans a card saved before them as before", () => {
+    const plan = ok(
+      planRestructure(days, config, [
+        city("東京", 3),
+        city("廣島", 2, true),
+        city("京都", 2),
+      ]),
+    );
+    expect(plan.request.cities.every((c) => c.mustSee.length === 0)).toBe(true);
+  });
+});

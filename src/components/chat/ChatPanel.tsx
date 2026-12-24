@@ -222,6 +222,7 @@ function ProposalCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
   const [restructure, setRestructure] = useState<{
     request: RestructureRequest;
     preview: CityPreview[];
@@ -248,6 +249,7 @@ function ProposalCard({
         (result.recalculateDayId ? [result.recalculateDayId] : []);
       if (dayIds.length === 0) await onTripChanged();
       for (const dayId of dayIds) await onTripChanged(dayId);
+      setNotes(result.notes ?? []);
     }
     setBusy(false);
     if (result.error) return setError(result.error);
@@ -304,6 +306,11 @@ function ProposalCard({
       {error && (
         <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
       )}
+      {notes.map((note) => (
+        <p key={note} className="mt-1 text-xs text-muted-foreground">
+          {note}
+        </p>
+      ))}
       {pending && restructure ? (
         <RestructureConfirm
           itineraryId={itineraryId}

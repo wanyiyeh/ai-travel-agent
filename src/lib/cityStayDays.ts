@@ -69,12 +69,7 @@ import {
 import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
 import { isClosedOn } from "@/lib/osm/openingHours";
-
-/**
- * At most this many of the traveler's must-see places on one day (ADR-0037),
- * so each day still has room for the city's other sights.
- */
-export const MUST_SEE_PER_DAY = 2;
+import { MUST_SEE_PER_DAY } from "@/lib/inputLimits";
 
 // A city's sightseeing days, with everything the form's preferences add to
 // them: the day's theme, a day trip, the seasonal and film days, booked

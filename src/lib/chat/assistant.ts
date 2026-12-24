@@ -18,6 +18,7 @@ import {
 } from "@/lib/chat/context";
 import { chatTools } from "@/lib/chat/tools";
 import { isOsmRequest } from "@/lib/requestSourceContext";
+import { withMustSeePlaces } from "@/lib/chat/mustSee";
 import {
   buildChangePlan,
   stopAt,
@@ -150,8 +151,16 @@ const OSM_PLACE_FACTS_RULE = `- 旅客問行程裡某個地點本身的事實（
 - 行程那一天有沒有營業，照 get_place 的判斷回答，不要自己推算星期；提到營業時間時，附上它給的國定假日提醒
 - get_place 沒有的項目（地址、價格、門票、評價、電話）說地點資料裡沒有，不要猜，也不要請旅客點任何按鈕查看`;
 
+// Must-see places for a new city (PLAN-013, ADR-0037): only an OpenStreetMap
+// trip matches them in its place file; a Google trip adds them afterwards.
+const GOOGLE_MUST_SEE_RULE =
+  "- mustSee 一律填 null；旅客想在新城市去某個景點時，照樣給 cities，回覆說城市改好後，可以在那天用「加景點」搜尋";
+const OSM_MUST_SEE_RULE = `- 旅客想在新加入的城市去特定的景點（例如「加京都兩天，想去清水寺」）時，在那個新城市的 mustSee 列出旅客說的景點名稱，照旅客的寫法，不要自己補；其他城市、旅客沒說時填 null。確認前畫面會列出找到的景點
+- 旅客想在既有城市加景點時，mustSee 填 null，回覆說可以在那天用「加景點」搜尋`;
+
 const replySystem = (
   placeFactsRule: string,
+  mustSeeRule: string,
 ) => `你是旅遊行程助理，只談使用者訊息裡的這一趟行程（包括可以加進這趟行程的城市），用繁體中文、簡短回答（150 字以內）。
 
 地點沒有名稱，只用「第N天第K站」稱呼，回覆也這樣稱呼，畫面會補上名稱。旅客訊息裡的「第N天第K站」是系統替旅客換上的位置。
@@ -183,6 +192,7 @@ ${placeFactsRule}
 - 既有城市可以刪掉（不列出）或調換順序；新城市可以插在任何位置
 - 既有城市的 firstDay 填它那一段現在的第一天（同一個城市在行程裡有兩段時，靠它分辨是哪一段）；新城市填 null。每一段只列一次
 - 旅客指定某個既有城市要保留哪幾天（例如「京都少一天，留第6天」）時，在那個城市的 keepDays 列出那幾天（現在的第N天）；旅客沒指定、或是新城市，填 null。沒列到的天照預設決定保留或重新產生。keepDays 是留下那幾天現在的內容；城市天數變少時，它原本的移動日仍是移動日，指定的天不會變成移動日，不要因此反問
+${mustSeeRule}
 - 要再回到行程裡已經有的城市（例如 A 城市→B 城市→A 城市），新的那一段 isNew 填 true；同一個城市不能連續排兩段
 - 回程那天一定是最後一天，算在調整後的最後一個城市；最後一個城市換了，回程那天會移過去（例如刪掉最後一個城市，或把它移到中間）
 - 路線要接得上航班：行程現在從去程降落的城市開始，就要繼續從它或一個新城市開始；行程現在在回程起飛的城市結束，就要繼續在它結束
@@ -204,8 +214,8 @@ ${placeFactsRule}
 - 不確定旅客指的是哪一個：同名的地點在好幾天、要刪城市卻沒說哪一個
 - 旅客的要求互相矛盾
 - 說「行程太滿」卻沒說哪天：先用 compare_days 找出最滿的一天，回覆是哪一天，問要拿掉那天的哪一站`;
-const REPLY_SYSTEM = replySystem(GOOGLE_PLACE_FACTS_RULE);
-const OSM_REPLY_SYSTEM = replySystem(OSM_PLACE_FACTS_RULE);
+const REPLY_SYSTEM = replySystem(GOOGLE_PLACE_FACTS_RULE, GOOGLE_MUST_SEE_RULE);
+const OSM_REPLY_SYSTEM = replySystem(OSM_PLACE_FACTS_RULE, OSM_MUST_SEE_RULE);
 
 function historyText(history: ChatTurn[]): string {
   return history
@@ -376,9 +386,19 @@ export async function answerChatMessage(
     transportCards: resolveStops(input.days, r.transportCards),
     placeCards: resolveStops(input.days, r.places),
   };
-  const cities = r.cities?.length ? r.cities : null;
-  if (!r.actions.length && !cities) return answer;
+  const routeCities = r.cities?.length ? r.cities : null;
+  if (!r.actions.length && !routeCities) return answer;
   onProgress(CHAT_PROGRESS.planning);
+  // A new city's must-see places, found in the trip's place file (ADR-0037).
+  const matched = routeCities
+    ? await withMustSeePlaces(routeCities)
+    : ({ ok: true, cities: null } as const);
+  if (!matched.ok)
+    return fixed(
+      category,
+      `沒辦法照這個要求修改：${matched.problem}。可以換個說法再試一次。`,
+    );
+  const cities = matched.cities;
   // One plan or none: a step that doesn't fit is explained, not dropped.
   const plan = buildChangePlan(
     input.days,
