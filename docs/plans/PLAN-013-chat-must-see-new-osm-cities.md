@@ -1,7 +1,7 @@
 ---
-status: draft # draft | approved | in-progress | done
+status: in-progress # draft | approved | in-progress | done
 branch: plan-013-chat-must-see
-issue: # 父 issue 編號，approved 後填寫
+issue: 536
 created: 2026-12-25
 ---
 
@@ -66,11 +66,11 @@ flowchart LR
 
 ## 任務拆解
 
-1. 規則引擎：`StayDaysInput.mustSee` 進 `seasonalByDay`；單元測試涵蓋放得下、跟季節亮點同一天、每天上限、那天公休
-2. 重新規劃：`CitySchema.mustSee`、新城市帶進 `buildStayDays`、沒排進去的 `warnings`；整合測試用 OSM 地點檔，確認不送 Google 請求
-3. 聊天：`RouteCity.mustSee`、比對、各種不給計畫的情況、預覽卡、提示詞、`MOCK_AI` 假回覆；單元與整合測試
-4. `eval-chat` 新增案例（要用真的 OSM 地點檔建立行程來源）；使用者同意後實跑（R1），結果寫進 PR
-5. 文件：功能頁、已知限制、glossary
+1. （#537）規則引擎：`StayDaysInput.mustSee` 進 `seasonalByDay`；單元測試涵蓋放得下、跟季節亮點同一天、每天上限、那天公休
+2. （#538）重新規劃：`CitySchema.mustSee`、新城市帶進 `buildStayDays`、沒排進去的 `warnings`；整合測試用 OSM 地點檔，確認不送 Google 請求
+3. （#539）聊天：`RouteCity.mustSee`、比對、各種不給計畫的情況、預覽卡、提示詞、`MOCK_AI` 假回覆；單元與整合測試
+4. （#540）`eval-chat` 新增案例（要用真的 OSM 地點檔建立行程來源）；使用者同意後實跑（R1），結果寫進 PR
+5. （#541）文件：功能頁、已知限制、glossary
 
 ## 完成後遷移清單
 
