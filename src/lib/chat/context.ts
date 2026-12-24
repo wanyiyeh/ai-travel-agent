@@ -26,8 +26,9 @@ function asRecords(value: unknown): Rec[] {
     : [];
 }
 
-// Days carry no date of their own: day N is departureDate + N - 1.
-function dayDate(departureDate: string, index: number): string {
+// Days carry no date of their own: day N (index N - 1) is departureDate + N - 1.
+// Empty for a departure date that isn't YYYY-MM-DD.
+export function dayDate(departureDate: string, index: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(departureDate)) return "";
   const date = new Date(`${departureDate}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + index);

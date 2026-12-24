@@ -20,6 +20,8 @@ const {
 } = await import("@/lib/itineraryCityGen");
 const { ChatClassificationSchema, TripReplySchema } =
   await import("@/lib/chat/schemas");
+// Tool inputs go through the same conversion (llm.ts toolParam).
+const { GetPlaceInput } = await import("@/lib/chat/placeFacts");
 const { SightScoresReplySchema } =
   await import("@/lib/experimental/osmSightScores");
 const { SightScoresReplySchema: OsmSightScoresReplySchema } =
@@ -44,6 +46,7 @@ const REPLY_SCHEMAS: Record<string, z.ZodType> = {
   TripReplySchema,
   SightScoresReplySchema,
   OsmSightScoresReplySchema,
+  GetPlaceInput,
 };
 
 type JsonSchema = {
