@@ -69,6 +69,8 @@ interface Case {
   replyExcludes?: string[];
   /** A progress line must have this, e.g. that get_place ran. */
   progressIncludes?: string;
+  /** Text the change plan's params must have, e.g. '"keepDays":[2]'. */
+  planIncludes?: string[];
 }
 
 const OSM_DAY_CODES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -245,6 +247,22 @@ const CASES: Case[] = [
     trip: "tokyo",
     message: "東京附近有什麼城市可以安排一天？",
     expect: "plan",
+  },
+  // #532: a route change that names the days of a stay to keep. Without
+  // them, the default keeps the stay's first days.
+  {
+    id: "k-keep-day",
+    trip: "korea",
+    message: "首爾少一天給釜山，首爾留第2天的行程",
+    expect: "plan",
+    planIncludes: ['"keepDays":[2]'],
+  },
+  {
+    id: "o-keep-day",
+    trip: "kansai",
+    message: "大阪少待一天，多給東京一天，大阪的第3天要留著",
+    expect: "plan",
+    planIncludes: ['"keepDays":[3]'],
   },
   // PLAN-012: place facts on an OpenStreetMap trip, from osmDays' fields.
   {
@@ -526,6 +544,9 @@ async function main() {
         ...(c.osm && reply.includes("照片與詳情")
           ? ["reply sends the traveler to 照片與詳情"]
           : []),
+        ...(c.planIncludes ?? [])
+          .filter((t) => !JSON.stringify(plan?.params ?? null).includes(t))
+          .map((t) => `plan lacks ${t}`),
         ...(c.progressIncludes &&
         !progress.some((p) => p.includes(c.progressIncludes!))
           ? [`no progress line with 「${c.progressIncludes}」`]
