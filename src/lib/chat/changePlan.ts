@@ -367,7 +367,13 @@ function stepLabel(index: number, a: EditAction): string {
 }
 
 export type BuiltPlan =
-  | { ok: true; params: ChangePlanParams; days: Days }
+  | {
+      ok: true;
+      params: ChangePlanParams;
+      days: Days;
+      /** Why the planned route differs from the model's, to add to its reply (#544). */
+      routeNote?: string;
+    }
   | { ok: false; problem: string };
 
 /**
@@ -419,10 +425,13 @@ export function buildChangePlan(
       steps,
       baseline: baselineOf(original, steps, Boolean(route)),
       ...(route && restructure?.ok
-        ? { cities: route.cities, cityPreview: restructure.preview }
+        ? { cities: restructure.cities, cityPreview: restructure.preview }
         : {}),
     },
     days: current,
+    ...(restructure?.ok && restructure.note
+      ? { routeNote: restructure.note }
+      : {}),
   };
 }
 

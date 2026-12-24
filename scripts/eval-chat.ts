@@ -80,6 +80,8 @@ interface Case {
   placeFiles?: true;
   /** How many must-see places the plan found, all on a day once confirmed. */
   mustSee?: number;
+  /** The plan's route, city by city, e.g. ["京都", "東京"]. */
+  route?: string[];
 }
 
 const OSM_DAY_CODES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -239,6 +241,22 @@ const CASES: Case[] = [
   { id: "t-route-add", trip: "tokyo", message: "想去箱根一天", expect: "plan" },
   // Asking for nearby cities, which the 重新規劃 wizard used to recommend
   // (#365): a few names and a plan that adds the first one (ADR-0018).
+  // #544 (ADR-0038): a new city on the 東京-only trip, NRT both ways, goes
+  // before 東京, said or not.
+  {
+    id: "r-tokyo-add",
+    trip: "tokyo",
+    message: "加京都兩天",
+    expect: "plan",
+    route: ["京都", "東京"],
+  },
+  {
+    id: "r-tokyo-first",
+    trip: "tokyo",
+    message: "在東京前面加京都兩天",
+    expect: "plan",
+    route: ["京都", "東京"],
+  },
   {
     id: "k-recommend",
     trip: "korea",
@@ -634,6 +652,14 @@ async function main() {
           .filter((t) => !JSON.stringify(plan?.params ?? null).includes(t))
           .map((t) => `plan lacks ${t}`),
         ...mustSeeFailures,
+        ...(c.route &&
+        JSON.stringify(
+          ((plan?.params as { cities?: { name: string }[] })?.cities ?? []).map(
+            (city) => city.name,
+          ),
+        ) !== JSON.stringify(c.route)
+          ? [`route isn't ${c.route.join(" → ")}`]
+          : []),
         ...(c.progressIncludes &&
         !progress.some((p) => p.includes(c.progressIncludes!))
           ? [`no progress line with 「${c.progressIncludes}」`]
