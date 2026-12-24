@@ -2,6 +2,7 @@ import type { StopCandidate } from "@/lib/scheduler/selectAndOrderStops";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import { mapPlaceTypeToCategory } from "@/lib/scheduler/mapPlaceTypeToCategory";
 import { haversineKm } from "@/lib/geo";
+import { NIGHT_DISTRICT_TYPE } from "@/lib/osm/placeTypes";
 
 export type PlaceCandidateToStopCandidateResult = {
   candidates: StopCandidate[];
@@ -138,6 +139,9 @@ export function placeCandidatesToStopCandidates(
   places.forEach((place, index) => {
     const nameKey = place.name.trim().toLowerCase();
     if (
+      // An evening-only place (新宿ゴールデン街) goes after dinner as a
+      // fixed event (nightDistrictEvenings.ts, ADR-0035), never in the day.
+      place.types?.includes(NIGHT_DISTRICT_TYPE) ||
       candidateById.has(place.placeId) ||
       seenNames.has(nameKey) ||
       parts.has(place.placeId)

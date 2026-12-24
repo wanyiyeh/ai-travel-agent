@@ -237,6 +237,16 @@ export function mockSightScoresReply(count: number) {
   };
 }
 
+/** osm-score's night step (ADR-0035): no district is a night one. */
+export function mockNightDistrictsReply(count: number) {
+  return {
+    places: Array.from({ length: count }, (_, i) => ({
+      n: i + 1,
+      night: false,
+    })),
+  };
+}
+
 /** askMealsAndLodging: invented names, as for a city with no candidates. */
 export function mockMealsAndLodgingReply(cityName: string, stayDays: number) {
   const meal = (label: string) => ({

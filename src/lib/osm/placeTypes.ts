@@ -15,9 +15,38 @@ const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
 /** The place type a district carries, in our own vocabulary (not Google's). */
 export const DISTRICT_TYPE = "district";
 
+/**
+ * The type a night candidate also carries when Claude marked it as mainly an
+ * evening out (新宿ゴールデン街, ADR-0035): it is planned after dinner, never
+ * among the day's stops.
+ */
+export const NIGHT_DISTRICT_TYPE = "night_district";
+
 /** A named area imported as a district (ADR-0034), whatever its score. */
 export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
   DISTRICT_PLACES.has(p.kind.place ?? "");
+
+/**
+ * An area tagged only as an attraction, with no museum, temple, park or shop
+ * tag that would say what it is: 新宿ゴールデン街 (tourism=attraction) and
+ * 思い出横丁 (place=locality too) are bar alleys mapped this way, not as
+ * districts (ADR-0035).
+ */
+const isPlainAttraction = (p: Pick<PackagedPlace, "kind">) =>
+  p.kind.tourism === "attraction" &&
+  Object.keys(p.kind).every((k) => k === "tourism" || k === "place");
+
+/**
+ * What Claude is asked about for night (ADR-0035): a district sight, or a
+ * plain attraction scored as high. An evening out is a highlight of the
+ * day, so a little-known one is not worth it; and the low-scored ones Claude
+ * marked night in the first run were red-light districts (飛田新地, 吉原).
+ */
+export const isNightCandidate = (
+  p: Pick<PackagedPlace, "kind" | "tags" | "score">,
+) =>
+  (p.score ?? 0) >= DISTRICT_MIN_SCORE &&
+  (isDistrict(p) ? !!p.tags?.wikidata : isPlainAttraction(p));
 
 const CUISINE_TYPES: Record<string, string> = {
   ramen: "ramen_restaurant",
@@ -85,7 +114,7 @@ const listOf = (value: string | undefined) =>
  * gets never changes what a Google place's types map to.
  */
 export function placeTypesOf(
-  place: Pick<PackagedPlace, "kind" | "tags" | "score">,
+  place: Pick<PackagedPlace, "kind" | "tags" | "score" | "night">,
 ): string[] {
   const { kind } = place;
   const tags = place.tags ?? {};
@@ -143,9 +172,11 @@ export function placeTypesOf(
   if (kind.railway === "station") out.push("train_station", "subway_station");
   if (isDistrict(place)) {
     out.push(DISTRICT_TYPE);
-    if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE)
+    if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE) {
       out.push("tourist_attraction");
+    }
   }
+  if (place.night && isNightCandidate(place)) out.push(NIGHT_DISTRICT_TYPE);
   return [...new Set(out)];
 }
 
@@ -161,7 +192,9 @@ const FOOD_AMENITIES = new Set([
 export const isFood = (p: Pick<PackagedPlace, "kind">) =>
   FOOD_AMENITIES.has(p.kind.amenity ?? "") || p.kind.shop === "bakery";
 
-export const isSight = (p: Pick<PackagedPlace, "kind" | "tags" | "score">) =>
+export const isSight = (
+  p: Pick<PackagedPlace, "kind" | "tags" | "score" | "night">,
+) =>
   placeTypesOf(p).includes("tourist_attraction") ||
   !!p.kind.leisure ||
   !!p.kind.historic;
