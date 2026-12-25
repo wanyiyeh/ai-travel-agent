@@ -68,21 +68,22 @@
 
 ## 聊天助理
 
-| 詞         | 程式碼                                                            | 定義                                                                                                               |
-| ---------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 聊天助理   | itinerary chat（`src/lib/chat/`）                                 | 行程頁的「問助理」：回答這趟行程的問題，修改都先變成提案（PLAN-004）                                               |
-| 對話紀錄   | `ChatMessage`                                                     | 一則旅客訊息或助理回覆，屬於某趟行程                                                                               |
-| 訊息分類   | `ChatCategory`                                                    | 伺服器先分類訊息：行程相關（`trip`）才呼叫助理，日韓的旅遊知識另外檢索後回答，離題回固定文字（ADR-0016、ADR-0044） |
-| 提案       | `ChatProposal`                                                    | 助理提出的一個修改，旅客按「確認」才套用；狀態 `pending`、`applied`、`cancelled`、`stale`                          |
-| 提案卡     | `ProposalCard`                                                    | 聊天面板上顯示一個提案、確認與取消按鈕的卡片                                                                       |
-| 修改計畫   | `change_plan`（`ChangePlanParams`，`src/lib/chat/changePlan.ts`） | 一則回覆的所有修改，有順序、可跨天，整份預覽、確認一次、一次寫入（ADR-0016）                                       |
-| 自動挑選   | `autoPicker`（`src/lib/chat/autoPick.ts`）、`autoPicked` 欄位     | 修改計畫確認後，伺服器從候選清單替換景點、加景點、換餐廳、換住宿挑一個，並標記可以再換（ADR-0016）                 |
-| 計畫預覽卡 | `PlanPreview`                                                     | 提案卡裡逐項列出修改計畫「現在 → 確認後」的清單                                                                    |
-| 工具迴圈   | `generateObjectWithTools`                                         | 助理回答前先呼叫唯讀工具（`get_day`、`compare_days`；OSM 行程另有 `get_place`）查行程，每一輪都計入上限與用量      |
-| 已失效     | `stale`                                                           | 確認時行程已經變了，提案對不上，請旅客重問                                                                         |
-| 離題鎖     | `QUOTAS.chat` 的離題上限                                          | 同一天離題訊息達上限後，當天聊天鎖住                                                                               |
-| 必去景點   | `mustSee`（`src/lib/chat/mustSee.ts`）                            | OSM 行程從聊天加新城市時旅客指定要去的景點，在地點檔比對後當成一般景點排進新城市（ADR-0037）                       |
-| 知識段落   | `KnowledgeChunk`、`KnowledgePassage`                              | 從 Wikivoyage 條目切出的一段文字，聊天回答旅遊知識的唯一依據（ADR-0044）                                           |
-| 出處卡     | `KnowledgeSource`、`KnowledgeSources`                             | 旅遊知識回覆下方列出引用的條目、資料日期與授權的卡片                                                               |
-| 暖機       | `warmTripKnowledge`（`src/lib/chat/knowledge.ts`）                | 打開聊天時先載入檢索用的模型與檔案，問問題時不用等（ADR-0045）                                                     |
-| 示範對話   | `readOnly`                                                        | 公開範例上，其他人唯讀看到的擁有者對話                                                                             |
+| 詞           | 程式碼                                                                          | 定義                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 聊天助理     | itinerary chat（`src/lib/chat/`）                                               | 行程頁的「問助理」：回答這趟行程的問題，修改都先變成提案（PLAN-004）                                               |
+| 對話紀錄     | `ChatMessage`                                                                   | 一則旅客訊息或助理回覆，屬於某趟行程                                                                               |
+| 訊息分類     | `ChatCategory`                                                                  | 伺服器先分類訊息：行程相關（`trip`）才呼叫助理，日韓的旅遊知識另外檢索後回答，離題回固定文字（ADR-0016、ADR-0044） |
+| 提案         | `ChatProposal`                                                                  | 助理提出的一個修改，旅客按「確認」才套用；狀態 `pending`、`applied`、`cancelled`、`stale`                          |
+| 提案卡       | `ProposalCard`                                                                  | 聊天面板上顯示一個提案、確認與取消按鈕的卡片                                                                       |
+| 修改計畫     | `change_plan`（`ChangePlanParams`，`src/lib/chat/changePlan.ts`）               | 一則回覆的所有修改，有順序、可跨天，整份預覽、確認一次、一次寫入（ADR-0016）                                       |
+| 自動挑選     | `autoPicker`（`src/lib/chat/autoPick.ts`）、`autoPicked` 欄位                   | 修改計畫確認後，伺服器從候選清單替換景點、加景點、換餐廳、換住宿挑一個，並標記可以再換（ADR-0016）                 |
+| 計畫預覽卡   | `PlanPreview`                                                                   | 提案卡裡逐項列出修改計畫「現在 → 確認後」的清單                                                                    |
+| 工具迴圈     | `generateObjectWithTools`                                                       | 助理回答前先呼叫唯讀工具（`get_day`、`compare_days`；OSM 行程另有 `get_place`）查行程，每一輪都計入上限與用量      |
+| 已失效       | `stale`                                                                         | 確認時行程已經變了，提案對不上，請旅客重問                                                                         |
+| 離題鎖       | `QUOTAS.chat` 的離題上限                                                        | 同一天離題訊息達上限後，當天聊天鎖住                                                                               |
+| 必去景點     | `mustSee`（`src/lib/chat/mustSee.ts`）                                          | OSM 行程從聊天加新城市時旅客指定要去的景點，在地點檔比對後當成一般景點排進新城市（ADR-0037）                       |
+| 依描述找地點 | `withRequestedPlaces`（`src/lib/chat/requestedPlaces.ts`）、`request`、`picked` | OSM 行程的聊天在確認前，依旅客描述的條件（`request`）找好的景點或餐廳（`picked`）（ADR-0048）                      |
+| 知識段落     | `KnowledgeChunk`、`KnowledgePassage`                                            | 從 Wikivoyage 條目切出的一段文字，聊天回答旅遊知識的唯一依據（ADR-0044）                                           |
+| 出處卡       | `KnowledgeSource`、`KnowledgeSources`                                           | 旅遊知識回覆下方列出引用的條目、資料日期與授權的卡片                                                               |
+| 暖機         | `warmTripKnowledge`（`src/lib/chat/knowledge.ts`）                              | 打開聊天時先載入檢索用的模型與檔案，問問題時不用等（ADR-0045）                                                     |
+| 示範對話     | `readOnly`                                                                      | 公開範例上，其他人唯讀看到的擁有者對話                                                                             |
