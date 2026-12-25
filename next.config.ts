@@ -27,6 +27,16 @@ const designBoardHeaders = securityHeaders.map((header) => {
   return header;
 });
 
+// transformers.js loads onnxruntime-node through createRequire, which file
+// tracing can't follow, so the routes that embed (ADR-0045) list its files:
+// the JavaScript and only the Linux x64 binary Vercel runs (about 45 MB).
+const ONNXRUNTIME_FILES = [
+  "./node_modules/onnxruntime-node/package.json",
+  "./node_modules/onnxruntime-node/dist/*.js",
+  "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/**",
+  "./node_modules/onnxruntime-common/**",
+];
+
 const nextConfig: NextConfig = {
   // Don't advertise the framework in every response.
   poweredByHeader: false,
@@ -36,6 +46,9 @@ const nextConfig: NextConfig = {
   // The RAG embedder (ADR-0045) loads native onnxruntime binaries and model
   // files at run time; bundling would break both, so Node requires them.
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
+  outputFileTracingIncludes: {
+    "/api/v1/admin/rag-probe": ONNXRUNTIME_FILES,
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
