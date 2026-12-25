@@ -121,6 +121,27 @@ describe("districts (ADR-0034)", () => {
     ]);
     expect(prompt).toContain("인사동 (district)");
   });
+
+  // ADR-0041: a 洞 imported from its boundary, such as 명동.
+  it("treats a boundary district like a named one", () => {
+    const boundary = (overrides: Partial<PackagedPlace> = {}) =>
+      district("r3884091", {
+        name: "명동",
+        kind: { boundary: "administrative" },
+        ...overrides,
+      });
+    expect(sightShortlist([boundary()], BUSAN).map((p) => p.id)).toEqual([
+      "r3884091",
+    ]);
+    expect(isSight(boundary())).toBe(false);
+    expect(placeTypesOf(boundary({ score: 8 }))).toEqual([
+      "district",
+      "tourist_attraction",
+    ]);
+    expect(sightScoresPrompt("首爾", [boundary()])).toContain(
+      "명동 (district)",
+    );
+  });
 });
 
 describe("sightScoresPrompt", () => {

@@ -8,6 +8,7 @@ import { brotliCompressSync, brotliDecompressSync, constants } from "zlib";
 import { z } from "zod";
 
 import {
+  BOUNDARY_DISTRICT_KIND,
   CATEGORY_TAGS,
   CITY_PLACE_VALUES,
   type ImportedCity,
@@ -162,6 +163,32 @@ export function withAllowedWorship<T extends ImportedPlace>(
   if (isAllowedReligion(place.tags.religion)) return place;
   const categories = place.categories.filter((c) => c !== "worship");
   return categories.length > 0 ? { ...place, categories } : undefined;
+}
+
+/**
+ * The places without the boundary districts that add nothing (ADR-0041): one
+ * whose Wikidata entry another place already has (the node is where mappers
+ * put the area, and the boundary would be the same district twice), or one
+ * left with no entry once ADR-0030's check dropped a wrong link. Run after
+ * that check: a node with a wrong link (the 명동 node near 金海, Q484407) must not keep
+ * the right boundary out.
+ */
+export function withoutRedundantBoundaries<T extends ImportedPlace>(
+  places: readonly T[],
+): { places: T[]; dropped: number } {
+  const isBoundary = (p: T) =>
+    p.kind.boundary === BOUNDARY_DISTRICT_KIND.boundary;
+  const heldElsewhere = new Set(
+    places
+      .filter((p) => !isBoundary(p) && p.tags.wikidata)
+      .map((p) => p.tags.wikidata),
+  );
+  const kept = places.filter(
+    (p) =>
+      !isBoundary(p) ||
+      (!!p.tags.wikidata && !heldElsewhere.has(p.tags.wikidata)),
+  );
+  return { places: kept, dropped: places.length - kept.length };
 }
 
 const roundCoord = (n: number) => Number(n.toFixed(COORD_DECIMALS));

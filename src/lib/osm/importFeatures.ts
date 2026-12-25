@@ -54,6 +54,18 @@ export const CATEGORY_TAGS = {
 
 export type PlaceCategory = keyof typeof CATEGORY_TAGS;
 
+/**
+ * Administrative boundaries imported as districts too, by country (#515,
+ * ADR-0041): in Korea a 洞 such as 명동 is often mapped only as its
+ * boundary, with no named node. Japan's 町 and 丁目 mostly have a node the
+ * district tags above already take, and the rest are residential.
+ */
+export const BOUNDARY_DISTRICT_LEVELS: Readonly<
+  Record<string, readonly string[]>
+> = { kr: ["8"] };
+/** The kind a boundary district carries, so isDistrict knows it. */
+export const BOUNDARY_DISTRICT_KIND = { boundary: "administrative" } as const;
+
 /** Settlements a trip's city name is looked up in. */
 export const CITY_PLACE_VALUES = ["city", "town", "village"] as const;
 
@@ -129,9 +141,12 @@ export function osmiumFilterExpressions(): string[] {
   const place = byKey.get("place") ?? new Set<string>();
   for (const v of CITY_PLACE_VALUES) place.add(v);
   byKey.set("place", place);
-  return [...byKey].map(
-    ([key, values]) => `nwr/${key}=${[...values].join(",")}`,
-  );
+  const levels = new Set(Object.values(BOUNDARY_DISTRICT_LEVELS).flat());
+  return [
+    ...[...byKey].map(([key, values]) => `nwr/${key}=${[...values].join(",")}`),
+    // Only relations: a boundary's ways carry admin_level too.
+    ...(levels.size ? [`r/admin_level=${[...levels].join(",")}`] : []),
+  ];
 }
 
 export function categoriesOf(kind: Record<string, string>): PlaceCategory[] {
@@ -217,19 +232,33 @@ function split(properties: ExportedFeature["properties"]) {
 export type ImportedRow =
   { table: "place"; row: ImportedPlace } | { table: "city"; row: ImportedCity };
 
+/** A boundary relation of a level `country` imports as a district. */
+function isBoundaryDistrict(feature: ExportedFeature, country: string) {
+  const { properties } = feature;
+  return (
+    properties["@type"] === "relation" &&
+    properties.boundary === "administrative" &&
+    (BOUNDARY_DISTRICT_LEVELS[country] ?? []).includes(
+      String(properties.admin_level ?? ""),
+    )
+  );
+}
+
 /**
  * A row for an exported feature, or undefined for one this app can't use:
  * no name, no geometry, or only there because a way referenced it.
+ * `country` is the extract's (lower case), for BOUNDARY_DISTRICT_LEVELS.
  */
 export function featureToRow(
   feature: ExportedFeature,
+  country = "",
 ): ImportedRow | undefined {
   const type = TYPE_PREFIX[String(feature.properties["@type"])];
   const osmId = feature.properties["@id"];
   if (!type || osmId === undefined || !feature.geometry) return undefined;
   const point = representativePoint(feature.geometry);
   if (!point || !point.every(Number.isFinite)) return undefined;
-  const { names, kind, tags } = split(feature.properties);
+  const { names, kind: tagged, tags } = split(feature.properties);
   if (!names.name) return undefined;
   const id = `${type}${osmId}`;
   const [lng, lat] = point;
@@ -248,11 +277,14 @@ export function featureToRow(
       },
     };
   }
+  // A boundary is a district only when nothing else says what it is.
+  const boundary =
+    categoriesOf(tagged).length === 0 && isBoundaryDistrict(feature, country);
+  const kind = boundary ? { ...tagged, ...BOUNDARY_DISTRICT_KIND } : tagged;
+  const found: PlaceCategory[] = boundary ? ["districts"] : categoriesOf(kind);
   // Japan alone has some 200,000 named quarters; without a Wikidata entry
   // none is known enough to visit.
-  const categories = categoriesOf(kind).filter(
-    (c) => c !== "districts" || !!tags.wikidata,
-  );
+  const categories = found.filter((c) => c !== "districts" || !!tags.wikidata);
   if (categories.length === 0) return undefined;
   return {
     table: "place",

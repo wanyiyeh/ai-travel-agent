@@ -1,7 +1,7 @@
 # ADR-0041：韓國帶 wikidata 的行政洞邊界（admin_level 8）也匯入成街區，日本不收
 
 日期：2026-12-25
-狀態：Proposed
+狀態：Accepted
 
 ## 背景
 
