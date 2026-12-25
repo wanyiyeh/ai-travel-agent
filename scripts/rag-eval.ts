@@ -10,7 +10,7 @@
  *                                                        REAL Voyage calls (VOYAGE_API_KEY, VOYAGE_MODEL)
  *   npm run rag-eval -- knowledge --candidates=local     an open-source model run on this machine;
  *                                                        needs `npm i --no-save @huggingface/transformers`
- *                                                        (RAG_LOCAL_MODEL picks it)
+ *                                                        (RAG_LOCAL_MODEL picks it, RAG_LOCAL_DTYPE its precision: q8 by default)
  *   npm run rag-eval -- knowledge --country=jp           one country only
  *
  * PAID with voyage --yes: confirm before running (CLAUDE.md R1). Vectors
@@ -77,6 +77,7 @@ const PLACE_EVAL_RADIUS_KM = 10;
 /** ... at most this many, nearest first, to keep a paid run small. */
 const PLACE_EVAL_MAX_PER_CITY = 3000;
 const DEFAULT_LOCAL_MODEL = "Xenova/multilingual-e5-small";
+const DEFAULT_LOCAL_DTYPE = "q8";
 const ALL_FREE = ["bm25", "hash"];
 
 /** A ranked list of row numbers for a query, among the allowed rows. */
@@ -138,6 +139,7 @@ async function localEmbedder(): Promise<Embedder> {
     pipeline: (
       task: string,
       model: string,
+      options: object,
     ) => Promise<
       (texts: string[], options: object) => Promise<{ tolist(): number[][] }>
     >;
@@ -150,11 +152,28 @@ async function localEmbedder(): Promise<Embedder> {
     });
   }
   console.log(`  local: loading ${model} (downloaded once)`);
-  const extract = await lib.pipeline("feature-extraction", model);
+  // The 8-bit model is a quarter of the download and memory of the full one.
+  const dtype = process.env.RAG_LOCAL_DTYPE || DEFAULT_LOCAL_DTYPE;
+  const shown = new Map<string, number>();
+  const extract = await lib.pipeline("feature-extraction", model, {
+    dtype,
+    progress_callback: (p: {
+      status: string;
+      file?: string;
+      progress?: number;
+    }) => {
+      if (p.status !== "progress" || !p.file || p.progress === undefined)
+        return;
+      const step = Math.floor(p.progress / 25) * 25;
+      if ((shown.get(p.file) ?? -1) >= step) return;
+      shown.set(p.file, step);
+      console.log(`  local: downloading ${p.file} ${step}%`);
+    },
+  });
   console.log("  local: model loaded");
   let dims = 0;
   return {
-    id: `local-${model.replace(/[^\w.-]/g, "_")}`,
+    id: `local-${model.replace(/[^\w.-]/g, "_")}-${dtype}`,
     get dims() {
       return dims;
     },
