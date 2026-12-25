@@ -50,7 +50,10 @@ import {
 // Each earlier message is cut to this length in the model's input.
 const HISTORY_MESSAGE_MAX_LENGTH = 300;
 const CLASSIFY_MAX_TOKENS = 1000;
-const REPLY_MAX_TOKENS = 4000;
+// Thinking counts toward this cap. Recommending cities with transit
+// (ADR-0039) took the reply past 4000 in eval runs and cut it off; only the
+// tokens used are billed, so a higher cap costs nothing on short replies.
+const REPLY_MAX_TOKENS = 8000;
 // Rounds of tool calls a reply may make before it must answer (PLAN-007);
 // each round is one more Claude call.
 export const CHAT_MAX_TOOL_ROUNDS = 3;
