@@ -7,6 +7,7 @@ import {
   hashTokens,
   LOCAL_BATCH_SIZE,
   localEmbedder,
+  localModelCacheDir,
   voyageEmbedder,
   type FeatureExtractor,
 } from "./embed";
@@ -177,6 +178,14 @@ describe("embedderFromEnv", () => {
     expect(embedderFromEnv({ RAG_EMBEDDER: "local" }).id).toBe(
       "local-Xenova_multilingual-e5-small-q8",
     );
+  });
+
+  it("keeps the model in /tmp on Vercel unless told where", () => {
+    expect(localModelCacheDir({ VERCEL: "1" })).toMatch(/rag-models$/);
+    expect(localModelCacheDir({ VERCEL: "1", RAG_MODEL_CACHE_DIR: "/m" })).toBe(
+      "/m",
+    );
+    expect(localModelCacheDir({})).toBeUndefined();
   });
 
   it("refuses an unknown embedder", () => {
