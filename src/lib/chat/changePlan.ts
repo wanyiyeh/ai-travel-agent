@@ -170,11 +170,18 @@ export function resolveAction(
       };
     }
     case "suggest_stops":
-      return { action: "suggest_stops", params: { dayId, request: a.request } };
+      return {
+        action: "suggest_stops",
+        params: { dayId, request: a.request.trim() || null },
+      };
     case "replace_meal":
       return {
         action: "replace_meal",
-        params: { dayId, mealType: a.mealType, request: a.request },
+        params: {
+          dayId,
+          mealType: a.mealType,
+          request: a.request.trim() || null,
+        },
       };
     case "remove_meal":
     case "restore_meal":

@@ -335,7 +335,14 @@ function mockEditReply(message: string, days: unknown) {
       ]);
     return said(
       `建議換掉第1天的${word}${wanted ? `，找「${wanted}」` : ""}，`,
-      [{ action: "replace_meal", dayNumber: 1, mealType, request: wanted }],
+      [
+        {
+          action: "replace_meal",
+          dayNumber: 1,
+          mealType,
+          request: wanted ?? "",
+        },
+      ],
     );
   }
   if (/住宿|飯店|旅館/.test(message))
@@ -346,7 +353,7 @@ function mockEditReply(message: string, days: unknown) {
     // 「加一個室內的景點」: what the place should be (ADR-0048).
     const request =
       /加一個([^，。！？,.!?\s]{1,20}?)的?(?:景點|地方)/.exec(message)?.[1] ??
-      null;
+      "";
     return said("建議為第1天加景點，", [
       { action: "suggest_stops", dayNumber: 1, request },
     ]);

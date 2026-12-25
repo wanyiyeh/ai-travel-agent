@@ -308,7 +308,7 @@ describe("editing an OpenStreetMap trip", () => {
         action: "replace_meal",
         dayNumber: 1,
         mealType: "lunch",
-        request: null,
+        request: "",
       },
     ]);
     if (!built.ok) throw new Error(built.problem);

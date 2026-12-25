@@ -343,9 +343,9 @@ describe("chat proposal decisions", () => {
         action: "replace_meal",
         dayNumber: 1,
         mealType: "dinner",
-        request: null,
+        request: "",
       },
-      { action: "suggest_stops", dayNumber: 1, request: null },
+      { action: "suggest_stops", dayNumber: 1, request: "" },
       { action: "remove_stop", dayNumber: 1, stopNumber: 1 },
     ]);
     if (!built.ok) throw new Error(built.problem);
@@ -384,7 +384,7 @@ describe("chat proposal decisions", () => {
         action: "replace_meal",
         dayNumber: 1,
         mealType: "dinner",
-        request: null,
+        request: "",
       },
     ]);
     if (!built.ok) throw new Error(built.problem);
@@ -421,7 +421,7 @@ describe("chat proposal decisions", () => {
         action: "replace_meal",
         dayNumber: 1,
         mealType: "dinner",
-        request: null,
+        request: "",
       },
       { action: "replace_stop", dayNumber: 1, stopNumber: 1, request: "" },
     ]);

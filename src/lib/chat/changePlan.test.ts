@@ -205,7 +205,7 @@ describe("applyChangePlan with picks", () => {
   const plan = () =>
     built([
       { action: "replace_stop", dayNumber: 1, stopNumber: 1, request: "" },
-      { action: "suggest_stops", dayNumber: 1, request: null },
+      { action: "suggest_stops", dayNumber: 1, request: "" },
       {
         action: "replace_meal",
         dayNumber: 2,
