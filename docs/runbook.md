@@ -173,6 +173,18 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 
 2026-12-20 的費用：日韓介紹第一次全部寫約 US$0.11（#485 的留言）。
 
+## 更新旅遊知識檔
+
+聊天回答旅遊知識用的日韓 Wikivoyage 知識檔與向量索引，也是在本機產生、上傳到 R2 後才會被正式環境使用（[ADR-0044](adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)、[ADR-0045](adr/0045-local-multilingual-embedding-and-vector-files.md)）。沒有排程，想更新內容時手動跑。以下全部免費，每個國家各跑一次；PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
+
+1. `npm run rag-fetch-wikivoyage -- <國家>`：抓條目、切成段落，存成 `.cache/rag/knowledge/` 的新版本。城市名單取自本機最新的 OSM 地點檔，沒有的話先 `npm run osm-download`。
+2. `npm run rag-build -- <國家> --embedder=local`：算向量索引，要跟正式環境的 `RAG_EMBEDDER` 一致。上傳只檢查「至少有一個索引」，漏掉 `local` 時正式環境會讀不到知識。
+3. `npm run rag-eval -- knowledge --candidates=local`：用題組確認檢索沒有變差。數字比上次低很多時，先看是不是條目改了章節。
+4. `npm run rag-upload -- <國家>` 看版本變化與索引清單，`--yes` 上傳；最後才換 `rag/current.json`。新的函式實例讀新版，已經載入舊版的用到結束。
+5. 在正式環境的日本或韓國行程問一題（例如「在日本要給小費嗎？」），出處卡的資料日期要是新的。舊版的檔案留在 R2，不會被刪除。
+
+換 embedding 模型時，題組與 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY` 要一起重新校準。
+
 ## 開放或關掉 OSM 行程
 
 哪些國家的新行程用 OpenStreetMap，由 Vercel Production 的兩個環境變數決定（[ADR-0040](adr/0040-osm-for-everyone-by-env-country-list.md)）：`OSM_PUBLIC_COUNTRIES` 對所有人（含訪客）開啟，`OSM_PLACE_COUNTRIES` 只對 `ADMIN_EMAILS` 的帳號另外開啟。改環境變數要重新部署才生效。

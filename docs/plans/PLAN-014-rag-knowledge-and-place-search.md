@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-014-rag
 issue: 545
 created: 2026-12-24
@@ -121,9 +121,9 @@ flowchart LR
 
 ## 完成後遷移清單
 
-- [ ] 功能頁：`docs/features/itinerary-chat.md`（旅遊知識、語意搜尋地點）、`docs/features/osm-trips.md`
-- [ ] ADR：embedding 與存放方式、Wikivoyage 資料來源（編號在寫時取下一號）
-- [ ] glossary 新詞：知識段落、語意搜尋等
-- [ ] `docs/architecture.md`、`CLAUDE.md` 第 4 節：新目錄 `src/lib/rag/`
-- [ ] `docs/data-sources.md`、`/privacy#data-sources`
-- [ ] `README.md`、`.env.example`：新指令與 embedding 金鑰（若有）
+- [x] 功能頁：`docs/features/itinerary-chat.md`（旅遊知識、依描述找地點）、`docs/features/osm-trips.md`
+- [x] ADR：embedding 與存放方式、Wikivoyage 資料來源（ADR-0044～0048）
+- [x] glossary 新詞：知識段落、知識檔、向量索引、依描述找地點等
+- [x] `docs/architecture.md`、`CLAUDE.md` 第 4 節：新目錄 `src/lib/rag/`
+- [x] `docs/data-sources.md`、`/privacy#data-sources`
+- [x] `README.md`、`.env.example`：新指令與 embedding 金鑰（若有）

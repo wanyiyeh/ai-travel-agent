@@ -10,7 +10,7 @@
 - **自由文字偏好**：「想看櫻花、不吃牛、帶長輩」這類描述會被解析成結構化偏好，影響景點類型、步調與餐廳篩選。
 - **串流生成**：生成過程以 SSE 回傳進度，使用者看得到每個城市的進展。
 - **行程編輯**：地圖與列表兩種檢視；景點與午餐、點心、晚餐可在當天拖拉（[功能頁](docs/features/meal-positions.md)）；單一景點換掉、重新挑住宿或餐廳；刪除的東西進垃圾桶，可以復原。
-- **行程助理**：在行程頁用自然語言問這趟行程，或請助理刪除、換掉、加入景點與餐廳；每個修改都先變成提案卡，按「確認」才套用。不相關的問題會被擋下，也有每日則數上限（[功能頁](docs/features/itinerary-chat.md)）。
+- **行程助理**：在行程頁用自然語言問這趟行程，或請助理刪除、換掉、加入景點與餐廳；每個修改都先變成提案卡，按「確認」才套用。日本、韓國的行程還能問當地的旅遊知識（小費、禮儀、交通卡），回答附 Wikivoyage 出處；也能用描述找地點，例如「加一個下雨也能去的景點」。不相關的問題會被擋下，也有每日則數上限（[功能頁](docs/features/itinerary-chat.md)）。
 - **重新規劃城市**：透過聊天助理插入、移除或調整城市與天數，保留想留的天，其餘重新產生（[功能頁](docs/features/transit-days.md)）。
 - **帳號與訪客**：Google 登入；未登入也能生成一次，登入時把訪客行程接過來。使用者可自行刪除帳號與所有資料（[功能頁](docs/features/account-deletion.md)）。
 - **手機版**：響應式排版，手機上可以完成生成、拖拉與編輯（[功能頁](docs/features/mobile-layout.md)）。
@@ -23,6 +23,7 @@
 - **遵守 Google Maps 服務條款**：資料庫只保存 place ID 與附取得時間的座標，過期自動刪除；送給 LLM 的輸入不放任何 Google 內容，地點文案改用模板（[ADR-0004](docs/adr/0004-google-maps-content-storage.md)、[ADR-0006](docs/adr/0006-coordinate-expiry.md)、[ADR-0008](docs/adr/0008-no-google-content-in-llm-input.md)）。
 - **成本防護**：所有計費的 Google 呼叫都經過同一個出口（`src/lib/googleFetch.ts`），可一次換成假資料；花錢的操作有 IP 限流、使用者／裝置額度、全站每日上限、同一 IP 同時只能一個生成，以及 Cloudflare Turnstile 人機驗證。量測方式與實測花費見 [runbook](docs/runbook.md)。
 - **聊天不直接改資料**：伺服器先分類訊息，每一類只給 LLM 一種輸出格式，修改只能從白名單動作產生提案；權限與「行程是否已經變了」都在伺服器確認，不交給 LLM 判斷（[ADR-0013](docs/adr/0013-chat-server-side-authorization.md)）。
+- **先評估再選型的 RAG**：旅遊知識先用人工標註的題組比較檢索方案，再決定用本機多語模型與檔案式的向量索引，不加向量資料庫（[ADR-0045](docs/adr/0045-local-multilingual-embedding-and-vector-files.md)）；找地點實測後，向量搜尋不如讓 LLM 從附近候選挑，所以沒有採用（[ADR-0048](docs/adr/0048-claude-picks-nearby-places-for-chat-requests.md)）。
 - **提示注入防護**：請求帶來的任何值都只放在 user 訊息並標記為不可信，系統提示只有我們自己的文字（`src/lib/llm.ts`、`src/lib/untrustedInput.ts`）。
 - **可免費開發與測試**：`npm run dev:free` 把 Google 與 Claude 都換成假資料；整合測試跑在真的 Postgres 上、不呼叫任何付費 API。
 
