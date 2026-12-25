@@ -306,6 +306,47 @@ describe("answerChatMessage", () => {
     expect(answer.reply).toContain("沒辦法照這個要求修改：城市的修改：");
   });
 
+  it("says so when it puts a new city before the city the flight home leaves from (#544)", async () => {
+    const route = (name: string, n: number, isNew: boolean) => ({
+      name,
+      days: n,
+      isNew,
+      firstDay: isNew ? null : 1,
+      keepDays: null,
+      mustSee: "",
+    });
+    generateObject
+      .mockImplementationOnce(classify("trip"))
+      .mockImplementationOnce(
+        tripReply({
+          reply: "東京後面加京都 2 天。",
+          cities: [route("東京", 2, false), route("京都", 2, true)],
+        }),
+      );
+    // 東京 4 days, landing at and flying home from NRT.
+    const answer = await answerChatMessage({
+      ...input("加京都兩天"),
+      days: Array.from({ length: 4 }, (_, i) => ({
+        id: `t${i + 1}`,
+        waypointCity: "東京",
+        stops: [],
+      })),
+      config: {
+        flightInfo: { arrivalCity: "NRT", returnDepartureCity: "NRT" },
+      },
+    });
+    expect(answer.reply).toBe(
+      "東京後面加京都 2 天。\n\n（調整了城市順序：「京都」排在東京前面：回程從東京起飛。）",
+    );
+    const params = answer.proposals[0].params as {
+      cities: { name: string; days: number }[];
+    };
+    expect(params.cities.map((c) => [c.name, c.days])).toEqual([
+      ["京都", 2],
+      ["東京", 2],
+    ]);
+  });
+
   // PLAN-007: one reply can change the route and a day it keeps as it is.
   it("puts a route change and day steps in one plan", async () => {
     const cities = [

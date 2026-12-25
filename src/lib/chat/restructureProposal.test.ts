@@ -473,12 +473,28 @@ describe("planRestructure removing and reordering cities", () => {
     ).toMatchObject({
       ok: true,
     });
-    expect(
+    // A new city after the one the flight home leaves from goes before it (#544).
+    const kobe = ok(
       planRestructure(threeCities, flights, [
         city("東京", 2),
         city("京都", 2),
         city("大阪", 2),
         city("神戶", 2, true),
+      ]),
+    );
+    expect(kobe.cities.map((c) => c.name)).toEqual([
+      "東京",
+      "京都",
+      "神戶",
+      "大阪",
+    ]);
+    expect(kobe.note).toBe("「神戶」排在大阪前面：回程從大阪起飛");
+    // An existing city out of place still isn't moved.
+    expect(
+      planRestructure(threeCities, flights, [
+        city("東京", 2),
+        city("大阪", 2),
+        city("京都", 2),
       ]),
     ).toMatchObject({
       ok: false,
@@ -716,5 +732,68 @@ describe("planRestructure — a new city's must-see places (ADR-0037)", () => {
       ]),
     );
     expect(plan.request.cities.every((c) => c.mustSee.length === 0)).toBe(true);
+  });
+});
+
+describe("planRestructure — a new city on a one-city trip (#544)", () => {
+  // 東京 5 days, landing at and flying home from NRT.
+  const tokyo = Array.from({ length: 5 }, (_, i) => ({
+    id: `k${i + 1}`,
+    day: i + 1,
+    waypointCity: "東京",
+    stops: [],
+  }));
+  const narita = {
+    flightInfo: { arrivalCity: "NRT", returnDepartureCity: "NRT" },
+  };
+
+  it("puts a new city put last before the city the flight home leaves from", () => {
+    const plan = ok(
+      planRestructure(tokyo, narita, [city("東京", 3), city("京都", 2, true)]),
+    );
+    expect(plan.cities.map((c) => c.name)).toEqual(["京都", "東京"]);
+    expect(plan.request.cities.map((c) => c.name)).toEqual(["京都", "東京"]);
+    expect(plan.note).toBe("「京都」排在東京前面：回程從東京起飛");
+    // The days the model gave each city, the trip's length unchanged.
+    expect(plan.preview.map((c) => [c.name, c.daysAfter])).toEqual([
+      ["京都", 2],
+      ["東京", 3],
+    ]);
+  });
+
+  it("plans a new first city as it is, with no note", () => {
+    const plan = ok(
+      planRestructure(tokyo, narita, [city("京都", 2, true), city("東京", 3)]),
+    );
+    expect(plan.cities.map((c) => c.name)).toEqual(["京都", "東京"]);
+    expect(plan.note).toBeUndefined();
+    // 東京's day from 京都 isn't one more: the trip stays 5 days.
+    expect(plan.preview.map((c) => [c.name, c.daysAfter])).toEqual([
+      ["京都", 2],
+      ["東京", 3],
+    ]);
+  });
+
+  it("keeps the trip's length with two new cities ahead of it", () => {
+    const plan = ok(
+      planRestructure(tokyo, narita, [
+        city("大阪", 2, true),
+        city("京都", 1, true),
+        city("東京", 2),
+      ]),
+    );
+    expect(plan.preview.map((c) => [c.name, c.daysAfter])).toEqual([
+      ["大阪", 2],
+      ["京都", 1],
+      ["東京", 2],
+    ]);
+  });
+
+  it("doesn't move cities on a trip that doesn't fly home from its last city", () => {
+    const plan = ok(
+      planRestructure(tokyo, config, [city("東京", 3), city("京都", 2, true)]),
+    );
+    expect(plan.cities.map((c) => c.name)).toEqual(["東京", "京都"]);
+    expect(plan.note).toBeUndefined();
   });
 });
