@@ -6,20 +6,25 @@
 
 ## 現在在做什麼
 
-PLAN-014（RAG，父 issue #545）在 `plan-014-rag` 分支，任務 1～5 完成、還沒開 PR。評估選了本機多語模型 `multilingual-e5-small`（ADR-0039，Accepted）；#549 的 `localEmbedder`、`knowledgeStore.ts`、`rag-build --embedder=local`、`rag-upload` 已完成；#550 的門檻已依評估設在 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY`。
+#513 東大門設計廣場（ADR-0043）：程式已合併（PR #563），韓國只標成建築、帶 wikidata 的知名地點匯入成 `landmarks`，警察局、郵局、政府機關等不收，評分另外給名額，Claude 評到門檻才是景點。正式環境的韓國地點檔還是 #515 上傳的 2026-12-24 版，還沒有地標。
+
+PLAN-014（RAG，父 issue #545）：任務 1～5 在 `plan-014-rag` 分支開 PR。評估選了本機多語模型 `multilingual-e5-small`（ADR-0045），知識來源是英文 Wikivoyage（ADR-0044，Proposed）；檢索門檻依評估設在 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY`。還沒接上聊天。
+
+本機資料：`osm-import kr`（仍是 2026-12-24 的資料）匯入 296 筆地標，草稿打包留 175 筆，首爾地標名單有崇禮門、光化門、63 大廈、東大門設計廣場。osm-translate 的 `input/todo-kr-new.csv` 是要翻的 291 個新名稱（舊檔備份成 `*.before-landmarks.csv`）。
 
 ## 下一步
 
-1. 開 PR（任務 1～5，`Closes #546 #547 #548 #549 #550`），等 CI。
-2. 使用者在本機 `npx tsx scripts/rag-build.ts jp --embedder=local`、`kr` 各一次；要放上 R2 時 `npx tsx scripts/rag-upload.ts jp`（先看清單，`--yes` 才上傳）。
-3. #562：Vercel 預覽部署確認模型大小、冷啟動與記憶體，#551 之前要有結論。
-4. #551：門檻擋不掉所有離題問題（離題題目的分數跟能回答的重疊），回答的提示要讓模型在段落答不了時直說。#551、#552 等使用者本機的聊天 PR 合併後再開工；#552 要先補地點的文字描述。
-5. 使用者確認 ADR-0038（Proposed）。
-6. #544；#534 推薦城市附交通資訊要先寫 ADR 草稿；#529 開放日韓 OSM 給所有使用者，先由使用者決定 issue 裡的四點。OSM 後續 #513、#515、#510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
+1. **使用者**：用 osm-translate 翻 `input/todo-kr-new.csv` → `output/kr-new.csv`（先 `--dry-run`）。
+2. 合併新譯名進 `output/kr.csv`（先備份）、`osm-names check`、正式打包。版本仍是 2026-12-24，上傳會直接覆蓋正式環境的同版本檔：先備份本機的 `kr-2026-12-24.json.br` 與 `sight-scores/kr-2026-12-24.json`，跟使用者確認要覆蓋還是等新資料。
+3. 搬開評分快取後 `osm-score -- kr` 估價、問過再 `--yes`（12 城市評分＋12 次夜間判斷）→ `osm-describe -- kr` 估價、問過再送 → `osm-must-see` → 上傳 → 關 #513。
+4. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
+5. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
+6. PLAN-014：使用者確認 ADR-0044；本機 `npx tsx scripts/rag-build.ts jp --embedder=local`、`kr` 各一次，要放上 R2 時 `npx tsx scripts/rag-upload.ts jp`（先看清單，`--yes` 才上傳）。#562 在 Vercel 預覽部署確認模型大小、冷啟動與記憶體，#551 之前要有結論。#551：門檻擋不掉所有離題問題，回答的提示要讓模型在段落答不了時直說。#552 要先補地點的文字描述。
+7. 附近找店（要做時再開 issue）；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
-- **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。worktree `.claude/worktrees/plan-014-rag` 的輸出指到主目錄 `.cache/rag`（R9）。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載（約一百多 MB）；要保留就設 `RAG_MODEL_CACHE_DIR`。
+- **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。worktree `.claude/worktrees/plan-014-rag` 的輸出指到主目錄 `.cache/rag`（R9）。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
 
 - **OSM 本機檔案**：主目錄的 `.cache/osm/`（不再用 worktree，避免 R9）現在有 2026-12-20 的 `{jp,kr}.osm.pbf`；`probe-*`、`bbox-*` 是調查用的暫存檔，可以刪。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
 - **OSM 檢查**：`npm run osm-must-see` 需要臨時資料庫 `travel_osm_gate_app`（本機已建，見腳本開頭），只讀本機 `.cache/osm/packages/`。

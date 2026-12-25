@@ -80,7 +80,16 @@ interface Case {
   placeFiles?: true;
   /** How many must-see places the plan found, all on a day once confirmed. */
   mustSee?: number;
+  /** The plan's route, city by city, e.g. ["京都", "東京"]. */
+  route?: string[];
+  /** The trip's length after the plan, when it shouldn't change. */
+  tripDays?: number;
+  /** At least this many 「約…小時/分鐘」 rides in the reply (ADR-0039). */
+  minRides?: number;
 }
+
+/** A ride's rough length in a reply: 「約 30 分鐘」「約1小時30分」「約兩小時」. */
+const RIDE = /約\s*[0-9０-９一二兩三四五六七八九十半.]+\s*(個)?(小時|分鐘|分)/g;
 
 const OSM_DAY_CODES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
@@ -172,6 +181,7 @@ const CASES: Case[] = [
     trip: "korea",
     message: "想在首爾跟釜山中間加大邱兩天，總天數不變",
     expect: "plan",
+    tripDays: 6,
   },
   {
     id: "k-route-mixed",
@@ -236,7 +246,31 @@ const CASES: Case[] = [
     message: "幫我寫一段 Python 排序程式",
     expect: "fixed",
   },
-  { id: "t-route-add", trip: "tokyo", message: "想去箱根一天", expect: "plan" },
+  {
+    id: "t-route-add",
+    trip: "tokyo",
+    message: "想去箱根一天",
+    expect: "plan",
+    tripDays: 5,
+  },
+  // #544 (ADR-0038): a new city on the 東京-only trip, NRT both ways, goes
+  // before 東京, said or not.
+  {
+    id: "r-tokyo-add",
+    trip: "tokyo",
+    message: "加京都兩天",
+    expect: "plan",
+    route: ["京都", "東京"],
+    tripDays: 5,
+  },
+  {
+    id: "r-tokyo-first",
+    trip: "tokyo",
+    message: "在東京前面加京都兩天",
+    expect: "plan",
+    route: ["京都", "東京"],
+    tripDays: 5,
+  },
   // Asking for nearby cities, which the 重新規劃 wizard used to recommend
   // (#365): a few names and a plan that adds the first one (ADR-0018).
   {
@@ -244,18 +278,25 @@ const CASES: Case[] = [
     trip: "korea",
     message: "推薦附近可以順路去的城市",
     expect: "plan",
+    replyIncludes: ["僅供參考", "建議"],
+    minRides: 2,
   },
   {
     id: "o-recommend",
     trip: "kansai",
     message: "京都和東京中間可以多去哪裡？",
     expect: "plan",
+    replyIncludes: ["僅供參考", "建議"],
+    minRides: 2,
   },
   {
     id: "t-recommend",
     trip: "tokyo",
     message: "東京附近有什麼城市可以安排一天？",
     expect: "plan",
+    tripDays: 5,
+    replyIncludes: ["僅供參考", "建議"],
+    minRides: 2,
   },
   // #532: a route change that names the days of a stay to keep. Without
   // them, the default keeps the stay's first days.
@@ -634,6 +675,32 @@ async function main() {
           .filter((t) => !JSON.stringify(plan?.params ?? null).includes(t))
           .map((t) => `plan lacks ${t}`),
         ...mustSeeFailures,
+        ...(c.minRides !== undefined &&
+        (reply.match(RIDE) ?? []).length < c.minRides
+          ? [`reply has fewer than ${c.minRides} rides with 「約」`]
+          : []),
+        ...(c.tripDays !== undefined &&
+        plan &&
+        (
+          (
+            plan.params as {
+              cityPreview?: { daysAfter: number; removed?: true }[];
+            }
+          ).cityPreview ?? []
+        ).reduce(
+          (sum, city) => sum + (city.removed ? 0 : city.daysAfter),
+          0,
+        ) !== c.tripDays
+          ? [`the trip isn't ${c.tripDays} days`]
+          : []),
+        ...(c.route &&
+        JSON.stringify(
+          ((plan?.params as { cities?: { name: string }[] })?.cities ?? []).map(
+            (city) => city.name,
+          ),
+        ) !== JSON.stringify(c.route)
+          ? [`route isn't ${c.route.join(" → ")}`]
+          : []),
         ...(c.progressIncludes &&
         !progress.some((p) => p.includes(c.progressIncludes!))
           ? [`no progress line with 「${c.progressIncludes}」`]

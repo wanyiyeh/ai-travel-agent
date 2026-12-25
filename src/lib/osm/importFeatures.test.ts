@@ -17,6 +17,10 @@ const feature = (
 ): ExportedFeature => ({ type: "Feature", geometry, properties });
 
 describe("osmiumFilterExpressions", () => {
+  it("takes Korea's 洞 boundaries as relations only (ADR-0041)", () => {
+    expect(osmiumFilterExpressions()).toContain("r/admin_level=8");
+  });
+
   it("covers every category tag once per key, plus settlements", () => {
     const expressions = osmiumFilterExpressions();
     const amenity = expressions.find((e) => e.startsWith("nwr/amenity="));
@@ -161,6 +165,131 @@ describe("featureToRow", () => {
     // Another category still brings it in.
     expect(area({ tourism: "attraction" })?.row).toMatchObject({
       categories: ["sights"],
+    });
+  });
+
+  // ADR-0041: 명동 is mapped only as its 洞's boundary (relation 3884091).
+  describe("a boundary district", () => {
+    const square: ExportedFeature["geometry"] = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [126.98, 37.56],
+          [126.99, 37.56],
+          [126.99, 37.57],
+          [126.98, 37.57],
+          [126.98, 37.56],
+        ],
+      ],
+    };
+    const boundary = (
+      extra: Record<string, string | number> = {},
+      country = "kr",
+    ) =>
+      featureToRow(
+        feature(
+          {
+            "@type": "relation",
+            "@id": 3884091,
+            name: "명동",
+            boundary: "administrative",
+            admin_level: "8",
+            wikidata: "Q484407",
+            ...extra,
+          },
+          square,
+        ),
+        country,
+      );
+
+    it("imports a Korean 洞 with a Wikidata entry, at its centre", () => {
+      const row = boundary();
+      expect(row).toEqual({
+        table: "place",
+        row: expect.objectContaining({
+          id: "r3884091",
+          kind: { boundary: "administrative" },
+          tags: { wikidata: "Q484407" },
+          categories: ["districts"],
+        }),
+      });
+      expect(row?.row.lat).toBeCloseTo(37.565);
+      expect(row?.row.lng).toBeCloseTo(126.985);
+    });
+
+    it("leaves out other levels, other countries and ones without an entry", () => {
+      expect(boundary({ admin_level: "6" })).toBeUndefined();
+      expect(boundary({}, "jp")).toBeUndefined();
+      expect(boundary({ wikidata: "" })).toBeUndefined();
+      expect(boundary({ boundary: "postal_code" })).toBeUndefined();
+      // A boundary's own ways carry the same tags, and are not the area.
+      expect(boundary({ "@type": "way" })).toBeUndefined();
+    });
+
+    it("stays what its other tags say it is", () => {
+      expect(boundary({ place: "quarter" })?.row).toMatchObject({
+        kind: { place: "quarter" },
+        categories: ["districts"],
+      });
+      expect(boundary({ tourism: "attraction" })?.row).toMatchObject({
+        kind: { tourism: "attraction" },
+        categories: ["sights"],
+      });
+    });
+  });
+
+  // ADR-0043: 東大門設計廣場 is mapped only as a building with a Wikidata entry.
+  describe("a landmark", () => {
+    const building = (
+      extra: Record<string, string | number> = {},
+      country = "kr",
+    ) =>
+      featureToRow(
+        feature({
+          "@type": "relation",
+          "@id": 10647068,
+          name: "동대문디자인플라자",
+          building: "public",
+          architect: "Zaha Hadid",
+          wikidata: "Q5295847",
+          ...extra,
+        }),
+        country,
+      );
+
+    it("imports a Korean building with a Wikidata entry", () => {
+      expect(building()).toEqual({
+        table: "place",
+        row: expect.objectContaining({
+          id: "r10647068",
+          kind: { building: "public" },
+          tags: { wikidata: "Q5295847" },
+          categories: ["landmarks"],
+        }),
+      });
+    });
+
+    it("leaves out other countries, unknown ones and buildings never visited", () => {
+      expect(building({}, "jp")).toBeUndefined();
+      expect(building({ wikidata: "" })).toBeUndefined();
+      expect(building({ building: "school" })).toBeUndefined();
+      expect(building({ building: "hospital" })).toBeUndefined();
+      expect(building({ building: "apartments" })).toBeUndefined();
+      expect(building({ amenity: "police" })).toBeUndefined();
+      expect(building({ amenity: "townhall" })).toBeUndefined();
+      expect(building({ office: "government" })).toBeUndefined();
+      expect(building({ railway: "signal_box" })).toBeUndefined();
+      // A theatre or a library may be worth a visit: Claude's score decides.
+      expect(building({ amenity: "theatre" })?.row).toMatchObject({
+        categories: ["landmarks"],
+      });
+    });
+
+    it("stays what its other tags say it is", () => {
+      expect(building({ tourism: "museum" })?.row).toMatchObject({
+        kind: { tourism: "museum" },
+        categories: ["sights"],
+      });
     });
   });
 

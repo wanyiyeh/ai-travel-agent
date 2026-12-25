@@ -1,10 +1,10 @@
 /**
  * PLAN-014 (#549): embed a country's newest knowledge file into a vector
  * index, .cache/rag/index/kb-<country>-<version>.<embedder>.vec.br (not in
- * git). `npm run rag-upload` then puts it on R2 (ADR-0039).
+ * git). `npm run rag-upload` then puts it on R2 (ADR-0045).
  *
  *   npm run rag-build -- jp                         the free hashing embedder (dev:free, MOCK_AI)
- *   npm run rag-build -- jp --embedder=local        free: the model a server runs (ADR-0039), on this machine
+ *   npm run rag-build -- jp --embedder=local        free: the model a server runs (ADR-0045), on this machine
  *   npm run rag-build -- jp --embedder=voyage       free: the pieces and a rough token count
  *   npm run rag-build -- jp --embedder=voyage --yes REAL Voyage calls (VOYAGE_API_KEY, VOYAGE_MODEL)
  *

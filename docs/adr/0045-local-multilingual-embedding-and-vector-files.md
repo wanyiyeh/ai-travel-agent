@@ -1,11 +1,11 @@
-# ADR-0039：RAG 的 embedding 用本機的多語開源模型，向量打包成檔案
+# ADR-0045：RAG 的 embedding 用本機的多語開源模型，向量打包成檔案
 
 日期：2026-12-25
 狀態：Accepted
 
 ## 背景
 
-[PLAN-014](../plans/PLAN-014-rag-knowledge-and-place-search.md) 要用中文問題找英文 Wikivoyage 段落（[ADR-0038](0038-wikivoyage-as-chat-travel-knowledge-source.md)），也要用自然語言搜尋 OSM 地點。計畫列了三個候選：A 外部 embedding API（Voyage）、B 開源多語模型（transformers.js）、C 不用向量（BM25）。`npm run rag-eval`（`scripts/rag-eval.ts`，題組在 `scripts/rag-eval/`）在 2026-12-25 比較了 B、C 與一個假的雜湊 embedding。A 沒有跑：B 的品質已經夠用，使用者決定不多接一個外部服務。
+[PLAN-014](../plans/PLAN-014-rag-knowledge-and-place-search.md) 要用中文問題找英文 Wikivoyage 段落（[ADR-0044](0044-wikivoyage-as-chat-travel-knowledge-source.md)），也要用自然語言搜尋 OSM 地點。計畫列了三個候選：A 外部 embedding API（Voyage）、B 開源多語模型（transformers.js）、C 不用向量（BM25）。`npm run rag-eval`（`scripts/rag-eval.ts`，題組在 `scripts/rag-eval/`）在 2026-12-25 比較了 B、C 與一個假的雜湊 embedding。A 沒有跑：B 的品質已經夠用，使用者決定不多接一個外部服務。
 
 | 題組               | 指標               | BM25         | 雜湊         | 本機模型         |
 | ------------------ | ------------------ | ------------ | ------------ | ---------------- |

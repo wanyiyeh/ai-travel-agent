@@ -47,12 +47,81 @@ export const CATEGORY_TAGS = {
    * (placeTypes.ts): most are ordinary residential quarters.
    */
   districts: { place: ["neighbourhood", "quarter"] },
+  /**
+   * Buildings known enough for a Wikidata entry but with no tag above, such
+   * as 東大門設計廣場 (building=public) and 崇禮門 (#513, ADR-0043). None comes
+   * from these tags: featureToRow takes them from LANDMARK_COUNTRIES' extra
+   * pass, and only Claude's score makes one a sight.
+   */
+  landmarks: {},
 } as const satisfies Record<
   string,
   Partial<Record<(typeof KIND_KEYS)[number], readonly string[]>>
 >;
 
 export type PlaceCategory = keyof typeof CATEGORY_TAGS;
+
+/**
+ * Administrative boundaries imported as districts too, by country (#515,
+ * ADR-0041): in Korea a 洞 such as 명동 is often mapped only as its
+ * boundary, with no named node. Japan's 町 and 丁目 mostly have a node the
+ * district tags above already take, and the rest are residential.
+ */
+export const BOUNDARY_DISTRICT_LEVELS: Readonly<
+  Record<string, readonly string[]>
+> = { kr: ["8"] };
+/** The kind a boundary district carries, so isDistrict knows it. */
+export const BOUNDARY_DISTRICT_KIND = { boundary: "administrative" } as const;
+
+/** Countries whose known buildings are imported as landmarks (ADR-0043). */
+export const LANDMARK_COUNTRIES: readonly string[] = ["kr"];
+/** Building values never worth a visit, left out of landmarks. */
+export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
+  "school",
+  "university",
+  "college",
+  "kindergarten",
+  "hospital",
+  "clinic",
+  "apartments",
+  "residential",
+  "house",
+  "detached",
+  "dormitory",
+  "fire_station",
+  "police",
+]);
+/**
+ * Services a building houses that are never worth a visit, whatever its
+ * Wikidata entry: 2026-12-25's Korean candidates had some 200 police
+ * stations, 170 post offices and 120 fire stations among 1,400. A building
+ * with any office tag (district offices, embassies) or railway tag (signal
+ * boxes) is left out too.
+ */
+export const NOT_LANDMARK_AMENITIES: ReadonlySet<string> = new Set([
+  "police",
+  "post_office",
+  "post_depot",
+  "fire_station",
+  "school",
+  "kindergarten",
+  "college",
+  "university",
+  "hospital",
+  "clinic",
+  "bus_station",
+  "townhall",
+  "courthouse",
+  "bank",
+  "studio",
+]);
+
+/**
+ * The osmium tags-filter passes, one after the other, that leave the
+ * buildings with a Wikidata entry: one pass would OR the two and keep every
+ * building in the country.
+ */
+export const LANDMARK_FILTER_PASSES = ["nwr/wikidata", "nwr/building"];
 
 /** Settlements a trip's city name is looked up in. */
 export const CITY_PLACE_VALUES = ["city", "town", "village"] as const;
@@ -129,9 +198,12 @@ export function osmiumFilterExpressions(): string[] {
   const place = byKey.get("place") ?? new Set<string>();
   for (const v of CITY_PLACE_VALUES) place.add(v);
   byKey.set("place", place);
-  return [...byKey].map(
-    ([key, values]) => `nwr/${key}=${[...values].join(",")}`,
-  );
+  const levels = new Set(Object.values(BOUNDARY_DISTRICT_LEVELS).flat());
+  return [
+    ...[...byKey].map(([key, values]) => `nwr/${key}=${[...values].join(",")}`),
+    // Only relations: a boundary's ways carry admin_level too.
+    ...(levels.size ? [`r/admin_level=${[...levels].join(",")}`] : []),
+  ];
 }
 
 export function categoriesOf(kind: Record<string, string>): PlaceCategory[] {
@@ -217,19 +289,47 @@ function split(properties: ExportedFeature["properties"]) {
 export type ImportedRow =
   { table: "place"; row: ImportedPlace } | { table: "city"; row: ImportedCity };
 
+/** A boundary relation of a level `country` imports as a district. */
+function isBoundaryDistrict(feature: ExportedFeature, country: string) {
+  const { properties } = feature;
+  return (
+    properties["@type"] === "relation" &&
+    properties.boundary === "administrative" &&
+    (BOUNDARY_DISTRICT_LEVELS[country] ?? []).includes(
+      String(properties.admin_level ?? ""),
+    )
+  );
+}
+
+/** A building `country` imports as a landmark, before its Wikidata check. */
+function isLandmarkBuilding(feature: ExportedFeature, country: string) {
+  const { properties } = feature;
+  const building = String(properties.building ?? "");
+  return (
+    LANDMARK_COUNTRIES.includes(country) &&
+    !!building &&
+    !NOT_LANDMARK_BUILDINGS.has(building) &&
+    !NOT_LANDMARK_AMENITIES.has(String(properties.amenity ?? "")) &&
+    properties.office === undefined &&
+    properties.railway === undefined
+  );
+}
+
 /**
  * A row for an exported feature, or undefined for one this app can't use:
  * no name, no geometry, or only there because a way referenced it.
+ * `country` is the extract's (lower case), for BOUNDARY_DISTRICT_LEVELS.
  */
 export function featureToRow(
   feature: ExportedFeature,
+  country = "",
 ): ImportedRow | undefined {
   const type = TYPE_PREFIX[String(feature.properties["@type"])];
   const osmId = feature.properties["@id"];
   if (!type || osmId === undefined || !feature.geometry) return undefined;
   const point = representativePoint(feature.geometry);
   if (!point || !point.every(Number.isFinite)) return undefined;
-  const { names, kind, tags } = split(feature.properties);
+  const { names, kind: tagged, tags } = split(feature.properties);
   if (!names.name) return undefined;
   const id = `${type}${osmId}`;
   const [lng, lat] = point;
@@ -248,10 +348,25 @@ export function featureToRow(
       },
     };
   }
+  // A boundary is a district, and a building a landmark, only when nothing
+  // else says what it is.
+  const untyped = categoriesOf(tagged).length === 0;
+  const boundary = untyped && isBoundaryDistrict(feature, country);
+  const landmark = untyped && !boundary && isLandmarkBuilding(feature, country);
+  const kind = boundary
+    ? { ...tagged, ...BOUNDARY_DISTRICT_KIND }
+    : landmark
+      ? { ...tagged, building: String(feature.properties.building) }
+      : tagged;
+  const found: PlaceCategory[] = boundary
+    ? ["districts"]
+    : landmark
+      ? ["landmarks"]
+      : categoriesOf(kind);
   // Japan alone has some 200,000 named quarters; without a Wikidata entry
-  // none is known enough to visit.
-  const categories = categoriesOf(kind).filter(
-    (c) => c !== "districts" || !!tags.wikidata,
+  // none is known enough to visit. The same holds for buildings.
+  const categories = found.filter(
+    (c) => (c !== "districts" && c !== "landmarks") || !!tags.wikidata,
   );
   if (categories.length === 0) return undefined;
   return {

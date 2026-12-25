@@ -15,7 +15,7 @@ import { wrapUntrusted } from "@/lib/untrustedInput";
 
 import { cuisineLabel, openingHoursLines } from "./placeDetails";
 import type { PackagedPlace } from "./placeFile";
-import { isDistrict, isSight, placeTypesOf } from "./placeTypes";
+import { isDistrict, isLandmark, isSight, placeTypesOf } from "./placeTypes";
 
 /**
  * Raised whenever the prompt or model changes what a description should say:
@@ -57,8 +57,9 @@ export interface DescriptionInput {
 
 /**
  * Whether the place gets a description: a known place shown as a stop, meal
- * or lodging, not a station. A district only once its score made it a sight
- * (ADR-0034): thousands of residential quarters have a Wikipedia page.
+ * or lodging, not a station. A district or a landmark only once its score
+ * made it a sight (ADR-0034, ADR-0043): thousands of residential quarters and
+ * office buildings have a Wikipedia page.
  */
 export function isDescribed(
   p: Pick<
@@ -69,7 +70,7 @@ export function isDescribed(
   return (
     (p.sitelinks ?? 0) >= KNOWN_MIN_SITELINKS &&
     p.categories.some((c) => c !== "stations") &&
-    (!isDistrict(p) || isSight(p))
+    ((!isDistrict(p) && !isLandmark(p)) || isSight(p))
   );
 }
 

@@ -25,21 +25,51 @@ afterEach(() => {
 });
 
 describe("osmCountriesFor", () => {
-  it("is off without the setting, so every trip stays Google's", () => {
-    vi.stubEnv("OSM_PLACE_COUNTRIES", "");
-    expect(osmCountriesFor(["NRT", "NRT"], true)).toBeUndefined();
+  // Guests and signed-in users who aren't admins both come in as false.
+  const ADMIN = true;
+  const EVERYONE_ELSE = false;
+
+  function settings(publicCountries: string, adminCountries: string) {
+    vi.stubEnv("OSM_PUBLIC_COUNTRIES", publicCountries);
+    vi.stubEnv("OSM_PLACE_COUNTRIES", adminCountries);
+  }
+
+  it("is off without either setting, so every trip stays Google's", () => {
+    settings("", "");
+    expect(osmCountriesFor(["NRT", "NRT"], ADMIN)).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE)).toBeUndefined();
   });
 
-  it("is for admins only", () => {
-    vi.stubEnv("OSM_PLACE_COUNTRIES", "JP,KR");
-    expect(osmCountriesFor(["NRT", "NRT"], false)).toBeUndefined();
-    expect(osmCountriesFor(["NRT", "NRT"], true)).toEqual(["jp"]);
+  it("keeps the admin-only countries for admins", () => {
+    settings("", "JP,KR");
+    expect(osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE)).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "NRT"], ADMIN)).toEqual(["jp"]);
+  });
+
+  it("turns the public countries on for everyone", () => {
+    settings("JP,KR", "");
+    expect(osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE)).toEqual([
+      "jp",
+      "kr",
+    ]);
+    expect(osmCountriesFor(["NRT", "ICN"], ADMIN)).toEqual(["jp", "kr"]);
+  });
+
+  it("lets admins try a country before it is public", () => {
+    settings("JP", "KR");
+    expect(osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE)).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE)).toEqual(["jp"]);
+    expect(osmCountriesFor(["NRT", "ICN"], ADMIN)).toEqual(["jp", "kr"]);
   });
 
   it("covers a trip from Japan to Korea, and not one that also leaves from elsewhere", () => {
-    vi.stubEnv("OSM_PLACE_COUNTRIES", "jp, kr");
-    expect(osmCountriesFor(["NRT", "ICN"], true)).toEqual(["jp", "kr"]);
-    expect(osmCountriesFor(["NRT", "BKK"], true)).toBeUndefined();
+    settings("jp, kr", "");
+    expect(osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE)).toEqual([
+      "jp",
+      "kr",
+    ]);
+    expect(osmCountriesFor(["NRT", "BKK"], EVERYONE_ELSE)).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "BKK"], ADMIN)).toBeUndefined();
   });
 });
 

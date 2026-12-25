@@ -33,7 +33,7 @@ const nextConfig: NextConfig = {
   // Next 16.3+ writes AGENTS.md/CLAUDE.md into the repo root on every
   // `next dev`; this repo keeps its own agent notes instead.
   agentRules: false,
-  // The RAG embedder (ADR-0039) loads native onnxruntime binaries and model
+  // The RAG embedder (ADR-0045) loads native onnxruntime binaries and model
   // files at run time; bundling would break both, so Node requires them.
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
   async headers() {

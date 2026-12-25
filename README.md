@@ -97,12 +97,13 @@ flowchart LR
 | `MOCK_AI`                                                                | 否   | Claude 改用假資料，值見下方                                                                                                                 |
 | `MOCK_PLACES`                                                            | 否   | Google 改用假資料；`dev:mock`、`dev:free` 會自動設定                                                                                        |
 | `MOCK_DATABASE_URL`                                                      | 否   | 假資料模式用的資料庫，名稱必須含 `mock`                                                                                                     |
-| `OSM_PLACE_COUNTRIES`                                                    | 否   | 用 OpenStreetMap 產生行程的國家，例如 `JP,KR`；只對管理者生效（PLAN-010）                                                                   |
+| `OSM_PUBLIC_COUNTRIES`                                                   | 否   | 所有人（含訪客）都用 OpenStreetMap 產生行程的國家，例如 `JP,KR`（ADR-0040）                                                                 |
+| `OSM_PLACE_COUNTRIES`                                                    | 否   | 只有管理者先試用 OpenStreetMap 的國家，加在 `OSM_PUBLIC_COUNTRIES` 之外，例如 `JP,KR`（PLAN-010）                                           |
 | `OSM_PLACE_FILE_DIR`                                                     | 否   | 地點檔的資料夾，預設 `.cache/osm/packages`（`npm run osm-package` 的輸出）                                                                  |
 | `OSM_PLACE_FILE_DRAFTS`                                                  | 否   | `1` 時也讀翻譯還沒完成的 `*-draft` 地點檔，只在本機試用                                                                                     |
 | `OSM_DESCRIPTION_DIR`                                                    | 否   | 地點介紹檔的資料夾，預設 `.cache/osm/descriptions`（`npm run osm-describe` 的輸出）                                                         |
 | `R2_ACCOUNT_ID`、`R2_BUCKET`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` | 否   | Cloudflare R2；四個都設才從 R2 讀地點檔與介紹檔（ADR-0029）。本機放可寫的金鑰給 `osm-upload`，Vercel 只放唯讀的（`docs/deploy.md` 第 6 節） |
-| `RAG_EMBEDDER`                                                           | 否   | PLAN-014 聊天檢索的 embedding：`hash`（預設）、`local`（ADR-0039）或 `voyage`；`MOCK_AI` 時是 `hash`                                        |
+| `RAG_EMBEDDER`                                                           | 否   | PLAN-014 聊天檢索的 embedding：`hash`（預設）、`local`（ADR-0045）或 `voyage`；`MOCK_AI` 時是 `hash`                                        |
 | `VOYAGE_API_KEY`、`VOYAGE_MODEL`、`VOYAGE_DIMS`                          | 否   | `RAG_EMBEDDER=voyage` 或 RAG 腳本用 Voyage 時必填前兩個（付費，R1）                                                                         |
 | `RAG_CACHE_DIR`、`RAG_LOCAL_*`、`RAG_MODEL_CACHE_DIR`                    | 否   | RAG 的資料夾（預設 `.cache/rag`）、local 模型的設定與下載位置；Windows 要裝新版 Visual C++ 執行環境                                         |
 | `WIKIMEDIA_USER_AGENT`                                                   | 否   | 抓 Wikivoyage 的 User-Agent                                                                                                                 |
@@ -121,7 +122,7 @@ flowchart LR
 - **`MOCK_AI`**：`1` 立即回傳假資料、`slow` 模擬 3.5 秒延遲、`error` 模擬失敗。涵蓋整個行程生成流程，沒有 mock 的 Claude 呼叫會被擋下而不是計費（`src/lib/mockAi.ts`）。完全不花錢的開發直接用 `npm run dev:free`。
 - **`MOCK_PLACES` / `MOCK_DATABASE_URL`**：不要在正式環境設定。
 - **Turnstile**：開發環境沒設定時會略過驗證；正式環境沒設定則一律拒絕生成。
-- **`OSM_PLACE_COUNTRIES`**：管理者產生的行程，抵達與回程的機場都在這些國家時，地點改從地點檔找、交通時間用估算，整份不呼叫 Google。讀不到地點檔就照舊用 Google。本機試用：先 `npm run osm-package` 產生檔案（翻譯沒完成時加 `--draft` 並設 `OSM_PLACE_FILE_DRAFTS=1`），再用 `npm run dev:free` 以 `ADMIN_EMAILS` 裡的帳號登入。
+- **`OSM_PUBLIC_COUNTRIES` / `OSM_PLACE_COUNTRIES`**：抵達與回程的機場都在開啟的國家時（所有人看 `OSM_PUBLIC_COUNTRIES`，管理者另外加上 `OSM_PLACE_COUNTRIES`），地點改從地點檔找、交通時間用估算，整份不呼叫 Google。讀不到地點檔就照舊用 Google。本機試用：先 `npm run osm-package` 產生檔案（翻譯沒完成時加 `--draft` 並設 `OSM_PLACE_FILE_DRAFTS=1`），再用 `npm run dev:free` 以 `ADMIN_EMAILS` 裡的帳號登入。
 - **兩組 Google key 請分開**：前端的 `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` 會被打包進瀏覽器、人人看得到，只開 Maps JavaScript API 與 Places UI Kit，並限制網域；後端的 `GOOGLE_PLACES_API_KEY` 只開 Places API (New) 與 Routes API。
 - Google 與 Claude 都有實際費用，量測與排查方式見 [docs/runbook.md](docs/runbook.md)。
 

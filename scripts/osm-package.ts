@@ -50,6 +50,7 @@ import {
   toPackagedCity,
   toPackagedPlace,
   withAllowedWorship,
+  withoutRedundantBoundaries,
   type PackagedCity,
 } from "@/lib/osm/placeFile";
 import { copiesRejectedLabel } from "@/lib/osm/wikidataLink";
@@ -203,8 +204,13 @@ async function main() {
     await loadWikidataItems(db),
   );
   writeRetranslateList(country, retranslate);
+  const boundaries = withoutRedundantBoundaries(places);
+  console.log(
+    `boundaries: ${boundaries.dropped} boundary districts left out ` +
+      `(their Wikidata entry is another place's, or was rejected)`,
+  );
   const chains = harmonizeChainNames(
-    places.map((p) => toPackagedPlace(p, translated)),
+    boundaries.places.map((p) => toPackagedPlace(p, translated)),
   );
   const fixedCount = chains.fixes.reduce((sum, f) => sum + f.count, 0);
   console.log(

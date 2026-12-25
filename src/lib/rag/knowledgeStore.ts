@@ -1,4 +1,4 @@
-// PLAN-014 (#549, ADR-0039): the knowledge bases a server instance has
+// PLAN-014 (#549, ADR-0045): the knowledge bases a server instance has
 // loaded. The first question about a country reads its knowledge file and
 // the vector index the server's embedder built for it, then keeps both for
 // later questions in the same instance. A failed load isn't kept, so the

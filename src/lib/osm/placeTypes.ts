@@ -2,6 +2,7 @@
 // in the app's own vocabulary (placeSource.ts). Moved from the quality gate's
 // osmGoogleFetch.ts (src/lib/experimental), which the gate passed with (#454).
 
+import { BOUNDARY_DISTRICT_KIND } from "./importFeatures";
 import type { PackagedPlace } from "./placeFile";
 
 /**
@@ -22,9 +23,22 @@ export const DISTRICT_TYPE = "district";
  */
 export const NIGHT_DISTRICT_TYPE = "night_district";
 
-/** A named area imported as a district (ADR-0034), whatever its score. */
+/**
+ * A named area imported as a district (ADR-0034), or a boundary imported as
+ * one (ADR-0041), whatever its score.
+ */
 export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
-  DISTRICT_PLACES.has(p.kind.place ?? "");
+  DISTRICT_PLACES.has(p.kind.place ?? "") || isBoundaryDistrict(p);
+
+/**
+ * A known building imported as a landmark (ADR-0043), whatever its score:
+ * only landmarks carry a building in their kind.
+ */
+export const isLandmark = (p: Pick<PackagedPlace, "kind">) => !!p.kind.building;
+
+/** A district imported from an administrative boundary (ADR-0041). */
+export const isBoundaryDistrict = (p: Pick<PackagedPlace, "kind">) =>
+  p.kind.boundary === BOUNDARY_DISTRICT_KIND.boundary;
 
 /**
  * An area tagged only as an attraction, with no museum, temple, park or shop
@@ -176,6 +190,10 @@ export function placeTypesOf(
       out.push("tourist_attraction");
     }
   }
+  // A landmark is a sight only with Claude's score, as a district is: most
+  // buildings with a Wikidata entry are offices, halls and stadiums.
+  if (isLandmark(place) && notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE)
+    out.push("tourist_attraction");
   if (place.night && isNightCandidate(place)) out.push(NIGHT_DISTRICT_TYPE);
   return [...new Set(out)];
 }

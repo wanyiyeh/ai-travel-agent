@@ -8,7 +8,7 @@
  *                                                        free: the token count Voyage would bill
  *   npm run rag-eval -- knowledge --candidates=voyage --yes
  *                                                        REAL Voyage calls (VOYAGE_API_KEY, VOYAGE_MODEL)
- *   npm run rag-eval -- knowledge --candidates=local     the open model a server runs (ADR-0039), on this
+ *   npm run rag-eval -- knowledge --candidates=local     the open model a server runs (ADR-0045), on this
  *                                                        machine; RAG_LOCAL_MODEL and RAG_LOCAL_DTYPE try others,
  *                                                        RAG_LOCAL_DEVICE picks cpu, dml (Windows GPU) or webgpu
  *   npm run rag-eval -- knowledge --country=jp           one country only
@@ -142,7 +142,7 @@ async function vectorRetriever(
   return r;
 }
 
-/** The model ADR-0039 chose, with progress shown, since a first run downloads it. */
+/** The model ADR-0045 chose, with progress shown, since a first run downloads it. */
 function evalLocalEmbedder(): Embedder {
   const shown = new Map<string, number>();
   const inner = localEmbedder({

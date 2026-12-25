@@ -12,7 +12,9 @@ import { isSight, placeTypesOf } from "./placeTypes";
 import { createOsmRanking, fameScore, sightScore } from "./ranking";
 import {
   applySightScores,
+  BOUNDARY_DISTRICT_SHORTLIST_SIZE,
   DISTRICT_SHORTLIST_SIZE,
+  LANDMARK_SHORTLIST_SIZE,
   mergeCityScores,
   namesByItem,
   readSightScores,
@@ -120,6 +122,91 @@ describe("districts (ADR-0034)", () => {
       district("n1", { name: "인사동" }),
     ]);
     expect(prompt).toContain("인사동 (district)");
+  });
+
+  // ADR-0042: around Seoul hundreds of residential 洞 are better covered
+  // than 大學路, and one list for both pushed it out.
+  it("lists boundary districts apart, so they push no named one out", () => {
+    const named = Array.from({ length: DISTRICT_SHORTLIST_SIZE }, (_, i) =>
+      district(`n${i + 1}`, { sitelinks: 7 }),
+    );
+    const boundaries = Array.from(
+      { length: BOUNDARY_DISTRICT_SHORTLIST_SIZE + 5 },
+      (_, i) =>
+        district(`r${i + 1}`, {
+          kind: { boundary: "administrative" },
+          sitelinks: i === 0 ? 24 : 11,
+        }),
+    );
+    const listed = new Set(
+      sightShortlist([...named, ...boundaries], BUSAN).map((p) => p.id),
+    );
+    expect(named.every((p) => listed.has(p.id))).toBe(true);
+    expect(listed.has("r1")).toBe(true);
+    expect(listed.size).toBe(
+      DISTRICT_SHORTLIST_SIZE + BOUNDARY_DISTRICT_SHORTLIST_SIZE,
+    );
+  });
+
+  // ADR-0043: a known building, such as 東大門設計廣場.
+  it("scores landmarks apart, and only a score makes one a sight", () => {
+    const landmark = (id: string, overrides: Partial<PackagedPlace> = {}) =>
+      sight(id, {
+        categories: ["landmarks"],
+        kind: { building: "public" },
+        tags: { wikidata: `Q${id}` },
+        sitelinks: 15,
+        ...overrides,
+      });
+    const districts = Array.from({ length: DISTRICT_SHORTLIST_SIZE }, (_, i) =>
+      district(`n${i + 1}`, { sitelinks: 3 }),
+    );
+    const landmarks = Array.from(
+      { length: LANDMARK_SHORTLIST_SIZE + 5 },
+      (_, i) => landmark(`w${i + 1}`, { sitelinks: 50 - i }),
+    );
+    const listed = new Set(
+      sightShortlist([...districts, ...landmarks], BUSAN).map((p) => p.id),
+    );
+    expect(districts.every((p) => listed.has(p.id))).toBe(true);
+    expect(listed.has("w1")).toBe(true);
+    expect(listed.has(`w${LANDMARK_SHORTLIST_SIZE + 1}`)).toBe(false);
+
+    expect(isSight(landmark("w1"))).toBe(false);
+    expect(isSight(landmark("w1", { score: 3 }))).toBe(false);
+    expect(placeTypesOf(landmark("w1", { score: 8 }))).toEqual([
+      "tourist_attraction",
+    ]);
+    // Scored, it is still listed as a landmark, not taking a sight's place.
+    expect(
+      sightShortlist([landmark("w1", { score: 8 })], BUSAN).map((p) => p.id),
+    ).toEqual(["w1"]);
+    expect(
+      sightScoresPrompt("首爾", [
+        landmark("w1", { name: "동대문디자인플라자" }),
+      ]),
+    ).toContain("동대문디자인플라자 (building)");
+  });
+
+  // ADR-0041: a 洞 imported from its boundary, such as 명동.
+  it("treats a boundary district like a named one", () => {
+    const boundary = (overrides: Partial<PackagedPlace> = {}) =>
+      district("r3884091", {
+        name: "명동",
+        kind: { boundary: "administrative" },
+        ...overrides,
+      });
+    expect(sightShortlist([boundary()], BUSAN).map((p) => p.id)).toEqual([
+      "r3884091",
+    ]);
+    expect(isSight(boundary())).toBe(false);
+    expect(placeTypesOf(boundary({ score: 8 }))).toEqual([
+      "district",
+      "tourist_attraction",
+    ]);
+    expect(sightScoresPrompt("首爾", [boundary()])).toContain(
+      "명동 (district)",
+    );
   });
 });
 

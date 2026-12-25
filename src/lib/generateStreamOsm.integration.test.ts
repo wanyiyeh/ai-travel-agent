@@ -56,6 +56,10 @@ const admin = {
   id: `osm-admin-${stamp}`,
   email: `osm-admin-${stamp}@example.com`,
 };
+const member = {
+  id: `osm-member-${stamp}`,
+  email: `osm-member-${stamp}@example.com`,
+};
 const flightInfo = {
   departureCity: "TPE",
   arrivalCity: "NRT",
@@ -68,14 +72,25 @@ let descriptionDir: string;
 let urls: string[];
 let refused: MockInstance<typeof console.error>;
 
-function generate(ip: string) {
+function generate(ip: string, flight: Partial<typeof flightInfo> = {}) {
   return POST(
     new Request("http://test/api", {
       method: "POST",
       headers: { "x-forwarded-for": ip },
-      body: JSON.stringify({ flightInfo }),
+      body: JSON.stringify({ flightInfo: { ...flightInfo, ...flight } }),
     }),
   );
+}
+
+/** The saved trip's place source, after the stream completes. */
+async function placeSourceOf(res: Response): Promise<string | undefined> {
+  const events = await readEvents(res);
+  const complete = events.find((e) => e.type === "complete") as
+    { id: string } | undefined;
+  expect(events.find((e) => e.type === "error")).toBeUndefined();
+  expect(complete).toBeDefined();
+  return (await prisma.itinerary.findUnique({ where: { id: complete!.id } }))
+    ?.placeSource;
 }
 
 type Item = {
@@ -94,7 +109,7 @@ type SavedDay = {
 };
 
 beforeAll(async () => {
-  await prisma.user.create({ data: admin });
+  await prisma.user.createMany({ data: [admin, member] });
   fileDir = mkdtempSync(join(tmpdir(), "osm-gen-"));
   const file = syntheticJapanFile();
   writeFileSync(join(fileDir, "jp-2026-12-17.json.br"), encodePlaceFile(file));
@@ -294,5 +309,39 @@ describe("generate-stream with OpenStreetMap turned on", () => {
         ?.placeSource,
     ).toBe("google");
     expect(urls.some((u) => isHost(u, "googleapis.com"))).toBe(true);
+  });
+});
+
+// ADR-0040: OSM_PUBLIC_COUNTRIES turns a country on for everyone, guests
+// included; OSM_PLACE_COUNTRIES stays admin-only.
+describe("generate-stream with OpenStreetMap public for a country", () => {
+  it("makes a member's and a guest's Tokyo trip from the place file", async () => {
+    vi.stubEnv("OSM_PUBLIC_COUNTRIES", "JP");
+    vi.stubEnv("OSM_PLACE_COUNTRIES", "");
+
+    signInAs(member);
+    expect(await placeSourceOf(await generate("198.51.100.160"))).toBe("osm");
+    signInAs(null);
+    expect(await placeSourceOf(await generate("198.51.100.161"))).toBe("osm");
+
+    expect(urls.filter((u) => isHost(u, "googleapis.com"))).toEqual([]);
+  });
+
+  it("keeps a member on Google when Japan is only on for admins", async () => {
+    vi.stubEnv("OSM_PUBLIC_COUNTRIES", "");
+    signInAs(member);
+    expect(await placeSourceOf(await generate("198.51.100.162"))).toBe(
+      "google",
+    );
+  });
+
+  it("keeps a trip that flies home from Bangkok on Google", async () => {
+    vi.stubEnv("OSM_PUBLIC_COUNTRIES", "JP");
+    signInAs(member);
+    expect(
+      await placeSourceOf(
+        await generate("198.51.100.163", { returnDepartureCity: "BKK" }),
+      ),
+    ).toBe("google");
   });
 });

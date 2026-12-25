@@ -172,3 +172,11 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 本機的 `.cache/osm/` 遺失時（例如 worktree 被刪，`CLAUDE.md` R9）：`npm run osm-download` 從 R2 補回目前上線版本的地點檔、介紹檔與景點分數快取（免費），之後就能從第 4 步重新打包。舊版備份與沒上傳過的草稿補不回來。
 
 2026-12-20 的費用：日韓介紹第一次全部寫約 US$0.11（#485 的留言）。
+
+## 開放或關掉 OSM 行程
+
+哪些國家的新行程用 OpenStreetMap，由 Vercel Production 的兩個環境變數決定（[ADR-0040](adr/0040-osm-for-everyone-by-env-country-list.md)）：`OSM_PUBLIC_COUNTRIES` 對所有人（含訪客）開啟，`OSM_PLACE_COUNTRIES` 只對 `ADMIN_EMAILS` 的帳號另外開啟。改環境變數要重新部署才生效。
+
+- **開放給所有人**：Vercel → Settings → Environment Variables，Production 加 `OSM_PUBLIC_COUNTRIES`（例如 `JP,KR`），再到 Deployments 對最新的 Production 部署選 Redeploy。完成後用沒登入的瀏覽器產生一份東京行程，行程頁有「© OpenStreetMap contributors」、沒有「照片與詳情」就是 OSM。
+- **關掉**：把 `OSM_PUBLIC_COUNTRIES` 刪掉或清空，同樣 Redeploy。新的行程回到 Google；已經產生的 OSM 行程依 `Itinerary.placeSource` 繼續讀地點檔編輯，不受影響。
+- **先給管理者試新國家**：國家只加在 `OSM_PLACE_COUNTRIES`，試過、品質關卡通過（[ADR-0020](adr/0020-osm-by-country-after-quality-gate.md)）再移到 `OSM_PUBLIC_COUNTRIES`。

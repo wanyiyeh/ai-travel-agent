@@ -90,6 +90,10 @@ export type RestructurePlan =
        * re-planned) and not the last day when a new city takes it over.
        */
       keptAsIsDayIds: string[];
+      /** The route as planned: the proposed one, or reordered (#544). */
+      cities: ProposedCity[];
+      /** Why the route differs from the proposed one, for the reply. */
+      note?: string;
     }
   | { ok: false; problem: string };
 
@@ -219,11 +223,71 @@ function mustSeeProblem(
   return null;
 }
 
+/** The route's cities with their transit days moved to fit it (relinkCities). */
+function linkedRoute(
+  route: ProposedCity[],
+  blockOf: Map<ProposedCity, CityEntryState>,
+): CityEntryState[] {
+  return relinkCities(
+    route.map((p) => (p.isNew ? newCity(p.name.trim()) : blockOf.get(p)!)),
+  );
+}
+
+/**
+ * Each city's days after the change, with the route's relinked cities. The
+ * model counts an existing city's days as the trip shows them now, so its
+ * number is a change on top of the relinked count; a new city's is its
+ * count. New cities ahead of the first existing one give it an arrival day
+ * the model doesn't count: the day leaving a city counts toward that city
+ * in its numbers, so 京都 2 → 東京 3 on a 5-day 東京 trip came out 東京 4
+ * and the trip a day longer (#544). That day comes off the existing city.
+ */
+function plannedDays(
+  route: ProposedCity[],
+  blockOf: Map<ProposedCity, CityEntryState>,
+): { linked: CityEntryState[]; targets: number[] } {
+  const linked = linkedRoute(route, blockOf);
+  const firstExisting = route.findIndex((p) => !p.isNew);
+  const targets = linked.map((city, i) =>
+    city.isNew
+      ? route[i].days
+      : city.targetDays +
+        (route[i].days - city.existingDayIds.length) -
+        (i === firstExisting && i > 0 && city.leadingTransit ? 1 : 0),
+  );
+  return { linked, targets };
+}
+
+/**
+ * The route with the new cities that come after the city the flight home
+ * leaves from moved to just before it, when they are all that follows it
+ * (#544, ADR-0038): on a 東京-only trip flying home from 東京 the model put
+ * 京都 last. Null when nothing needs to move.
+ */
+function beforeDepartureCity(
+  proposed: ProposedCity[],
+  blockOf: Map<ProposedCity, CityEntryState>,
+  lastCity: CityEntryState,
+  departure: string | undefined,
+): { cities: ProposedCity[]; names: string[] } | null {
+  if (!departure || lastCity.name !== departure) return null;
+  let k = proposed.length - 1;
+  while (k >= 0 && proposed[k].isNew) k--;
+  if (k < 0 || k === proposed.length - 1) return null;
+  if (blockOf.get(proposed[k]) !== lastCity) return null;
+  const trailing = proposed.slice(k + 1);
+  return {
+    cities: [...proposed.slice(0, k), ...trailing, proposed[k]],
+    names: trailing.map((p) => p.name.trim()),
+  };
+}
+
 export function planRestructure(
   days: unknown,
   config: unknown,
-  proposed: ProposedCity[],
+  requested: ProposedCity[],
 ): RestructurePlan {
+  let proposed = requested;
   const lites = dayLites(days, config);
   const existing = groupExistingDays(lites, computeStructuralDayIds(lites));
   if (existing.some((c) => !c.name))
@@ -263,13 +327,41 @@ export function planRestructure(
   const keptByNew = proposed.find((p) => p.isNew && p.keepDays?.length);
   if (keptByNew)
     return fail(`「${keptByNew.name}」是新加入的城市，沒有原本的天可以保留`);
+  // New cities after the city the flight home leaves from go before it
+  // (#544, ADR-0038), before the route is checked any further.
+  const lastCity = existing[existing.length - 1];
+  const flights = flightCities(config);
+  const moved = beforeDepartureCity(
+    proposed,
+    blockOf,
+    lastCity,
+    flights.departure,
+  );
+  if (moved) {
+    // The model gave each city its days in the finished trip, and their sum
+    // is the trip's length (the flights are booked). Moved, the city the
+    // flight home leaves from gains an arrival day from the moved city, so
+    // it gives that back.
+    const planned = plannedDays(moved.cities, blockOf).targets.reduce(
+      (sum, n) => sum + n,
+      0,
+    );
+    const wanted = requested.reduce((sum, p) => sum + p.days, 0);
+    const departing = moved.cities[moved.cities.length - 1];
+    const keptLength = {
+      ...departing,
+      days: departing.days + wanted - planned,
+    };
+    blockOf.set(keptLength, blockOf.get(departing)!);
+    blockOf.delete(departing);
+    proposed = [...moved.cities.slice(0, -1), keptLength];
+  }
   const names = proposed.map((p) => p.name.trim());
   const twice = names.find((name, i) => i > 0 && names[i - 1] === name);
   if (twice) return fail(`「${twice}」不能連續排兩段，請合併成一段再調整天數`);
   const keptBlocks = [...blockOf.values()];
   const added = proposed.filter((p) => p.isNew);
 
-  const lastCity = existing[existing.length - 1];
   const dropped = existing.filter((c) => !keptBlocks.includes(c));
   const liteById = new Map(lites.map((d) => [d.id, d]));
   for (const city of dropped) {
@@ -282,7 +374,6 @@ export function planRestructure(
       );
   }
 
-  const flights = flightCities(config);
   const first = proposed[0];
   if (
     flights.arrival &&
@@ -324,15 +415,10 @@ export function planRestructure(
   // city that now follows, gives the old last city one, and drops the one a
   // city that's now last no longer needs. The day flying home counts toward
   // the last city.
-  const linked = relinkCities(
-    proposed.map((p) => (p.isNew ? newCity(p.name.trim()) : blockOf.get(p)!)),
-  );
+  const { linked, targets } = plannedDays(proposed, blockOf);
   const planned: CityEntryState[] = [];
   for (const [i, city] of linked.entries()) {
-    const wanted = proposed[i].days;
-    const targetDays = city.isNew
-      ? wanted
-      : city.targetDays + (wanted - city.existingDayIds.length);
+    const targetDays = targets[i];
     if (targetDays < minCityDays(city))
       return fail(`「${city.name}」的天數太少，至少要留下移動日和預訂的行程`);
     if (targetDays > MAX_TARGET_DAYS)
@@ -407,5 +493,11 @@ export function planRestructure(
     },
     preview: [...preview, ...removedCities],
     keptAsIsDayIds: keptAsIs,
+    cities: proposed,
+    ...(moved
+      ? {
+          note: `${moved.names.map((n) => `「${n}」`).join("、")}排在${flights.departure}前面：回程從${flights.departure}起飛`,
+        }
+      : {}),
   };
 }

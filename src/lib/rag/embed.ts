@@ -1,5 +1,5 @@
 // PLAN-014 (#549): turning text into vectors for retrieval. A real server
-// runs a multilingual open model in-process (ADR-0039, localEmbedder); Voyage
+// runs a multilingual open model in-process (ADR-0045, localEmbedder); Voyage
 // stays as the fallback should that not fit on Vercel. Every embedder sits
 // behind this interface, so the index, retrieval and chat code don't change
 // with the choice. The hashing embedder costs nothing and gives the same
@@ -32,7 +32,7 @@ export const VOYAGE_BATCH_SIZE = 64;
 /** One embedding call holds up a chat reply; give up rather than wait. */
 export const EMBED_TIMEOUT_MS = 10_000;
 const VOYAGE_URL = "https://api.voyageai.com/v1/embeddings";
-/** The model ADR-0039 chose: e5 trained on about a hundred languages. */
+/** The model ADR-0045 chose: e5 trained on about a hundred languages. */
 export const LOCAL_MODEL = "Xenova/multilingual-e5-small";
 /** 8-bit weights: a quarter of the download and memory of the full model. */
 export const LOCAL_DTYPE = "q8";
@@ -212,7 +212,7 @@ async function loadTransformersPipeline(
 }
 
 /**
- * A multilingual model run in this process with transformers.js (ADR-0039).
+ * A multilingual model run in this process with transformers.js (ADR-0045).
  * The model loads on first use and stays for the life of the instance; a load
  * that fails isn't kept, so the next call tries again. e5 models want a
  * "query: " or "passage: " prefix.

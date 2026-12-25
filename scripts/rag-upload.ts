@@ -1,5 +1,5 @@
 /**
- * PLAN-014 (#549, ADR-0039): upload a country's newest knowledge file and
+ * PLAN-014 (#549, ADR-0045): upload a country's newest knowledge file and
  * every vector index built for it to R2, then point rag/current.json at that
  * version, so servers start serving it. Run after `npm run rag-build`.
  *
