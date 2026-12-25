@@ -12,6 +12,7 @@ import { isSight, placeTypesOf } from "./placeTypes";
 import { createOsmRanking, fameScore, sightScore } from "./ranking";
 import {
   applySightScores,
+  BOUNDARY_DISTRICT_SHORTLIST_SIZE,
   DISTRICT_SHORTLIST_SIZE,
   mergeCityScores,
   namesByItem,
@@ -120,6 +121,30 @@ describe("districts (ADR-0034)", () => {
       district("n1", { name: "인사동" }),
     ]);
     expect(prompt).toContain("인사동 (district)");
+  });
+
+  // ADR-0042: around Seoul hundreds of residential 洞 are better covered
+  // than 大學路, and one list for both pushed it out.
+  it("lists boundary districts apart, so they push no named one out", () => {
+    const named = Array.from({ length: DISTRICT_SHORTLIST_SIZE }, (_, i) =>
+      district(`n${i + 1}`, { sitelinks: 7 }),
+    );
+    const boundaries = Array.from(
+      { length: BOUNDARY_DISTRICT_SHORTLIST_SIZE + 5 },
+      (_, i) =>
+        district(`r${i + 1}`, {
+          kind: { boundary: "administrative" },
+          sitelinks: i === 0 ? 24 : 11,
+        }),
+    );
+    const listed = new Set(
+      sightShortlist([...named, ...boundaries], BUSAN).map((p) => p.id),
+    );
+    expect(named.every((p) => listed.has(p.id))).toBe(true);
+    expect(listed.has("r1")).toBe(true);
+    expect(listed.size).toBe(
+      DISTRICT_SHORTLIST_SIZE + BOUNDARY_DISTRICT_SHORTLIST_SIZE,
+    );
   });
 
   // ADR-0041: a 洞 imported from its boundary, such as 명동.

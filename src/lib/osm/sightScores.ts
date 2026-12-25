@@ -14,7 +14,13 @@ import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 
 import type { PackagedCity, PackagedPlace } from "./placeFile";
 import { displayNameOf, findCity, namesOf } from "./placeSearch";
-import { isDistrict, isFood, isSight, placeTypesOf } from "./placeTypes";
+import {
+  isBoundaryDistrict,
+  isDistrict,
+  isFood,
+  isSight,
+  placeTypesOf,
+} from "./placeTypes";
 import { withoutDuplicates } from "./ranking";
 
 type LatLng = { lat: number; lng: number };
@@ -78,6 +84,13 @@ export const SHORTLIST_RADIUS_KM = 40;
  */
 export const DISTRICT_SHORTLIST_SIZE = 40;
 /**
+ * Districts from administrative boundaries (ADR-0041) are listed apart, on
+ * top of DISTRICT_SHORTLIST_SIZE (ADR-0042): around Seoul some 350 洞 have a
+ * Wikidata entry, mostly residential, and in one list they pushed 大學路 out.
+ * The 2026-12-24 scores' last boundary sight (大邱's 三德洞) ranked 30th.
+ */
+export const BOUNDARY_DISTRICT_SHORTLIST_SIZE = 30;
+/**
  * Two entries further apart than this are not one visit, whatever Claude
  * says: it sees names, not places, and marked same-named shrines 20 km apart
  * as repeats. The real repeats of the 2026-12-17 file (江戸城 and 皇居, 1.1 km)
@@ -121,7 +134,9 @@ const detailOf = (p: PackagedPlace) =>
  * while the list isn't full, the ones without a Wikidata entry that most is
  * known about, so a city with few covered sights still gets its mislabelled
  * places marked down (ADR-0031). The best covered districts come on top
- * (DISTRICT_SHORTLIST_SIZE, ADR-0034): only a score makes one a sight.
+ * (DISTRICT_SHORTLIST_SIZE, ADR-0034), and the best covered boundary ones
+ * apart from them (BOUNDARY_DISTRICT_SHORTLIST_SIZE, ADR-0042): only a score
+ * makes one a sight.
  * Returned in an order that gives nothing away.
  */
 export function sightShortlist(
@@ -152,9 +167,17 @@ export function sightShortlist(
   );
   // A district's wikidata tag is gone when it named something else
   // (ADR-0030); its sitelinks went with it.
-  const districts = by((p) => p.sitelinks ?? 0)(
+  const covered = by((p) => p.sitelinks ?? 0)(
     inReach.filter((p) => isDistrict(p) && p.tags?.wikidata && p.sitelinks),
-  ).slice(0, DISTRICT_SHORTLIST_SIZE);
+  );
+  const districts = [
+    ...covered
+      .filter((p) => !isBoundaryDistrict(p))
+      .slice(0, DISTRICT_SHORTLIST_SIZE),
+    ...covered
+      .filter(isBoundaryDistrict)
+      .slice(0, BOUNDARY_DISTRICT_SHORTLIST_SIZE),
+  ];
   return [...sights, ...districts].sort((a, b) => a.id.localeCompare(b.id));
 }
 
