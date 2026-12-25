@@ -53,6 +53,7 @@
 | 0045 | [RAG 的 embedding 用本機多語模型，向量打包成檔案](0045-local-multilingual-embedding-and-vector-files.md)                                           | Accepted                     | 2026-12-25 |
 | 0046 | [旅遊知識的檢索改用英文查詢，由分類訊息的那次 Claude 呼叫順便寫出](0046-classifier-writes-english-query-for-knowledge-search.md)                   | Accepted                     | 2026-12-25 |
 | 0047 | [旅遊知識的回答那次呼叫改用 Claude Sonnet 5.6](0047-sonnet-for-travel-knowledge-answers.md)                                                        | Accepted                     | 2026-12-25 |
+| 0048 | [聊天依描述找地點時，由 Claude 從附近的候選挑，不建地點的向量索引](0048-claude-picks-nearby-places-for-chat-requests.md)                           | Proposed                     | 2026-12-25 |
 
 ## 模板
 
