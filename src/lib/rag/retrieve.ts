@@ -17,11 +17,17 @@ import { assertIndexMatches, vectorAt, type VectorIndex } from "./vectorIndex";
 export const RETRIEVE_TOP_K = 5;
 /**
  * Lowest cosine similarity that counts as an answer, by embedder id prefix.
- * Scores mean different things per model, so each gets its own; the values
- * for real embedders come from #546's eval.
+ * Scores mean different things per model, so each gets its own, from the
+ * cut `npm run rag-eval -- knowledge` suggests.
+ *
+ * For e5 the cut sits just under the lowest answerable question's score
+ * (2026-12-25 eval), so it drops no real answer; it is a weak guard, since
+ * off-topic questions score in the same band and some pass it. The reply
+ * prompt must still let the model say the pieces don't answer (#551).
  */
 export const MIN_SIMILARITY: Readonly<Record<string, number>> = {
   "hash-v1": 0.12,
+  "local-Xenova_multilingual-e5-small": 0.78,
 };
 /** For an embedder the eval hasn't set a threshold for: strict on purpose. */
 export const DEFAULT_MIN_SIMILARITY = 0.5;
