@@ -142,9 +142,9 @@ export function cityArticles(
   });
 }
 
-/** The passages closest to the question, from the trip's countries and cities. */
+/** The passages closest to the query (English, ADR-0046), from the trip's countries and cities. */
 export async function findTripKnowledge(
-  question: string,
+  query: string,
   trip: { config?: unknown; days: unknown },
 ): Promise<TripKnowledge> {
   const countries = knowledgeCountries(trip.config);
@@ -159,12 +159,9 @@ export async function findTripKnowledge(
   const found = await Promise.all(
     loaded.map(async (country) => ({
       version: country.base.file.version,
-      result: await retrieveKnowledge(
-        country.base,
-        sharedEmbedder(),
-        question,
-        { cities: cityArticles(names, country) },
-      ),
+      result: await retrieveKnowledge(country.base, sharedEmbedder(), query, {
+        cities: cityArticles(names, country),
+      }),
     })),
   );
   const failed = found.find((f) => f.result.status === "unavailable");

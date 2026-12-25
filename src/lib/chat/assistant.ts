@@ -163,6 +163,7 @@ const CLASSIFY_SYSTEM = `你是旅遊行程助理的分類器。判斷旅客的�
 規則：
 - 只有跟使用者訊息裡列出的這趟行程城市、所在國家或日期有關的問題，才不算 off_topic
 - 不確定屬於哪一類時，confident 填 false
+- searchQuery：category 是 travel_knowledge 時，寫一句英文搜尋句，用來在英文旅遊指南裡找答案。寫出問題的主題，加上旅客問的國家或城市的英文名稱，例如「電車可以帶腳踏車嗎」寫 "taking a bicycle on trains in Japan"；旅客接著前面的對話問時（例如「那大阪呢？」），依最近的對話把主題補完整。其他類別填空字串
 ${UNTRUSTED_INPUT_RULE}`;
 
 // How a question about a place itself is answered (PLAN-012, ADR-0036): a
@@ -285,11 +286,14 @@ function replyUser(input: ChatInput, message: string): string {
   ].join("\n\n");
 }
 
-/** The message's class; an unsure call is trip, whose changes all wait for a confirm. */
+/**
+ * The message's class, and for travel knowledge the English query to search
+ * with; an unsure call is trip, whose changes all wait for a confirm.
+ */
 export async function classifyChatMessage(
   input: ChatInput,
-): Promise<ChatCategory> {
-  const { category, confident } = await generateObject({
+): Promise<{ category: ChatCategory; searchQuery: string }> {
+  const { category, confident, searchQuery } = await generateObject({
     system: CLASSIFY_SYSTEM,
     user: classifyUser(input),
     schema: ChatClassificationSchema,
@@ -297,7 +301,10 @@ export async function classifyChatMessage(
     signal: input.signal,
     mock: () => mockChatClassification(input.message),
   });
-  return confident ? category : "trip";
+  return {
+    category: confident ? category : "trip",
+    searchQuery: searchQuery.trim(),
+  };
 }
 
 function resolveStops(
@@ -351,10 +358,12 @@ const passageText = (
 /** A travel-knowledge question, answered from our own articles or not at all. */
 async function knowledgeAnswer(
   input: ChatInput,
+  searchQuery: string,
   onProgress: (text: string) => void,
 ): Promise<ChatAnswer> {
   const category = "travel_knowledge";
-  const found = await findTripKnowledge(input.message, input);
+  // Only the search sees the query: the answer is to the traveler's words.
+  const found = await findTripKnowledge(searchQuery || input.message, input);
   if (found.status === "warming")
     return { ...fixed(category, KNOWLEDGE_WARMING_REPLY), free: true };
   if (found.status === "none")
@@ -454,10 +463,10 @@ export async function answerChatMessage(
     ),
   };
 
-  const category = await classifyChatMessage(input);
+  const { category, searchQuery } = await classifyChatMessage(input);
   if (category === "off_topic") return fixed(category, OFF_TOPIC_REPLY);
   if (category === "travel_knowledge")
-    return knowledgeAnswer(input, onProgress);
+    return knowledgeAnswer(input, searchQuery, onProgress);
 
   onProgress(CHAT_PROGRESS.reading);
   let r;

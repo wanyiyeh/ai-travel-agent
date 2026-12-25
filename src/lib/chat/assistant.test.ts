@@ -53,8 +53,8 @@ const input = (message: string) => ({
   history: [],
   shownNames: [],
 });
-const classify = (category: string, confident = true) =>
-  replyWith({ category, confident });
+const classify = (category: string, confident = true, searchQuery = "") =>
+  replyWith({ category, confident, searchQuery });
 // A reply about the trip: only the fields a test cares about, the rest empty.
 const tripReply = (fields: Record<string, unknown>) =>
   replyWith({
@@ -622,6 +622,30 @@ describe("a travel-knowledge answer", () => {
       proposals: [],
     });
     expect(answer.free).toBeUndefined();
+  });
+
+  it("searches with the classifier's query, and answers the traveler's words", async () => {
+    findTripKnowledge.mockReset().mockResolvedValue({ status: "ok", passages });
+    const query = "tipping in Osaka";
+    generateObject
+      .mockImplementationOnce(classify("travel_knowledge", true, query))
+      .mockImplementationOnce(
+        replyWith({ answered: true, reply: "r", sources: [1] }),
+      )
+      .mockImplementationOnce(classify("travel_knowledge", true, " "))
+      .mockImplementationOnce(
+        replyWith({ answered: true, reply: "r", sources: [1] }),
+      );
+    await answerChatMessage(input("那大阪呢？"));
+    await answerChatMessage(input("要給小費嗎？"));
+    expect(findTripKnowledge.mock.calls.map(([q]) => q)).toEqual([
+      query,
+      // Without one, the message itself.
+      "要給小費嗎？",
+    ]);
+    const answer = llmRequests(generateObject)[1];
+    expect(answer.system + answer.user).not.toContain(query);
+    expect(answer.user).toContain("那大阪呢？");
   });
 
   it.each([

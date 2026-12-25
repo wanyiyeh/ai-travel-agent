@@ -18,6 +18,9 @@ export const ChatClassificationSchema = z.object({
   // An unsure call is treated as trip: everything it proposes waits for the
   // owner's confirm (ADR-0016).
   confident: z.boolean(),
+  // For travel_knowledge, one English query to search the English articles
+  // with (ADR-0046); empty for the rest. A plain string, as mustSee is.
+  searchQuery: z.string(),
 });
 
 // The model points at places by position, the way it sees them in the trip

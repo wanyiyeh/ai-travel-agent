@@ -368,9 +368,27 @@ function mockEditReply(message: string, days: unknown) {
   };
 }
 
+// The English query the real classifier writes (ADR-0046), so dev:free's word
+// matching finds the English pieces.
+const MOCK_SEARCH_QUERIES: [RegExp, string][] = [
+  [/小費/, "tipping is not customary tipping"],
+  [/簽證/, "entry without a visa citizens of countries"],
+  [/插座/, "electricity voltage plug"],
+  [/退稅/, "tax-free shopping refund consumption tax"],
+  [/交通卡/, "smart cards IC cards public transport"],
+];
+
 export function mockChatClassification(message: string) {
   const hit = CHAT_MOCK_KEYWORDS.find(([, pattern]) => pattern.test(message));
-  return { category: hit ? hit[0] : "trip", confident: true };
+  const category = hit ? hit[0] : "trip";
+  const query =
+    MOCK_SEARCH_QUERIES.find(([pattern]) => pattern.test(message))?.[1] ??
+    "etiquette customs";
+  return {
+    category,
+    confident: true,
+    searchQuery: category === "travel_knowledge" ? query : "",
+  };
 }
 
 /** An itinerary question's tool calls under MOCK_AI: one round looking at day 1 and comparing the days. */
