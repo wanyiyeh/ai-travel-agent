@@ -6,18 +6,20 @@
 
 ## 現在在做什麼
 
-PLAN-014（RAG，父 issue #545）在 `plan-014-rag` 分支，任務 1～5 的程式已完成、還沒開 PR：知識檔與 Wikivoyage 抓取（#548）、embedding 介面與向量索引（#549）、檢索（#550）、題組與 `rag-eval`（#546）、ADR-0038 草稿（#547，Proposed）。全部用假資料測過，還沒抓過真的 Wikivoyage、沒跑過真的評估。
+PLAN-014（RAG，父 issue #545）在 `plan-014-rag` 分支，還沒開 PR。使用者在本機抓了日韓 Wikivoyage、跑完評估：本機多語模型 `multilingual-e5-small` 遠勝 bm25 與 hash，Voyage 沒跑，ADR-0039（本機模型、向量檔放 R2）已確認。#549 已完成：`localEmbedder`、`knowledgeStore.ts`（R2 的 `rag/current.json` 或本機 `.cache/rag`）、`rag-build --embedder=local`、`rag-upload`。#550 的檢索程式已完成，只差本機模型的門檻：`rag-eval knowledge` 現在多了 10 題回答不了的題目，會印出建議門檻。
 
 ## 下一步
 
-1. 使用者確認 ADR-0038（Wikivoyage 當來源、授權與標示）。
-2. 在本機跑（雲端連不到 Wikivoyage，也沒有 OSM 地點檔）：`npm run rag-fetch-wikivoyage -- jp`、`-- kr`（免費），再 `npm run rag-eval -- knowledge` 與 `-- places`（免費的 bm25、hash）。輸出會列出「label matches no piece」，依實際章節修題組標註。
-3. 使用者同意後跑付費或要下載模型的候選：`--candidates=voyage --yes`（Voyage，要 `VOYAGE_API_KEY`、`VOYAGE_MODEL`）、`--candidates=local`（先 `npm i --no-save @huggingface/transformers`）。用結果寫 embedding 與存放方式的 ADR 草稿（#546），確認後補 #549 的存放、#550 的門檻。
-4. #551、#552（改聊天）等使用者本機的聊天 PR 合併後再開工。
-5. #544：單一城市行程加新城市沒說位置時，模型把它排在回程城市後面。#534 推薦城市附交通資訊要先寫 ADR 草稿。#529 開放日韓 OSM 給所有使用者，先由使用者決定 issue 裡的四點。
-6. 附近找店（要做時再開 issue）；OSM 後續 #513、#515、#510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
+1. 使用者在 worktree 跑（免費）：`npx tsx scripts/rag-eval.ts knowledge "--candidates=local"`，把 `threshold local-…` 那行貼回來，把建議值寫進 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY`（#550）。
+2. 使用者在本機 `npx tsx scripts/rag-build.ts jp --embedder=local`、`kr` 各一次；要放上 R2 時 `npx tsx scripts/rag-upload.ts jp`（先看清單，`--yes` 才上傳，需要可寫的 R2 金鑰）。
+3. #562：在 Vercel 預覽部署確認本機模型的大小、冷啟動與記憶體，#551 之前要有結論；不行就改 Voyage 並另寫 ADR。
+4. 使用者確認 ADR-0038（Proposed）。開 PR（任務 1～5）的時機待定。
+5. #551、#552（改聊天）等使用者本機的聊天 PR 合併後再開工；#552 要先補地點的文字描述（評估顯示地點品質受限於資料）。
+6. #544；#534 推薦城市附交通資訊要先寫 ADR 草稿；#529 開放日韓 OSM 給所有使用者，先由使用者決定 issue 裡的四點。OSM 後續 #513、#515、#510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
+
+- **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。worktree `.claude/worktrees/plan-014-rag` 的輸出指到主目錄 `.cache/rag`（R9）。
 
 - **OSM 本機檔案**：主目錄的 `.cache/osm/`（不再用 worktree，避免 R9）現在有 2026-12-20 的 `{jp,kr}.osm.pbf`；`probe-*`、`bbox-*` 是調查用的暫存檔，可以刪。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
 - **OSM 檢查**：`npm run osm-must-see` 需要臨時資料庫 `travel_osm_gate_app`（本機已建，見腳本開頭），只讀本機 `.cache/osm/packages/`。
