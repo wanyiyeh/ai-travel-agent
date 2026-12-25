@@ -13,6 +13,8 @@
  *                                                        (RAG_LOCAL_MODEL picks it, RAG_LOCAL_DTYPE its precision: q8 by default,
  *                                                        RAG_LOCAL_DEVICE picks cpu, dml (Windows GPU) or webgpu)
  *   npm run rag-eval -- knowledge --country=jp           one country only
+ *   npm run rag-eval -- places --max-places=20000        more places per city than the
+ *                                                        default nearest PLACE_EVAL_MAX_PER_CITY
  *
  * PAID with voyage --yes: confirm before running (CLAUDE.md R1). Vectors
  * already made are reused from .cache/rag/embeddings/, so a re-run only pays
@@ -75,7 +77,11 @@ const K = 5;
 const MRR_DEPTH = 10;
 /** Places searched for a query: those this close to the city's centre ... */
 const PLACE_EVAL_RADIUS_KM = 10;
-/** ... at most this many, nearest first, to keep a paid run small. */
+/**
+ * ... at most this many, nearest first, to keep a paid run small. In big
+ * cities it is reached well inside the radius, so a sight a few km out (an
+ * aquarium by the port) may not be searched: --max-places raises it.
+ */
 const PLACE_EVAL_MAX_PER_CITY = 3000;
 const DEFAULT_LOCAL_MODEL = "Xenova/multilingual-e5-small";
 const DEFAULT_LOCAL_DTYPE = "q8";
@@ -325,6 +331,7 @@ async function evalPlaces(
     if (!queries.length) continue;
     const file = decodePlaceFile(await localPlaceFileReader()(country));
     const describe = placeDescriptionLookup([file], localDescriptionReader());
+    const maxPlaces = Number(arg("max-places") ?? PLACE_EVAL_MAX_PER_CITY);
 
     // One shared document list: the places near any queried city.
     const places: PackagedPlace[] = [];
@@ -344,7 +351,7 @@ async function evalPlaces(
         .map((p) => ({ p, km: haversineKm(city.lat, city.lng, p.lat, p.lng) }))
         .filter((x) => x.km <= PLACE_EVAL_RADIUS_KM)
         .sort((a, b) => a.km - b.km)
-        .slice(0, PLACE_EVAL_MAX_PER_CITY);
+        .slice(0, maxPlaces);
       const set = new Set<number>();
       for (const { p } of near) {
         let row = places.indexOf(p);
