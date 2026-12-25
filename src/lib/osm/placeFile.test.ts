@@ -19,6 +19,7 @@ import {
   type PackagedPlace,
   type PlaceFile,
   withAllowedWorship,
+  withoutRedundantBoundaries,
 } from "./placeFile";
 
 const place = (
@@ -200,6 +201,52 @@ describe("harmonizeChainNames", () => {
     ]);
     expect(places[2]).not.toHaveProperty("zh");
     expect(places[3].zh).toBe("三十一冰淇淋");
+  });
+});
+
+describe("withoutRedundantBoundaries (ADR-0041)", () => {
+  const boundary = (wikidata?: string) =>
+    place({
+      id: "r3884091",
+      names: { name: "명동" },
+      kind: { boundary: "administrative" },
+      tags: wikidata ? { wikidata } : {},
+      categories: ["districts"],
+    });
+  const node = (wikidata: string) =>
+    place({
+      id: "n415153837",
+      names: { name: "인사동" },
+      kind: { place: "quarter" },
+      tags: { wikidata },
+      categories: ["districts"],
+    });
+
+  it("keeps a boundary no other place has the entry of", () => {
+    const { places, dropped } = withoutRedundantBoundaries([
+      boundary("Q484407"),
+      node("Q488678"),
+    ]);
+    expect(places.map((p) => p.id)).toEqual(["r3884091", "n415153837"]);
+    expect(dropped).toBe(0);
+  });
+
+  it("keeps the node, not the boundary, when both have the entry", () => {
+    const { places, dropped } = withoutRedundantBoundaries([
+      boundary("Q488678"),
+      node("Q488678"),
+    ]);
+    expect(places.map((p) => p.id)).toEqual(["n415153837"]);
+    expect(dropped).toBe(1);
+  });
+
+  it("drops a boundary whose wrong link was taken off", () => {
+    expect(withoutRedundantBoundaries([boundary()]).places).toEqual([]);
+  });
+
+  it("leaves places that aren't boundaries alone, entry or not", () => {
+    const sight = place({ tags: {} });
+    expect(withoutRedundantBoundaries([sight]).places).toEqual([sight]);
   });
 });
 

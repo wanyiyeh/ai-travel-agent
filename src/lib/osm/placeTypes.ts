@@ -2,6 +2,7 @@
 // in the app's own vocabulary (placeSource.ts). Moved from the quality gate's
 // osmGoogleFetch.ts (src/lib/experimental), which the gate passed with (#454).
 
+import { BOUNDARY_DISTRICT_KIND } from "./importFeatures";
 import type { PackagedPlace } from "./placeFile";
 
 /**
@@ -22,9 +23,13 @@ export const DISTRICT_TYPE = "district";
  */
 export const NIGHT_DISTRICT_TYPE = "night_district";
 
-/** A named area imported as a district (ADR-0034), whatever its score. */
+/**
+ * A named area imported as a district (ADR-0034), or a boundary imported as
+ * one (ADR-0041), whatever its score.
+ */
 export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
-  DISTRICT_PLACES.has(p.kind.place ?? "");
+  DISTRICT_PLACES.has(p.kind.place ?? "") ||
+  p.kind.boundary === BOUNDARY_DISTRICT_KIND.boundary;
 
 /**
  * An area tagged only as an attraction, with no museum, temple, park or shop

@@ -188,7 +188,7 @@ async function importCountry(db: PrismaClient, country: string) {
     const line = raw.replace(/^\x1e/, "").trim();
     if (!line) continue;
     read++;
-    const row = featureToRow(JSON.parse(line) as ExportedFeature);
+    const row = featureToRow(JSON.parse(line) as ExportedFeature, country);
     if (row?.table === "place") places.push(row.row);
     else if (row?.table === "city") cities.push(row.row);
     if (places.length >= INSERT_BATCH) {
