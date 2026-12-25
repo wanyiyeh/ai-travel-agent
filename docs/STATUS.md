@@ -10,13 +10,13 @@
 
 PLAN-014（RAG，父 issue #545）：任務 1～5 已合併（PR #564）。評估選了本機多語模型 `multilingual-e5-small`（ADR-0045），知識來源是英文 Wikivoyage（ADR-0044）；檢索門檻依評估設在 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY`。R2 已有日韓的知識檔與兩種索引（`rag/current.json`）。#562 已在 Vercel 預覽部署實測：函式約 128 MB、冷啟動多約 6 秒、熱的查詢 7～15 ms，決定維持本機模型、用暖機遮住冷啟動（ADR-0045）。
 
-#551（聊天回答旅遊知識、附出處卡）在分支 `plan-014-chat-knowledge`：程式、單元與整合測試、文件都好了，用真的本機模型試過檢索（中文問題找得到對的段落），**還沒用真的 Claude 跑過**。
+#551（聊天回答旅遊知識、附出處卡）在分支 `plan-014-chat-knowledge`：程式、單元與整合測試、文件都好了，PR #569，**先不要合併**。2026-12-25 用真的 Claude 問 5 題：schema 被接受、匯率預測有拒答、T-money 與東京一日券答對，但小費、溫泉禮儀都回「沒有資料」。原因是中文問題找英文段落不夠準：18 題用「答案真的在段落裡」檢查，中文問句只有 9 題進前 5 名且過門檻，換成英文查詢 18 題都進前 5 名。#546 的題組只標到大章節，ADR-0045 的 hit@5 因此偏高。
 
 ## 下一步
 
 1. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
 2. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
-3. PLAN-014 #551：先徵求同意，用真的 Claude 問幾題，確認 `KnowledgeReplySchema` 被接受（R11）、離題的問題（例如匯率預測）會回「知識庫裡沒有」；Vercel Production 設 `RAG_EMBEDDER=local` 後才合併（沒設會用雜湊模型，幾乎都答「沒有資料」）。合併後看冷啟動：暖機除了模型還要下載並解析地點檔，總時間沒在 Vercel 量過（本機約 24 秒）。接著 #553（`dev:free` 的假知識檔、`eval-chat` 案例）、#552（要先補地點的文字描述）。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
+3. PLAN-014 #551：等使用者決定檢索改法。建議讓分類那次 Claude 呼叫順便輸出英文查詢（不多一次呼叫；先寫 ADR，門檻要重新校準、題組改標到段落），改完再用真的 Claude 驗證。Vercel Production 設 `RAG_EMBEDDER=local` 後才合併。暖機總時間沒在 Vercel 量過（本機約 24 秒）。接著 #553（`dev:free` 的假知識檔、`eval-chat` 案例）、#552（要先補地點的文字描述）。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
 4. 附近找店（要做時再開 issue）；日本的地標 #561；聊天可能加不進東京 #568；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
