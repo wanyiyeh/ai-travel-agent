@@ -74,6 +74,8 @@ describe("probeRag", () => {
       read: await readerFor(embedder),
     });
     expect(again.warmInstance).toBe(true);
+    expect(again.coldStart).toEqual(report.coldStart);
+    expect(report.coldStart?.ms).toBe(report.ms.firstEmbed);
   });
 
   it("says when the country has no knowledge base", async () => {

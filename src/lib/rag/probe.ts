@@ -15,6 +15,8 @@ export interface ProbeReport {
   country: string;
   /** Whether this instance had already loaded the model before this call. */
   warmInstance: boolean;
+  /** The first embedding on this instance, which loaded the model: kept, so any call shows it. */
+  coldStart?: { ms: number; at: string };
   ms: {
     knowledgeBase: number;
     firstEmbed: number;
@@ -48,6 +50,7 @@ async function timed<T>(work: () => Promise<T>): Promise<[T, number]> {
 }
 
 let modelLoaded = false;
+let coldStart: ProbeReport["coldStart"];
 
 export async function probeRag(options: {
   embedder: Embedder;
@@ -74,6 +77,11 @@ export async function probeRag(options: {
     [, report.ms.firstEmbed] = await timed(() =>
       embedder.embed([question], "query"),
     );
+    if (!modelLoaded)
+      coldStart = {
+        ms: report.ms.firstEmbed,
+        at: new Date().toISOString(),
+      };
     modelLoaded = true;
     [, report.ms.warmEmbed] = await timed(() =>
       embedder.embed([question], "query"),
@@ -96,6 +104,7 @@ export async function probeRag(options: {
     const cause = err instanceof Error ? err.cause : undefined;
     if (cause instanceof Error) report.error += `: ${cause.message}`;
   }
+  report.coldStart = coldStart;
   const memory = process.memoryUsage();
   report.memoryMb = { rss: mb(memory.rss), heapUsed: mb(memory.heapUsed) };
   return report;
@@ -104,4 +113,5 @@ export async function probeRag(options: {
 /** Forgets that the model was loaded; for tests. */
 export function resetProbe(): void {
   modelLoaded = false;
+  coldStart = undefined;
 }
