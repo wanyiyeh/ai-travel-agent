@@ -30,9 +30,13 @@ export default defineConfig({
       SHARED_STATE: "memory",
       GOOGLE_PLACES_API_KEY: "",
       ANTHROPIC_API_KEY: "unit-tests-never-call-anthropic",
+      // The free hashing embedder, whatever .env picks (src/lib/rag/embed.ts).
+      RAG_EMBEDDER: "hash",
+      VOYAGE_API_KEY: "",
       // Signs guest cookies and hashes client IPs (requestFingerprint.ts).
       AUTH_SECRET: "unit-tests-auth-secret",
-      DATABASE_URL: "postgresql://unit-tests-must-not-use-a-database@127.0.0.1:1/none",
+      DATABASE_URL:
+        "postgresql://unit-tests-must-not-use-a-database@127.0.0.1:1/none",
     },
   },
 });
