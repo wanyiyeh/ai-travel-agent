@@ -109,6 +109,11 @@ export type MealCandidate = Meal & {
   isCurrent?: boolean;
   /** Set when this place is already planned for another meal of the trip, e.g. "第 3 天晚餐已安排". */
   plannedElsewhere?: string;
+  /**
+   * Set when an OpenStreetMap place fits what the traveler asked for: the
+   * parts of the request its data can't confirm, empty when all of it fits.
+   */
+  unmetRequest?: string[];
 };
 
 export const MEAL_TYPES = [

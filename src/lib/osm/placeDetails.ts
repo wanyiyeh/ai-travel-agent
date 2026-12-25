@@ -92,6 +92,11 @@ const CUISINE_LABELS: Record<string, string> = {
   お好み焼き: "大阪燒",
 };
 
+/** Every Chinese cuisine name we have, for reading a traveler's words (wantedMeals.ts). */
+export const CUISINE_LABEL_NAMES: readonly string[] = [
+  ...new Set(Object.values(CUISINE_LABELS)),
+];
+
 /** The Chinese names of the cuisine values we know, in order, without repeats; others are left out. */
 export function knownCuisineLabels(cuisine: string): string[] {
   const labels = cuisine

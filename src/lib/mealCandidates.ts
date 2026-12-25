@@ -30,6 +30,7 @@ import { findDayIndex } from "@/lib/itineraryDays";
 import type { MealCandidate, MealType } from "@/types/itinerary";
 import type { PlaceSource } from "@/lib/placeSource";
 import { osmFieldsOf } from "@/lib/placeStorage";
+import { matchWantedMeals } from "@/lib/osm/wantedMeals";
 
 // The 換一家 picker's candidates for one meal slot, found with the same
 // searches as generation (fetchCityRestaurants.ts). Used by the picker's
@@ -42,6 +43,21 @@ const PICKER_SIZE = 10;
 // every day — snapped to a ~1km grid (geo.ts snapToGrid) so nearby days share
 // one cached pool. A 2-3km radius barely changes when the center moves <=~550m.
 const PICKER_SEARCH_GRID_DEG = 0.01;
+
+// What an OpenStreetMap trip searches for a request (ADR-0048): every kind
+// of place to eat around, in memory and free, then matched in code.
+const WANTED_OSM_RADIUS_M = 3000;
+const WANTED_OSM_POOL_SIZE = 5000;
+const WANTED_OSM_TYPES = [
+  "restaurant",
+  "fast_food_restaurant",
+  "cafe",
+  "bakery",
+  "ice_cream_shop",
+  "bar",
+  "pub",
+  "japanese_izakaya_restaurant",
+];
 
 export type CandidateFailure = { ok: false; status: number; error: string };
 
@@ -142,15 +158,36 @@ export async function findMealCandidates({
       drink,
     );
 
+  // The parts of the request each matching OSM place isn't known to meet.
+  const unmetRequest = new Map<string, string[]>();
+  const searchWanted = async (request: string) => {
+    if (placeSource.name !== "osm")
+      return (
+        await searchTextCandidates(request, center, placeSource, 2000)
+      ).filter(isFoodPlace);
+    const around = await placeSource.nearby({
+      coords: center,
+      types: WANTED_OSM_TYPES,
+      radiusM: WANTED_OSM_RADIUS_M,
+      maxCount: WANTED_OSM_POOL_SIZE,
+      detail: "basic",
+      match: "any",
+    });
+    const matches = matchWantedMeals(
+      excludeByDiet(around ?? [], diet).filter((p) =>
+        fitsMealSlot(p, mealType),
+      ),
+      request,
+    ).slice(0, PICKER_SIZE);
+    for (const m of matches) unmetRequest.set(m.place.placeId, m.unmet);
+    return matches.map((m) => m.place);
+  };
+
   // Pull the full cached pool (same cost as 10 — see NEARBY_FETCH_COUNT) so
   // dropping non-food places still leaves up to 10 to show.
   const [wantedPool, pool, dietPool, luxuryPool, ...drinkPools] =
     await Promise.all([
-      wanted
-        ? searchTextCandidates(wanted, center, placeSource, 2000).then((ps) =>
-            ps.filter(isFoodPlace),
-          )
-        : Promise.resolve([]),
+      wanted ? searchWanted(wanted) : Promise.resolve([]),
       // 小酌 matches on the main type only — see TypeMatch.
       fetchNearbyPlaceCandidates(
         center,
@@ -246,6 +283,9 @@ export async function findMealCandidates({
         photoName: p.photoName ?? null,
         ...osmFieldsOf(p),
         ...(planned ? { plannedElsewhere: plannedLabel(planned) } : {}),
+        ...(unmetRequest.has(p.placeId)
+          ? { unmetRequest: unmetRequest.get(p.placeId) }
+          : {}),
       };
     })
     .sort(
