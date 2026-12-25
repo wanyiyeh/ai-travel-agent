@@ -16,7 +16,7 @@ PLAN-014（RAG，父 issue #545）：任務 1～5 已合併（PR #564）。評�
 
 1. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
 2. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
-3. PLAN-014 #551：等使用者決定檢索改法。建議讓分類那次 Claude 呼叫順便輸出英文查詢（不多一次呼叫；先寫 ADR，門檻要重新校準、題組改標到段落），改完再用真的 Claude 驗證。Vercel Production 設 `RAG_EMBEDDER=local` 後才合併。暖機總時間沒在 Vercel 量過（本機約 24 秒）。接著 #553（`dev:free` 的假知識檔、`eval-chat` 案例）、#552（要先補地點的文字描述）。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
+3. PLAN-014 #551：等使用者確認 ADR-0046 草稿（分類時順便輸出英文查詢），確認後在同一個分支實作，再用真的 Claude 驗證（先問）。Vercel Production 設 `RAG_EMBEDDER=local` 後才合併。暖機總時間沒在 Vercel 量過（本機約 24 秒）。接著 #553（`dev:free` 的假知識檔、`eval-chat` 案例）、#552（要先補地點的文字描述）。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
 4. 附近找店（要做時再開 issue）；日本的地標 #561；聊天可能加不進東京 #568；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
