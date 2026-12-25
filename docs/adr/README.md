@@ -44,7 +44,7 @@
 | 0036 | [OSM 行程的聊天助理用地點檔的資料回答地點事實，不接 Google 地圖工具](0036-chat-answers-place-facts-from-osm.md)                         | Accepted                     | 2026-12-24 |
 | 0037 | [OSM 行程從聊天加新城市時，必去景點在伺服器用地點檔比對，當成一般景點排進新城市的行程](0037-chat-must-see-sights-for-new-osm-cities.md) | Accepted                     | 2026-12-25 |
 | 0038 | [聊天的旅遊知識來自英文 Wikivoyage，回答附出處與授權](0038-wikivoyage-as-chat-travel-knowledge-source.md)                               | Proposed                     | 2026-12-25 |
-| 0039 | [RAG 的 embedding 用本機多語模型，向量打包成檔案](0039-local-multilingual-embedding-and-vector-files.md)                                | Proposed                     | 2026-12-25 |
+| 0039 | [RAG 的 embedding 用本機多語模型，向量打包成檔案](0039-local-multilingual-embedding-and-vector-files.md)                                | Accepted                     | 2026-12-25 |
 
 ## 模板
 

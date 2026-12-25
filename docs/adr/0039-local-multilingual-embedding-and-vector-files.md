@@ -1,7 +1,7 @@
 # ADR-0039：RAG 的 embedding 用本機的多語開源模型，向量打包成檔案
 
 日期：2026-12-25
-狀態：Proposed
+狀態：Accepted
 
 ## 背景
 
