@@ -8,6 +8,7 @@ import {
 import { estimateFromPriceRange, isPriceFloor } from "@/lib/mealBudget";
 import { osmFieldsOf } from "@/lib/placeStorage";
 import { isOpenAt } from "@/lib/osm/openingHours";
+import { dateOfTripDay } from "@/lib/fixedEvents";
 
 // Real Nearby Search candidates for one city's meals and accommodation,
 // picked by rule. Each pool is already in the order to pick from: budget,
@@ -57,6 +58,37 @@ export const MEAL_MINUTE: Record<MealType, number> = {
   dinner: 18 * 60 + 30,
   nightcap: 21 * 60,
 };
+
+/**
+ * Places by whether they're open at breakfast time (#578): on some day of
+ * the week from `date`, unknown, or never. A whole week rather than the
+ * stay's own days, so two stays in one city order the pool alike; pickMeals
+ * still passes over the ones closed on the day itself.
+ */
+export function byBreakfastHours(
+  places: PlaceCandidate[],
+  date: string,
+): {
+  open: PlaceCandidate[];
+  unknown: PlaceCandidate[];
+  closed: PlaceCandidate[];
+} {
+  const week = Array.from({ length: 7 }, (_, i) => dateOfTripDay(date, i + 1));
+  const groups = {
+    open: [] as PlaceCandidate[],
+    unknown: [] as PlaceCandidate[],
+    closed: [] as PlaceCandidate[],
+  };
+  for (const place of places) {
+    const answers = week.map((day) =>
+      isOpenAt(place.openingHours, day, MEAL_MINUTE.breakfast),
+    );
+    if (answers.includes(true)) groups.open.push(place);
+    else if (answers.includes(undefined)) groups.unknown.push(place);
+    else groups.closed.push(place);
+  }
+  return groups;
+}
 
 // Primary types too broad to say two places serve the same food.
 const GENERIC_FOOD_TYPES = new Set([
