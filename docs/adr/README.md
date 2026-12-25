@@ -52,7 +52,7 @@
 | 0044 | [聊天的旅遊知識來自英文 Wikivoyage，回答附出處與授權](0044-wikivoyage-as-chat-travel-knowledge-source.md)                                          | Accepted                     | 2026-12-25 |
 | 0045 | [RAG 的 embedding 用本機多語模型，向量打包成檔案](0045-local-multilingual-embedding-and-vector-files.md)                                           | Accepted                     | 2026-12-25 |
 | 0046 | [旅遊知識的檢索改用英文查詢，由分類訊息的那次 Claude 呼叫順便寫出](0046-classifier-writes-english-query-for-knowledge-search.md)                   | Accepted                     | 2026-12-25 |
-| 0047 | [旅遊知識的回答那次呼叫改用 Claude Sonnet 5.6](0047-sonnet-for-travel-knowledge-answers.md)                                                        | Proposed                     | 2026-12-25 |
+| 0047 | [旅遊知識的回答那次呼叫改用 Claude Sonnet 5.6](0047-sonnet-for-travel-knowledge-answers.md)                                                        | Accepted                     | 2026-12-25 |
 
 ## 模板
 

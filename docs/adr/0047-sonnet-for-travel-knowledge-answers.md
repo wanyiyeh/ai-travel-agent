@@ -1,7 +1,7 @@
 # ADR-0047：旅遊知識的回答那次呼叫改用 Claude Sonnet 5.6
 
 日期：2026-12-25
-狀態：Proposed
+狀態：Accepted
 
 ## 背景
 
@@ -26,7 +26,7 @@
 1. **只有回答旅遊知識的那次呼叫用 Sonnet 5.6**，思考程度 medium。分類、行程回覆與其他呼叫維持預設模型。
 2. 模型寫成 `src/lib/chat/assistant.ts` 的具名常數，經由 `generateObject` 既有的 `model` 參數傳入。`LLM_MODEL` 只換預設模型，不影響這一次呼叫。
 3. 拒答、截斷、格式不符的處理不變：當成失敗，不存訊息或回固定文字。
-4. 聊天的每人與全站則數上限不變。
+4. 聊天的每人與全站則數上限不變，也不依次數或題目難度分流：先顧回答的品質。上線約一個月後看 Anthropic Console 的實際花費，超過使用者願意付的金額，再替 Sonnet 加每日次數上限、超過改用 Haiku。
 
 ## 考慮過的替代方案
 
@@ -38,10 +38,11 @@
 
 ## 後果
 
-- 一則旅遊知識訊息從約 US$0.001 變成約 US$0.01。最壞的情況是一天的全站則數（`src/lib/quota.ts` 的 `QUOTAS.chat`）全是旅遊知識，約 US$5；原本估計整個聊天一天約 US$1，那裡的註解要更新。
+- 一則旅遊知識訊息從約 US$0.001 變成約 US$0.01。最壞的情況是一天的全站則數（`src/lib/quota.ts` 的 `QUOTAS.chat`）全是旅遊知識，約 US$5；原本估計整個聊天一天約 US$1，那裡的註解已更新。
 - `src/lib/dailyBudget.ts` 只數呼叫次數、不看金額，所以金額的最後防線是 Anthropic Console 的花費上限，要確認有設。
 - 回覆比原本慢約 1.3 秒，比 Haiku high 快。
-- 專案開始同時用兩個模型，換模型或看用量時要分開看；`eval-chat` 的費用估算要依模型計價。
+- 專案開始同時用兩個模型：`eval-chat` 的費用估算依模型計價；`UsageMeasurement` 不分模型，各模型的花費看 Console。
+- Sonnet 5.6 多一種結束原因 `schema_enforcement_failed`，`src/lib/llm.ts` 當成格式不符。
 
 ## 驗收
 

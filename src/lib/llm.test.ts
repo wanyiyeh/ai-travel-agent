@@ -169,6 +169,8 @@ describe("generateObject", () => {
       },
     ],
     ["max_tokens", { stop_reason: "max_tokens" }],
+    // Even when the text happens to parse, it must be discarded.
+    ["invalid_output", { stop_reason: "schema_enforcement_failed" }],
   ])("fails on a %s stop", async (reason, overrides) => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse(message('{"cities":["To', overrides)),

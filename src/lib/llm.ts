@@ -26,8 +26,8 @@ export function llmModel(): string {
 export type LlmFailureReason = "refusal" | "max_tokens" | "invalid_output";
 
 /**
- * A reply that can't be used. Haiku 5.5 has no server-side fallback for
- * refusals (ADR-0012), so a refusal fails the call like any other error.
+ * A reply that can't be used. No server-side fallback for refusals is set
+ * up (Haiku 5.5 has none, ADR-0012), so a refusal fails the call like any other error.
  */
 export class LlmOutputError extends Error {
   constructor(
@@ -149,6 +149,9 @@ function readReply<S extends z.ZodType>(
     throw new LlmOutputError("refusal", message.stop_details?.category);
   if (message.stop_reason === "max_tokens")
     throw new LlmOutputError("max_tokens");
+  // Sonnet 5.6 and later can end this way; the SDK's type doesn't list it.
+  if ((message.stop_reason as string) === "schema_enforcement_failed")
+    throw new LlmOutputError("invalid_output", "schema enforcement failed");
   const text = message.content
     .map((block) => (block.type === "text" ? block.text : ""))
     .join("");

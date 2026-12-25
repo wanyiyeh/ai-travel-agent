@@ -14,7 +14,7 @@ PLAN-014（RAG，父 issue #545）：任務 1～5 已合併（PR #564）。評�
 
 #553（PR #570）：`MOCK_AI` 時旅遊知識用內建的假知識檔（`src/lib/rag/mockKnowledge.ts`），`eval-chat` 有 10 則旅遊知識案例（`o-knowledge`、`w-*`）。2026-12-25 用真的 Claude 跑，9／10 正確：`w-drinking` 把「頭轉開避開長輩」寫成「轉向長輩」（#571）。語意搜尋地點的假資料與案例跟 #552 一起做。
 
-#571（旅遊知識把原文意思寫反）**還沒解決**：分支 `fix/knowledge-answer-meaning` 把回答那次呼叫的思考程度調到 medium。喝酒禮節寫反從 5 次 3 次降到 5 次 1 次，但東京一日券那則也有一處寫反，沒達到驗收條件。提示加規則沒有效果。接著比較 Haiku high（10 次寫反 1 次）與 Sonnet 5.6 medium（10 次都對，每則約 US$0.009），ADR-0047 草稿建議這次呼叫改用 Sonnet 5.6，等使用者確認後實作與驗收。
+#571（旅遊知識把原文意思寫反）在分支 `fix/knowledge-answer-meaning`：回答旅遊知識的那次呼叫改用 Sonnet 5.6（ADR-0047，Accepted，不分流），其他呼叫維持 Haiku 5.5。程式與測試已完成，**付費驗收還沒跑**（先問）。上線約一個月後看 Anthropic Console 的實際花費，再決定要不要加 Sonnet 的每日次數上限；使用者要先在 Console 設每月花費上限。
 
 ## 下一步
 

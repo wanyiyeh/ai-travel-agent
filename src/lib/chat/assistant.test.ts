@@ -622,8 +622,14 @@ describe("a travel-knowledge answer", () => {
       proposals: [],
     });
     expect(answer.free).toBeUndefined();
-    // Low effort turned what the articles say into its opposite (#571).
-    expect(llmRequests(generateObject)[1]).toMatchObject({ effort: "medium" });
+    // The default model turned what the articles say into its opposite
+    // (ADR-0047); classifying stays on it.
+    const [classification, answering] = llmRequests(generateObject);
+    expect(classification.model).toBeUndefined();
+    expect(answering).toMatchObject({
+      model: "claude-sonnet-5-6",
+      effort: "medium",
+    });
   });
 
   it("searches with the classifier's query, and answers the traveler's words", async () => {
