@@ -11,7 +11,7 @@
  *   npm run rag-eval -- knowledge --candidates=local     an open-source model run on this machine;
  *                                                        needs `npm i --no-save @huggingface/transformers`
  *                                                        (RAG_LOCAL_MODEL picks it, RAG_LOCAL_DTYPE its precision: q8 by default,
- *                                                        RAG_LOCAL_DEVICE=wasm skips the native runtime)
+ *                                                        RAG_LOCAL_DEVICE picks cpu, dml (Windows GPU) or webgpu)
  *   npm run rag-eval -- knowledge --country=jp           one country only
  *
  * PAID with voyage --yes: confirm before running (CLAUDE.md R1). Vectors
@@ -156,8 +156,9 @@ async function localEmbedder(): Promise<Embedder> {
   // The 8-bit model is a quarter of the download and memory of the full one.
   const dtype = process.env.RAG_LOCAL_DTYPE || DEFAULT_LOCAL_DTYPE;
   const shown = new Map<string, number>();
-  // RAG_LOCAL_DEVICE=wasm runs the model in WebAssembly instead of the
-  // native onnxruntime, which can crash on Windows (0xC0000005).
+  // RAG_LOCAL_DEVICE picks the execution provider. Node offers cpu (the
+  // default), dml (DirectML, a Windows GPU) and webgpu; there is no wasm.
+  // dml is worth a try where cpu crashes on Windows (0xC0000005).
   const device = process.env.RAG_LOCAL_DEVICE || undefined;
   if (device) console.log(`  local: running on ${device}`);
   const extract = await lib.pipeline("feature-extraction", model, {
