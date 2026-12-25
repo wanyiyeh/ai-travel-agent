@@ -144,10 +144,14 @@ async function localEmbedder(): Promise<Embedder> {
   };
   try {
     lib = await import(moduleName);
-  } catch {
-    throw new Error(`"local" needs: npm i --no-save ${moduleName}`);
+  } catch (cause) {
+    throw new Error(`"local" needs: npm i --no-save ${moduleName}`, {
+      cause,
+    });
   }
+  console.log(`  local: loading ${model} (downloaded once)`);
   const extract = await lib.pipeline("feature-extraction", model);
+  console.log("  local: model loaded");
   let dims = 0;
   return {
     id: `local-${model.replace(/[^\w.-]/g, "_")}`,
@@ -162,6 +166,8 @@ async function localEmbedder(): Promise<Embedder> {
         : "";
       const out: Float32Array[] = [];
       for (let i = 0; i < texts.length; i += 32) {
+        if (texts.length > 32 && i % 512 === 0)
+          console.log(`  local: ${i}/${texts.length} texts`);
         const batch = texts.slice(i, i + 32).map((t) => prefix + t);
         const rows = (
           await extract(batch, { pooling: "mean", normalize: true })
@@ -376,6 +382,7 @@ async function retrieverFor(
   queries: string[],
   paid: boolean,
 ): Promise<Retriever | undefined> {
+  console.log(`  ${candidate}: indexing ${documents.length} texts`);
   if (candidate === "bm25") return bm25Retriever(documents);
   if (candidate === "voyage" && !paid) {
     console.log(
@@ -434,7 +441,14 @@ async function main() {
   console.log(`\n→ ${out}`);
 }
 
-main().catch((err) => {
-  console.error(err);
+// A failure inside the model runtime can surface outside main's promise;
+// print it either way, with its stack and cause, instead of exiting silently.
+function fail(err: unknown) {
+  console.error("rag-eval failed:");
+  console.error(err instanceof Error ? (err.stack ?? err.message) : err);
+  if (err instanceof Error && err.cause) console.error("cause:", err.cause);
   process.exit(1);
-});
+}
+process.on("unhandledRejection", fail);
+process.on("uncaughtException", fail);
+main().catch(fail);
