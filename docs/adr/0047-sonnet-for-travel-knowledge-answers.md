@@ -48,6 +48,10 @@
 
 - `eval-chat` 的 `w-drinking` 連跑 5 次都沒有寫反，其他 `o-knowledge`、`w-*` 案例仍通過；`w-day-pass` 的回覆逐則對照原文。執行前依 R1 先問。
 
+### 驗收結果（2026-12-25，28 次呼叫、約 US$0.12，Google 0 次）
+
+**達標**：10 則旅遊知識案例全過，`w-drinking` 連跑 5 次方向都對，平均每則 3.6 秒。每則回覆都對照過條目原文，沒有意思相反的地方。`w-day-pass` 這次也沒提到先前寫反的地區，所以那個錯誤只能說沒再出現，不能證明已解決；案例檢查留著。
+
 ## 相關
 
 #571、#551；`src/lib/chat/assistant.ts`、`src/lib/llm.ts`、`src/lib/quota.ts`、`scripts/eval-chat.ts`
