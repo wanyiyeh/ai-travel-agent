@@ -111,7 +111,7 @@ export function syntheticJapanFile(): PlaceFile {
         id: "r1",
         place: "city",
         name: "東京都",
-        zh: "東京",
+        zh: "東京都",
         en: "Tokyo",
         lat: TOKYO.lat,
         lng: TOKYO.lng,
