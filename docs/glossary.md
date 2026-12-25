@@ -84,6 +84,8 @@
 | 必去景點     | `mustSee`（`src/lib/chat/mustSee.ts`）                                          | OSM 行程從聊天加新城市時旅客指定要去的景點，在地點檔比對後當成一般景點排進新城市（ADR-0037）                       |
 | 依描述找地點 | `withRequestedPlaces`（`src/lib/chat/requestedPlaces.ts`）、`request`、`picked` | OSM 行程的聊天在確認前，依旅客描述的條件（`request`）找好的景點或餐廳（`picked`）（ADR-0048）                      |
 | 知識段落     | `KnowledgeChunk`、`KnowledgePassage`                                            | 從 Wikivoyage 條目切出的一段文字，聊天回答旅遊知識的唯一依據（ADR-0044）                                           |
+| 知識檔       | `KnowledgeFile`（`src/lib/rag/knowledgeFile.ts`）                               | 一個國家的所有知識段落，附條目、網址、版本日期與授權，打包成一個檔放 R2（ADR-0044）                                |
+| 向量索引     | `VectorIndex`（`src/lib/rag/vectorIndex.ts`）                                   | 知識檔每一段的向量，跟知識檔同版本、一起換；檢索時在記憶體比對（ADR-0045）                                         |
 | 出處卡       | `KnowledgeSource`、`KnowledgeSources`                                           | 旅遊知識回覆下方列出引用的條目、資料日期與授權的卡片                                                               |
 | 暖機         | `warmTripKnowledge`（`src/lib/chat/knowledge.ts`）                              | 打開聊天時先載入檢索用的模型與檔案，問問題時不用等（ADR-0045）                                                     |
 | 示範對話     | `readOnly`                                                                      | 公開範例上，其他人唯讀看到的擁有者對話                                                                             |

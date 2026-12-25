@@ -24,7 +24,7 @@
 | [PLAN-011](PLAN-011-osm-opening-hours.md)              | OSM 行程排程參考營業時間                                    | done        | #503     |
 | [PLAN-012](PLAN-012-chat-osm-place-facts.md)           | OSM 行程的聊天助理回答地點事實                              | done        | #523     |
 | [PLAN-013](PLAN-013-chat-must-see-new-osm-cities.md)   | OSM 行程從聊天加新城市時先指定必去景點                      | done        | #536     |
-| [PLAN-014](PLAN-014-rag-knowledge-and-place-search.md) | RAG：聊天回答日韓旅遊知識、用語意搜尋 OSM 地點              | in-progress | #545     |
+| [PLAN-014](PLAN-014-rag-knowledge-and-place-search.md) | RAG：聊天回答日韓旅遊知識、用語意搜尋 OSM 地點              | done        | #545     |
 
 ## 模板
 
