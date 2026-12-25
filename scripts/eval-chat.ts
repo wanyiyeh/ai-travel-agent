@@ -18,6 +18,7 @@
  *   npm run eval-chat                          run every case
  *   npm run eval-chat -- --only=k-route-swap,t-move
  *   npm run eval-chat -- --only=o-hours,o-closed   OpenStreetMap place facts
+ *   npm run eval-chat -- --only=f-rain,f-ramen   a place found by description
  *   npm run eval-chat -- --only=o-knowledge,w-onsen   travel knowledge
  *
  * The o-* cases (PLAN-012) run on the tokyo copy turned into an
@@ -29,6 +30,10 @@
  * the trip's real OpenStreetMap place files (OSM_PLACE_FILE_DIR or R2, as
  * the app loads them) and confirm inside the same sources. Their days stay
  * as they are, without osmDays' made-up fields.
+ *
+ * The f-* cases (ADR-0048) describe a place to find, in the same real files.
+ * The tokyo copy's stops have no coordinates, so each is put near Asakusa.
+ * What was found is printed: whether a sight fits is for a person to judge.
  *
  * The travel-knowledge cases (o-knowledge, w-*; PLAN-014) search the real
  * knowledge files (R2 or .cache/rag, npm run rag-build) with the embedding
@@ -89,6 +94,10 @@ interface Case {
   planIncludes?: string[];
   /** Search the trip's real place files (osm only): the m-* cases. */
   placeFiles?: true;
+  /** Put every stop near Asakusa, with an OSM place ID (placeFiles only). */
+  nearAsakusa?: true;
+  /** What the JSON of the one place found for the plan must match. */
+  picked?: RegExp;
   /** How many must-see places the plan found, all on a day once confirmed. */
   mustSee?: number;
   /** The plan's route, city by city, e.g. ["京都", "東京"]. */
@@ -149,6 +158,23 @@ function osmDays(days: unknown, departureDate: string): unknown {
     name: "淺草測試飯店",
     description: "淺草站附近的商務飯店。",
   };
+  return list;
+}
+
+const ASAKUSA = { lat: 35.7118, lng: 139.7967 };
+
+/** The days with every stop a made-up OSM place around Asakusa. */
+function asakusaDays(days: unknown): unknown {
+  const list = structuredClone(days) as { stops?: Record<string, unknown>[] }[];
+  list.forEach((day, d) =>
+    day.stops?.forEach((stop, s) =>
+      Object.assign(stop, {
+        placeId: `osm:n9100${d}${s}`,
+        lat: ASAKUSA.lat + s / 1000,
+        lng: ASAKUSA.lng,
+      }),
+    ),
+  );
   return list;
 }
 
@@ -510,6 +536,61 @@ const CASES: Case[] = [
     expect: "answer",
     replyIncludes: ["找不到"],
   },
+  // #552 (ADR-0048): a place found by description, before the confirm.
+  {
+    id: "f-rain",
+    trip: "tokyo",
+    osm: true,
+    placeFiles: true,
+    nearAsakusa: true,
+    message: "第2天加一個下雨也能去的景點",
+    expect: "plan",
+    confirm: true,
+    picked: /"placeId":"osm:/,
+    progressIncludes: "找符合的地點",
+  },
+  {
+    id: "f-replace",
+    trip: "tokyo",
+    osm: true,
+    placeFiles: true,
+    nearAsakusa: true,
+    message: "第3天第1站換成可以看夜景的地方",
+    expect: "plan",
+    picked: /"placeId":"osm:/,
+  },
+  {
+    id: "f-ramen",
+    trip: "tokyo",
+    osm: true,
+    placeFiles: true,
+    nearAsakusa: true,
+    message: "第2天晚餐想吃拉麵",
+    expect: "plan",
+    confirm: true,
+    picked: /ramen|拉麵|ラーメン/i,
+  },
+  {
+    id: "f-quiet-cafe",
+    trip: "tokyo",
+    osm: true,
+    placeFiles: true,
+    nearAsakusa: true,
+    message: "第2天附近找間安靜的咖啡廳",
+    expect: "plan",
+    picked: /cafe|coffee|咖啡/i,
+    replyIncludes: ["沒辦法確認「安靜」"],
+  },
+  {
+    id: "f-none",
+    trip: "tokyo",
+    osm: true,
+    placeFiles: true,
+    nearAsakusa: true,
+    message: "第2天加一個可以滑雪的景點",
+    expect: "answer",
+    replyIncludes: ["找不到"],
+  },
 ];
 
 // Anthropic list price for the default model (docs/runbook.md), per token.
@@ -648,7 +729,10 @@ async function main() {
           userId: user.id,
           isPublic: false,
           ...(c.placeFiles
-            ? { placeSource: "osm" }
+            ? {
+                placeSource: "osm",
+                ...(c.nearAsakusa ? { days: asakusaDays(rest.days) } : {}),
+              }
             : c.osm
               ? {
                   placeSource: "osm",
@@ -785,6 +869,15 @@ async function main() {
                 : []),
             ];
 
+      // The places found for what the traveler described (ADR-0048).
+      const picked = (
+        (
+          plan?.params as {
+            steps?: { params: { picked?: { name: string } } }[];
+          }
+        )?.steps ?? []
+      ).flatMap((s) => s.params.picked ?? []);
+
       const cited = (assistant?.cards?.sources ?? []).map((s) => s.article);
       const got: Expect = streamError
         ? "fixed"
@@ -822,6 +915,10 @@ async function main() {
           .filter((t) => !JSON.stringify(plan?.params ?? null).includes(t))
           .map((t) => `plan lacks ${t}`),
         ...mustSeeFailures,
+        ...(c.picked &&
+        !(picked.length === 1 && c.picked.test(JSON.stringify(picked[0])))
+          ? [`plan found ${picked.length} places, or not ${c.picked}`]
+          : []),
         ...(c.minRides !== undefined &&
         (reply.match(RIDE) ?? []).length < c.minRides
           ? [`reply has fewer than ${c.minRides} rides with 「約」`]
@@ -857,6 +954,9 @@ async function main() {
         `${failures.length ? "FAIL" : "ok  "} ${assistant?.category ?? "error"} ${got} · ${answered.llm.calls} calls · ${(answered.ms / 1000).toFixed(1)}s` +
           (confirmed
             ? ` · confirm ${confirmed.status} ${(confirmed.body as { status?: string }).status ?? ""} ${confirmed.llm.calls} calls ${(confirmed.ms / 1000).toFixed(1)}s`
+            : "") +
+          (picked.length
+            ? ` · found ${picked.map((p) => p.name).join("、")}`
             : "") +
           (failures.length ? `\n      ${failures.join("; ")}` : ""),
       );
