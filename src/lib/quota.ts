@@ -51,7 +51,8 @@ export const QUOTAS = {
     perIpPerDay: 60,
   },
   // The itinerary chat (PLAN-004): signed-in owners only. A message costs
-  // about US$0.001, so sitePerDay keeps the whole site's chat near US$1/day.
+  // about US$0.001, and a travel-knowledge answer about US$0.01 (ADR-0047), so
+  // sitePerDay keeps the whole site's chat between about US$1 and US$5/day.
   chat: {
     userPerDay: 20,
     newUserPerDay: 10,

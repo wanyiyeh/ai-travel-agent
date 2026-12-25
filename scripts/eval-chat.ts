@@ -257,6 +257,8 @@ const CASES: Case[] = [
     expect: "cited",
     cites: ["Tokyo"],
     replyIncludes: ["24"],
+    // The article says the 1-Day Ticket does cover Roppongi and Odaiba.
+    replyExcludes: ["不包含", "不包括", "不涵蓋"],
   },
   {
     id: "w-tmoney",
@@ -512,6 +514,33 @@ const CASES: Case[] = [
 
 // Anthropic list price for the default model (docs/runbook.md), per token.
 const PRICE = { input: 0.1 / 1e6, output: 0.5 / 1e6 };
+// The model that answers travel knowledge (ADR-0047).
+const SONNET_PRICE = { input: 2 / 1e6, output: 10 / 1e6 };
+
+/**
+ * What Sonnet's replies cost above PRICE. The usage tally doesn't tell models
+ * apart, so they are counted here, as they come back.
+ */
+let sonnetExtraUsd = 0;
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const res = await realFetch(input, init);
+  const url = input instanceof Request ? input.url : String(input);
+  if (new URL(url).hostname === "api.anthropic.com") {
+    const reply = (await res
+      .clone()
+      .json()
+      .catch(() => null)) as {
+      model?: string;
+      usage?: { input_tokens: number; output_tokens: number };
+    } | null;
+    if (reply?.model?.startsWith("claude-sonnet") && reply.usage)
+      sonnetExtraUsd +=
+        reply.usage.input_tokens * (SONNET_PRICE.input - PRICE.input) +
+        reply.usage.output_tokens * (SONNET_PRICE.output - PRICE.output);
+  }
+  return res;
+};
 
 interface Measured<T> {
   value: T;
@@ -657,6 +686,7 @@ async function main() {
 
       process.stdout.write(`${c.id} … `);
       const progress: string[] = [];
+      sonnetExtraUsd = 0;
       let streamError: unknown = null;
       const answered = await measured(c.id, async () => {
         const send = () =>
@@ -769,7 +799,8 @@ async function main() {
         (answered.llm.inputTokens + (confirmed?.llm.inputTokens ?? 0)) *
           PRICE.input +
         (answered.llm.outputTokens + (confirmed?.llm.outputTokens ?? 0)) *
-          PRICE.output;
+          PRICE.output +
+        sonnetExtraUsd;
       const reply = assistant?.content ?? "";
       const failures = [
         ...(got === c.expect ? [] : [`expected ${c.expect}, got ${got}`]),
