@@ -244,6 +244,21 @@ describe("withoutRedundantBoundaries (ADR-0041)", () => {
     expect(withoutRedundantBoundaries([boundary()]).places).toEqual([]);
   });
 
+  it("drops a landmark whose entry a museum already has (ADR-0043)", () => {
+    const landmark = place({
+      id: "w1",
+      kind: { building: "yes" },
+      tags: { wikidata: "Q485181" },
+      categories: ["landmarks"],
+    });
+    const { places, dropped } = withoutRedundantBoundaries([
+      landmark,
+      place({ tags: { wikidata: "Q485181" } }),
+    ]);
+    expect(places.map((p) => p.id)).toEqual(["r5501517"]);
+    expect(dropped).toBe(1);
+  });
+
   it("leaves places that aren't boundaries alone, entry or not", () => {
     const sight = place({ tags: {} });
     expect(withoutRedundantBoundaries([sight]).places).toEqual([sight]);

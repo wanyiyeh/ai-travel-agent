@@ -73,6 +73,19 @@ describe("descriptionInput", () => {
     expect(isDescribed(district(8))).toBe(true);
   });
 
+  it("describes a landmark only once its score made it a sight (ADR-0043)", () => {
+    const landmark = (score?: number) =>
+      place({
+        categories: ["landmarks"],
+        kind: { building: "public" },
+        tags: { wikidata: "Q5295847" },
+        ...(score !== undefined ? { score } : {}),
+      });
+    expect(isDescribed(landmark())).toBe(false);
+    expect(isDescribed(landmark(2))).toBe(false);
+    expect(isDescribed(landmark(8))).toBe(true);
+  });
+
   it("leaves stations out", () => {
     expect(isDescribed(place({ categories: ["stations"] }))).toBe(false);
     expect(isDescribed(place({ categories: ["stations", "sights"] }))).toBe(

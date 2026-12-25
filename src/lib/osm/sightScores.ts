@@ -18,6 +18,7 @@ import {
   isBoundaryDistrict,
   isDistrict,
   isFood,
+  isLandmark,
   isSight,
   placeTypesOf,
 } from "./placeTypes";
@@ -91,6 +92,12 @@ export const DISTRICT_SHORTLIST_SIZE = 40;
  */
 export const BOUNDARY_DISTRICT_SHORTLIST_SIZE = 30;
 /**
+ * Known buildings scored apart too (ADR-0043): their Wikipedia pages are as
+ * many for a district office or a stadium as for 崇禮門, and sharing a list
+ * would push either sights or districts out.
+ */
+export const LANDMARK_SHORTLIST_SIZE = 30;
+/**
  * Two entries further apart than this are not one visit, whatever Claude
  * says: it sees names, not places, and marked same-named shrines 20 km apart
  * as repeats. The real repeats of the 2026-12-17 file (江戸城 and 皇居, 1.1 km)
@@ -149,7 +156,7 @@ export function sightShortlist(
   );
   // A district scored before is a sight now; it is still listed as a district.
   const near = inReach.filter(
-    (p) => isSight(p) && !isFood(p) && !isDistrict(p),
+    (p) => isSight(p) && !isFood(p) && !isDistrict(p) && !isLandmark(p),
   );
   const by = (key: (p: PackagedPlace) => number) => (list: PackagedPlace[]) =>
     list
@@ -178,7 +185,12 @@ export function sightShortlist(
       .filter(isBoundaryDistrict)
       .slice(0, BOUNDARY_DISTRICT_SHORTLIST_SIZE),
   ];
-  return [...sights, ...districts].sort((a, b) => a.id.localeCompare(b.id));
+  const landmarks = by((p) => p.sitelinks ?? 0)(
+    inReach.filter((p) => isLandmark(p) && p.tags?.wikidata && p.sitelinks),
+  ).slice(0, LANDMARK_SHORTLIST_SIZE);
+  return [...sights, ...districts, ...landmarks].sort((a, b) =>
+    a.id.localeCompare(b.id),
+  );
 }
 
 export const SIGHT_SCORES_SYSTEM = `你是熟悉日本與韓國的旅遊編輯。使用者訊息裡有一個城市和一份編號的地點清單。請替每個地點評分：第一次到這個城市的一般台灣旅客，有多值得專程去？
@@ -193,6 +205,7 @@ export const SIGHT_SCORES_SYSTEM = `你是熟悉日本與韓國的旅遊編輯�
 - 依旅客實際造訪的熱門程度評分，不是依歷史地位、建築價值或百科知名度。宗教場所用同一個標準，只看旅客會不會專程去
 - 把分數拉開：10 分最多 12 個，7 分以上最多 40 個；小城市的代表景點少，就給得更少
 - 類別是 district 的是一個地區的名稱：依旅客會不會專程去那一區走走、逛街評分，例如熱門的商圈、老街區；一般住宅區、行政區給 1～3 分
+- 類別是 building 的是一棟建築：依旅客會不會專程去看評分，例如古蹟城門、知名建築；政府機關、辦公大樓、銀行、機場、體育館給 1～3 分
 - 清單裡有兩筆其實是同一個參觀地點（例如同一處的今名與舊名）時，較少用的那一筆在 sameAs 填另一筆的編號；其他填 null。只是相鄰，或一個在另一個裡面但會分開參觀的，不算同一個
 - 每個編號都要回答一次，不可以新增清單以外的編號；不認得的地點給低分
 ${UNTRUSTED_INPUT_RULE}`;
@@ -242,7 +255,9 @@ export function sightScoresPrompt(
         ].map(oneLine),
       ),
     ].slice(0, MAX_NAMES_PER_LINE);
-    const kind = placeTypesOf(p)[0] ?? Object.values(p.kind)[0] ?? "";
+    const kind = isLandmark(p)
+      ? "building"
+      : (placeTypesOf(p)[0] ?? Object.values(p.kind)[0] ?? "");
     return `${i + 1}. ${names.join(" / ")} (${kind})`;
   });
   return `城市與地點清單：\n${wrapUntrusted(`${city}\n${lines.join("\n")}`)}`;

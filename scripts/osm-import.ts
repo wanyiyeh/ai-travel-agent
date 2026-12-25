@@ -25,6 +25,8 @@ import { PrismaClient } from "@prisma/client";
 import {
   CATEGORY_TAGS,
   featureToRow,
+  LANDMARK_COUNTRIES,
+  LANDMARK_FILTER_PASSES,
   osmiumFilterExpressions,
   type ExportedFeature,
   type ImportedCity,
@@ -179,26 +181,63 @@ async function importCountry(db: PrismaClient, country: string) {
   let places: ImportedPlace[] = [];
   let cities: ImportedCity[] = [];
   let read = 0;
-  const lines = createInterface({
-    input: createReadStream(resolve(CACHE_DIR, `${country}.geojsonseq`)),
-    crlfDelay: Infinity,
-  });
-  for await (const raw of lines) {
-    // GeoJSON text sequences start each record with an RS character.
-    const line = raw.replace(/^\x1e/, "").trim();
-    if (!line) continue;
-    read++;
-    const row = featureToRow(JSON.parse(line) as ExportedFeature, country);
-    if (row?.table === "place") places.push(row.row);
-    else if (row?.table === "city") cities.push(row.row);
-    if (places.length >= INSERT_BATCH) {
-      await insertPlaces(db, country, places);
-      places = [];
+  // A building can be in both exports (another relation references it);
+  // the landmark pass adds only what the first one didn't.
+  const seen = new Set<string>();
+  const importExport = async (
+    file: string,
+    keep: (row: ImportedPlace) => boolean = () => true,
+  ) => {
+    const lines = createInterface({
+      input: createReadStream(resolve(CACHE_DIR, file)),
+      crlfDelay: Infinity,
+    });
+    for await (const raw of lines) {
+      // GeoJSON text sequences start each record with an RS character.
+      const line = raw.replace(/^\x1e/, "").trim();
+      if (!line) continue;
+      read++;
+      const row = featureToRow(JSON.parse(line) as ExportedFeature, country);
+      if (row?.table === "place" && !seen.has(row.row.id) && keep(row.row)) {
+        seen.add(row.row.id);
+        places.push(row.row);
+      } else if (row?.table === "city" && !seen.has(row.row.id)) {
+        seen.add(row.row.id);
+        cities.push(row.row);
+      }
+      if (places.length >= INSERT_BATCH) {
+        await insertPlaces(db, country, places);
+        places = [];
+      }
+      if (cities.length >= INSERT_BATCH) {
+        await insertCities(db, country, cities);
+        cities = [];
+      }
     }
-    if (cities.length >= INSERT_BATCH) {
-      await insertCities(db, country, cities);
-      cities = [];
+  };
+  await importExport(`${country}.geojsonseq`);
+  if (LANDMARK_COUNTRIES.includes(country)) {
+    console.log(`${country}: filtering known buildings (ADR-0043)`);
+    let input = `${country}.osm.pbf`;
+    for (const [i, expression] of LANDMARK_FILTER_PASSES.entries()) {
+      const output = `${country}-landmarks-${i}.osm.pbf`;
+      osmium("tags-filter", "--overwrite", "-o", output, input, expression);
+      input = output;
     }
+    osmium(
+      "export",
+      "--overwrite",
+      "-f",
+      "geojsonseq",
+      "--attributes",
+      "type,id",
+      "-o",
+      `${country}-landmarks.geojsonseq`,
+      input,
+    );
+    await importExport(`${country}-landmarks.geojsonseq`, (row) =>
+      row.categories.includes("landmarks"),
+    );
   }
   if (places.length) await insertPlaces(db, country, places);
   if (cities.length) await insertCities(db, country, cities);

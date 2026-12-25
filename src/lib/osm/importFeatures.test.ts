@@ -238,6 +238,61 @@ describe("featureToRow", () => {
     });
   });
 
+  // ADR-0043: 東大門設計廣場 is mapped only as a building with a Wikidata entry.
+  describe("a landmark", () => {
+    const building = (
+      extra: Record<string, string | number> = {},
+      country = "kr",
+    ) =>
+      featureToRow(
+        feature({
+          "@type": "relation",
+          "@id": 10647068,
+          name: "동대문디자인플라자",
+          building: "public",
+          architect: "Zaha Hadid",
+          wikidata: "Q5295847",
+          ...extra,
+        }),
+        country,
+      );
+
+    it("imports a Korean building with a Wikidata entry", () => {
+      expect(building()).toEqual({
+        table: "place",
+        row: expect.objectContaining({
+          id: "r10647068",
+          kind: { building: "public" },
+          tags: { wikidata: "Q5295847" },
+          categories: ["landmarks"],
+        }),
+      });
+    });
+
+    it("leaves out other countries, unknown ones and buildings never visited", () => {
+      expect(building({}, "jp")).toBeUndefined();
+      expect(building({ wikidata: "" })).toBeUndefined();
+      expect(building({ building: "school" })).toBeUndefined();
+      expect(building({ building: "hospital" })).toBeUndefined();
+      expect(building({ building: "apartments" })).toBeUndefined();
+      expect(building({ amenity: "police" })).toBeUndefined();
+      expect(building({ amenity: "townhall" })).toBeUndefined();
+      expect(building({ office: "government" })).toBeUndefined();
+      expect(building({ railway: "signal_box" })).toBeUndefined();
+      // A theatre or a library may be worth a visit: Claude's score decides.
+      expect(building({ amenity: "theatre" })?.row).toMatchObject({
+        categories: ["landmarks"],
+      });
+    });
+
+    it("stays what its other tags say it is", () => {
+      expect(building({ tourism: "museum" })?.row).toMatchObject({
+        kind: { tourism: "museum" },
+        categories: ["sights"],
+      });
+    });
+  });
+
   it("keeps a settlement a city, not a district", () => {
     const row = featureToRow(
       feature({
