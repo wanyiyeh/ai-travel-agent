@@ -228,11 +228,14 @@ async function evalKnowledge(
   for (const country of countries) {
     const ofCountry = all.filter((q) => q.country === country);
     // As the chat searches: a question the classifier wrote no query for
-    // isn't searched at all.
+    // isn't searched at all. One the articles answer then counts as a miss.
     const asked = asChinese
       ? ofCountry
       : ofCountry.filter((q) => q.search !== "");
     if (!asked.length) continue;
+    const unsearched = ofCountry.filter(
+      (q) => !asked.includes(q) && q.relevant.length,
+    );
     const unwritten = asChinese ? [] : asked.filter((q) => !q.search);
     if (unwritten.length)
       console.log(
@@ -275,6 +278,10 @@ async function evalKnowledge(
       const served: number[] = [];
       const rr: number[] = [];
       const misses: Row["misses"] = [];
+      for (const q of unsearched) {
+        for (const scores of [recall, hit, served, rr]) scores.push(0);
+        misses.push({ id: q.id, got: ["not classified as travel knowledge"] });
+      }
       const top = {
         answerable: [] as number[],
         unanswerable: [] as number[],

@@ -157,7 +157,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 訊息長度、建議問題：`src/lib/chat/constants.ts` 的 `CHAT_MESSAGE_MAX_LENGTH`、`SUGGESTED_QUESTIONS`
 - 名稱比對：`src/lib/chat/context.ts` 的 `MIN_MATCHED_NAME_LENGTH`；一次最多送來的名稱數：`src/lib/chat/conversation.ts` 的 `CHAT_MAX_SHOWN_NAMES`
 - 選字結束後仍算輸入法的時間：`src/lib/chat/display.ts` 的 `AFTER_COMPOSITION_MS`
-- 旅遊知識的段落數與相似度門檻：`src/lib/rag/retrieve.ts` 的 `RETRIEVE_TOP_K`、`MIN_SIMILARITY`（待校準）
+- 旅遊知識的段落數與相似度門檻：`src/lib/rag/retrieve.ts` 的 `RETRIEVE_TOP_K`、`MIN_SIMILARITY`（依英文查詢校準）
 - 必去景點每天上限：`src/lib/inputLimits.ts` 的 `MUST_SEE_PER_DAY`；離新城市中心多遠內算附近：`src/lib/chat/mustSee.ts` 的 `MUST_SEE_MAX_KM`
 
 ## 成本
