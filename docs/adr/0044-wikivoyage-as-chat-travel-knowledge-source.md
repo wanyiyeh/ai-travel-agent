@@ -1,7 +1,7 @@
 # ADR-0044：聊天的旅遊知識來自英文 Wikivoyage，回答附出處與授權
 
 日期：2026-12-25
-狀態：Proposed
+狀態：Accepted
 
 ## 背景
 
