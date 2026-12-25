@@ -5,6 +5,9 @@
 // with the choice. The hashing embedder costs nothing and gives the same
 // vector every time: dev:free, MOCK_AI, tests and the eval's baseline.
 
+import { tmpdir } from "os";
+import { join } from "path";
+
 import { z } from "zod";
 
 /** Queries and documents are embedded differently by some models. */
@@ -270,6 +273,18 @@ export function localEmbedder(options: LocalEmbedderOptions = {}): Embedder {
   };
 }
 
+/**
+ * Where the local model is downloaded: RAG_MODEL_CACHE_DIR, else /tmp on
+ * Vercel (the only writable place there, ADR-0045), else transformers.js's
+ * own default under node_modules.
+ */
+export function localModelCacheDir(
+  env: Record<string, string | undefined>,
+): string | undefined {
+  if (env.RAG_MODEL_CACHE_DIR) return env.RAG_MODEL_CACHE_DIR;
+  return env.VERCEL ? join(tmpdir(), "rag-models") : undefined;
+}
+
 export function embedderFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): Embedder {
@@ -291,7 +306,7 @@ export function embedderFromEnv(
       model: env.RAG_LOCAL_MODEL || undefined,
       dtype: env.RAG_LOCAL_DTYPE || undefined,
       device: env.RAG_LOCAL_DEVICE || undefined,
-      cacheDir: env.RAG_MODEL_CACHE_DIR || undefined,
+      cacheDir: localModelCacheDir(env),
     });
   throw new EmbedderError(`Unknown RAG_EMBEDDER: ${env.RAG_EMBEDDER}`);
 }
