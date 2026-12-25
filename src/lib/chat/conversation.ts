@@ -19,6 +19,7 @@ import {
   type ChatAnswer,
   type StopRef,
 } from "@/lib/chat/assistant";
+import type { KnowledgeSource } from "@/lib/chat/knowledge";
 
 // Reading and sending chat messages for an itinerary the caller owns
 // (PLAN-004). The route checks ownership; this keeps the conversation and
@@ -63,12 +64,21 @@ export interface ChatMessageView {
   role: "user" | "assistant";
   category: string | null;
   content: string;
-  cards: { transport: StopRef[]; places: StopRef[] };
+  cards: {
+    transport: StopRef[];
+    places: StopRef[];
+    /** The articles a travel-knowledge answer cites (#551). */
+    sources: KnowledgeSource[];
+  };
   proposals: ChatProposalView[];
   createdAt: string;
 }
 
-const NO_CARDS = { transport: [], places: [] };
+const NO_CARDS: ChatMessageView["cards"] = {
+  transport: [],
+  places: [],
+  sources: [],
+};
 
 type StoredMessage = {
   id: string;
@@ -92,9 +102,13 @@ function view(message: StoredMessage): ChatMessageView {
     role: message.role === "assistant" ? "assistant" : "user",
     category: message.category,
     content: message.content,
-    cards: message.cards
-      ? (JSON.parse(message.cards) as ChatMessageView["cards"])
-      : NO_CARDS,
+    // Over the defaults: messages from before #551 have no sources.
+    cards: {
+      ...NO_CARDS,
+      ...(message.cards
+        ? (JSON.parse(message.cards) as Partial<ChatMessageView["cards"]>)
+        : {}),
+    },
     proposals: [...message.proposals]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map((p) => ({
@@ -245,8 +259,14 @@ async function storeAnswer(
 ): Promise<{ messages: ChatMessageView[]; allowance: ChatAllowance }> {
   const now = Date.now();
   const cards =
-    answer.transportCards.length || answer.placeCards.length
-      ? j({ transport: answer.transportCards, places: answer.placeCards })
+    answer.transportCards.length ||
+    answer.placeCards.length ||
+    answer.sources.length
+      ? j({
+          transport: answer.transportCards,
+          places: answer.placeCards,
+          sources: answer.sources,
+        })
       : null;
   const [userMessage, assistantMessage] = await prisma.$transaction([
     prisma.chatMessage.create({
@@ -279,7 +299,7 @@ async function storeAnswer(
     }),
   ]);
 
-  if (!actor.isAdmin) {
+  if (!actor.isAdmin && !answer.free) {
     const owner = { userId: actor.userId, isGuest: actor.kind === "guest" };
     await recordUsage("chat", owner, fingerprint, itinerary.id);
     if (answer.category === "off_topic")

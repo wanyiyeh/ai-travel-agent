@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { EmbedderError, hashEmbedder, type Embedder } from "./embed";
 import {
   KNOWLEDGE_FILE_FORMAT,
-  WIKIVOYAGE_LICENSE,
   chunkDocument,
   type KnowledgeFile,
 } from "./knowledgeFile";
+import { WIKIVOYAGE_LICENSE } from "./wikivoyage";
 import {
   DEFAULT_MIN_SIMILARITY,
   knowledgeBase,

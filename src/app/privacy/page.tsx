@@ -7,6 +7,10 @@ import {
   USAGE_RETENTION_MS,
 } from "@/lib/housekeeping";
 import {
+  WIKIVOYAGE_LICENSE,
+  WIKIVOYAGE_LICENSE_URL,
+} from "@/lib/rag/wikivoyage";
+import {
   DEVICE_COOKIE,
   DEVICE_COOKIE_MAX_AGE_S,
 } from "@/lib/requestFingerprint";
@@ -186,6 +190,25 @@ export default function PrivacyPage() {
             ，以 Open Database
             License（ODbL）授權；地點的中文名稱部分由機器翻譯，可能與當地慣用的譯名不同。這類行程的地點資料存在網站自己的檔案裡，查詢時不會送到
             Google。
+          </p>
+          {/* CC BY-SA asks for this credit (ADR-0044); each answer links its articles. */}
+          <p>
+            行程助理回答日本與韓國的旅遊知識時，內容節錄、翻譯並改寫自
+            <a
+              href="https://en.wikivoyage.org/"
+              className="underline underline-offset-4 mx-1"
+            >
+              Wikivoyage
+            </a>
+            的條目，以
+            <a
+              href={WIKIVOYAGE_LICENSE_URL}
+              className="underline underline-offset-4 mx-1"
+            >
+              {WIKIVOYAGE_LICENSE}
+            </a>
+            授權，每則回答下方列出引用的條目。查詢在網站自己的伺服器上進行，問題不會送到
+            Wikivoyage。
           </p>
           <p>
             各國物價水準用來粗估餐費、門票與住宿，由世界銀行的購買力平價換算係數（PA.NUS.PPP）與官方匯率（PA.NUS.FCRF）計算：

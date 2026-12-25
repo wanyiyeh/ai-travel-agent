@@ -15,6 +15,9 @@ source:
   - src/lib/chat/tools.ts
   - src/lib/chat/placeFacts.ts
   - src/lib/chat/mustSee.ts
+  - src/lib/chat/knowledge.ts
+  - src/lib/rag/retrieve.ts
+  - src/lib/rag/knowledgeStore.ts
   - src/lib/chat/changePlan.ts
   - src/lib/llm.ts
   - src/lib/chat/proposals.ts
@@ -32,8 +35,8 @@ source:
   - src/components/SortableStop.tsx
   - src/components/MealTimelineRow.tsx
   - src/components/ViewContent.tsx
-adr: [4, 8, 12, 13, 14, 16, 17, 18, 36, 37, 38, 39]
-plan: [PLAN-004, PLAN-007, PLAN-012, PLAN-013]
+adr: [4, 8, 12, 13, 14, 16, 17, 18, 36, 37, 38, 39, 44, 45]
+plan: [PLAN-004, PLAN-007, PLAN-012, PLAN-013, PLAN-014]
 ---
 
 # 行程聊天助理
@@ -49,7 +52,11 @@ flowchart TD
   U[旅客訊息<br/>連同畫面上已顯示的名稱] --> R[POST /chat<br/>擁有權、登入、chat 額度、離題鎖]
   R --> N[伺服器把名稱換成「第N天第K站」]
   N --> C1[第一次 Claude：分類]
-  C1 -->|離題、旅遊知識| F[固定文字，不呼叫第二次]
+  C1 -->|離題| F[固定文字，不呼叫第二次]
+  C1 -->|旅遊知識| K{日韓、已載入、<br/>找得到夠接近的段落？}
+  K -->|否| F
+  K -->|是| C3[第二次 Claude：只根據段落回答<br/>引用段落編號]
+  C3 --> S
   C1 -->|行程相關| C2[第二次 Claude：總覽＋航班＋唯讀工具<br/>回覆、資訊卡、零或一份修改計畫]
   C2 --> S[(ChatMessage／ChatProposal)]
   F --> S
@@ -65,6 +72,12 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 **地點事實**（[ADR-0036](../adr/0036-chat-answers-place-facts-from-osm.md)）：OSM 行程多一個唯讀工具 `get_place`（`src/lib/chat/placeFacts.ts`），查某一站、某一餐或住宿存檔時帶的介紹、料理、營業時間，並由程式用行程日期判斷那天有沒有開（`isClosedOn`），附國定假日的提醒（`HOLIDAY_NOTE`）。結果不帶名稱與網址。提示詞依請求的行程來源（`isOsmRequest()`）分兩版：OSM 版要助理只照工具結果回答、沒有的資料（地址、價格、評價）說沒有；Google 版沒有這個工具，仍請旅客點「照片與詳情」。
 
+**旅遊知識**（PLAN-014，[ADR-0044](../adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)、[ADR-0045](../adr/0045-local-multilingual-embedding-and-vector-files.md)）：`src/lib/chat/knowledge.ts` 依去回程機場決定要查哪些國家（只有日本、韓國有知識檔），在國家條目與行程城市的條目裡找最接近的段落，交給 Claude 回答。城市條目先用機場表的英文名對，再用 OSM 地點檔的城市名對；對不到就只查國家條目。Google 行程也適用。
+
+- 段落用 `wrapUntrusted` 放 user 訊息（R7）。`KnowledgeReplySchema` 只讓模型填段落編號，條目連結由程式產生。模型說段落沒有回答（`answered: false`），或沒有引用任何給它的段落，就換成「知識庫裡沒有」的固定文字，不顯示模型寫的內容：相似度門檻擋不掉所有離題問題。
+- 回覆下方的出處卡列出條目連結、章節、資料日期、「可能已經過時」的提醒與授權，存在 `ChatMessage.cards` 的 `sources`。
+- 暖機：打開聊天面板的 `GET /chat` 回應送出後，用 `after()` 在同一個函式裡載入模型、知識檔與地點檔（另開路由在 Vercel 上可能是另一個函式，載了也沒用）；`POST /chat` 也會開始載入，因為面板開著時可能換到新的伺服器。還沒載入好的那則不等，請旅客過幾秒再問。
+
 助理回答時，聊天面板顯示進度（「看一下行程…」、「查第 N 天…」、「整理修改計畫…」，文字在 `src/lib/chat/assistant.ts` 的 `CHAT_PROGRESS`）。工具迴圈每一輪透過 `onToolRound` 回報要查哪些天；面板送出時帶 `Accept: application/x-ndjson`，`src/lib/chat/conversation.ts` 就用串流回應，一行一個事件：進度、最後的結果（訊息與額度），或錯誤（附 requestId，什麼都不存、不計次）。額度與離題鎖的檢查在串流前，仍回一般 JSON 錯誤；沒帶這個 header 的請求照舊回整份 JSON。
 
 ## 規則 / 狀態
@@ -74,7 +87,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 | 類別                        | 助理能輸出什麼                                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `trip` 行程相關             | 一次回覆（`TripReplySchema`）：文字、交通資訊卡（畫面從行程資料顯示交通文字，LLM 看不到）、「照片與詳情」按鈕，以及零或一份修改計畫 |
-| `travel_knowledge` 旅遊知識 | 固定文字「之後會支援」，不算離題                                                                                                    |
+| `travel_knowledge` 旅遊知識 | 日韓：根據 Wikivoyage 段落回答並附出處卡，找不到就說沒有資料；其他國家：固定文字「之後會支援」。都不算離題，也不提修改              |
 | `off_topic` 離題            | 固定文字，計入離題次數；達上限當天鎖住                                                                                              |
 
 分類不確定時當成行程相關：任何修改都要旅客確認（ADR-0016）。一則訊息可以同時問、同時改某幾天和城市，組成同一份修改計畫。旅客沒說清楚的部分，助理用預設補上、直接給修改計畫，回覆說明用了哪些預設：總天數不變、新城市的天數用 `DEFAULT_NEW_CITY_DAYS`、天數從相鄰城市裡最多的挪、新城市放在最順路又接得上航班的位置。請它推薦城市時，列 2～3 個順路的城市，每個附一句理由、從哪個城市過去的交通方式與約略時數、建議幾天，附「加入第一個」的計畫（天數用建議的天數），最後說明交通時間僅供參考；交通資訊是模型的估計，跟移動日的 `planTransitDay` 一樣，不寫票價（[ADR-0039](../adr/0039-chat-recommends-cities-with-estimated-transit.md)）。只有對象不明（同名地點、刪城市沒說哪個）或要求矛盾時才反問（ADR-0018）。回覆是空的或只說「我先查」（`isUnfinishedReply`）時，工具迴圈把它送回去一次，請助理先查再回答（`generateObjectWithTools` 的 `retryUnfinished`，算一輪）；回覆格式不對或仍是空的，顯示固定的失敗文字（`CHAT_FAILURE_REPLY`），不帶修改計畫。舊訊息存的舊類別（`edit`、`restructure` 等）照常顯示。
@@ -143,11 +156,12 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 訊息長度、建議問題：`src/lib/chat/constants.ts` 的 `CHAT_MESSAGE_MAX_LENGTH`、`SUGGESTED_QUESTIONS`
 - 名稱比對：`src/lib/chat/context.ts` 的 `MIN_MATCHED_NAME_LENGTH`；一次最多送來的名稱數：`src/lib/chat/conversation.ts` 的 `CHAT_MAX_SHOWN_NAMES`
 - 選字結束後仍算輸入法的時間：`src/lib/chat/display.ts` 的 `AFTER_COMPOSITION_MS`
+- 旅遊知識的段落數與相似度門檻：`src/lib/rag/retrieve.ts` 的 `RETRIEVE_TOP_K`、`MIN_SIMILARITY`（待校準）
 - 必去景點每天上限：`src/lib/inputLimits.ts` 的 `MUST_SEE_PER_DAY`；離新城市中心多遠內算附近：`src/lib/chat/mustSee.ts` 的 `MUST_SEE_MAX_KM`
 
 ## 成本
 
-- 每則訊息呼叫 Claude 兩次（分類、回覆），離題與旅遊知識只呼叫一次；回覆每多用一輪工具多一次，最多多 `CHAT_MAX_TOOL_ROUNDS` 次。實測平均每則約 2 次、不到 US$0.002、6 秒，見 [runbook](../runbook.md#聊天助理2026-12-13)。不呼叫 Google。計入 `chat` 額度與全站每日上限；Claude 失敗不存、不扣。
+- 每則訊息呼叫 Claude 兩次（分類、回覆），離題、還在載入或找不到段落的旅遊知識只呼叫一次；回覆每多用一輪工具多一次，最多多 `CHAT_MAX_TOOL_ROUNDS` 次。實測平均每則約 2 次、不到 US$0.002、6 秒，見 [runbook](../runbook.md#聊天助理2026-12-13)。不呼叫 Google。計入 `chat` 額度與全站每日上限；Claude 失敗不存、不扣；旅遊知識還在載入、或找不到夠接近的段落時，存訊息但不扣次數（`ChatAnswer.free`）。檢索在自己的伺服器上算，不花錢。
 - OSM 行程問地點事實時，`get_place` 多一輪工具（多一次 Claude 呼叫）。`npm run eval-chat` 的 `o-*` 案例實測 8 題各跑 2 次：平均每題約 3 次呼叫、約 US$0.0016、5 秒，0 個 Google 請求。
 - 必去景點的比對只讀地點檔，不多呼叫 Claude、也不查 Google。`eval-chat` 的 `m-*` 案例（真的日本地點檔）實測 3 題各跑 2 次：每題 2 次呼叫、10～13 秒，加名古屋確認後重新規劃多 2～3 次；兩輪共 17 次、約 US$0.012，0 個 Google 請求。
 - 修改計畫的每個自動挑選算一次 AI 編輯額度（`paid_edit`），確認時整份先檢查，不夠就整份不套用、提案留在待確認；查 Google 只在確認後。改城市的計畫另算一次（跟精靈的重新規劃一樣），確認時才查 Google、呼叫 Claude 排新的天。舊的提案卡與舊的重新規劃提案卡沿用原本的編輯與額度。都不重複扣 `chat`。
@@ -155,7 +169,8 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 ## 已知限制
 
-- Google 行程不回答地點事實，請旅客點「照片與詳情」；OSM 行程只能回答地點檔有的資料，沒有地址、價格、評價（ADR-0036）。旅遊知識要等 v2（#364）。
+- Google 行程不回答地點事實，請旅客點「照片與詳情」；OSM 行程只能回答地點檔有的資料，沒有地址、價格、評價（ADR-0036）。
+- 旅遊知識只有日本、韓國，內容跟 Wikivoyage 打包當天一樣新；店家與即時資訊要等 #364。檢索只看當則訊息，「那大阪呢？」這種接續的問題可能找不到段落。沒有城市條目的地方（例如箱根、沖繩）只查國家條目。
 - 加景點時旅客描述的條件（例如「室內」）不影響候選，跟建議清單一樣只看附近的熱門景點。
 - 名稱比對只認得畫面上已展開的天；沒展開的天，助理會反問是第幾站（#379）。
 - 推薦的城市與交通時數都是模型的估計，標示僅供參考，可能跟實際班次或確認後移動日的時間不同（ADR-0039，#556）。
@@ -164,5 +179,5 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 ## 相關連結
 
-- 計畫：[PLAN-004](../plans/PLAN-004-itinerary-chat.md)、[PLAN-012](../plans/PLAN-012-chat-osm-place-facts.md)、[PLAN-013](../plans/PLAN-013-chat-must-see-new-osm-cities.md)
+- 計畫：[PLAN-004](../plans/PLAN-004-itinerary-chat.md)、[PLAN-012](../plans/PLAN-012-chat-osm-place-facts.md)、[PLAN-013](../plans/PLAN-013-chat-must-see-new-osm-cities.md)、[PLAN-014](../plans/PLAN-014-rag-knowledge-and-place-search.md)
 - ADR：[ADR-0013 伺服器分類與授權](../adr/0013-chat-server-side-authorization.md)、[ADR-0014 聊天取代精靈](../adr/0014-restructure-via-chat.md)、[ADR-0019 刪除精靈](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)、[ADR-0008 LLM 不看 Google 內容](../adr/0008-no-google-content-in-llm-input.md)、[ADR-0004 Google 內容不儲存](../adr/0004-google-maps-content-storage.md)、[ADR-0037 新城市的必去景點](../adr/0037-chat-must-see-sights-for-new-osm-cities.md)

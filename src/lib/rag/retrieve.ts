@@ -6,12 +6,12 @@
 
 import { EmbedderError, type Embedder } from "./embed";
 import {
-  articleUrl,
   type KnowledgeArticle,
   type KnowledgeChunk,
   type KnowledgeFile,
 } from "./knowledgeFile";
 import { assertIndexMatches, vectorAt, type VectorIndex } from "./vectorIndex";
+import { articleUrl } from "./wikivoyage";
 
 /** Pieces handed to the model: enough to cover a question, few enough to read. */
 export const RETRIEVE_TOP_K = 5;

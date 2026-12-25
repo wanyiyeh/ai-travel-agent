@@ -8,14 +8,16 @@
 
 #513 東大門設計廣場已完成並關閉：韓國地點檔 2026-12-24 重新打包上傳到 R2（同版本覆蓋），加入只標成建築、帶 wikidata 的地標，Claude 評到 `DISTRICT_MIN_SCORE` 才是景點（東大門設計廣場 9、崇禮門 9、光化門 8）。首爾 `osm-must-see` 從 10/14 變 9/14：9 分以上的地點變多，五天行程排不下，數字與抽樣在 #513 留言。上傳前的檔備份在 `.cache/osm/packages/kr-2026-12-24.before-landmarks.json.br`（評分快取、介紹也有 `.before-landmarks` 備份），R2 另有 2026-12-20 可退回。
 
-PLAN-014（RAG，父 issue #545）：任務 1～5 已合併（PR #564）。評估選了本機多語模型 `multilingual-e5-small`（ADR-0045），知識來源是英文 Wikivoyage（ADR-0044）；檢索門檻依評估設在 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY`。R2 已有日韓的知識檔與兩種索引（`rag/current.json`）。#562 已在 Vercel 預覽部署實測：函式約 128 MB、冷啟動多約 6 秒、熱的查詢 7～15 ms，決定維持本機模型、用暖機遮住冷啟動（ADR-0045）；PR 在 `plan-014-vercel-probe`。還沒接上聊天。
+PLAN-014（RAG，父 issue #545）：任務 1～5 已合併（PR #564）。評估選了本機多語模型 `multilingual-e5-small`（ADR-0045），知識來源是英文 Wikivoyage（ADR-0044）；檢索門檻依評估設在 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY`。R2 已有日韓的知識檔與兩種索引（`rag/current.json`）。#562 已在 Vercel 預覽部署實測：函式約 128 MB、冷啟動多約 6 秒、熱的查詢 7～15 ms，決定維持本機模型、用暖機遮住冷啟動（ADR-0045）。
+
+#551（聊天回答旅遊知識、附出處卡）在分支 `plan-014-chat-knowledge`：程式、單元與整合測試、文件都好了，用真的本機模型試過檢索（中文問題找得到對的段落），**還沒用真的 Claude 跑過**。
 
 ## 下一步
 
 1. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
 2. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
-3. PLAN-014：合併 #562 的 PR 後，從最新 `origin/main` 開新分支做 #551（接上聊天）。#551 的驗收條件已寫進暖機、模型沒好時不檢索、段落答不了時直說、Vercel 設 `RAG_EMBEDDER=local`。#552 要先補地點的文字描述。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
-4. 附近找店（要做時再開 issue）；日本的地標 #561；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
+3. PLAN-014 #551：先徵求同意，用真的 Claude 問幾題，確認 `KnowledgeReplySchema` 被接受（R11）、離題的問題（例如匯率預測）會回「知識庫裡沒有」；Vercel Production 設 `RAG_EMBEDDER=local` 後才合併（沒設會用雜湊模型，幾乎都答「沒有資料」）。合併後看冷啟動：暖機除了模型還要下載並解析地點檔，總時間沒在 Vercel 量過（本機約 24 秒）。接著 #553（`dev:free` 的假知識檔、`eval-chat` 案例）、#552（要先補地點的文字描述）。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
+4. 附近找店（要做時再開 issue）；日本的地標 #561；聊天可能加不進東京 #568；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 

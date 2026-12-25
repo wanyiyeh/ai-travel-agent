@@ -272,7 +272,7 @@ type ChatMockCategory = "trip" | "travel_knowledge" | "off_topic";
 
 const CHAT_MOCK_KEYWORDS: [ChatMockCategory, RegExp][] = [
   ["off_topic", /程式|code|作業|股票/i],
-  ["travel_knowledge", /小費|簽證|習俗|插座/],
+  ["travel_knowledge", /小費|簽證|習俗|插座|禮儀|退稅|交通卡/],
 ];
 
 const PLACE_FACT_WORDS = /幾點開|營業|地址|評價|門票/;
@@ -469,6 +469,15 @@ function mockMustSeeRoute(
         mustSee: "",
       })),
     ],
+  };
+}
+
+/** An answer from the first retrieved passage, in KnowledgeReplySchema's shape. */
+export function mockKnowledgeReply() {
+  return {
+    answered: true,
+    reply: `照第一個段落回答的旅遊知識。${MOCK_NOTE}`,
+    sources: [1],
   };
 }
 

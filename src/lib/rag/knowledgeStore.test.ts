@@ -12,7 +12,6 @@ import {
   encodeKnowledgeFile,
   KNOWLEDGE_FILE_FORMAT,
   knowledgeFileName,
-  WIKIVOYAGE_LICENSE,
   type KnowledgeFile,
 } from "./knowledgeFile";
 import {
@@ -30,6 +29,7 @@ import {
   encodeVectorIndex,
   indexFileName,
 } from "./vectorIndex";
+import { WIKIVOYAGE_LICENSE } from "./wikivoyage";
 
 const embedder = hashEmbedder();
 
