@@ -55,10 +55,19 @@ export function wikitextSections(wikitext: string): WikiSection[] {
   return sections;
 }
 
+/** Applies the replacement until nothing changes, so a removal can't join a new match. */
+function replaceUntilStable(text: string, pattern: RegExp, by: string): string {
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(pattern, by);
+  } while (text !== previous);
+  return text;
+}
+
 /** Comments, references and tables: never prose, and they span lines. */
 function stripBlocks(src: string): string {
-  return src
-    .replace(/<!--[\s\S]*?-->/g, "")
+  return replaceUntilStable(src, /<!--[\s\S]*?-->/g, "")
     .replace(/<ref[^>/]*\/>/gi, "")
     .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "")
     .replace(/<gallery[^>]*>[\s\S]*?<\/gallery>/gi, "")
@@ -78,8 +87,10 @@ export function wikitextToPlain(src: string): string {
     .replace(/\[https?:\/\/[^\s\]]+\s+([^\]]+)\]/g, "$1")
     .replace(/\[https?:\/\/[^\]]*\]/g, "")
     .replace(/'{2,}/g, "")
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<br\s*\/?>/gi, " ");
+  // Pieces are plain text: whatever markup is left, an angle bracket goes.
+  text = replaceUntilStable(text, /<[^<>]*>/g, "")
+    .replace(/[<>]/g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&ndash;/g, "–")
     .replace(/&mdash;/g, "—")

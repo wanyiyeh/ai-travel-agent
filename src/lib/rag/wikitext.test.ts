@@ -3,6 +3,15 @@ import { describe, expect, it } from "vitest";
 import { wikitextSections, wikitextToPlain } from "./wikitext";
 
 describe("wikitextToPlain", () => {
+  it("leaves no comment or tag behind when removing one forms another", () => {
+    const text = wikitextToPlain(
+      "Cash <!<!-- a -->-- b --> works. <scr<script>ipt>alert(1)</script> here.",
+    );
+    expect(text).not.toMatch(/<|>/);
+    expect(text).toContain("Cash");
+    expect(text).toContain("here.");
+  });
+
   it("keeps link text and drops markup", () => {
     expect(
       wikitextToPlain(

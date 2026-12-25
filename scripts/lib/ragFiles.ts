@@ -45,17 +45,17 @@ export function writeFileMakingDir(path: string, data: Buffer | string): void {
   writeFileSync(path, data);
 }
 
+/** kb-<country>-<version>.json.br; the country is compared, never put in a pattern. */
+const KNOWLEDGE_FILE_NAME = /^kb-([a-z]{2})-\d{4}-\d{2}-\d{2}\.json\.br$/;
+
 /** The newest knowledge file for the country. Throws when there is none. */
 export function newestKnowledgeFile(country: string): {
   path: string;
   file: KnowledgeFile;
 } {
-  const pattern = new RegExp(
-    `^kb-${country}-\\d{4}-\\d{2}-\\d{2}\\.json\\.br$`,
-  );
   const name = existsSync(KNOWLEDGE_DIR)
     ? readdirSync(KNOWLEDGE_DIR)
-        .filter((n) => pattern.test(n))
+        .filter((n) => KNOWLEDGE_FILE_NAME.exec(n)?.[1] === country)
         .sort()
         .at(-1)
     : undefined;

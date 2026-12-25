@@ -25,6 +25,8 @@ import { decodeVectorIndex, indexFileName } from "./vectorIndex";
 
 /** Written last by `npm run rag-upload`, so a server never reads a half upload. */
 export const RAG_MANIFEST_KEY = "rag/current.json";
+/** kb-<country>-<version>.json.br; the country is compared, never put in a pattern. */
+const KNOWLEDGE_FILE_NAME = /^kb-([a-z]{2})-(\d{4}-\d{2}-\d{2})\.json\.br$/;
 /** Where the RAG scripts write; RAG_CACHE_DIR overrides it. */
 const DEFAULT_RAG_DIR = join(".cache", "rag");
 
@@ -67,9 +69,6 @@ export function localKnowledgeReader(
   root = process.env.RAG_CACHE_DIR || DEFAULT_RAG_DIR,
 ): KnowledgeReader {
   return async (country, embedderId) => {
-    const pattern = new RegExp(
-      `^kb-${country}-(\\d{4}-\\d{2}-\\d{2})\\.json\\.br$`,
-    );
     const names = await readdir(join(root, "knowledge")).catch(
       (err: NodeJS.ErrnoException) => {
         if (err.code === "ENOENT") return [] as string[];
@@ -77,7 +76,9 @@ export function localKnowledgeReader(
       },
     );
     const version = names
-      .map((n) => pattern.exec(n)?.[1])
+      .map((n) => KNOWLEDGE_FILE_NAME.exec(n))
+      .filter((m) => m?.[1] === country)
+      .map((m) => m?.[2])
       .filter((v): v is string => !!v)
       .sort()
       .at(-1);
