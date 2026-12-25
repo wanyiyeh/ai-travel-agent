@@ -81,6 +81,49 @@ describe("placeSearch", () => {
     expect(findCity(cities, "濟州")?.id).toBe("n3");
   });
 
+  it("finds an island through its main town, and never by just dropping 島 (#575)", () => {
+    const at = { lat: 35, lng: 135 };
+    const city = (id: string, name: string, zh: string) => ({
+      id,
+      place: "city" as const,
+      name,
+      zh,
+      ...at,
+    });
+    const cities = [
+      city("n1", "石垣市", "石垣市"),
+      city("n2", "淡路市", "淡路市"),
+      city("n3", "洲本市", "洲本市"),
+      city("n4", "거제시", "巨濟市"),
+      { ...city("n5", "강화읍", "江華邑"), place: "town" as const },
+      { ...city("n6", "昭和町", "昭和町"), place: "town" as const },
+    ];
+    expect(findCity(cities, "石垣島")?.id).toBe("n1");
+    expect(findCity(cities, "淡路島")?.id).toBe("n3");
+    expect(findCity(cities, "淡路")?.id).toBe("n2");
+    expect(findCity(cities, "巨濟島")?.id).toBe("n4");
+    expect(findCity(cities, "江華島")?.id).toBe("n5");
+    expect(findCity(cities, "昭和島")).toBeUndefined();
+  });
+
+  it.each([
+    ["佐渡島", "佐渡市"],
+    ["對馬島", "對馬市"],
+    ["利尻島", "利尻富士町"],
+    ["禮文島", "禮文町"],
+    ["竹富島", "竹富町"],
+    ["奄美大島", "奄美市"],
+    ["伊豆大島", "大島町"],
+    ["鬱陵島", "鬱陵邑"],
+    ["珍島", "珍島邑"],
+    ["莞島", "莞島邑"],
+  ])("finds %s as %s", (island, town) => {
+    const cities = [
+      { id: "n1", place: "town" as const, name: town, lat: 35, lng: 135 },
+    ];
+    expect(findCity(cities, island)?.id).toBe("n1");
+  });
+
   it("takes a city's node over its boundary, even a more populous one", () => {
     const busan = {
       place: "city" as const,
