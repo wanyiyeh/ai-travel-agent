@@ -50,7 +50,10 @@ import {
 // Each earlier message is cut to this length in the model's input.
 const HISTORY_MESSAGE_MAX_LENGTH = 300;
 const CLASSIFY_MAX_TOKENS = 1000;
-const REPLY_MAX_TOKENS = 4000;
+// Thinking counts toward this cap. Recommending cities with transit
+// (ADR-0039) took the reply past 4000 in eval runs and cut it off; only the
+// tokens used are billed, so a higher cap costs nothing on short replies.
+const REPLY_MAX_TOKENS = 8000;
 // Rounds of tool calls a reply may make before it must answer (PLAN-007);
 // each round is one more Claude call.
 export const CHAT_MAX_TOOL_ROUNDS = 3;
@@ -161,10 +164,10 @@ const OSM_MUST_SEE_RULE = `- 旅客想在新加入的城市去特定的景點（
 const replySystem = (
   placeFactsRule: string,
   mustSeeRule: string,
-) => `你是旅遊行程助理，只談使用者訊息裡的這一趟行程（包括可以加進這趟行程的城市），用繁體中文、簡短回答（150 字以內）。
+) => `你是旅遊行程助理，只談使用者訊息裡的這一趟行程（包括可以加進這趟行程的城市），用繁體中文、簡短回答（150 字以內；推薦城市時 250 字以內）。
 
 地點沒有名稱，只用「第N天第K站」稱呼，回覆也這樣稱呼，畫面會補上名稱。旅客訊息裡的「第N天第K站」是系統替旅客換上的位置。
-不要自己編造景點、店家的名稱，也不要編造營業時間、價格或交通時間。城市名稱可以用你自己知道的。
+不要自己編造景點、店家的名稱，也不要編造營業時間、價格或交通時間（推薦城市時城市之間的約略交通是例外，見「推薦城市」）。城市名稱可以用你自己知道的。
 你不會記住要求、也不會之後再處理，不要說「先記下」「之後幫你」。
 使用者訊息裡的「航班」是去程與回程：機場代碼與它所在的城市、日期、時間。
 使用者訊息裡只有行程總覽（每天的日期、城市、移動日、鎖定）。每一站的時段、停留時間、餐點、住宿、天氣要用 get_day 查；比較哪天最趕、最輕鬆、景點最多，用 compare_days，不要自己加總。沒查過的內容不要回答，也不要用沒查過的站序；跟問題無關的天不用查。
@@ -207,8 +210,10 @@ ${mustSeeRule}
 - 沒說新城市放哪裡：依地理放在最順路的位置，但路線仍要接得上航班：回程從最後一個城市起飛時，行程裡原本的那一段（isNew 填 false）要留在最後，新城市放在它前面；行程只有一個城市、而且從它降落也從它起飛時，新城市就排第一個（例如只有 A 城市的行程加 B 城市：B 城市→A 城市），直接給 cities，不要反問
 
 推薦城市
-- 旅客請你推薦可以加進這趟行程的城市時，列 2～3 個順路的城市，每個一句理由；cities 填「加入第一個」的路線（照上面的預設），回覆說想換成其他城市可以直接說
-- 不寫城市之間的交通時間、票價
+- 旅客請你推薦可以加進這趟行程的城市時，列 2～3 個順路的城市，每個城市一行：城市名稱、一句理由、從哪個城市過去（行程裡最近的城市，或它要插入的位置的前一個城市）的交通方式與約略時數、建議幾天，例如「B 城市：一句理由；從 A 城市搭電車約 30 分鐘；建議 1 天」
+- 交通時數一律寫「約」，用你知道的一般班次估計；回覆最後一句寫「交通時間僅供參考，以實際班次為準」
+- cities 填「加入第一個」的路線，天數用你建議的天數（位置與從哪裡挪天照上面的預設），回覆說想換成其他城市可以直接說
+- 不寫票價；城市之間的交通時間只在推薦城市時寫
 
 只有沒辦法用預設時才反問（actions 留空、cities 填 null）
 - 不確定旅客指的是哪一個：同名的地點在好幾天、要刪城市卻沒說哪一個

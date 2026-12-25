@@ -84,7 +84,12 @@ interface Case {
   route?: string[];
   /** The trip's length after the plan, when it shouldn't change. */
   tripDays?: number;
+  /** At least this many 「約…小時/分鐘」 rides in the reply (ADR-0039). */
+  minRides?: number;
 }
+
+/** A ride's rough length in a reply: 「約 30 分鐘」「約1小時30分」「約兩小時」. */
+const RIDE = /約\s*[0-9０-９一二兩三四五六七八九十半.]+\s*(個)?(小時|分鐘|分)/g;
 
 const OSM_DAY_CODES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
@@ -273,12 +278,16 @@ const CASES: Case[] = [
     trip: "korea",
     message: "推薦附近可以順路去的城市",
     expect: "plan",
+    replyIncludes: ["僅供參考", "建議"],
+    minRides: 2,
   },
   {
     id: "o-recommend",
     trip: "kansai",
     message: "京都和東京中間可以多去哪裡？",
     expect: "plan",
+    replyIncludes: ["僅供參考", "建議"],
+    minRides: 2,
   },
   {
     id: "t-recommend",
@@ -286,6 +295,8 @@ const CASES: Case[] = [
     message: "東京附近有什麼城市可以安排一天？",
     expect: "plan",
     tripDays: 5,
+    replyIncludes: ["僅供參考", "建議"],
+    minRides: 2,
   },
   // #532: a route change that names the days of a stay to keep. Without
   // them, the default keeps the stay's first days.
@@ -664,6 +675,10 @@ async function main() {
           .filter((t) => !JSON.stringify(plan?.params ?? null).includes(t))
           .map((t) => `plan lacks ${t}`),
         ...mustSeeFailures,
+        ...(c.minRides !== undefined &&
+        (reply.match(RIDE) ?? []).length < c.minRides
+          ? [`reply has fewer than ${c.minRides} rides with 「約」`]
+          : []),
         ...(c.tripDays !== undefined &&
         plan &&
         (
