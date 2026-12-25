@@ -107,7 +107,11 @@ export function buildKnowledgeFile(
   for (const { page, scope } of pages) {
     if (seen.has(page.title)) continue;
     seen.add(page.title);
-    const chunks = chunkArticle(page.title, wikitextSections(page.content));
+    const chunks = chunkArticle(
+      page.title,
+      wikitextSections(page.content),
+      scope,
+    );
     if (!chunks.length) continue;
     articles.push({
       title: page.title,

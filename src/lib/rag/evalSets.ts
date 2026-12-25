@@ -36,6 +36,11 @@ const placeMatchSchema = z
     /** Any of these in the cuisine tag. */
     cuisine: z.array(z.string().min(1)).optional(),
     diet: z.array(z.enum(["vegan", "vegetarian", "halal"])).optional(),
+    /**
+     * Any of these in one of the names: for kinds OSM rarely tags, like a
+     * barbecue restaurant without a cuisine tag.
+     */
+    nameIncludes: z.array(z.string().min(1)).optional(),
   })
   .refine((m) => Object.values(m).some((v) => v !== undefined), {
     message: "A match needs at least one condition",
@@ -88,6 +93,15 @@ export function placeMatches(place: PackagedPlace, match: PlaceMatch): boolean {
       const v = place.tags?.[`diet:${d}`];
       return v === "yes" || v === "only";
     });
+    if (!ok) return false;
+  }
+  if (match.nameIncludes) {
+    const names = [place.name, place.zh, place.en]
+      .filter((n): n is string => !!n)
+      .map((n) => n.toLowerCase());
+    const ok = match.nameIncludes.some((part) =>
+      names.some((n) => n.includes(part.toLowerCase())),
+    );
     if (!ok) return false;
   }
   return true;

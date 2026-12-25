@@ -14,7 +14,7 @@
 ## 決策
 
 1. **來源是英文 Wikivoyage**（CC BY-SA 4.0）：每個國家條目（Japan、South Korea）加上 OSM 地點檔裡人口夠多的城市條目（`MIN_CITY_POPULATION`，`src/lib/rag/wikivoyageArticles.ts`）。城市條目要有自己的座標，且離地點檔的城市不超過 `GEO_MATCH_KM`，避免同名的別處。
-2. **只留回答問題用的章節**（`KNOWLEDGE_SECTIONS`，`src/lib/rag/knowledgeFile.ts`）：Understand、Get in、Get around、Talk、Buy、Eat、Drink、Stay safe、Stay healthy、Respect、Connect、Cope 與條目開頭。See、Do、Sleep 這類地點清單不收，地點由 OSM 提供；listing 模板（一筆一家店）一律去掉，店家資訊不在範圍內（#364）。
+2. **只留回答問題用的章節**（`KNOWLEDGE_SECTIONS`，`src/lib/rag/knowledgeFile.ts`）：Understand、Get in、Get around、Talk、Buy、Eat、Drink、Stay safe、Stay healthy、Respect、Connect、Cope 與條目開頭。國家條目另外保留 See、Do（`COUNTRY_ONLY_SECTIONS`）：那裡是溫泉禮儀、參拜方式這類說明文字；城市條目的 See、Do 與所有條目的 Sleep 是地點清單，不收，地點由 OSM 提供；listing 模板（一筆一家店）一律去掉，店家資訊不在範圍內（#364）。
 3. **離線打包成依國家的知識檔**：`npm run rag-fetch-wikivoyage` 用 MediaWiki API 依標題批次取得、一次一個請求、中間停頓，存成 `kb-<國家>-<日期>.json.br`。每段記條目、章節路徑；每個條目記版本編號（revision）與時間。請求時不連 Wikivoyage。
 4. **出處與授權**：回答的出處卡列出條目名稱與連結（`articleUrl`）、知識檔的日期、「CC BY-SA 4.0」與授權連結，並註明內容經過節錄與改寫。隱私權頁的資料來源段落加上 Wikivoyage。知識檔是 Wikivoyage 的改作，本身也以 CC BY-SA 4.0 看待：只放在我們自己的儲存空間，不跟 OSM 地點檔或其他資料合併成一個檔。
 5. **更新**：跟 OSM 地點檔一樣手動重新打包，沒有排程；知識檔換版本時，向量索引一起重建（`assertIndexMatches`）。

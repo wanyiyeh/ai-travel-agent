@@ -38,6 +38,15 @@ export const KNOWLEDGE_SECTIONS: ReadonlySet<string> = new Set([
   "Connect",
   "Cope",
 ]);
+/**
+ * Kept only in a country article: there See and Do are prose about kinds
+ * of sights and customs (onsen etiquette, shrine visits), while a city's
+ * are lists of places, which OpenStreetMap covers.
+ */
+export const COUNTRY_ONLY_SECTIONS: ReadonlySet<string> = new Set([
+  "See",
+  "Do",
+]);
 /** Longest piece: a few paragraphs, short enough to quote in a reply. */
 export const CHUNK_MAX_CHARS = 1200;
 /** Shorter pieces are headings with a line under them: nothing to answer from. */
@@ -98,10 +107,15 @@ export function chunkDocument(chunk: KnowledgeChunk): string {
 export function chunkArticle(
   article: string,
   sections: readonly WikiSection[],
+  scope: KnowledgeArticle["scope"] = "city",
 ): Omit<KnowledgeChunk, "id">[] {
   const chunks: Omit<KnowledgeChunk, "id">[] = [];
   for (const { path, text } of sections) {
-    if (!KNOWLEDGE_SECTIONS.has(path[0] ?? "")) continue;
+    const top = path[0] ?? "";
+    const kept =
+      KNOWLEDGE_SECTIONS.has(top) ||
+      (scope === "country" && COUNTRY_ONLY_SECTIONS.has(top));
+    if (!kept) continue;
     for (const piece of pack(text.split("\n\n").flatMap(splitLong)))
       if (piece.length >= CHUNK_MIN_CHARS)
         chunks.push({ article, section: [...path], text: piece });

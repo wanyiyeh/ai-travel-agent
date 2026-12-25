@@ -76,3 +76,23 @@ describe("schemas", () => {
     ).toThrow();
   });
 });
+
+describe("placeMatches by name", () => {
+  const bbq: PackagedPlace = {
+    id: "n2",
+    name: "봉순게장",
+    zh: "鳳順烤肉",
+    lat: 37,
+    lng: 127,
+    categories: ["restaurants"],
+    kind: { amenity: "restaurant" },
+  };
+
+  it("matches a part of any name, ignoring case", () => {
+    expect(placeMatches(bbq, { nameIncludes: ["烤肉"] })).toBe(true);
+    expect(
+      placeMatches({ ...bbq, en: "Korean BBQ" }, { nameIncludes: ["bbq"] }),
+    ).toBe(true);
+    expect(placeMatches(bbq, { nameIncludes: ["壽司"] })).toBe(false);
+  });
+});

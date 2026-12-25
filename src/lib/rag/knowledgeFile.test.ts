@@ -50,6 +50,17 @@ describe("chunkArticle", () => {
     expect(chunks.map((c) => c.section)).toEqual([["Respect"]]);
   });
 
+  it("keeps See and Do only in a country article", () => {
+    const sections = [
+      { path: ["See"], text: long("shrine", 30) },
+      { path: ["Do", "Hot springs"], text: long("onsen", 30) },
+    ];
+    expect(
+      chunkArticle("Japan", sections, "country").map((c) => c.section[0]),
+    ).toEqual(["See", "Do"]);
+    expect(chunkArticle("Kyoto", sections, "city")).toEqual([]);
+  });
+
   it("drops pieces too short to answer from", () => {
     expect(chunkArticle("Japan", [{ path: ["Cope"], text: "Short." }])).toEqual(
       [],
