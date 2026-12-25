@@ -234,14 +234,28 @@ function linkedRoute(
 }
 
 /**
- * A city's days after the change. The model counts an existing city's days
- * as the trip shows them now, so its number is a change on top of the
- * relinked count; a new city's is its count.
+ * Each city's days after the change, with the route's relinked cities. The
+ * model counts an existing city's days as the trip shows them now, so its
+ * number is a change on top of the relinked count; a new city's is its
+ * count. New cities ahead of the first existing one give it an arrival day
+ * the model doesn't count: the day leaving a city counts toward that city
+ * in its numbers, so 京都 2 → 東京 3 on a 5-day 東京 trip came out 東京 4
+ * and the trip a day longer (#544). That day comes off the existing city.
  */
-function targetDaysOf(city: CityEntryState, wanted: number): number {
-  return city.isNew
-    ? wanted
-    : city.targetDays + (wanted - city.existingDayIds.length);
+function plannedDays(
+  route: ProposedCity[],
+  blockOf: Map<ProposedCity, CityEntryState>,
+): { linked: CityEntryState[]; targets: number[] } {
+  const linked = linkedRoute(route, blockOf);
+  const firstExisting = route.findIndex((p) => !p.isNew);
+  const targets = linked.map((city, i) =>
+    city.isNew
+      ? route[i].days
+      : city.targetDays +
+        (route[i].days - city.existingDayIds.length) -
+        (i === firstExisting && i > 0 && city.leadingTransit ? 1 : 0),
+  );
+  return { linked, targets };
 }
 
 /**
@@ -328,8 +342,8 @@ export function planRestructure(
     // is the trip's length (the flights are booked). Moved, the city the
     // flight home leaves from gains an arrival day from the moved city, so
     // it gives that back.
-    const planned = linkedRoute(moved.cities, blockOf).reduce(
-      (sum, city, i) => sum + targetDaysOf(city, moved.cities[i].days),
+    const planned = plannedDays(moved.cities, blockOf).targets.reduce(
+      (sum, n) => sum + n,
       0,
     );
     const wanted = requested.reduce((sum, p) => sum + p.days, 0);
@@ -401,10 +415,10 @@ export function planRestructure(
   // city that now follows, gives the old last city one, and drops the one a
   // city that's now last no longer needs. The day flying home counts toward
   // the last city.
-  const linked = linkedRoute(proposed, blockOf);
+  const { linked, targets } = plannedDays(proposed, blockOf);
   const planned: CityEntryState[] = [];
   for (const [i, city] of linked.entries()) {
-    const targetDays = targetDaysOf(city, proposed[i].days);
+    const targetDays = targets[i];
     if (targetDays < minCityDays(city))
       return fail(`「${city.name}」的天數太少，至少要留下移動日和預訂的行程`);
     if (targetDays > MAX_TARGET_DAYS)

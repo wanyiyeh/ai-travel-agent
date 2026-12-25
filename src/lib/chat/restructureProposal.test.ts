@@ -767,6 +767,26 @@ describe("planRestructure — a new city on a one-city trip (#544)", () => {
     );
     expect(plan.cities.map((c) => c.name)).toEqual(["京都", "東京"]);
     expect(plan.note).toBeUndefined();
+    // 東京's day from 京都 isn't one more: the trip stays 5 days.
+    expect(plan.preview.map((c) => [c.name, c.daysAfter])).toEqual([
+      ["京都", 2],
+      ["東京", 3],
+    ]);
+  });
+
+  it("keeps the trip's length with two new cities ahead of it", () => {
+    const plan = ok(
+      planRestructure(tokyo, narita, [
+        city("大阪", 2, true),
+        city("京都", 1, true),
+        city("東京", 2),
+      ]),
+    );
+    expect(plan.preview.map((c) => [c.name, c.daysAfter])).toEqual([
+      ["大阪", 2],
+      ["京都", 1],
+      ["東京", 2],
+    ]);
   });
 
   it("doesn't move cities on a trip that doesn't fly home from its last city", () => {

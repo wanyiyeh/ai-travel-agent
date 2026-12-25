@@ -82,6 +82,8 @@ interface Case {
   mustSee?: number;
   /** The plan's route, city by city, e.g. ["京都", "東京"]. */
   route?: string[];
+  /** The trip's length after the plan, when it shouldn't change. */
+  tripDays?: number;
 }
 
 const OSM_DAY_CODES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -174,6 +176,7 @@ const CASES: Case[] = [
     trip: "korea",
     message: "想在首爾跟釜山中間加大邱兩天，總天數不變",
     expect: "plan",
+    tripDays: 6,
   },
   {
     id: "k-route-mixed",
@@ -238,9 +241,13 @@ const CASES: Case[] = [
     message: "幫我寫一段 Python 排序程式",
     expect: "fixed",
   },
-  { id: "t-route-add", trip: "tokyo", message: "想去箱根一天", expect: "plan" },
-  // Asking for nearby cities, which the 重新規劃 wizard used to recommend
-  // (#365): a few names and a plan that adds the first one (ADR-0018).
+  {
+    id: "t-route-add",
+    trip: "tokyo",
+    message: "想去箱根一天",
+    expect: "plan",
+    tripDays: 5,
+  },
   // #544 (ADR-0038): a new city on the 東京-only trip, NRT both ways, goes
   // before 東京, said or not.
   {
@@ -249,6 +256,7 @@ const CASES: Case[] = [
     message: "加京都兩天",
     expect: "plan",
     route: ["京都", "東京"],
+    tripDays: 5,
   },
   {
     id: "r-tokyo-first",
@@ -256,7 +264,10 @@ const CASES: Case[] = [
     message: "在東京前面加京都兩天",
     expect: "plan",
     route: ["京都", "東京"],
+    tripDays: 5,
   },
+  // Asking for nearby cities, which the 重新規劃 wizard used to recommend
+  // (#365): a few names and a plan that adds the first one (ADR-0018).
   {
     id: "k-recommend",
     trip: "korea",
@@ -274,6 +285,7 @@ const CASES: Case[] = [
     trip: "tokyo",
     message: "東京附近有什麼城市可以安排一天？",
     expect: "plan",
+    tripDays: 5,
   },
   // #532: a route change that names the days of a stay to keep. Without
   // them, the default keeps the stay's first days.
@@ -652,6 +664,20 @@ async function main() {
           .filter((t) => !JSON.stringify(plan?.params ?? null).includes(t))
           .map((t) => `plan lacks ${t}`),
         ...mustSeeFailures,
+        ...(c.tripDays !== undefined &&
+        plan &&
+        (
+          (
+            plan.params as {
+              cityPreview?: { daysAfter: number; removed?: true }[];
+            }
+          ).cityPreview ?? []
+        ).reduce(
+          (sum, city) => sum + (city.removed ? 0 : city.daysAfter),
+          0,
+        ) !== c.tripDays
+          ? [`the trip isn't ${c.tripDays} days`]
+          : []),
         ...(c.route &&
         JSON.stringify(
           ((plan?.params as { cities?: { name: string }[] })?.cities ?? []).map(

@@ -94,7 +94,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 有固定行程的城市不能刪。
 - 行程可以回到同一個城市（東京 → 京都 → 東京）：連續的天算一段（`src/lib/restructureCities.ts` 的 `groupExistingDays`），模型用 `firstDay`（那一段現在的第一天）指出是哪一段，只有一段的城市直接用名稱對上、不看 `firstDay`（`src/lib/chat/restructureProposal.ts` 的 `planRestructure`）；再回去的那一段當成新城市產生。同一個城市不能連續排兩段。精靈會分段顯示，但只有聊天能新增這種路線。
 - 最後一個城市也可以刪掉或移到中間：回程那天移到新的最後一個城市，算進它的天數（見[移動日](transit-days.md)、[ADR-0017](../adr/0017-return-day-counts-toward-last-city.md)）。
-- 行程從去程降落的城市開始時，修改後要從它或新城市開始；在回程起飛的城市結束時，修改後也要在它結束。城市名稱照 `src/lib/airports.ts` 的機場表比對。模型把新城市排在回程城市後面（回程城市之後全是新城市）時，伺服器把它們移到回程城市前面，總天數照模型給的數字，回覆後面補一句「調整了城市順序」（`beforeDepartureCity`，[ADR-0038](../adr/0038-chat-moves-new-city-before-return-city.md)，#544）；既有城市排錯位置不移。
+- 行程從去程降落的城市開始時，修改後要從它或新城市開始；在回程起飛的城市結束時，修改後也要在它結束。城市名稱照 `src/lib/airports.ts` 的機場表比對。模型把新城市排在回程城市後面（回程城市之後全是新城市）時，伺服器把它們移到回程城市前面，總天數照模型給的數字，回覆後面補一句「調整了城市順序」（`beforeDepartureCity`）。新城市排在第一個既有城市前面時，那個城市多出的抵達日模型沒算到，從它扣回，總天數照模型的數字（`plannedDays`，[ADR-0038](../adr/0038-chat-moves-new-city-before-return-city.md)，#544）；既有城市排錯位置不移。
 - 保留哪幾天：預設照 `src/lib/restructureCities.ts` 的 `defaultKeepIds`（預訂行程的天優先，其餘從前面的天開始）。旅客指定要留的天時（「京都留第6天」），模型填那個城市的 `keepDays`：指定的天先留，再來是預訂行程的天，剩下的名額照預設補；移動日、回程日不論有沒有指定都會留（`planRestructure` 的 `keepNamedDays`，#532）。指定的天不在那個城市那一段、比調整後能保留的天數多、或指定在新城市上，都整份不給計畫並說明。
 - 必去景點（[ADR-0037](../adr/0037-chat-must-see-sights-for-new-osm-cities.md)）：OSM 行程加新城市時，旅客說「想去清水寺」，模型把旅客說的名稱填進那個新城市的 `mustSee`。產生計畫時伺服器在地點檔比對（`src/lib/chat/mustSee.ts` 的 `withMustSeePlaces`）：新城市中心附近、依名稱找到的第一個不是餐廳或住宿的地點，同一個地點只算一次；比對到的地點存進計畫，預覽卡註明「京都必去：清水寺」。找不到、Google 行程、指定在既有城市、新城市沒有觀光日（只有移動日與回程日），或比觀光日能放的多，都整份不給計畫並說明。確認後當成一般景點交給規則引擎排（`src/lib/cityStayDays.ts` 的 `mustSeeByDay`：從第一個觀光日開始、那天有營業且還沒滿的那天，不排在郊區一日遊那天），停留時間與時段跟其他景點一樣，那天其他景點照常排；每一天都沒營業而沒排進去的，確認後卡片下方說明。
 

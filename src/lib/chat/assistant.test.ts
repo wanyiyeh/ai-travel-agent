@@ -343,7 +343,7 @@ describe("answerChatMessage", () => {
     };
     expect(params.cities.map((c) => [c.name, c.days])).toEqual([
       ["京都", 2],
-      ["東京", 1],
+      ["東京", 2],
     ]);
   });
 
