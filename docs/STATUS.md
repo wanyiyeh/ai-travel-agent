@@ -1,6 +1,6 @@
 # STATUS
 
-更新：2026-12-25
+更新：2026-12-26
 
 > 交接筆記。每次對話結束前**覆蓋**更新，只寫現況，不累加歷史。
 
@@ -15,18 +15,22 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 #568、#575 已修正：OSM 行程的聊天認得「東京」（地點檔裡是東京都），以及濟州島、石垣島、淡路島（洲本市）、佐渡島、巨濟島等 15 個島。其他島名要逐一加進 `src/lib/osm/placeSearch.ts` 的 `CITY_ALIASES`，不能一律去掉「島」（會配到別縣的同名城鎮）。
 
+#578 已修正：OSM 行程的早餐改從附近所有咖啡廳、麵包店挑早餐時間有開的（免費，Google 行程不變）。用本機地點檔試排 7 天，東京、大阪、京都、札幌、首爾每天早餐都有開；箱根、釜山多是地點檔沒寫營業時間的店。
+
+`OSM_PUBLIC_COUNTRIES` 已在 Production 開啟（2026-12-25），新的東京行程確認是 OSM 地點；#529 還沒關。
+
 2027-01 底看 Anthropic Console 的實際花費，再決定要不要加 Sonnet 的每日次數上限；使用者要在 Console 設每月花費上限。
 
 ## 下一步
 
 1. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
 2. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
-3. 在正式站打開日本或韓國行程的聊天，問一題（例如「在日本要給小費嗎？」），看有沒有答案與出處卡，順便看暖機要多久（本機約 24 秒，Vercel 沒量過）。也在日韓的 OSM 行程試一次「第2天加一個下雨也能去的景點」，看預覽卡的樣子。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
-4. 附近找店（要做時再開 issue）；日本的地標 #561；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
+3. 在正式站打開日本或韓國行程的聊天，問一題（例如「在日本要給小費嗎？」），看有沒有答案與出處卡，順便看暖機要多久（本機約 24 秒，Vercel 沒量過）。也在日韓的 OSM 行程試一次「第2天加一個下雨也能去的景點」，看預覽卡的樣子。
+4. 箱根的景點太少（#579）；附近找店（要做時再開 issue）；日本的地標 #561；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
 
-- **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。worktree `.claude/worktrees/plan-014-rag` 的輸出指到主目錄 `.cache/rag`（R9）。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
+- **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
 
 - **OSM 本機檔案**：主目錄的 `.cache/osm/`（不再用 worktree，避免 R9）現在有 2026-12-20 的 `{jp,kr}.osm.pbf`；`probe-*`、`bbox-*` 是調查用的暫存檔，可以刪。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
 - **OSM 檢查**：`npm run osm-must-see` 需要臨時資料庫 `travel_osm_gate_app`（本機已建，見腳本開頭），只讀本機 `.cache/osm/packages/`。

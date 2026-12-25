@@ -20,12 +20,14 @@ import {
   type TypeMatch,
 } from "@/lib/fetchCityRestaurants";
 import {
+  byBreakfastHours,
   hasAnyCandidates,
   pickAccommodation,
   pickHistoryAfter,
   pickMeals,
   type MealLodgingPools,
 } from "@/lib/mealLodgingPicks";
+import { fetchFullOsmPool } from "@/lib/osm/fullPool";
 import { placeCandidatesToStopCandidates } from "@/lib/scheduler/placeCandidatesToStopCandidates";
 import {
   scoreCandidate,
@@ -978,7 +980,8 @@ function withDrinkDriveNote(
   };
 }
 
-// Exported for tests: what each meal slot picks from, in order.
+// Exported for tests: what each meal slot picks from, in order. `firstDate`
+// is the stay's first meal day; without it opening hours don't count.
 export async function fetchMealLodgingPools(
   cityName: string,
   budget: BudgetLevel | undefined,
@@ -994,6 +997,7 @@ export async function fetchMealLodgingPools(
     hotSpring = false,
     pets = false,
   }: MealPreferences,
+  firstDate?: string,
 ): Promise<MealLodgingPools | null> {
   const placeSource = requestPlaceSource();
   if (!placeSource) return null;
@@ -1127,14 +1131,48 @@ export async function fetchMealLodgingPools(
     excludeByDiet(cafes, dietaryRestrictions),
     stayDays,
   );
+  // The best known cafés mostly open at 10:00 or later, so on an OSM trip
+  // breakfast picks from every café around, by opening hours first (#578).
+  const everyCafe = firstDate
+    ? excludeByDiet(
+        (
+          await fetchFullOsmPool(
+            coords,
+            placeSource,
+            getMealPlaceTypes("breakfast", budget),
+            MEAL_LODGING_RADIUS_M,
+          )
+        ).filter(isFoodPlace),
+        dietaryRestrictions,
+      )
+    : [];
+  let breakfastPool = split.breakfast;
+  let snackPool = split.snack;
+  if (firstDate && everyCafe.length > 0) {
+    const hours = byBreakfastHours(
+      everyCafe.filter((p) => fitsCafeMealSlot(p, "breakfast")),
+      firstDate,
+    );
+    breakfastPool = [...hours.open, ...hours.unknown, ...hours.closed];
+    // Few cafés open early, so a snack takes one only after the others.
+    const opensEarly = new Set(hours.open.map((p) => p.placeId));
+    snackPool = [
+      ...everyCafe
+        .filter(
+          (p) => fitsCafeMealSlot(p, "snack") && !opensEarly.has(p.placeId),
+        )
+        .slice(0, MEAL_LODGING_MAX_COUNT),
+      ...split.snack.filter((p) => opensEarly.has(p.placeId)),
+    ];
+  }
   // Getting up late means brunch, so brunch places lead the breakfast list.
   const breakfast =
     startTimePreference === "late"
       ? [
-          ...split.breakfast.filter(isBrunchPlace),
-          ...split.breakfast.filter((p) => !isBrunchPlace(p)),
+          ...breakfastPool.filter(isBrunchPlace),
+          ...breakfastPool.filter((p) => !isBrunchPlace(p)),
         ]
-      : split.breakfast;
+      : breakfastPool;
 
   // Diet-specific places first (the stronger constraint), then price-filtered
   // luxury places, then the regular popularity pool; budget ranking below
@@ -1202,10 +1240,7 @@ export async function fetchMealLodgingPools(
     ),
     main: rankedMain,
     snack: kidsOnly(
-      uniqueByPlaceId([
-        ...interleave(snackRotation),
-        ...canonical(split.snack),
-      ]),
+      uniqueByPlaceId([...interleave(snackRotation), ...canonical(snackPool)]),
       true,
     ),
     // Families and older travelers stay in a guest house rather than a hostel dorm (plan 1.5).
@@ -1272,6 +1307,7 @@ export async function generateMealsAndAccommodation(
     currency,
     stayDays,
     preferences,
+    firstDate,
   ).catch(() => null);
   if (pools === null || !hasAnyCandidates(pools)) {
     const parsed = await askMealsAndLodging(
