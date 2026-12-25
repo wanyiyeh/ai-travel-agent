@@ -60,14 +60,15 @@ export const MEAL_MINUTE: Record<MealType, number> = {
 };
 
 /**
- * Places by whether they're open at breakfast time (#578): on some day of
- * the week from `date`, unknown, or never. A whole week rather than the
- * stay's own days, so two stays in one city order the pool alike; pickMeals
- * still passes over the ones closed on the day itself.
+ * Places by whether they're open at `minute`, breakfast time (#578): on
+ * some day of the week from `date`, unknown, or never. A whole week rather
+ * than the stay's own days, so two stays in one city order the pool alike;
+ * pickMeals still passes over the ones closed on the day itself.
  */
 export function byBreakfastHours(
   places: PlaceCandidate[],
   date: string,
+  minute: number,
 ): {
   open: PlaceCandidate[];
   unknown: PlaceCandidate[];
@@ -81,7 +82,7 @@ export function byBreakfastHours(
   };
   for (const place of places) {
     const answers = week.map((day) =>
-      isOpenAt(place.openingHours, day, MEAL_MINUTE.breakfast),
+      isOpenAt(place.openingHours, day, minute),
     );
     if (answers.includes(true)) groups.open.push(place);
     else if (answers.includes(undefined)) groups.unknown.push(place);
@@ -213,8 +214,9 @@ function specificFoodType(
  * a real candidate (pickForSlot). The day's drink comes from its rotation
  * list first; dinner avoids lunch's kind of food (two ramen shops in one day)
  * when the pool has anything else. With `dates` (day i's YYYY-MM-DD), places
- * closed at the meal's MEAL_MINUTE are passed over while an open one
- * qualifies. A slot nothing qualifies for stays empty.
+ * closed at the meal's MEAL_MINUTE (for breakfast, `breakfastMinute`) are
+ * passed over while an open one qualifies. A slot nothing qualifies for stays
+ * empty.
  */
 export function pickMeals(
   pools: MealLodgingPools,
@@ -223,6 +225,7 @@ export function pickMeals(
   history: PickHistory = newPickHistory(),
   dayOffset = 0,
   dates: (string | undefined)[] = [],
+  breakfastMinute = MEAL_MINUTE.breakfast,
 ): Array<Record<string, unknown>> {
   return Array.from({ length: days }, (_, i) => {
     const dayOfStay = dayOffset + i;
@@ -233,9 +236,10 @@ export function pickMeals(
       const rotation = mealKey === "snack" ? pools.snackRotation : undefined;
       const lunchType =
         mealKey === "dinner" ? specificFoodType(lunchPlace) : undefined;
+      const minute =
+        mealKey === "breakfast" ? breakfastMinute : MEAL_MINUTE[mealKey];
       const closedThen = (c: PlaceCandidate) =>
-        date !== undefined &&
-        isOpenAt(c.openingHours, date, MEAL_MINUTE[mealKey]) === false;
+        date !== undefined && isOpenAt(c.openingHours, date, minute) === false;
       const choose = (usable: (c: PlaceCandidate) => boolean) => {
         const pool = pools[POOL_FOR_MEAL[mealKey]].filter(usable);
         const dayPool = rotation?.length

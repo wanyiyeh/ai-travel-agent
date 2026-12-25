@@ -22,6 +22,7 @@ import {
 import {
   byBreakfastHours,
   hasAnyCandidates,
+  MEAL_MINUTE,
   pickAccommodation,
   pickHistoryAfter,
   pickMeals,
@@ -1152,17 +1153,24 @@ export async function fetchMealLodgingPools(
     const hours = byBreakfastHours(
       everyCafe.filter((p) => fitsCafeMealSlot(p, "breakfast")),
       firstDate,
+      breakfastMinuteFor(startTimePreference),
     );
     breakfastPool = [...hours.open, ...hours.unknown, ...hours.closed];
-    // Few cafés open early, so a snack takes one only after the others.
-    const opensEarly = new Set(hours.open.map((p) => p.placeId));
+    // Few cafés open early, so a snack takes one only after the others. Most
+    // are open by a late start: then only the ones breakfast gets to are kept.
+    const forBreakfast = new Set(
+      (startTimePreference === "late"
+        ? hours.open.slice(0, stayDays)
+        : hours.open
+      ).map((p) => p.placeId),
+    );
     snackPool = [
       ...everyCafe
         .filter(
-          (p) => fitsCafeMealSlot(p, "snack") && !opensEarly.has(p.placeId),
+          (p) => fitsCafeMealSlot(p, "snack") && !forBreakfast.has(p.placeId),
         )
         .slice(0, MEAL_LODGING_MAX_COUNT),
-      ...split.snack.filter((p) => opensEarly.has(p.placeId)),
+      ...split.snack.filter((p) => forBreakfast.has(p.placeId)),
     ];
   }
   // Getting up late means brunch, so brunch places lead the breakfast list.
@@ -1351,6 +1359,7 @@ export async function generateMealsAndAccommodation(
           ? dateOfTripDay(firstDate, i - earlierDays + 1)
           : undefined,
     ),
+    breakfastMinuteFor(preferences.startTimePreference),
   ).slice(earlierDays);
   // None that close: no 小酌 that night.
   const finished = (days: Array<Record<string, unknown>>) => {
@@ -1527,6 +1536,15 @@ const START_TIME_MINUTE: Record<
 
 export function dayStartFor(preferenceIntent: PreferenceIntent): number {
   return START_TIME_MINUTE[preferenceIntent.startTimePreference ?? "normal"];
+}
+
+/** When breakfast is eaten: a late riser's is brunch, on the way out (#581). */
+function breakfastMinuteFor(
+  startTimePreference: PreferenceIntent["startTimePreference"] | undefined,
+): number {
+  return startTimePreference === "late"
+    ? START_TIME_MINUTE.late
+    : MEAL_MINUTE.breakfast;
 }
 
 // Sightseeing stops spread out until dinner (assignTimeSlots' dinner window

@@ -118,7 +118,7 @@ flowchart TD
 
 - wikidata 的距離門檻見 `src/lib/osm/wikidataLink.ts` 的 `WIKIDATA_MAX_DISTANCE_KM`，宗教白名單見 `src/lib/osm/placeFile.ts` 的 `WORSHIP_RELIGIONS`（已確認）。
 - 開啟的國家：環境變數 `OSM_PUBLIC_COUNTRIES` 對所有人（含訪客）開啟，`OSM_PLACE_COUNTRIES` 只對管理者另外開啟（例如 `JP,KR`），管理者由 `ADMIN_EMAILS` 決定（[ADR-0040](../adr/0040-osm-for-everyone-by-env-country-list.md)）。開放與關掉的步驟見 [runbook](../runbook.md#開放或關掉-osm-行程)。
-- 營業時間：三餐的代表時間見 `src/lib/mealLodgingPicks.ts` 的 `MEAL_MINUTE`。
+- 營業時間：三餐的代表時間見 `src/lib/mealLodgingPicks.ts` 的 `MEAL_MINUTE`；晚起的旅客早餐改用出門時間（`src/lib/itineraryCityGen.ts` 的 `breakfastMinuteFor`）。
 - 打包的翻譯門檻見 `src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`（已確認）。
 - 評分的城市清單與名單大小見 `src/lib/osm/sightScores.ts` 的 `SCORED_CITIES`、`SHORTLIST_SIZE`、`SHORTLIST_RADIUS_KM`、`DISTRICT_SHORTLIST_SIZE`、`BOUNDARY_DISTRICT_SHORTLIST_SIZE`、`LANDMARK_SHORTLIST_SIZE`；街區算景點的門檻見 `src/lib/osm/placeTypes.ts` 的 `DISTRICT_MIN_SCORE`。夜間候選的條件見 `src/lib/osm/placeTypes.ts` 的 `isNightCandidate`；夜間街區的時間見 `src/lib/nightDistrictEvenings.ts` 的 `NIGHT_DISTRICT_START_MINUTE`、`NIGHT_DISTRICT_MINUTES`。
 - 介紹的提示詞版本見 `src/lib/osm/placeDescriptions.ts` 的 `DESCRIPTION_PROMPT_VERSION`。
