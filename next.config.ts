@@ -30,6 +30,7 @@ const designBoardHeaders = securityHeaders.map((header) => {
 // transformers.js loads onnxruntime-node through createRequire, which file
 // tracing can't follow, so the routes that embed (ADR-0045) list its files:
 // the JavaScript and only the Linux x64 binary Vercel runs (about 45 MB).
+// Measured on a Preview deployment in #562: 128 MB traced in all.
 const ONNXRUNTIME_FILES = [
   "./node_modules/onnxruntime-node/package.json",
   "./node_modules/onnxruntime-node/dist/*.js",
@@ -47,7 +48,10 @@ const nextConfig: NextConfig = {
   // files at run time; bundling would break both, so Node requires them.
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
   outputFileTracingIncludes: {
-    "/api/v1/admin/rag-probe": ONNXRUNTIME_FILES,
+    // The chat answers travel-knowledge questions with retrieval (#551). The
+    // key is a glob matched anywhere in the route, so [id] is written as *
+    // and chat/proposals gets the files too, unused but within the limit.
+    "/api/v1/itinerary/*/chat": ONNXRUNTIME_FILES,
   },
   async headers() {
     return [
