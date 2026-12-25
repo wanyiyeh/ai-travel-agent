@@ -14,20 +14,26 @@ describe("chunkMatches", () => {
     id: "Japan#3",
     article: "Japan",
     section: ["Buy", "Tipping"],
-    text: "x",
+    text: "Tipping is not customary.",
   };
 
+  const label = (article: string, section: string[], text = "tipping") => ({
+    article,
+    section,
+    text,
+  });
+
   it("matches a section path prefix of the same article", () => {
-    expect(chunkMatches(chunk, { article: "Japan", section: ["Buy"] })).toBe(
-      true,
-    );
-    expect(chunkMatches(chunk, { article: "Japan", section: [] })).toBe(true);
+    expect(chunkMatches(chunk, label("Japan", ["Buy"]))).toBe(true);
+    expect(chunkMatches(chunk, label("Japan", []))).toBe(true);
+    expect(chunkMatches(chunk, label("Japan", ["Respect"]))).toBe(false);
+    expect(chunkMatches(chunk, label("Tokyo", ["Buy"]))).toBe(false);
+  });
+
+  it("needs the answer's words, not only the right section", () => {
     expect(
-      chunkMatches(chunk, { article: "Japan", section: ["Respect"] }),
+      chunkMatches(chunk, label("Japan", ["Buy"], "consumption tax")),
     ).toBe(false);
-    expect(chunkMatches(chunk, { article: "Tokyo", section: ["Buy"] })).toBe(
-      false,
-    );
   });
 });
 
@@ -62,7 +68,7 @@ describe("schemas", () => {
         id: "a",
         country: "jp",
         q: "q",
-        relevant: [{ article: "Japan", section: ["Buy"] }],
+        relevant: [{ article: "Japan", section: ["Buy"], text: "tip" }],
       }).cities,
     ).toEqual([]);
     expect(() =>

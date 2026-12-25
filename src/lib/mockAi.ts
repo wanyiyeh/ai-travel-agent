@@ -272,7 +272,7 @@ type ChatMockCategory = "trip" | "travel_knowledge" | "off_topic";
 
 const CHAT_MOCK_KEYWORDS: [ChatMockCategory, RegExp][] = [
   ["off_topic", /程式|code|作業|股票/i],
-  ["travel_knowledge", /小費|簽證|習俗|插座/],
+  ["travel_knowledge", /小費|簽證|習俗|插座|禮儀|退稅|交通卡/],
 ];
 
 const PLACE_FACT_WORDS = /幾點開|營業|地址|評價|門票/;
@@ -368,9 +368,27 @@ function mockEditReply(message: string, days: unknown) {
   };
 }
 
+// The English query the real classifier writes (ADR-0046), so dev:free's word
+// matching finds the English pieces.
+const MOCK_SEARCH_QUERIES: [RegExp, string][] = [
+  [/小費/, "tipping is not customary tipping"],
+  [/簽證/, "entry without a visa citizens of countries"],
+  [/插座/, "electricity voltage plug"],
+  [/退稅/, "tax-free shopping refund consumption tax"],
+  [/交通卡/, "smart cards IC cards public transport"],
+];
+
 export function mockChatClassification(message: string) {
   const hit = CHAT_MOCK_KEYWORDS.find(([, pattern]) => pattern.test(message));
-  return { category: hit ? hit[0] : "trip", confident: true };
+  const category = hit ? hit[0] : "trip";
+  const query =
+    MOCK_SEARCH_QUERIES.find(([pattern]) => pattern.test(message))?.[1] ??
+    "etiquette customs";
+  return {
+    category,
+    confident: true,
+    searchQuery: category === "travel_knowledge" ? query : "",
+  };
 }
 
 /** An itinerary question's tool calls under MOCK_AI: one round looking at day 1 and comparing the days. */
@@ -469,6 +487,15 @@ function mockMustSeeRoute(
         mustSee: "",
       })),
     ],
+  };
+}
+
+/** An answer from the first retrieved passage, in KnowledgeReplySchema's shape. */
+export function mockKnowledgeReply() {
+  return {
+    answered: true,
+    reply: `照第一個段落回答的旅遊知識。${MOCK_NOTE}`,
+    sources: [1],
   };
 }
 

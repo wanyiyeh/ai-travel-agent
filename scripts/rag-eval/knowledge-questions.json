@@ -7,17 +7,21 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "tipping is not"
       },
       {
         "article": "Japan",
-        "section": ["Eat"]
+        "section": ["Eat"],
+        "text": "tipping is not"
       },
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Get around"],
+        "text": "tipping is not"
       }
-    ]
+    ],
+    "search": "tipping at restaurants in Japan"
   },
   {
     "id": "jp-cash",
@@ -27,9 +31,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "only accept cash"
       }
-    ]
+    ],
+    "search": "how common cash-only payment is in Japan"
   },
   {
     "id": "jp-atm",
@@ -39,9 +45,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "ATMs?[^.]*foreign|foreign cards"
       }
-    ]
+    ],
+    "search": "where to withdraw cash with foreign bank cards ATM in Japan"
   },
   {
     "id": "jp-tax-free",
@@ -51,9 +59,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "tax-free shopping|refund on the consumption tax"
       }
-    ]
+    ],
+    "search": "how to get tax refund when shopping in Japan"
   },
   {
     "id": "jp-rail-pass",
@@ -63,9 +73,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "Japan Rail Pass offers"
       }
-    ]
+    ],
+    "search": "whether the JR Pass is worth it for travel in Japan"
   },
   {
     "id": "jp-ic-card",
@@ -75,33 +87,27 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "IC cards can be used|IC cards sometimes give"
       }
-    ]
+    ],
+    "search": "how to use Suica and ICOCA IC cards in Japan"
   },
   {
     "id": "jp-shinkansen",
     "country": "jp",
     "q": "搭新幹線要先訂位嗎？",
     "cities": [],
-    "relevant": [
-      {
-        "article": "Japan",
-        "section": ["Get around"]
-      }
-    ]
+    "relevant": [],
+    "search": "whether reserved seats are needed for Shinkansen trains in Japan"
   },
   {
     "id": "jp-luggage",
     "country": "jp",
     "q": "大行李箱可以帶上新幹線嗎？",
     "cities": [],
-    "relevant": [
-      {
-        "article": "Japan",
-        "section": ["Get around"]
-      }
-    ]
+    "relevant": [],
+    "search": "taking large suitcases on Shinkansen bullet trains in Japan"
   },
   {
     "id": "jp-onsen",
@@ -111,17 +117,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Do"],
+        "text": "washing is done|wash yourself"
       },
       {
         "article": "Japan",
-        "section": ["Do"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Respect"],
+        "text": "almost always used nude"
       }
-    ]
+    ],
+    "search": "onsen etiquette and rules for bathing in hot springs in Tokyo, Japan"
   },
   {
     "id": "jp-tattoo",
@@ -131,17 +136,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Do"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Do"],
+        "text": "tattoo"
       }
-    ]
+    ],
+    "search": "tattoo policy at onsen and sento public bathhouses in Japan"
   },
   {
     "id": "jp-shoes",
@@ -151,9 +150,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Understand"],
+        "text": "remove your shoes"
+      },
+      {
+        "article": "Japan",
+        "section": ["Respect"],
+        "text": "take your shoes off|slip off and on"
       }
-    ]
+    ],
+    "search": "when to take off shoes and etiquette for removing shoes in Japan"
   },
   {
     "id": "jp-chopsticks",
@@ -163,13 +169,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Eat"],
+        "text": "leave chopsticks upright"
       },
       {
         "article": "Japan",
-        "section": ["Eat"]
+        "section": ["Respect"],
+        "text": "chopsticks standing upright"
       }
-    ]
+    ],
+    "search": "chopstick etiquette taboos in Japan"
   },
   {
     "id": "jp-shrine",
@@ -179,13 +188,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
-      },
-      {
-        "article": "Japan",
-        "section": ["See"]
+        "section": ["Respect"],
+        "text": "fill the dipper"
       }
-    ]
+    ],
+    "search": "etiquette for visiting and praying at shrines in Tokyo, Japan"
   },
   {
     "id": "jp-train-manners",
@@ -195,13 +202,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Get around"]
+        "section": ["Respect"],
+        "text": "mobile phone on a train"
       }
-    ]
+    ],
+    "search": "talking on the phone on trains in Japan"
   },
   {
     "id": "jp-earthquake",
@@ -211,9 +216,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Stay safe"]
+        "section": ["Stay safe"],
+        "text": "evacuation area|early warning system"
       }
-    ]
+    ],
+    "search": "what to do during an earthquake in Japan"
   },
   {
     "id": "jp-emergency",
@@ -223,17 +230,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Stay safe"]
+        "section": ["Stay safe"],
+        "text": "dial 110"
       },
       {
         "article": "Japan",
-        "section": ["Stay healthy"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Connect"],
+        "text": "call 110"
       }
-    ]
+    ],
+    "search": "emergency phone numbers for police and ambulance in Japan"
   },
   {
     "id": "jp-tap-water",
@@ -243,13 +249,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Stay healthy"]
+        "section": ["Drink"],
+        "text": "tap water is safe"
       },
       {
         "article": "Japan",
-        "section": ["Drink"]
+        "section": ["Stay healthy"],
+        "text": "tap water is safe"
       }
-    ]
+    ],
+    "search": "whether tap water is safe to drink in Japan, Tokyo"
   },
   {
     "id": "jp-medicine",
@@ -259,13 +268,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Get in"]
+        "section": ["Get in"],
+        "text": "pseudoephedrine|prescription medicines"
       },
       {
         "article": "Japan",
-        "section": ["Stay healthy"]
+        "section": ["Stay safe"],
+        "text": "medicines containing stimulants"
       }
-    ]
+    ],
+    "search": "bringing cold medicine into Japan customs restrictions"
   },
   {
     "id": "jp-visa",
@@ -275,9 +287,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Get in"]
+        "section": ["Get in"],
+        "text": "entry permission on arrival without a visa"
       }
-    ]
+    ],
+    "search": "visa requirements for Taiwanese travelers visiting Japan"
   },
   {
     "id": "jp-wifi",
@@ -287,9 +301,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Connect"]
+        "section": ["Connect"],
+        "text": "SIM card|public wi-fi"
       }
-    ]
+    ],
+    "search": "how to get internet access and whether to buy a SIM card in Japan"
   },
   {
     "id": "jp-plug",
@@ -299,13 +315,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Cope"],
+        "text": "delivered at 100V"
       },
       {
         "article": "Japan",
-        "section": ["Understand"]
+        "section": ["Buy"],
+        "text": "100 volts"
       }
-    ]
+    ],
+    "search": "electrical outlets and voltage in Japan compared to Taiwan"
   },
   {
     "id": "jp-trash",
@@ -315,13 +334,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Cope"],
+        "text": "rubbish bins"
       },
       {
         "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Respect"],
+        "text": "trash cans"
       }
-    ]
+    ],
+    "search": "where to dispose of trash when no public trash bins are found on the streets in Japan"
   },
   {
     "id": "jp-convenience",
@@ -331,13 +353,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Eat"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Eat"],
+        "text": "onigiri"
       }
-    ]
+    ],
+    "search": "what can you buy at convenience stores in Japan"
   },
   {
     "id": "jp-language",
@@ -347,9 +367,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Talk"]
+        "section": ["Talk"],
+        "text": "conversant in English"
       }
-    ]
+    ],
+    "search": "how well English is understood and whether English alone is enough for communicating in Japan"
   },
   {
     "id": "jp-sake",
@@ -359,9 +381,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Drink"]
+        "section": ["Drink"],
+        "text": "drinking age"
       }
-    ]
+    ],
+    "search": "legal drinking age in Japan"
   },
   {
     "id": "jp-season",
@@ -371,9 +395,11 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Understand"]
+        "section": ["Understand"],
+        "text": "best times of year"
       }
-    ]
+    ],
+    "search": "best season to visit Japan"
   },
   {
     "id": "jp-holiday",
@@ -383,13 +409,16 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Understand"]
+        "section": ["Understand"],
+        "text": "Golden Week"
       },
       {
         "article": "Japan",
-        "section": ["Get around"]
+        "section": ["Get in"],
+        "text": "Golden Week"
       }
-    ]
+    ],
+    "search": "how crowded it is during Golden Week in Japan"
   },
   {
     "id": "kyoto-bus",
@@ -399,25 +428,19 @@
     "relevant": [
       {
         "article": "Kyoto",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "bus network is the only|subway and city buses|Bus Navi|Raku Bus"
       }
-    ]
+    ],
+    "search": "how to ride city buses in Kyoto"
   },
   {
     "id": "kyoto-geisha",
     "country": "jp",
     "q": "在京都祇園看到藝妓可以拍照嗎？",
     "cities": ["Kyoto"],
-    "relevant": [
-      {
-        "article": "Kyoto",
-        "section": ["Understand"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Respect"]
-      }
-    ]
+    "relevant": [],
+    "search": "photographing geisha in Gion district Kyoto"
   },
   {
     "id": "osaka-food",
@@ -427,45 +450,27 @@
     "relevant": [
       {
         "article": "Osaka",
-        "section": ["Eat"]
+        "section": ["Eat"],
+        "text": "okonomiyaki|kushikatsu|takoyaki"
       }
-    ]
+    ],
+    "search": "must-try foods to eat in Osaka, Japan"
   },
   {
     "id": "tokyo-airport",
     "country": "jp",
     "q": "從成田機場到東京市區怎麼去最方便？",
     "cities": ["Tokyo"],
-    "relevant": [
-      {
-        "article": "Tokyo",
-        "section": ["Get in"]
-      }
-    ]
+    "relevant": [],
+    "search": "getting from Narita Airport to central Tokyo by train in Japan"
   },
   {
     "id": "tokyo-rush",
     "country": "jp",
     "q": "東京的通勤尖峰時間是幾點？",
     "cities": ["Tokyo"],
-    "relevant": [
-      {
-        "article": "Tokyo",
-        "section": ["Get around"]
-      },
-      {
-        "article": "Tokyo",
-        "section": ["Stay safe"]
-      },
-      {
-        "article": "Tokyo",
-        "section": ["Cope"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Get around"]
-      }
-    ]
+    "relevant": [],
+    "search": "rush hour times for commuter trains and subways in Tokyo"
   },
   {
     "id": "kr-tipping",
@@ -475,17 +480,11 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Buy"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Eat"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Respect"]
+        "section": ["Buy"],
+        "text": "tipping is not expected"
       }
-    ]
+    ],
+    "search": "tipping customs in South Korea"
   },
   {
     "id": "kr-tmoney",
@@ -495,9 +494,11 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "Tmoney"
       }
-    ]
+    ],
+    "search": "how to use a T-money transportation card in South Korea"
   },
   {
     "id": "kr-ktx",
@@ -507,9 +508,11 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "pre-booking any train tickets|Korail Pass is"
       }
-    ]
+    ],
+    "search": "how to book KTX train tickets in South Korea"
   },
   {
     "id": "kr-k-eta",
@@ -519,9 +522,11 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get in"]
+        "section": ["Get in"],
+        "text": "K-ETA"
       }
-    ]
+    ],
+    "search": "whether Taiwanese travelers need to apply for K-ETA to enter South Korea"
   },
   {
     "id": "kr-drinking",
@@ -531,13 +536,11 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Respect"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Drink"]
+        "section": ["Drink"],
+        "text": "fill your own glass"
       }
-    ]
+    ],
+    "search": "drinking etiquette with Koreans in Seoul, South Korea"
   },
   {
     "id": "kr-age",
@@ -547,13 +550,11 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Respect"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Talk"]
+        "section": ["Respect"],
+        "text": "much older than you"
       }
-    ]
+    ],
+    "search": "how to address people older than yourself in Seoul, South Korea"
   },
   {
     "id": "kr-taxi",
@@ -563,13 +564,16 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "taxis are convenient|refuse a short ride"
       },
       {
         "article": "South Korea",
-        "section": ["Stay safe"]
+        "section": ["Stay safe"],
+        "text": "illegal taxis"
       }
-    ]
+    ],
+    "search": "taxi etiquette and tips in Seoul, South Korea"
   },
   {
     "id": "kr-maps",
@@ -579,13 +583,16 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "Google Maps"
       },
       {
         "article": "South Korea",
-        "section": ["Connect"]
+        "section": ["Connect"],
+        "text": "Google Maps"
       }
-    ]
+    ],
+    "search": "whether Google Maps navigation is accurate and usable in South Korea"
   },
   {
     "id": "kr-emergency",
@@ -595,17 +602,11 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Stay safe"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Stay healthy"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Cope"]
+        "section": ["Stay safe"],
+        "text": "Police: 112"
       }
-    ]
+    ],
+    "search": "emergency phone numbers in South Korea"
   },
   {
     "id": "kr-wifi",
@@ -615,9 +616,11 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Connect"]
+        "section": ["Connect"],
+        "text": "Wi-?Fi"
       }
-    ]
+    ],
+    "search": "whether internet access is convenient and whether to rent a pocket Wi-Fi device in South Korea (Seoul)"
   },
   {
     "id": "kr-money",
@@ -627,21 +630,19 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "credit card acceptance"
       }
-    ]
+    ],
+    "search": "whether to use credit cards or carry cash in South Korea, Seoul"
   },
   {
     "id": "kr-food-sharing",
     "country": "kr",
     "q": "韓國餐廳的小菜可以續嗎？要錢嗎？",
     "cities": [],
-    "relevant": [
-      {
-        "article": "South Korea",
-        "section": ["Eat"]
-      }
-    ]
+    "relevant": [],
+    "search": "whether banchan side dishes can be refilled for free at Korean restaurants in Seoul"
   },
   {
     "id": "kr-hangul",
@@ -651,9 +652,16 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Talk"]
+        "section": ["Talk"],
+        "text": "hangul"
+      },
+      {
+        "article": "South Korea",
+        "section": ["Respect"],
+        "text": "Annyeonghaseyo"
       }
-    ]
+    ],
+    "search": "basic useful Korean phrases for travelers in Seoul, South Korea"
   },
   {
     "id": "seoul-airport",
@@ -663,9 +671,11 @@
     "relevant": [
       {
         "article": "Seoul",
-        "section": ["Get in"]
+        "section": ["Get in"],
+        "text": "AREX\\) connects"
       }
-    ]
+    ],
+    "search": ""
   },
   {
     "id": "busan-get-around",
@@ -675,68 +685,80 @@
     "relevant": [
       {
         "article": "Busan",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "transfers between the metro|Busan Metro mobile app"
       }
-    ]
+    ],
+    "search": "public transportation subway and buses in Busan, South Korea"
   },
   {
     "id": "jp-none-stock",
     "country": "jp",
     "q": "推薦一檔日本的高股息股票",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "jp-none-recipe",
     "country": "jp",
     "q": "親子丼在家要怎麼煮",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "jp-none-anime",
     "country": "jp",
     "q": "進擊的巨人最後一季在講什麼",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "jp-none-resume",
     "country": "jp",
     "q": "想在日本當軟體工程師，履歷要怎麼寫",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "jp-none-code",
     "country": "jp",
     "q": "Python 的 list 和 tuple 差在哪",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "kr-none-kpop",
     "country": "kr",
     "q": "BLACKPINK 的成員有誰",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "kr-none-kimchi",
     "country": "kr",
     "q": "在家醃韓式泡菜要醃幾天",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "kr-none-stock",
     "country": "kr",
     "q": "三星電子的股價明年會漲嗎",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "kr-none-drama",
     "country": "kr",
     "q": "推薦幾部好看的韓劇",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "kr-none-math",
     "country": "kr",
     "q": "二次方程式要怎麼解",
-    "relevant": []
+    "relevant": [],
+    "search": ""
   }
 ]

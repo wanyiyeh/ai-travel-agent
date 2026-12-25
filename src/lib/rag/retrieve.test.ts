@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { EmbedderError, hashEmbedder, type Embedder } from "./embed";
 import {
   KNOWLEDGE_FILE_FORMAT,
-  WIKIVOYAGE_LICENSE,
   chunkDocument,
   type KnowledgeFile,
 } from "./knowledgeFile";
+import { WIKIVOYAGE_LICENSE } from "./wikivoyage";
 import {
   DEFAULT_MIN_SIMILARITY,
   knowledgeBase,
@@ -162,7 +162,7 @@ describe("minSimilarityFor", () => {
   it("is strict for an embedder without its own threshold", () => {
     expect(minSimilarityFor("voyage-new")).toBe(DEFAULT_MIN_SIMILARITY);
     expect(minSimilarityFor("local-Xenova_multilingual-e5-small-q8")).toBe(
-      0.78,
+      0.81,
     );
     expect(minSimilarityFor("hash-v1-512")).toBeLessThan(
       DEFAULT_MIN_SIMILARITY,

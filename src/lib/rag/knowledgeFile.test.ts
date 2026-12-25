@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  articleUrl,
   CHUNK_MAX_CHARS,
   chunkArticle,
   chunkDocument,
@@ -9,10 +8,10 @@ import {
   encodeKnowledgeFile,
   KNOWLEDGE_FILE_FORMAT,
   knowledgeFileName,
-  WIKIVOYAGE_LICENSE,
   withChunkIds,
   type KnowledgeFile,
 } from "./knowledgeFile";
+import { articleUrl, WIKIVOYAGE_LICENSE } from "./wikivoyage";
 
 const long = (word: string, n: number) =>
   Array.from({ length: n }, () => word).join(" ");

@@ -6,6 +6,7 @@ import type {
   ChatMessageView,
   ChatProposalView,
 } from "@/lib/chat/conversation";
+import type { KnowledgeSource } from "@/lib/chat/knowledge";
 import type { PickerRequest } from "@/lib/chat/proposals";
 import type {
   CityPreview,
@@ -29,6 +30,11 @@ import {
   transportCard,
   withStopNames,
 } from "@/lib/chat/display";
+import {
+  articleUrl,
+  WIKIVOYAGE_LICENSE,
+  WIKIVOYAGE_LICENSE_URL,
+} from "@/lib/rag/wikivoyage";
 import type { useItineraryChat } from "@/hooks/useItineraryChat";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 import { PlaceTitleLink } from "@/components/PlaceTitleLink";
@@ -363,6 +369,47 @@ function ProposalCard({
   );
 }
 
+// A travel-knowledge answer's credit: CC BY-SA asks for the articles, the
+// license and that the text was changed (ADR-0044).
+function KnowledgeSources({ sources }: { sources: KnowledgeSource[] }) {
+  const versions = [...new Set(sources.map((s) => s.version))].sort();
+  return (
+    <div className="mt-2 rounded-lg border border-border bg-card px-2.5 py-2 text-xs text-muted-foreground">
+      <p className="font-medium text-foreground">資料來源：Wikivoyage</p>
+      <ul>
+        {sources.map((s) => (
+          <li key={s.article}>
+            <a
+              href={articleUrl(s.article)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block py-1 text-foreground underline underline-offset-4"
+            >
+              {s.article}
+            </a>
+            {s.sections.length > 0 && `（${s.sections.join("、")}）`}
+          </li>
+        ))}
+      </ul>
+      <p>
+        資料取自 <span className="tabular-nums">{versions.join("、")}</span>
+        ，可能已經過時，出發前請再確認。
+      </p>
+      <p>
+        內容經節錄、翻譯與改寫，授權{" "}
+        <a
+          href={WIKIVOYAGE_LICENSE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-4"
+        >
+          {WIKIVOYAGE_LICENSE}
+        </a>
+      </p>
+    </div>
+  );
+}
+
 function AssistantMessage({
   message,
   current,
@@ -411,6 +458,9 @@ function AssistantMessage({
           <PlaceDetailsButton placeId={placeIdOf(days, ref)} />
         </div>
       ))}
+      {message.cards.sources.length > 0 && (
+        <KnowledgeSources sources={message.cards.sources} />
+      )}
       {message.proposals.map((p) => (
         <ProposalCard key={p.id} proposal={p} {...rest} />
       ))}

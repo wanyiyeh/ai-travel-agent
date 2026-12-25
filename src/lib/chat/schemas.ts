@@ -18,6 +18,9 @@ export const ChatClassificationSchema = z.object({
   // An unsure call is treated as trip: everything it proposes waits for the
   // owner's confirm (ADR-0016).
   confident: z.boolean(),
+  // For travel_knowledge, one English query to search the English articles
+  // with (ADR-0046); empty for the rest. A plain string, as mustSee is.
+  searchQuery: z.string(),
 });
 
 // The model points at places by position, the way it sees them in the trip
@@ -113,3 +116,16 @@ export const TripReplySchema = z.object({
   cities: z.array(RouteCity).nullable(),
 });
 export type TripReply = z.infer<typeof TripReplySchema>;
+
+/**
+ * An answer from the retrieved passages (#551). The model cites passages by
+ * number; the server turns them into links, so it never writes one itself.
+ */
+export const KnowledgeReplySchema = z.object({
+  // False when the passages don't answer: the similarity cut lets some
+  // off-topic questions through (MIN_SIMILARITY), so the model decides.
+  answered: z.boolean(),
+  reply: z.string(),
+  sources: z.array(z.number().int().min(1)),
+});
+export type KnowledgeReply = z.infer<typeof KnowledgeReplySchema>;

@@ -11,9 +11,16 @@ import { prisma, j } from "@/lib/db";
 import { setTestCookie, signInAs } from "@tests/setup/mockAuth";
 import { GUEST_COOKIE, signGuestId } from "@/lib/auth/guest";
 import { QUOTAS } from "@/lib/quota";
-import { CHAT_PROGRESS, OFF_TOPIC_REPLY } from "@/lib/chat/assistant";
+import {
+  CHAT_PROGRESS,
+  KNOWLEDGE_WARMING_REPLY,
+  OFF_TOPIC_REPLY,
+} from "@/lib/chat/assistant";
 import { CHAT_STREAM_TYPE } from "@/lib/chat/conversation";
+import * as knowledge from "@/lib/chat/knowledge";
 import * as chatRoute from "@/app/api/v1/itinerary/[id]/chat/route";
+
+vi.mock("@/lib/chat/knowledge", { spy: true });
 
 // Story: an owner asks the chat assistant about their trip (MOCK_AI, so the
 // replies are mockAi.ts's). The conversation and its proposals are kept,
@@ -100,6 +107,57 @@ beforeEach(async () => {
   signInAs(owner);
 });
 
+describe("a travel-knowledge question", () => {
+  const usage = () =>
+    prisma.usageEvent.count({ where: { userId: owner.id, kind: "chat" } });
+
+  it("keeps the articles the answer cites and counts the message", async () => {
+    vi.mocked(knowledge.findTripKnowledge).mockResolvedValueOnce({
+      status: "ok",
+      passages: [
+        {
+          chunk: {
+            id: "Japan#0",
+            article: "Japan",
+            section: ["Buy"],
+            text: "Tipping is not customary.",
+          },
+          version: "2026-12-25",
+        },
+      ],
+    });
+    const { lines } = await sendStreamed({ message: "日本要給小費嗎" });
+    expect(lines[0]).toEqual({ progress: CHAT_PROGRESS.knowledge });
+    const { messages } = await (await load()).json();
+    expect(messages[1]).toMatchObject({
+      category: "travel_knowledge",
+      cards: {
+        transport: [],
+        places: [],
+        sources: [
+          { article: "Japan", sections: ["Buy"], version: "2026-12-25" },
+        ],
+      },
+    });
+    expect(await usage()).toBe(1);
+  });
+
+  it("doesn't count a message sent while the knowledge is loading", async () => {
+    vi.mocked(knowledge.findTripKnowledge).mockResolvedValueOnce({
+      status: "warming",
+    });
+    const body = await (await send({ message: "日本要給小費嗎" })).json();
+    expect(body.messages[1].content).toBe(KNOWLEDGE_WARMING_REPLY);
+    expect(await usage()).toBe(0);
+  });
+
+  it("starts loading when the owner opens the chat", async () => {
+    vi.mocked(knowledge.warmTripKnowledge).mockClear();
+    await load();
+    expect(knowledge.warmTripKnowledge).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("chat route", () => {
   it("answers, keeps the conversation and its proposals, and counts the message", async () => {
     const res = await send({ message: "刪掉第一站" });
@@ -144,6 +202,7 @@ describe("chat route", () => {
     expect(messages[1].cards).toEqual({
       transport: [],
       places: [{ dayId: "d1", stopId: "s1" }],
+      sources: [],
     });
   });
 

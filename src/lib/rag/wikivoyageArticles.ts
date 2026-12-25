@@ -12,11 +12,11 @@ import {
   chunkArticle,
   KNOWLEDGE_FILE_FORMAT,
   withChunkIds,
-  WIKIVOYAGE_LICENSE,
   type KnowledgeArticle,
   type KnowledgeFile,
 } from "./knowledgeFile";
 import { wikitextSections } from "./wikitext";
+import { WIKIVOYAGE_LICENSE } from "./wikivoyage";
 
 /** The country article, answering for every city in it. */
 export const COUNTRY_ARTICLES: Readonly<Record<string, string>> = {

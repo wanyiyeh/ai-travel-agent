@@ -51,6 +51,7 @@
 | 0043 | [韓國只標成建築、帶 wikidata 的知名地點匯入成「地標」，由 Claude 評分決定是不是景點](0043-known-buildings-as-landmarks-by-claude-score.md)         | Accepted                     | 2026-12-25 |
 | 0044 | [聊天的旅遊知識來自英文 Wikivoyage，回答附出處與授權](0044-wikivoyage-as-chat-travel-knowledge-source.md)                                          | Accepted                     | 2026-12-25 |
 | 0045 | [RAG 的 embedding 用本機多語模型，向量打包成檔案](0045-local-multilingual-embedding-and-vector-files.md)                                           | Accepted                     | 2026-12-25 |
+| 0046 | [旅遊知識的檢索改用英文查詢，由分類訊息的那次 Claude 呼叫順便寫出](0046-classifier-writes-english-query-for-knowledge-search.md)                   | Accepted                     | 2026-12-25 |
 
 ## 模板
 

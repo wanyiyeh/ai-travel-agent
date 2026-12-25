@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import {
   authorizeItinerary,
   authorizeItineraryRead,
@@ -11,6 +11,7 @@ import {
   SendChatSchema,
   sendChatMessage,
 } from "@/lib/chat/conversation";
+import { warmTripKnowledge } from "@/lib/chat/knowledge";
 import { loadItinerarySources } from "@/lib/osm/itinerarySources";
 import { enterTripSources } from "@/lib/requestSourceContext";
 
@@ -43,6 +44,12 @@ export async function GET(
     }
     if (!access.actor || access.actor.kind === "guest")
       return guestsSignInFirst();
+    // The chat was just opened: load what a travel question needs once this
+    // response is out, so the first question doesn't meet a cold model
+    // (ADR-0045). Here, not a route of its own, which Vercel could run in
+    // another function's memory.
+    const { config } = access.itinerary;
+    after(() => warmTripKnowledge(config));
     const [messages, allowance] = await Promise.all([
       loadConversation(id),
       chatAllowanceFor(access.actor, request),
@@ -79,6 +86,9 @@ export async function POST(
     const sources = await loadItinerarySources(access.itinerary);
     if (sources instanceof NextResponse) return sources;
     if (sources) enterTripSources(sources);
+    // A panel left open can reach a new, cold instance: start loading now,
+    // and let it finish even if the reply is sent first.
+    after(warmTripKnowledge(access.itinerary.config));
     // The panel asks for progress lines while the reply is on its way (#408).
     const stream =
       request.headers.get("accept")?.includes(CHAT_STREAM_TYPE) ?? false;

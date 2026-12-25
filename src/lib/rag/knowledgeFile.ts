@@ -9,14 +9,10 @@ import { brotliCompressSync, brotliDecompressSync, constants } from "zlib";
 import { z } from "zod";
 
 import type { WikiSection } from "./wikitext";
+import { WIKIVOYAGE_LICENSE } from "./wikivoyage";
 
 /** Bumped when a field changes meaning, so an old reader refuses a new file. */
 export const KNOWLEDGE_FILE_FORMAT = 1;
-export const WIKIVOYAGE_LICENSE = "CC BY-SA 4.0";
-export const WIKIVOYAGE_LICENSE_URL =
-  "https://creativecommons.org/licenses/by-sa/4.0/";
-/** English Wikivoyage: the Chinese edition covers few Japanese or Korean cities. */
-export const WIKIVOYAGE_BASE_URL = "https://en.wikivoyage.org/wiki/";
 
 /**
  * Top-level sections worth retrieving. Left out: lists of places (See, Do,
@@ -87,10 +83,6 @@ export type KnowledgeFile = z.infer<typeof knowledgeFileSchema>;
 
 export function knowledgeFileName(country: string, version: string): string {
   return `kb-${country}-${version}.json.br`;
-}
-
-export function articleUrl(title: string): string {
-  return WIKIVOYAGE_BASE_URL + encodeURIComponent(title.replace(/ /g, "_"));
 }
 
 /** What an embedder reads for a piece: where it comes from, then the text. */

@@ -18,7 +18,7 @@ const {
   TransitDayStopsReplySchema,
   TransitPlanReplySchema,
 } = await import("@/lib/itineraryCityGen");
-const { ChatClassificationSchema, TripReplySchema } =
+const { ChatClassificationSchema, KnowledgeReplySchema, TripReplySchema } =
   await import("@/lib/chat/schemas");
 // Tool inputs go through the same conversion (llm.ts toolParam).
 const { GetPlaceInput } = await import("@/lib/chat/placeFacts");
@@ -45,6 +45,7 @@ const REPLY_SCHEMAS: Record<string, z.ZodType> = {
   LegacyItineraryReplySchema,
   ChatClassificationSchema,
   TripReplySchema,
+  KnowledgeReplySchema,
   SightScoresReplySchema,
   OsmSightScoresReplySchema,
   NightDistrictsReplySchema,
