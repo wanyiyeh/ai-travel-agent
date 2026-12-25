@@ -77,7 +77,8 @@ const isNode = (c: Pick<PackagedCity, "id">) => c.id.startsWith("n");
  * name, and a centre of our own where the municipality's point is far from
  * the place people go (由布市's is 11 km from 由布院, 廿日市市's across the
  * water from 宮島, 京都市's 8 km from 嵐山). 草津 is 群馬's hot spring town,
- * not 滋賀's 草津市; 嵐山 is 京都's, not 埼玉's 嵐山町.
+ * not 滋賀's 草津市; 嵐山 is 京都's, not 埼玉's 嵐山町. 東京 is listed because
+ * dropping 都 as findCity drops 市 would turn 京都 into 京 (#568).
  */
 const CITY_ALIASES: Record<
   string,
@@ -91,6 +92,8 @@ const CITY_ALIASES: Record<
   湯布院: { city: "由布市", center: { lat: 33.2627, lng: 131.3553 } },
   宮島: { city: "廿日市市", center: { lat: 34.296, lng: 132.3198 } },
   嵐山: { city: "京都市", center: { lat: 35.0129, lng: 135.6777 } },
+  東京: { city: "東京都" },
+  濟州島: { city: "濟州市" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),

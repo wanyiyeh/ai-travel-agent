@@ -66,6 +66,21 @@ describe("placeSearch", () => {
     expect(findCity(cities, "京都")?.id).toBe("n9");
   });
 
+  // #568: as the real files write them, which is not how travelers do.
+  it("finds 東京都 by 東京 and 濟州市 by 濟州島, and keeps 京都 apart", () => {
+    const at = { lat: 35, lng: 135 };
+    const cities = [
+      { id: "n1", place: "city" as const, name: "東京都", zh: "東京都", ...at },
+      { id: "n2", place: "city" as const, name: "京都市", zh: "京都市", ...at },
+      { id: "n3", place: "city" as const, name: "제주시", zh: "濟州市", ...at },
+    ];
+    expect(findCity(cities, "東京")?.id).toBe("n1");
+    expect(findCity(cities, "東京都")?.id).toBe("n1");
+    expect(findCity(cities, "京都")?.id).toBe("n2");
+    expect(findCity(cities, "濟州島")?.id).toBe("n3");
+    expect(findCity(cities, "濟州")?.id).toBe("n3");
+  });
+
   it("takes a city's node over its boundary, even a more populous one", () => {
     const busan = {
       place: "city" as const,

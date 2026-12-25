@@ -597,6 +597,42 @@ describe("place facts by the trip's source", () => {
   });
 });
 
+// #568: the place file calls it 東京都.
+it("lets an OpenStreetMap trip to 京都 add 東京", async () => {
+  const city = (name: string, isNew: boolean) => ({
+    name,
+    days: 2,
+    isNew,
+    firstDay: isNew ? null : 1,
+    keepDays: null,
+    mustSee: "",
+  });
+  generateObject
+    .mockImplementationOnce(classify("trip"))
+    .mockImplementationOnce(
+      tripReply({ cities: [city("京都", false), city("東京", true)] }),
+    );
+  const answer = await runWithTripSources(
+    {
+      place: createOsmPlaceSource([syntheticJapanFile()]),
+      travel: estimateTravelTimeSource,
+    },
+    () =>
+      answerChatMessage({
+        ...input("加東京兩天"),
+        days: [1, 2].map((n) => ({
+          id: `k${n}`,
+          waypointCity: "京都",
+          stops: [],
+        })),
+      }),
+  );
+  expect(answer.reply).not.toContain("沒辦法加入");
+  expect(answer.proposals[0]).toMatchObject({
+    params: { cities: [{ name: "京都" }, { name: "東京", isNew: true }] },
+  });
+});
+
 // ADR-0048: an OpenStreetMap trip finds a described place before the confirm.
 describe("a described place", () => {
   const sources: TripSources = {
