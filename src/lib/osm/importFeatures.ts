@@ -92,6 +92,31 @@ export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
   "police",
 ]);
 /**
+ * Services a building houses that are never worth a visit, whatever its
+ * Wikidata entry: 2026-12-25's Korean candidates had some 200 police
+ * stations, 170 post offices and 120 fire stations among 1,400. A building
+ * with any office tag (district offices, embassies) or railway tag (signal
+ * boxes) is left out too.
+ */
+export const NOT_LANDMARK_AMENITIES: ReadonlySet<string> = new Set([
+  "police",
+  "post_office",
+  "post_depot",
+  "fire_station",
+  "school",
+  "kindergarten",
+  "college",
+  "university",
+  "hospital",
+  "clinic",
+  "bus_station",
+  "townhall",
+  "courthouse",
+  "bank",
+  "studio",
+]);
+
+/**
  * The osmium tags-filter passes, one after the other, that leave the
  * buildings with a Wikidata entry: one pass would OR the two and keep every
  * building in the country.
@@ -278,11 +303,15 @@ function isBoundaryDistrict(feature: ExportedFeature, country: string) {
 
 /** A building `country` imports as a landmark, before its Wikidata check. */
 function isLandmarkBuilding(feature: ExportedFeature, country: string) {
-  const building = String(feature.properties.building ?? "");
+  const { properties } = feature;
+  const building = String(properties.building ?? "");
   return (
     LANDMARK_COUNTRIES.includes(country) &&
     !!building &&
-    !NOT_LANDMARK_BUILDINGS.has(building)
+    !NOT_LANDMARK_BUILDINGS.has(building) &&
+    !NOT_LANDMARK_AMENITIES.has(String(properties.amenity ?? "")) &&
+    properties.office === undefined &&
+    properties.railway === undefined
   );
 }
 

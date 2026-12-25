@@ -275,6 +275,14 @@ describe("featureToRow", () => {
       expect(building({ building: "school" })).toBeUndefined();
       expect(building({ building: "hospital" })).toBeUndefined();
       expect(building({ building: "apartments" })).toBeUndefined();
+      expect(building({ amenity: "police" })).toBeUndefined();
+      expect(building({ amenity: "townhall" })).toBeUndefined();
+      expect(building({ office: "government" })).toBeUndefined();
+      expect(building({ railway: "signal_box" })).toBeUndefined();
+      // A theatre or a library may be worth a visit: Claude's score decides.
+      expect(building({ amenity: "theatre" })?.row).toMatchObject({
+        categories: ["landmarks"],
+      });
     });
 
     it("stays what its other tags say it is", () => {
