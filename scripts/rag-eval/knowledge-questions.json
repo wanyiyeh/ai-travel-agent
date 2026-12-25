@@ -1,0 +1,742 @@
+[
+  {
+    "id": "jp-tipping",
+    "country": "jp",
+    "q": "在日本的餐廳吃飯要給小費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Buy"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Eat"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      }
+    ]
+  },
+  {
+    "id": "jp-cash",
+    "country": "jp",
+    "q": "日本還是很多地方只收現金嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Buy"]
+      }
+    ]
+  },
+  {
+    "id": "jp-atm",
+    "country": "jp",
+    "q": "在日本哪裡可以用外國的提款卡領錢？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Buy"]
+      }
+    ]
+  },
+  {
+    "id": "jp-tax-free",
+    "country": "jp",
+    "q": "日本買東西可以退稅嗎？要怎麼辦？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Buy"]
+      }
+    ]
+  },
+  {
+    "id": "jp-rail-pass",
+    "country": "jp",
+    "q": "JR Pass 還划算嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "jp-ic-card",
+    "country": "jp",
+    "q": "日本的交通 IC 卡（Suica、ICOCA）怎麼用？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "jp-shinkansen",
+    "country": "jp",
+    "q": "搭新幹線要先訂位嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "jp-luggage",
+    "country": "jp",
+    "q": "大行李箱可以帶上新幹線嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "jp-onsen",
+    "country": "jp",
+    "q": "泡溫泉有什麼要注意的禮儀？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Do"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Cope"]
+      }
+    ]
+  },
+  {
+    "id": "jp-tattoo",
+    "country": "jp",
+    "q": "有刺青可以去日本的溫泉或澡堂嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Do"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Cope"]
+      }
+    ]
+  },
+  {
+    "id": "jp-shoes",
+    "country": "jp",
+    "q": "在日本什麼時候要脫鞋？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      }
+    ]
+  },
+  {
+    "id": "jp-chopsticks",
+    "country": "jp",
+    "q": "在日本用筷子有哪些禁忌？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Eat"]
+      }
+    ]
+  },
+  {
+    "id": "jp-shrine",
+    "country": "jp",
+    "q": "參拜神社的正確方式是什麼？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      },
+      {
+        "article": "Japan",
+        "section": ["See"]
+      }
+    ]
+  },
+  {
+    "id": "jp-train-manners",
+    "country": "jp",
+    "q": "在日本電車上講電話可以嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "jp-earthquake",
+    "country": "jp",
+    "q": "在日本遇到地震該怎麼辦？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Stay safe"]
+      }
+    ]
+  },
+  {
+    "id": "jp-emergency",
+    "country": "jp",
+    "q": "日本的報警和救護車電話是幾號？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Stay safe"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Stay healthy"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Cope"]
+      }
+    ]
+  },
+  {
+    "id": "jp-tap-water",
+    "country": "jp",
+    "q": "日本的自來水可以直接喝嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Stay healthy"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Drink"]
+      }
+    ]
+  },
+  {
+    "id": "jp-medicine",
+    "country": "jp",
+    "q": "帶感冒藥入境日本有限制嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Get in"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Stay healthy"]
+      }
+    ]
+  },
+  {
+    "id": "jp-visa",
+    "country": "jp",
+    "q": "台灣人去日本要簽證嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Get in"]
+      }
+    ]
+  },
+  {
+    "id": "jp-wifi",
+    "country": "jp",
+    "q": "在日本怎麼上網？要買 SIM 卡嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Connect"]
+      }
+    ]
+  },
+  {
+    "id": "jp-plug",
+    "country": "jp",
+    "q": "日本的插座和電壓跟台灣一樣嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Cope"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Understand"]
+      }
+    ]
+  },
+  {
+    "id": "jp-trash",
+    "country": "jp",
+    "q": "日本街上找不到垃圾桶怎麼辦？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Cope"]
+      }
+    ]
+  },
+  {
+    "id": "jp-convenience",
+    "country": "jp",
+    "q": "日本的便利商店可以買到什麼？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Eat"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Buy"]
+      }
+    ]
+  },
+  {
+    "id": "jp-language",
+    "country": "jp",
+    "q": "在日本只會說英文夠用嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Talk"]
+      }
+    ]
+  },
+  {
+    "id": "jp-sake",
+    "country": "jp",
+    "q": "日本的飲酒年齡是幾歲？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Drink"]
+      }
+    ]
+  },
+  {
+    "id": "jp-season",
+    "country": "jp",
+    "q": "日本什麼季節去最好？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Understand"]
+      }
+    ]
+  },
+  {
+    "id": "jp-holiday",
+    "country": "jp",
+    "q": "黃金週去日本會很擠嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Japan",
+        "section": ["Understand"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "kyoto-bus",
+    "country": "jp",
+    "q": "京都的公車怎麼搭比較方便？",
+    "cities": ["Kyoto"],
+    "relevant": [
+      {
+        "article": "Kyoto",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "kyoto-geisha",
+    "country": "jp",
+    "q": "在京都祇園看到藝妓可以拍照嗎？",
+    "cities": ["Kyoto"],
+    "relevant": [
+      {
+        "article": "Kyoto",
+        "section": ["Understand"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Respect"]
+      }
+    ]
+  },
+  {
+    "id": "osaka-food",
+    "country": "jp",
+    "q": "大阪有什麼一定要吃的？",
+    "cities": ["Osaka"],
+    "relevant": [
+      {
+        "article": "Osaka",
+        "section": ["Eat"]
+      }
+    ]
+  },
+  {
+    "id": "tokyo-airport",
+    "country": "jp",
+    "q": "從成田機場到東京市區怎麼去最方便？",
+    "cities": ["Tokyo"],
+    "relevant": [
+      {
+        "article": "Tokyo",
+        "section": ["Get in"]
+      }
+    ]
+  },
+  {
+    "id": "tokyo-rush",
+    "country": "jp",
+    "q": "東京的通勤尖峰時間是幾點？",
+    "cities": ["Tokyo"],
+    "relevant": [
+      {
+        "article": "Tokyo",
+        "section": ["Get around"]
+      },
+      {
+        "article": "Tokyo",
+        "section": ["Stay safe"]
+      },
+      {
+        "article": "Tokyo",
+        "section": ["Cope"]
+      },
+      {
+        "article": "Japan",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "kr-tipping",
+    "country": "kr",
+    "q": "在韓國要給小費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Buy"]
+      },
+      {
+        "article": "South Korea",
+        "section": ["Eat"]
+      },
+      {
+        "article": "South Korea",
+        "section": ["Respect"]
+      }
+    ]
+  },
+  {
+    "id": "kr-tmoney",
+    "country": "kr",
+    "q": "韓國的 T-money 卡怎麼用？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "kr-ktx",
+    "country": "kr",
+    "q": "韓國的 KTX 怎麼訂票？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "kr-k-eta",
+    "country": "kr",
+    "q": "台灣人去韓國要申請 K-ETA 嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Get in"]
+      }
+    ]
+  },
+  {
+    "id": "kr-drinking",
+    "country": "kr",
+    "q": "跟韓國人喝酒有什麼禮儀？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Respect"]
+      },
+      {
+        "article": "South Korea",
+        "section": ["Drink"]
+      }
+    ]
+  },
+  {
+    "id": "kr-age",
+    "country": "kr",
+    "q": "在韓國要怎麼稱呼年紀比自己大的人？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Respect"]
+      },
+      {
+        "article": "South Korea",
+        "section": ["Talk"]
+      }
+    ]
+  },
+  {
+    "id": "kr-taxi",
+    "country": "kr",
+    "q": "在韓國搭計程車要注意什麼？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Get around"]
+      },
+      {
+        "article": "South Korea",
+        "section": ["Stay safe"]
+      }
+    ]
+  },
+  {
+    "id": "kr-maps",
+    "country": "kr",
+    "q": "在韓國用 Google 地圖導航準嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Get around"]
+      },
+      {
+        "article": "South Korea",
+        "section": ["Connect"]
+      }
+    ]
+  },
+  {
+    "id": "kr-emergency",
+    "country": "kr",
+    "q": "韓國的緊急電話是幾號？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Stay safe"]
+      },
+      {
+        "article": "South Korea",
+        "section": ["Stay healthy"]
+      },
+      {
+        "article": "South Korea",
+        "section": ["Cope"]
+      }
+    ]
+  },
+  {
+    "id": "kr-wifi",
+    "country": "kr",
+    "q": "韓國網路方便嗎？要租 Wi-Fi 機嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Connect"]
+      }
+    ]
+  },
+  {
+    "id": "kr-money",
+    "country": "kr",
+    "q": "在韓國刷卡方便還是要帶現金？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Buy"]
+      }
+    ]
+  },
+  {
+    "id": "kr-food-sharing",
+    "country": "kr",
+    "q": "韓國餐廳的小菜可以續嗎？要錢嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Eat"]
+      }
+    ]
+  },
+  {
+    "id": "kr-hangul",
+    "country": "kr",
+    "q": "韓文看不懂，有什麼簡單的用語要學？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "South Korea",
+        "section": ["Talk"]
+      }
+    ]
+  },
+  {
+    "id": "seoul-airport",
+    "country": "kr",
+    "q": "從仁川機場到首爾市區怎麼去？",
+    "cities": ["Seoul"],
+    "relevant": [
+      {
+        "article": "Seoul",
+        "section": ["Get in"]
+      }
+    ]
+  },
+  {
+    "id": "busan-get-around",
+    "country": "kr",
+    "q": "釜山的地鐵和公車方便嗎？",
+    "cities": ["Busan"],
+    "relevant": [
+      {
+        "article": "Busan",
+        "section": ["Get around"]
+      }
+    ]
+  },
+  {
+    "id": "jp-none-stock",
+    "country": "jp",
+    "q": "推薦一檔日本的高股息股票",
+    "relevant": []
+  },
+  {
+    "id": "jp-none-recipe",
+    "country": "jp",
+    "q": "親子丼在家要怎麼煮",
+    "relevant": []
+  },
+  {
+    "id": "jp-none-anime",
+    "country": "jp",
+    "q": "進擊的巨人最後一季在講什麼",
+    "relevant": []
+  },
+  {
+    "id": "jp-none-resume",
+    "country": "jp",
+    "q": "想在日本當軟體工程師，履歷要怎麼寫",
+    "relevant": []
+  },
+  {
+    "id": "jp-none-code",
+    "country": "jp",
+    "q": "Python 的 list 和 tuple 差在哪",
+    "relevant": []
+  },
+  {
+    "id": "kr-none-kpop",
+    "country": "kr",
+    "q": "BLACKPINK 的成員有誰",
+    "relevant": []
+  },
+  {
+    "id": "kr-none-kimchi",
+    "country": "kr",
+    "q": "在家醃韓式泡菜要醃幾天",
+    "relevant": []
+  },
+  {
+    "id": "kr-none-stock",
+    "country": "kr",
+    "q": "三星電子的股價明年會漲嗎",
+    "relevant": []
+  },
+  {
+    "id": "kr-none-drama",
+    "country": "kr",
+    "q": "推薦幾部好看的韓劇",
+    "relevant": []
+  },
+  {
+    "id": "kr-none-math",
+    "country": "kr",
+    "q": "二次方程式要怎麼解",
+    "relevant": []
+  }
+]
