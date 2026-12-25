@@ -54,6 +54,8 @@ try {
 } catch {}
 // The same split as `npm run dev:mock`: fake Google, its own database.
 process.env.MOCK_PLACES = "1";
+// Never sent: without any key, the Google source counts as not configured.
+process.env.GOOGLE_PLACES_API_KEY ||= "mock";
 process.env.DATABASE_URL =
   process.env.MOCK_DATABASE_URL ??
   "postgresql://travel:travel@localhost:5432/travel_mock";
