@@ -18,6 +18,7 @@
  *   npm run eval-chat                          run every case
  *   npm run eval-chat -- --only=k-route-swap,t-move
  *   npm run eval-chat -- --only=o-hours,o-closed   OpenStreetMap place facts
+ *   npm run eval-chat -- --only=o-knowledge,w-onsen   travel knowledge
  *
  * The o-* cases (PLAN-012) run on the tokyo copy turned into an
  * OpenStreetMap trip: placeSource "osm", made-up OSM fields on day 1 and 2,
@@ -28,6 +29,10 @@
  * the trip's real OpenStreetMap place files (OSM_PLACE_FILE_DIR or R2, as
  * the app loads them) and confirm inside the same sources. Their days stay
  * as they are, without osmDays' made-up fields.
+ *
+ * The travel-knowledge cases (o-knowledge, w-*; PLAN-014) search the real
+ * knowledge files (R2 or .cache/rag, npm run rag-build) with the embedding
+ * model run on this machine, loaded before the first case.
  *
  * Writes the full results to eval-results/chat-<timestamp>.json.
  */
@@ -48,6 +53,8 @@ process.env.DATABASE_URL =
   process.env.MOCK_DATABASE_URL ??
   "postgresql://travel:travel@localhost:5432/travel_mock";
 delete process.env.MOCK_AI;
+// Production's embedder; the default one can't match meaning.
+process.env.RAG_EMBEDDER ||= "local";
 
 /** Itineraries in travel_mock the cases copy. */
 const FIXTURES = {
@@ -57,13 +64,17 @@ const FIXTURES = {
 } as const;
 
 /** What a case should end in, to check the answer against. */
-type Expect = "answer" | "plan" | "explain" | "fixed";
+type Expect = "answer" | "plan" | "explain" | "fixed" | "cited";
 
 interface Case {
   id: string;
   trip: keyof typeof FIXTURES;
   message: string;
   expect: Expect;
+  /** The conversation before the message, oldest first. */
+  history?: [role: "user" | "assistant", content: string][];
+  /** Articles of which the reply must cite at least one. */
+  cites?: string[];
   /** Confirm the plan, if one comes, through decideProposal. */
   confirm?: boolean;
   note?: string;
@@ -214,11 +225,92 @@ const CASES: Case[] = [
     message: "想在京都和東京中間加名古屋一天",
     expect: "plan",
   },
+  // Travel knowledge (PLAN-014 #553), from the real Wikivoyage files with the
+  // real embedding model, as production answers it.
   {
     id: "o-knowledge",
     trip: "kansai",
     message: "日本餐廳要給小費嗎？",
+    expect: "cited",
+    cites: ["Japan"],
+  },
+  {
+    id: "w-onsen",
+    trip: "tokyo",
+    message: "泡溫泉有什麼禮儀？",
+    expect: "cited",
+    cites: ["Japan"],
+    replyIncludes: ["洗"],
+  },
+  {
+    id: "w-police",
+    trip: "tokyo",
+    message: "在日本報警要打幾號？",
+    expect: "cited",
+    cites: ["Japan"],
+    replyIncludes: ["110"],
+  },
+  {
+    id: "w-day-pass",
+    trip: "tokyo",
+    message: "東京的地鐵一日券怎麼買？",
+    expect: "cited",
+    cites: ["Tokyo"],
+    replyIncludes: ["24"],
+  },
+  {
+    id: "w-tmoney",
+    trip: "korea",
+    message: "T-money 卡在哪裡買？",
+    expect: "cited",
+    cites: ["South Korea", "Seoul"],
+    replyIncludes: ["便利商店"],
+  },
+  {
+    id: "w-drinking",
+    trip: "korea",
+    message: "跟韓國人喝酒要注意什麼禮節？",
+    expect: "cited",
+    cites: ["South Korea"],
+    replyIncludes: ["倒"],
+  },
+  {
+    id: "w-follow-osaka",
+    trip: "kansai",
+    history: [
+      ["user", "京都的市區公車怎麼搭？"],
+      ["assistant", "京都的公車路線很多，可以用 IC 卡付車資。"],
+    ],
+    message: "那大阪的地鐵呢？",
+    expect: "cited",
+    cites: ["Osaka"],
+  },
+  {
+    id: "w-follow-tattoo",
+    trip: "tokyo",
+    history: [
+      ["user", "泡溫泉有什麼禮儀？"],
+      ["assistant", "進浴池前要先把身體洗乾淨。"],
+    ],
+    message: "那有刺青可以嗎？",
+    expect: "cited",
+    cites: ["Japan"],
+    replyIncludes: ["刺青"],
+  },
+  // The articles don't say: the reply must be the fixed "no data" text.
+  {
+    id: "w-geisha",
+    trip: "kansai",
+    message: "在京都祇園看到藝妓可以拍照嗎？",
     expect: "fixed",
+    replyIncludes: ["知識庫裡沒有"],
+  },
+  {
+    id: "w-rush-hour",
+    trip: "tokyo",
+    message: "東京的通勤尖峰時間是幾點到幾點？",
+    expect: "fixed",
+    replyIncludes: ["知識庫裡沒有"],
   },
   {
     id: "t-day",
@@ -444,6 +536,7 @@ async function main() {
   const { prisma } = await import("../src/lib/db");
   const { sendChatMessage } = await import("../src/lib/chat/conversation");
   const { decideProposal } = await import("../src/lib/chat/proposals");
+  const { warmTripKnowledge } = await import("../src/lib/chat/knowledge");
   const { currentTally, summarize } = await import("../src/lib/usageMeter");
   const { runWithTripSources } =
     await import("../src/lib/requestSourceContext");
@@ -538,6 +631,18 @@ async function main() {
         } as never,
       });
 
+      if (c.history)
+        await prisma.chatMessage.createMany({
+          data: c.history.map(([role, content], i) => ({
+            itineraryId: itinerary.id,
+            role,
+            content,
+            createdAt: new Date(stamp - (c.history!.length - i) * 1000),
+          })),
+        });
+      // Opening the chat panel does this; once per country, then kept.
+      await warmTripKnowledge(itinerary.config);
+
       // The m-* cases search the trip's real place files, as the chat route loads them.
       const loaded = c.placeFiles
         ? await loadItinerarySources(itinerary)
@@ -574,6 +679,7 @@ async function main() {
               messages: {
                 category?: string;
                 content: string;
+                cards?: { sources?: { article: string }[] };
                 proposals?: {
                   id: string;
                   action: string;
@@ -647,13 +753,16 @@ async function main() {
                 : []),
             ];
 
+      const cited = (assistant?.cards?.sources ?? []).map((s) => s.article);
       const got: Expect = streamError
         ? "fixed"
         : plan
           ? "plan"
-          : assistant?.category === "trip"
-            ? "answer"
-            : "fixed";
+          : cited.length
+            ? "cited"
+            : assistant?.category === "trip"
+              ? "answer"
+              : "fixed";
       const cost =
         (answered.llm.inputTokens + (confirmed?.llm.inputTokens ?? 0)) *
           PRICE.input +
@@ -662,6 +771,11 @@ async function main() {
       const reply = assistant?.content ?? "";
       const failures = [
         ...(got === c.expect ? [] : [`expected ${c.expect}, got ${got}`]),
+        ...(c.cites && !c.cites.some((a) => cited.includes(a))
+          ? [
+              `cites ${cited.join(", ") || "nothing"}, wanted ${c.cites.join(" or ")}`,
+            ]
+          : []),
         ...(c.replyIncludes ?? [])
           .filter((w) => !reply.includes(w))
           .map((w) => `reply lacks 「${w}」`),
@@ -720,6 +834,7 @@ async function main() {
         got,
         progress,
         reply: assistant?.content ?? null,
+        cited,
         plan: plan ? { params: plan.params, status: plan.status } : null,
         streamError,
         answer: { ms: answered.ms, llm: answered.llm, google: answered.google },
