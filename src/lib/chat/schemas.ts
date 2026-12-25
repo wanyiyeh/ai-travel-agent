@@ -42,23 +42,25 @@ export const EditActionSchema = z.discriminatedUnion("action", [
     stopNumber: StopNumber,
     toPosition: StopNumber,
   }),
+  // A `request` is the owner's own words for what to find ("室內的", "拉麵"),
+  // empty for any. A plain string, as mustSee is: with nullable ones, the
+  // reply's strict grammar was too large for the API on OpenStreetMap trips.
   z.object({
     action: z.literal("replace_stop"),
     dayNumber: DayNumber,
     stopNumber: StopNumber,
+    request: z.string(),
   }),
-  // The owner's own words for what to add ("室內的"), or null.
   z.object({
     action: z.literal("suggest_stops"),
     dayNumber: DayNumber,
-    request: z.string().nullable(),
+    request: z.string(),
   }),
-  // The owner's own words for what to eat ("拉麵"), or null for any other.
   z.object({
     action: z.literal("replace_meal"),
     dayNumber: DayNumber,
     mealType: MealType,
-    request: z.string().nullable(),
+    request: z.string(),
   }),
   z.object({
     action: z.literal("remove_meal"),

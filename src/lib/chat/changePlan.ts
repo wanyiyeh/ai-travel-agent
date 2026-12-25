@@ -48,19 +48,34 @@ export type DirectStep =
       params: { dayId: string; mealType: MealType };
     };
 
-/** A step picked on confirm, from the same candidates the picker shows (ADR-0016). */
+/**
+ * A step picked on confirm, from the same candidates the picker shows
+ * (ADR-0016). On an OpenStreetMap trip, one with a request already has its
+ * place as `picked`, found when the plan was made (ADR-0048).
+ */
 export type PickStep =
   | {
       action: "replace_stop";
-      params: { dayId: string; stopId: string; at?: string };
+      params: {
+        dayId: string;
+        stopId: string;
+        at?: string;
+        request?: string;
+        picked?: Rec;
+      };
     }
   | {
       action: "suggest_stops";
-      params: { dayId: string; request: string | null };
+      params: { dayId: string; request: string | null; picked?: Rec };
     }
   | {
       action: "replace_meal";
-      params: { dayId: string; mealType: MealType; request: string | null };
+      params: {
+        dayId: string;
+        mealType: MealType;
+        request: string | null;
+        picked?: Rec;
+      };
     }
   | { action: "replace_accommodation"; params: { dayId: string } };
 
@@ -129,10 +144,15 @@ export function resolveAction(
     case "remove_stop":
     case "replace_stop": {
       const stop = stopAt(days, a.dayNumber, a.stopNumber);
+      const request = a.action === "replace_stop" ? a.request.trim() : "";
       return (
         stop && {
           action: a.action,
-          params: { ...stop, at: `第${a.dayNumber}天第${a.stopNumber}站` },
+          params: {
+            ...stop,
+            at: `第${a.dayNumber}天第${a.stopNumber}站`,
+            ...(request ? { request } : {}),
+          },
         }
       );
     }
@@ -150,11 +170,18 @@ export function resolveAction(
       };
     }
     case "suggest_stops":
-      return { action: "suggest_stops", params: { dayId, request: a.request } };
+      return {
+        action: "suggest_stops",
+        params: { dayId, request: a.request.trim() || null },
+      };
     case "replace_meal":
       return {
         action: "replace_meal",
-        params: { dayId, mealType: a.mealType, request: a.request },
+        params: {
+          dayId,
+          mealType: a.mealType,
+          request: a.request.trim() || null,
+        },
       };
     case "remove_meal":
     case "restore_meal":
@@ -235,6 +262,7 @@ export function applyDirect(
 const LIST_ONLY_FIELDS = [
   "isCurrent",
   "plannedElsewhere",
+  "unmetRequest",
   "suspicious",
   "suspiciousReason",
 ];

@@ -15,6 +15,8 @@ source:
   - src/lib/chat/tools.ts
   - src/lib/chat/placeFacts.ts
   - src/lib/chat/mustSee.ts
+  - src/lib/chat/requestedPlaces.ts
+  - src/lib/osm/wantedMeals.ts
   - src/lib/chat/knowledge.ts
   - src/lib/rag/retrieve.ts
   - src/lib/rag/knowledgeStore.ts
@@ -35,7 +37,7 @@ source:
   - src/components/SortableStop.tsx
   - src/components/MealTimelineRow.tsx
   - src/components/ViewContent.tsx
-adr: [4, 8, 12, 13, 14, 16, 17, 18, 36, 37, 38, 39, 44, 45, 46, 47]
+adr: [4, 8, 12, 13, 14, 16, 17, 18, 36, 37, 38, 39, 44, 45, 46, 47, 48]
 plan: [PLAN-004, PLAN-007, PLAN-012, PLAN-013, PLAN-014]
 ---
 
@@ -80,7 +82,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 回覆下方的出處卡列出條目連結、章節、資料日期、「可能已經過時」的提醒與授權，存在 `ChatMessage.cards` 的 `sources`。
 - 暖機：打開聊天面板的 `GET /chat` 回應送出後，用 `after()` 在同一個函式裡載入模型、知識檔與地點檔（另開路由在 Vercel 上可能是另一個函式，載了也沒用）；`POST /chat` 也會開始載入，因為面板開著時可能換到新的伺服器。還沒載入好的那則不等，請旅客過幾秒再問。
 
-助理回答時，聊天面板顯示進度（「看一下行程…」、「查第 N 天…」、「整理修改計畫…」，文字在 `src/lib/chat/assistant.ts` 的 `CHAT_PROGRESS`）。工具迴圈每一輪透過 `onToolRound` 回報要查哪些天；面板送出時帶 `Accept: application/x-ndjson`，`src/lib/chat/conversation.ts` 就用串流回應，一行一個事件：進度、最後的結果（訊息與額度），或錯誤（附 requestId，什麼都不存、不計次）。額度與離題鎖的檢查在串流前，仍回一般 JSON 錯誤；沒帶這個 header 的請求照舊回整份 JSON。
+助理回答時，聊天面板顯示進度（「看一下行程…」、「查第 N 天…」、「整理修改計畫…」，「找符合的地點…」，文字在 `src/lib/chat/assistant.ts` 的 `CHAT_PROGRESS`）。工具迴圈每一輪透過 `onToolRound` 回報要查哪些天；面板送出時帶 `Accept: application/x-ndjson`，`src/lib/chat/conversation.ts` 就用串流回應，一行一個事件：進度、最後的結果（訊息與額度），或錯誤（附 requestId，什麼都不存、不計次）。額度與離題鎖的檢查在串流前，仍回一般 JSON 錯誤；沒帶這個 header 的請求照舊回整份 JSON。
 
 ## 規則 / 狀態
 
@@ -96,11 +98,11 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 **提案動作**
 
-| 動作                                                     | 確認後                                                           |
-| -------------------------------------------------------- | ---------------------------------------------------------------- |
-| 刪除景點、同一天內調整順序、刪除某一餐、加回某一餐       | 直接套用；刪掉的景點進垃圾桶；加回的餐套用後打開那一餐的候選清單 |
-| 換景點、加景點、換餐廳（可帶條件，例如「拉麵」）、換住宿 | 確認後自動挑選（見下方「自動挑選」），寫入時標 `autoPicked`      |
-| 重新規劃城市與天數（含刪城市、調換順序）                 | 修改計畫裡的城市步驟，確認後在伺服器重新規劃、一次寫入（見下方） |
+| 動作                                                     | 確認後                                                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 刪除景點、同一天內調整順序、刪除某一餐、加回某一餐       | 直接套用；刪掉的景點進垃圾桶；加回的餐套用後打開那一餐的候選清單                                                    |
+| 換景點、加景點、換餐廳（可帶條件，例如「拉麵」）、換住宿 | OSM 行程帶條件的在確認前就找好（見「依描述找地點」），其餘確認後自動挑選（見「自動挑選」）；寫入時都標 `autoPicked` |
+| 重新規劃城市與天數（含刪城市、調換順序）                 | 修改計畫裡的城市步驟，確認後在伺服器重新規劃、一次寫入（見下方）                                                    |
 
 **修改計畫**（`src/lib/chat/changePlan.ts`，ADR-0016）：一則回覆最多一份，動作有順序、可跨天。後面的動作的站序以前面的動作套用後的行程計算（先刪第 2 站，原本的第 3 站就是第 2 站）。產生時在記憶體裡依序套用、檢查，任何一步不合法就整份不提供，回覆說明是哪一項、為什麼。預覽卡逐項列出「現在 → 確認後」。確認時先比對受影響的天（站的順序、餐點、鎖定）跟提案時是否相同，不同就標成已失效；交通時間、座標這類背景更新不算。
 
@@ -115,7 +117,16 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 **改城市的修改計畫**（#407）：計畫可以帶一個城市步驟（`ChangePlanParams` 的 `cities`），預覽卡第一列是路線前後，下面註明會重新產生幾天、哪幾天進垃圾桶。同一份計畫的其他步驟沿用現在的天數，只能改重新規劃會原樣保留的天（`planRestructure` 的 `keptAsIsDayIds`：保留下來、不是移動日、不是最後一個城市換了時的最後一天），其他天整份不提供。這時 baseline 涵蓋每一天。確認時先在記憶體套用其他步驟，再用 `src/lib/restructureItinerary.ts` 的 `restructureItinerary` 重新規劃（跟 restructure 端點同一段程式），最後把新的天、`config` 與進垃圾桶的天與站一次寫入；總天數變了時，行程標題裡寫的天數（例如「首爾 5 天」「京阪五日遊」「5天4夜」）跟著改寫，標題沒寫天數就不動（`src/lib/tripTitle.ts` 的 `retitleForDayCount`，restructure 端點也一樣，#378）；重新規劃失敗標成失敗、什麼都不寫。舊的 `restructure` 提案卡仍照原本的方式確認。
 
-**自動挑選**（`src/lib/chat/autoPick.ts`，ADR-0016）：預覽只寫「確認後挑選」，取消的計畫不查 Google。確認時依序為每個需要挑選的步驟取候選清單的第一個合適的：
+**依描述找地點**（`src/lib/chat/requestedPlaces.ts` 的 `withRequestedPlaces`，[ADR-0048](../adr/0048-claude-picks-nearby-places-for-chat-requests.md)）：只有 OSM 行程。旅客換景點、加景點、換餐廳時描述了條件，產生計畫時就找好地點、存進步驟的 `picked`，預覽卡列出名稱與介紹，確認時直接用它。
+
+| 找什麼       | 怎麼找                                                                                                                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 景點         | 那天附近的知名景點（有介紹，或打包時評分夠高；排除行程裡已有的、那天公休的）編號後交給預設模型挑，每個都要回答符不符合，伺服器只取第一個符合的。模型寫的理由不顯示，畫面用地點檔的介紹 |
+| 餐廳、咖啡廳 | 不呼叫 Claude：用料理標籤、店的種類與店名比對（`src/lib/osm/wantedMeals.ts` 的 `matchWantedMeals`），專賣店優先。「換一家」候選清單的條件也用同一套                                    |
+
+地點檔沒有的條件（安靜、人少、便宜）照其他條件挑，回覆後面註明沒辦法確認。找不到就整份不給計畫並說明，不換成不相關的地點。
+
+**自動挑選**（`src/lib/chat/autoPick.ts`，ADR-0016）：沒有先找好地點的步驟，預覽只寫「確認後挑選」，取消的計畫不查 Google。確認時依序為每個需要挑選的步驟取候選清單的第一個合適的：
 
 - 候選來源：跟候選清單同一份（`src/lib/mealCandidates.ts`、`lodgingCandidates.ts`、`stopCandidates.ts`）。
 - 挑選規則：不挑目前的那一個；餐廳和住宿優先挑行程其他天沒排過的；景點只挑有 place ID、不是可疑距離、這一天還沒有的；不用 LLM 的文字建議（也不會呼叫它）。
@@ -160,12 +171,14 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - 選字結束後仍算輸入法的時間：`src/lib/chat/display.ts` 的 `AFTER_COMPOSITION_MS`
 - 旅遊知識的段落數與相似度門檻：`src/lib/rag/retrieve.ts` 的 `RETRIEVE_TOP_K`、`MIN_SIMILARITY`（依英文查詢校準）
 - 必去景點每天上限：`src/lib/inputLimits.ts` 的 `MUST_SEE_PER_DAY`；離新城市中心多遠內算附近：`src/lib/chat/mustSee.ts` 的 `MUST_SEE_MAX_KM`
+- 依描述找景點的範圍與交給模型的數量：`src/lib/chat/requestedPlaces.ts` 的 `REQUESTED_SIGHT_RADIUS_KM`、`REQUESTED_SIGHT_MAX`
 
 ## 成本
 
 - 每則訊息呼叫 Claude 兩次（分類、回覆），離題、還在載入或找不到段落的旅遊知識只呼叫一次；回覆每多用一輪工具多一次，最多多 `CHAT_MAX_TOOL_ROUNDS` 次。實測平均每則約 2 次、不到 US$0.002、6 秒，見 [runbook](../runbook.md#聊天助理2026-12-13)。不呼叫 Google。計入 `chat` 額度與全站每日上限；Claude 失敗不存、不扣；旅遊知識還在載入、或找不到夠接近的段落時，存訊息但不扣次數（`ChatAnswer.free`）。檢索在自己的伺服器上算，不花錢。旅遊知識的回答用較貴的模型，每則約 US$0.01（ADR-0047）。
 - OSM 行程問地點事實時，`get_place` 多一輪工具（多一次 Claude 呼叫）。`npm run eval-chat` 的 `o-*` 案例實測 8 題各跑 2 次：平均每題約 3 次呼叫、約 US$0.0016、5 秒，0 個 Google 請求。
 - 必去景點的比對只讀地點檔，不多呼叫 Claude、也不查 Google。`eval-chat` 的 `m-*` 案例（真的日本地點檔）實測 3 題各跑 2 次：每題 2 次呼叫、10～13 秒，加名古屋確認後重新規劃多 2～3 次；兩輪共 17 次、約 US$0.012，0 個 Google 請求。
+- 依描述找景點：每個步驟在產生計畫時多一次 Claude 呼叫（約 US$0.002，ADR-0048），算在那則訊息裡；找餐廳不呼叫 Claude。都不查 Google。
 - 修改計畫的每個自動挑選算一次 AI 編輯額度（`paid_edit`），確認時整份先檢查，不夠就整份不套用、提案留在待確認；查 Google 只在確認後。改城市的計畫另算一次（跟精靈的重新規劃一樣），確認時才查 Google、呼叫 Claude 排新的天。舊的提案卡與舊的重新規劃提案卡沿用原本的編輯與額度。都不重複扣 `chat`。
 - `MOCK_AI`（`dev:free`、整合測試）的回覆由 `src/lib/mockAi.ts` 依關鍵字產生，只改第 1 天，完全不花錢。旅遊知識用內建的假知識檔（`src/lib/rag/mockKnowledge.ts`），不下載知識檔也不載入模型（對城市用的 OSM 地點檔照常讀取，免費）；設 `RAG_CACHE_DIR` 才改讀那個資料夾裡的真檔。
 
@@ -174,7 +187,8 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 - Google 行程不回答地點事實，請旅客點「照片與詳情」；OSM 行程只能回答地點檔有的資料，沒有地址、價格、評價（ADR-0036）。
 - 旅遊知識的回答是模型讀英文寫成中文，仍可能寫錯意思；改用較強的模型後測試沒再出現（ADR-0047）。
 - 旅遊知識只有日本、韓國，內容跟 Wikivoyage 打包當天一樣新；店家與即時資訊要等 #364。沒有城市條目的地方（例如箱根、沖繩）只查國家條目。
-- 加景點時旅客描述的條件（例如「室內」）不影響候選，跟建議清單一樣只看附近的熱門景點。
+- Google 行程加景點、換景點時旅客描述的條件（例如「室內」）不影響候選，跟建議清單一樣只看附近的熱門景點。
+- 依描述找地點（OSM 行程）：沒有介紹、評分也低的小景點不會被找到；日本約一半的餐廳沒有料理標籤，只能靠店名；景點符不符合是模型的判斷，靠預覽卡確認（ADR-0048）。
 - 名稱比對只認得畫面上已展開的天；沒展開的天，助理會反問是第幾站（#379）。
 - 推薦的城市與交通時數都是模型的估計，標示僅供參考，可能跟實際班次或確認後移動日的時間不同（ADR-0039，#556）。
 - 重新規劃只能從聊天進入，精靈已刪除（[ADR-0019](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)）。精靈有、聊天沒有的功能：
@@ -183,4 +197,4 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 ## 相關連結
 
 - 計畫：[PLAN-004](../plans/PLAN-004-itinerary-chat.md)、[PLAN-012](../plans/PLAN-012-chat-osm-place-facts.md)、[PLAN-013](../plans/PLAN-013-chat-must-see-new-osm-cities.md)、[PLAN-014](../plans/PLAN-014-rag-knowledge-and-place-search.md)
-- ADR：[ADR-0013 伺服器分類與授權](../adr/0013-chat-server-side-authorization.md)、[ADR-0014 聊天取代精靈](../adr/0014-restructure-via-chat.md)、[ADR-0019 刪除精靈](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)、[ADR-0008 LLM 不看 Google 內容](../adr/0008-no-google-content-in-llm-input.md)、[ADR-0004 Google 內容不儲存](../adr/0004-google-maps-content-storage.md)、[ADR-0037 新城市的必去景點](../adr/0037-chat-must-see-sights-for-new-osm-cities.md)
+- ADR：[ADR-0013 伺服器分類與授權](../adr/0013-chat-server-side-authorization.md)、[ADR-0014 聊天取代精靈](../adr/0014-restructure-via-chat.md)、[ADR-0019 刪除精靈](../adr/0019-remove-restructure-wizard-without-recommendation-tool.md)、[ADR-0008 LLM 不看 Google 內容](../adr/0008-no-google-content-in-llm-input.md)、[ADR-0004 Google 內容不儲存](../adr/0004-google-maps-content-storage.md)、[ADR-0037 新城市的必去景點](../adr/0037-chat-must-see-sights-for-new-osm-cities.md)、[ADR-0048 依描述找地點](../adr/0048-claude-picks-nearby-places-for-chat-requests.md)

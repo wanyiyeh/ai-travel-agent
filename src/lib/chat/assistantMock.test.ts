@@ -10,7 +10,7 @@ type Answer = Awaited<ReturnType<typeof answerChatMessage>>;
 
 // A direct edit comes as one change plan (PLAN-007); its steps are the old cards.
 const steps = (answer: Answer) =>
-  answer.proposals.flatMap((p) =>
+  answer.proposals.flatMap((p): { action: string; params: unknown }[] =>
     p.action === "change_plan" ? p.params.steps : [p],
   );
 
@@ -98,6 +98,10 @@ describe("chat assistant under MOCK_AI", () => {
     [
       "第一天加一個景點",
       { action: "suggest_stops", params: { dayId: "d1", request: null } },
+    ],
+    [
+      "第一天加一個室內的景點",
+      { action: "suggest_stops", params: { dayId: "d1", request: "室內" } },
     ],
   ])("%s", async (message, proposal) => {
     const answer = await answerChatMessage({

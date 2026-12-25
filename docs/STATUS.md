@@ -10,17 +10,15 @@
 
 PLAN-014（RAG，父 issue #545）：任務 1～5 已合併（PR #564）。評估選了本機多語模型 `multilingual-e5-small`（ADR-0045），知識來源是英文 Wikivoyage（ADR-0044）；檢索門檻依評估設在 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY`。R2 已有日韓的知識檔與兩種索引（`rag/current.json`）。#562 已在 Vercel 預覽部署實測：函式約 128 MB、冷啟動多約 6 秒、熱的查詢 7～15 ms，決定維持本機模型、用暖機遮住冷啟動（ADR-0045）。
 
-#551（聊天回答旅遊知識、附出處卡）已合併（PR #569），Vercel Production 已設 `RAG_EMBEDDER=local`。日韓行程問小費、溫泉禮儀、交通卡等，會根據 Wikivoyage 段落回答；檢索用分類時順便寫出的英文查詢（ADR-0046，驗收結果也在那裡）。
+旅遊知識（#551、#553、#571）已完成：日韓行程問小費、溫泉禮儀、交通卡等，依 Wikivoyage 段落回答並附出處卡；回答那次呼叫用 Sonnet 5.6（ADR-0047），其他呼叫維持 Haiku 5.5。Vercel Production 已設 `RAG_EMBEDDER=local`。2027-01 底看 Anthropic Console 的實際花費，再決定要不要加 Sonnet 的每日次數上限；使用者要在 Console 設每月花費上限。
 
-#553（PR #570）：`MOCK_AI` 時旅遊知識用內建的假知識檔（`src/lib/rag/mockKnowledge.ts`），`eval-chat` 有 10 則旅遊知識案例（`o-knowledge`、`w-*`）。2026-12-25 用真的 Claude 跑，9／10 正確：`w-drinking` 把「頭轉開避開長輩」寫成「轉向長輩」（#571，已修正）。語意搜尋地點的假資料與案例跟 #552 一起做。
-
-#571（旅遊知識把原文意思寫反）已修正（PR #572）：回答旅遊知識的那次呼叫改用 Sonnet 5.6（ADR-0047，不分流），其他呼叫維持 Haiku 5.5；付費驗收通過，結果在 ADR。2027-01 底看 Anthropic Console 的實際花費，再決定要不要加 Sonnet 的每日次數上限；使用者要在 Console 設每月花費上限。
+#552（依描述找地點）已完成：OSM 行程在聊天說「加一個下雨也能去的景點」「晚餐想吃拉麵」時，確認前就找好、列在預覽卡（ADR-0048，不建地點的向量索引）。Google 行程不變。`eval-chat` 的案例是 `f-*`。PLAN-014 只剩 #554（文件遷移）。
 
 ## 下一步
 
 1. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
 2. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
-3. PLAN-014：在正式站打開日本或韓國行程的聊天，問一題（例如「在日本要給小費嗎？」），看有沒有答案與出處卡，順便看暖機要多久（本機約 24 秒，Vercel 沒量過）。接著 #552（要先補地點的文字描述，並加上語意搜尋的假資料與 `eval-chat` 案例）。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
+3. PLAN-014：在正式站打開日本或韓國行程的聊天，問一題（例如「在日本要給小費嗎？」），看有沒有答案與出處卡，順便看暖機要多久（本機約 24 秒，Vercel 沒量過）。也在日韓的 OSM 行程試一次「第2天加一個下雨也能去的景點」。接著 #554。舊分支 `plan-014-rag`、`claude/great-gauss-nvfp7s` 與 worktree `.claude/worktrees/plan-014-rag` 由使用者決定是否刪除。
 4. 附近找店（要做時再開 issue）；日本的地標 #561；聊天可能加不進東京 #568；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定

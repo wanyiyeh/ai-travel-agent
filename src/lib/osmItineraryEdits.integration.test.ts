@@ -308,7 +308,7 @@ describe("editing an OpenStreetMap trip", () => {
         action: "replace_meal",
         dayNumber: 1,
         mealType: "lunch",
-        request: null,
+        request: "",
       },
     ]);
     if (!built.ok) throw new Error(built.problem);
@@ -335,6 +335,41 @@ describe("editing an OpenStreetMap trip", () => {
     expect(first.meals?.lunch?.placeId).toMatch(/^osm:n\d+$/);
     // The new restaurant's local name and details, not the old one's (#479).
     expect(first.meals?.lunch?.originalName).toMatch(/^テスト/);
+    expectNoGoogle();
+  });
+
+  // ADR-0048: found when the plan is made, shown on the card, and exactly
+  // that place goes on the trip.
+  it("adds the place a chat message described, as the card showed it", async () => {
+    const params = Promise.resolve({ id: itineraryId });
+    const asked = await chatRoute.POST(
+      post({ message: "第一天加一個室內的景點" }),
+      { params },
+    );
+    expect(asked.status).toBe(200);
+    const { messages } = (await asked.json()) as {
+      messages: {
+        proposals: {
+          id: string;
+          params: {
+            steps: { params: { picked?: { placeId: string; name: string } } }[];
+          };
+        }[];
+      }[];
+    };
+    const [proposal] = messages.at(-1)!.proposals;
+    const picked = proposal.params.steps[0].params.picked;
+    expect(picked?.placeId).toMatch(/^osm:n\d+$/);
+
+    const res = await proposalRoute.POST(post({ decision: "confirm" }), {
+      params: Promise.resolve({ id: itineraryId, proposalId: proposal.id }),
+    });
+    expect(res.status).toBe(200);
+    const [first] = await days();
+    expect(first.stops.at(-1)).toMatchObject({
+      placeId: picked!.placeId,
+      name: picked!.name,
+    });
     expectNoGoogle();
   });
 

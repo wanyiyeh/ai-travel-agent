@@ -335,17 +335,29 @@ function mockEditReply(message: string, days: unknown) {
       ]);
     return said(
       `建議換掉第1天的${word}${wanted ? `，找「${wanted}」` : ""}，`,
-      [{ action: "replace_meal", dayNumber: 1, mealType, request: wanted }],
+      [
+        {
+          action: "replace_meal",
+          dayNumber: 1,
+          mealType,
+          request: wanted ?? "",
+        },
+      ],
     );
   }
   if (/住宿|飯店|旅館/.test(message))
     return said("建議換掉第1天的住宿，", [
       { action: "replace_accommodation", dayNumber: 1 },
     ]);
-  if (/加一個|加景點|太空/.test(message))
+  if (/加一個|加景點|太空/.test(message)) {
+    // 「加一個室內的景點」: what the place should be (ADR-0048).
+    const request =
+      /加一個([^，。！？,.!?\s]{1,20}?)的?(?:景點|地方)/.exec(message)?.[1] ??
+      "";
     return said("建議為第1天加景點，", [
-      { action: "suggest_stops", dayNumber: 1, request: null },
+      { action: "suggest_stops", dayNumber: 1, request },
     ]);
+  }
   if (stopCount === 0)
     return { reply: `第1天沒有景點可以修改。${MOCK_NOTE}`, actions: [] };
   if (/移到|移/.test(message) && stopCount >= 2) {
@@ -355,7 +367,7 @@ function mockEditReply(message: string, days: unknown) {
   }
   if (/換/.test(message))
     return said("建議換掉第1天第1站，", [
-      { action: "replace_stop", dayNumber: 1, stopNumber: 1 },
+      { action: "replace_stop", dayNumber: 1, stopNumber: 1, request: "" },
     ]);
   if (/刪|不要/.test(message))
     return said("建議刪除第1天第1站，", [
@@ -497,6 +509,11 @@ export function mockKnowledgeReply() {
     reply: `照第一個段落回答的旅遊知識。${MOCK_NOTE}`,
     sources: [1],
   };
+}
+
+/** withRequestedPlaces (ADR-0048): the first place listed, whatever was asked for. */
+export function mockRequestedPlacesReply() {
+  return { picks: [{ n: 1, reason: `模擬挑選${MOCK_NOTE}`, fits: true }] };
 }
 
 /** A reply about the trip under MOCK_AI, in TripReplySchema's shape. */

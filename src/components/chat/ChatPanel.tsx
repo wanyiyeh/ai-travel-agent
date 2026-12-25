@@ -300,8 +300,8 @@ function ProposalCard({
       )}
       {isPlan && pending && planPicks(proposal) > 0 && (
         <p className="mt-1.5 text-xs text-muted-foreground">
-          確認後會自動挑選 {planPicks(proposal)} 項，每項計入一次 AI
-          編輯額度；挑好的地點之後可以在行程上按「換一個」「換一家」再換。
+          這份計畫會挑 {planPicks(proposal)} 個地點，每個計入一次 AI
+          編輯額度；套用後可以在行程上按「換一個」「換一家」再換。
         </p>
       )}
       {!pending && (

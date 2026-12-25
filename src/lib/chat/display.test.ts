@@ -97,6 +97,26 @@ describe("chat display", () => {
     ]);
   });
 
+  it("shows the place found for a request before confirming (ADR-0048)", () => {
+    const after = (action: string, params: object) =>
+      describePlanStep({ action, params: { dayId: "d1", ...params } }, days)
+        .after;
+    const picked = { name: "上野動物園", description: "日本最早的動物園。" };
+    expect(after("suggest_stops", { request: "帶小孩", picked })).toBe(
+      "加「上野動物園」（日本最早的動物園。）",
+    );
+    expect(
+      after("replace_stop", {
+        stopId: "s1",
+        request: "帶小孩",
+        picked: { name: "上野動物園" },
+      }),
+    ).toBe("換成「上野動物園」");
+    expect(after("suggest_stops", { request: "帶小孩" })).toBe(
+      "加一個附近的景點，找「帶小孩」（確認後挑選）",
+    );
+  });
+
   it("adds names after the positions a reply mentions", () => {
     expect(
       withStopNames("第1天第1站在上午，第1天第2站和第3天第1站之後", days),

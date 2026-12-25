@@ -26,6 +26,7 @@ import {
   type KnowledgeSource,
 } from "@/lib/chat/knowledge";
 import { withMustSeePlaces } from "@/lib/chat/mustSee";
+import { withRequestedPlaces } from "@/lib/chat/requestedPlaces";
 import {
   buildChangePlan,
   stopAt,
@@ -114,7 +115,7 @@ export interface ChatInput {
 export type ChatProposalDraft =
   | {
       action: "remove_stop" | "replace_stop";
-      params: { dayId: string; stopId: string; at?: string };
+      params: { dayId: string; stopId: string; at?: string; request?: string };
     }
   | {
       action: "move_stop";
@@ -187,9 +188,18 @@ const GOOGLE_MUST_SEE_RULE =
 const OSM_MUST_SEE_RULE = `- 旅客想在新加入的城市去特定的景點（例如「加京都兩天，想去清水寺」）時，在那個新城市的 mustSee 寫旅客說的景點名稱，照旅客的寫法、用「、」分隔，不要自己補；其他城市、旅客沒說時填空字串。確認前畫面會列出找到的景點
 - 旅客想在既有城市加景點時，mustSee 填空字串，回覆說可以在那天用「加景點」搜尋`;
 
+// What a described place gets (ADR-0048): an OpenStreetMap trip's is found
+// before the owner confirms; a Google trip's picker doesn't read a stop's.
+const GOOGLE_REQUEST_RULE = "- replace_stop 的 request 一律填空字串";
+const OSM_REQUEST_RULE = `- replace_stop 的 request 放旅客描述的新景點條件（例如「室內」），沒有就填空字串
+- 旅客請你在某一天附近找符合描述的地方時（例如「第2天附近找間安靜的咖啡廳」「第3天想去下雨也能去的景點」），直接給 action：景點用 suggest_stops；餐廳用 replace_meal；咖啡廳、甜點沒說哪一餐時換 snack，酒吧換 nightcap。沒說哪一天時反問
+- request 照旅客的說法寫完整的條件，不要漏掉「安靜」「便宜」這類形容
+- 有 request 時，系統會在確認前找好地點、列在畫面上：回覆只說找了什麼條件，不要說找到哪裡、有沒有找到，也不要保證它安靜、便宜或好吃`;
+
 const replySystem = (
   placeFactsRule: string,
   mustSeeRule: string,
+  requestRule: string,
 ) => `你是旅遊行程助理，只談使用者訊息裡的這一趟行程（包括可以加進這趟行程的城市），用繁體中文、簡短回答（150 字以內；推薦城市時 250 字以內）。
 
 地點沒有名稱，只用「第N天第K站」稱呼，回覆也這樣稱呼，畫面會補上名稱。旅客訊息裡的「第N天第K站」是系統替旅客換上的位置。
@@ -211,7 +221,8 @@ ${placeFactsRule}
 - 後面的 action 的站序以前面的 action 套用後的行程計算（例如先刪第2天第2站，原本的第3站就變成第2站）
 - 移動日的城市間交通、旅客預訂的固定行程、整天鎖定的天不能修改，遇到時說明原因，不產生 action
 - move_stop 只能在同一天內調整順序，toPosition 是移動後的站序；旅客要把景點移到另一天時不產生 action，說明可以按景點右邊的「移到別天」；說明移動後的位置時用「最前面」「最後面」「第K個」，不要寫成「第N天第K站」（「第N天第K站」只指那個位置上現在的景點）
-- replace_meal 與 suggest_stops 的 request 放旅客描述的條件（例如「拉麵」「室內」），沒有就填 null
+- replace_meal 與 suggest_stops 的 request 放旅客描述的條件（例如「拉麵」「室內」），沒有就填空字串
+${requestRule}
 - 不確定旅客指哪一站（例如同名的地點在好幾天）時，actions 留空並反問
 - 整趟或好幾天一起調整（例如「整趟都放慢一點」）不支援：actions 留空，建議改成一天一天說要怎麼調整，例如「第2天少排一個景點」（停留時間目前不能用聊天修改）
 
@@ -245,8 +256,16 @@ ${mustSeeRule}
 - 不確定旅客指的是哪一個：同名的地點在好幾天、要刪城市卻沒說哪一個
 - 旅客的要求互相矛盾
 - 說「行程太滿」卻沒說哪天：先用 compare_days 找出最滿的一天，回覆是哪一天，問要拿掉那天的哪一站`;
-const REPLY_SYSTEM = replySystem(GOOGLE_PLACE_FACTS_RULE, GOOGLE_MUST_SEE_RULE);
-const OSM_REPLY_SYSTEM = replySystem(OSM_PLACE_FACTS_RULE, OSM_MUST_SEE_RULE);
+const REPLY_SYSTEM = replySystem(
+  GOOGLE_PLACE_FACTS_RULE,
+  GOOGLE_MUST_SEE_RULE,
+  GOOGLE_REQUEST_RULE,
+);
+const OSM_REPLY_SYSTEM = replySystem(
+  OSM_PLACE_FACTS_RULE,
+  OSM_MUST_SEE_RULE,
+  OSM_REQUEST_RULE,
+);
 
 const KNOWLEDGE_SYSTEM = `你是旅遊行程助理，用繁體中文、簡短回答旅客的旅遊知識問題（200 字以內）。
 
@@ -424,6 +443,7 @@ export const CHAT_PROGRESS = {
   reading: "看一下行程…",
   comparing: "比較每一天…",
   planning: "整理修改計畫…",
+  searching: "找符合的地點…",
   knowledge: "查旅遊資料…",
   day: (dayNumber: number) => `查第 ${dayNumber} 天…`,
   place: (dayNumber: number) => `查第 ${dayNumber} 天的地點…`,
@@ -524,12 +544,31 @@ export async function answerChatMessage(
       category,
       `沒辦法加入${outside.map((c) => `「${c}」`).join("、")}：${OSM_NEW_CITY_LIMIT}。`,
     );
+  // The places the traveler described, found now so the card can show them (ADR-0048).
+  const requested = await withRequestedPlaces(input.days, plan.params.steps, {
+    config: input.config,
+    departureDate: input.departureDate,
+    signal: input.signal,
+    onSearch: () => onProgress(CHAT_PROGRESS.searching),
+  });
+  if (!requested.ok)
+    return fixed(
+      category,
+      `沒辦法照這個要求修改：${requested.problem}。可以換個條件再試一次。`,
+    );
+  // The model's reply describes its own order; the card shows the route as planned.
+  const notes = [
+    ...(plan.routeNote ? [`調整了城市順序：${plan.routeNote}`] : []),
+    ...requested.notes,
+  ];
   return {
     ...answer,
-    // The model's reply describes its own order; the card shows the route as planned.
-    ...(plan.routeNote
-      ? { reply: `${answer.reply}\n\n（調整了城市順序：${plan.routeNote}。）` }
-      : {}),
-    proposals: [{ action: "change_plan", params: plan.params }],
+    reply: [answer.reply, ...notes.map((n) => `（${n}。）`)].join("\n\n"),
+    proposals: [
+      {
+        action: "change_plan",
+        params: { ...plan.params, steps: requested.steps },
+      },
+    ],
   };
 }
