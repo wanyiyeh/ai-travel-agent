@@ -6,7 +6,8 @@
 //
 // Files are read from R2 when the R2_* variables are set (ADR-0029), under
 // rag/, with rag/current.json naming the knowledge version each country
-// serves; otherwise from a local folder (development, tests).
+// serves; otherwise from a local folder (development, tests). Under MOCK_AI
+// they are made up (mockKnowledge.ts), so dev:free needs neither.
 
 import { readdir, readFile } from "fs/promises";
 import { join } from "path";
@@ -20,6 +21,7 @@ import {
 
 import type { Embedder } from "./embed";
 import { decodeKnowledgeFile, knowledgeFileName } from "./knowledgeFile";
+import { mockKnowledgeReader } from "./mockKnowledge";
 import { knowledgeBase, type KnowledgeBase } from "./retrieve";
 import { decodeVectorIndex, indexFileName } from "./vectorIndex";
 
@@ -118,8 +120,15 @@ export function r2KnowledgeReader(store: R2Store): KnowledgeReader {
   };
 }
 
-/** R2 when it is configured, otherwise the local folder. */
+/**
+ * Made-up files under MOCK_AI, unless RAG_CACHE_DIR asks for real ones; else
+ * R2 when it is configured, otherwise the local folder.
+ */
 export function defaultKnowledgeReader(): KnowledgeReader {
+  if (process.env.MOCK_AI)
+    return process.env.RAG_CACHE_DIR
+      ? localKnowledgeReader()
+      : mockKnowledgeReader;
   const config = r2ConfigFromEnv();
   return config
     ? r2KnowledgeReader(createR2Store(config))
