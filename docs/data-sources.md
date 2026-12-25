@@ -31,10 +31,11 @@
 
 由 `npm run build-airports`（`scripts/build-airports.ts`）下載、合併成 `src/data/airports.generated.json` 與 `countries.generated.json` 並提交進 git，網站執行時不連這些來源（[ADR-0011](adr/0011-airport-data-from-open-sources.md)）。更新步驟見 [runbook](runbook.md#更新機場與國家資料)。
 
-| 來源                                                                 | 提供什麼                                                                                | 授權      | 出處                                                                 |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------- |
-| [OurAirports](https://ourairports.com/data/)                         | 有定期航班的大型與中型機場、IATA 代碼、機場座標                                         | 公有領域  | 不需要，仍列在隱私權頁                                               |
-| [Wikidata](https://www.wikidata.org/)（SPARQL）                      | 機場服務的城市、繁中與英文城市名、城市座標、國家、貨幣、國家中文名                      | CC0       | 不需要，仍列在隱私權頁                                               |
-| [世界銀行 World Development Indicators](https://data.worldbank.org/) | 購買力平價換算係數（`PA.NUS.PPP`）與官方匯率（`PA.NUS.FCRF`），兩者的比例是各國物價水準 | CC BY 4.0 | 隱私權頁的「資料來源」段落（`src/app/privacy/page.tsx`），頁尾有連結 |
+| 來源                                                                 | 提供什麼                                                                                | 授權         | 出處                                                                 |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------- |
+| [OurAirports](https://ourairports.com/data/)                         | 有定期航班的大型與中型機場、IATA 代碼、機場座標                                         | 公有領域     | 不需要，仍列在隱私權頁                                               |
+| [Wikidata](https://www.wikidata.org/)（SPARQL）                      | 機場服務的城市、繁中與英文城市名、城市座標、國家、貨幣、國家中文名                      | CC0          | 不需要，仍列在隱私權頁                                               |
+| [世界銀行 World Development Indicators](https://data.worldbank.org/) | 購買力平價換算係數（`PA.NUS.PPP`）與官方匯率（`PA.NUS.FCRF`），兩者的比例是各國物價水準 | CC BY 4.0    | 隱私權頁的「資料來源」段落（`src/app/privacy/page.tsx`），頁尾有連結 |
+| [Wikivoyage](https://en.wikivoyage.org/) 英文版                      | 日韓的國家與城市條目，給聊天回答旅遊知識（PLAN-014）                                    | CC BY-SA 4.0 | 回答附條目連結與授權；隱私權頁（ADR-0038）                           |
 
 人工清單 `src/lib/airports.ts` 的城市名與座標優先於生成資料，見 [機場](features/airports.md)。
