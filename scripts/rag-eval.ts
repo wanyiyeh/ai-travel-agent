@@ -42,6 +42,7 @@ import {
   type Embedder,
 } from "@/lib/rag/embed";
 import {
+  bestThreshold,
   buildBm25,
   mean,
   precisionAtK,
@@ -58,7 +59,7 @@ import {
 } from "@/lib/rag/evalSets";
 import { chunkDocument, type KnowledgeChunk } from "@/lib/rag/knowledgeFile";
 import { placeDocument } from "@/lib/rag/placeDocuments";
-import { searchIndex } from "@/lib/rag/retrieve";
+import { minSimilarityFor, searchIndex } from "@/lib/rag/retrieve";
 import { buildVectorIndex } from "@/lib/rag/vectorIndex";
 
 import {
@@ -93,7 +94,9 @@ interface Retriever {
     query: string,
     k: number,
     allow?: (row: number) => boolean,
-  ): Promise<number[]>;
+  ): Promise<{ row: number; score: number }[]>;
+  /** Similarities are comparable across questions, so a threshold means something. */
+  vector: boolean;
   /** Average milliseconds per query, filled in as it runs. */
   queryMs: number[];
 }
@@ -102,10 +105,11 @@ function bm25Retriever(documents: string[]): Retriever {
   const index = buildBm25(documents);
   const r: Retriever = {
     name: "bm25",
+    vector: false,
     queryMs: [],
     async search(query, k, allow) {
       const t = performance.now();
-      const rows = searchBm25(index, query, k, allow).map((h) => h.row);
+      const rows = searchBm25(index, query, k, allow);
       r.queryMs.push(performance.now() - t);
       return rows;
     },
@@ -125,11 +129,12 @@ async function vectorRetriever(
   );
   const r: Retriever = {
     name: embedder.id,
+    vector: true,
     queryMs: [],
     async search(query, k, allow) {
       const t = performance.now();
       const [q] = await embedder.embed([query], "query");
-      const rows = searchIndex(index, q, { k, allow }).map((h) => h.row);
+      const rows = searchIndex(index, q, { k, allow, minScore: -1 });
       r.queryMs.push(performance.now() - t);
       return rows;
     },
@@ -199,6 +204,8 @@ interface Row {
   scores: Record<string, number>;
   ms: number;
   misses: { id: string; got: string[] }[];
+  /** Top similarity of each answerable and unanswerable question (vector candidates). */
+  top?: { answerable: number[]; unanswerable: number[] };
 }
 
 async function evalKnowledge(
@@ -211,14 +218,16 @@ async function evalKnowledge(
   );
   const rows: Row[] = [];
   for (const country of countries) {
-    const questions = all.filter((q) => q.country === country);
-    if (!questions.length) continue;
+    const asked = all.filter((q) => q.country === country);
+    if (!asked.length) continue;
+    const questions = asked.filter((q) => q.relevant.length);
+    const unanswerable = asked.filter((q) => !q.relevant.length);
     const { path, file } = newestKnowledgeFile(country);
     const chunks = file.chunks;
     const documents = chunks.map(chunkDocument);
     const scopes = new Map(file.articles.map((a) => [a.title, a.scope]));
     console.log(
-      `\n${country}: ${questions.length} questions, ${chunks.length} pieces (${path})`,
+      `\n${country}: ${questions.length} questions and ${unanswerable.length} it can't answer, ${chunks.length} pieces (${path})`,
     );
 
     for (const q of questions)
@@ -232,7 +241,7 @@ async function evalKnowledge(
       const retriever = await retrieverFor(
         candidate,
         documents,
-        questions.map((q) => q.q),
+        asked.map((q) => q.q),
         paid,
       );
       if (!retriever) continue;
@@ -246,10 +255,15 @@ async function evalKnowledge(
       const hit: number[] = [];
       const rr: number[] = [];
       const misses: Row["misses"] = [];
+      const top = { answerable: [] as number[], unanswerable: [] as number[] };
+      for (const q of unanswerable) {
+        const [best] = await retriever.search(q.q, 1, allowFor(q));
+        top.unanswerable.push(best?.score ?? -1);
+      }
       for (const q of questions) {
-        const got = (await retriever.search(q.q, MRR_DEPTH, allowFor(q))).map(
-          (row) => chunks[row],
-        );
+        const found = await retriever.search(q.q, MRR_DEPTH, allowFor(q));
+        top.answerable.push(found[0]?.score ?? -1);
+        const got = found.map((h) => chunks[h.row]);
         const labels = q.relevant.map(
           (l) => (c: KnowledgeChunk) => chunkMatches(c, l),
         );
@@ -275,10 +289,38 @@ async function evalKnowledge(
         },
         ms: mean(retriever.queryMs),
         misses,
+        ...(retriever.vector ? { top } : {}),
       });
     }
   }
   return rows;
+}
+
+/** The similarity cut per embedder, over every country, beside the one in use. */
+function printThresholds(rows: Row[]) {
+  const byCandidate = new Map<string, Row[]>();
+  for (const r of rows)
+    if (r.top)
+      byCandidate.set(r.candidate, [
+        ...(byCandidate.get(r.candidate) ?? []),
+        r,
+      ]);
+  for (const [candidate, rs] of byCandidate) {
+    const answerable = rs.flatMap((r) => r.top!.answerable);
+    const unanswerable = rs.flatMap((r) => r.top!.unanswerable);
+    const choice = bestThreshold(answerable, unanswerable);
+    const range = (xs: number[]) =>
+      xs.length
+        ? `${Math.min(...xs).toFixed(3)}–${Math.max(...xs).toFixed(3)}`
+        : "none";
+    console.log(
+      `  threshold ${candidate}: answerable top ${range(answerable)}, unanswerable top ${range(unanswerable)}; ` +
+        (choice
+          ? `best ${choice.threshold.toFixed(3)} (${choice.correct}/${choice.total} right)`
+          : "needs both kinds of question") +
+        `; MIN_SIMILARITY now ${minSimilarityFor(candidate).toFixed(3)}`,
+    );
+  }
 }
 
 async function evalPlaces(
@@ -346,7 +388,7 @@ async function evalPlaces(
         const allowed = rowsByCity.get(q.city)!;
         const got = (
           await retriever.search(q.q, MRR_DEPTH, (row) => allowed.has(row))
-        ).map((row) => places[row]);
+        ).map((h) => places[h.row]);
         const relevant = got.map((p) =>
           q.relevant.some((m) => placeMatches(p, m)),
         );
@@ -421,6 +463,7 @@ async function main() {
       ? await evalKnowledge(countries, candidates, paid)
       : await evalPlaces(countries, candidates, paid);
   printTable(rows);
+  printThresholds(rows);
   for (const r of rows)
     for (const m of r.misses)
       console.log(`  miss ${r.candidate} ${m.id}: ${m.got.join(" | ")}`);

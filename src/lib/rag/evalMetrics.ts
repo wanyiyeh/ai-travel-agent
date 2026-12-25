@@ -27,6 +27,44 @@ export function precisionAtK(relevant: readonly boolean[], k: number): number {
   return relevant.slice(0, k).filter(Boolean).length / k;
 }
 
+export interface ThresholdChoice {
+  threshold: number;
+  /** Answerable questions kept plus unanswerable ones dropped. */
+  correct: number;
+  total: number;
+}
+
+/**
+ * The minimum similarity that best separates questions the knowledge file
+ * answers (their top score should pass) from ones it doesn't (should not):
+ * the cut with the most right, placed halfway between the scores around it.
+ * Ties go to the lower cut, since a wrong "none" hides a real answer.
+ */
+export function bestThreshold(
+  answerable: readonly number[],
+  unanswerable: readonly number[],
+): ThresholdChoice | undefined {
+  const total = answerable.length + unanswerable.length;
+  if (!answerable.length || !unanswerable.length) return undefined;
+  const scores = [...new Set([...answerable, ...unanswerable])].sort(
+    (a, b) => a - b,
+  );
+  const cuts = [
+    scores[0] - 0.01,
+    ...scores.slice(1).map((s, i) => (scores[i] + s) / 2),
+    scores.at(-1)! + 0.01,
+  ];
+  let best: ThresholdChoice | undefined;
+  for (const t of cuts) {
+    const correct =
+      answerable.filter((s) => s >= t).length +
+      unanswerable.filter((s) => s < t).length;
+    if (!best || correct > best.correct)
+      best = { threshold: t, correct, total };
+  }
+  return best;
+}
+
 export function mean(values: readonly number[]): number {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
 }

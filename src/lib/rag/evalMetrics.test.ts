@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  bestThreshold,
   buildBm25,
   mean,
   precisionAtK,
@@ -52,5 +53,24 @@ describe("BM25", () => {
   it("leaves out documents sharing no term and rows not allowed", () => {
     expect(searchBm25(index, "tipping", 3).map((h) => h.row)).toEqual([0]);
     expect(searchBm25(index, "tipping", 3, (row) => row !== 0)).toEqual([]);
+  });
+});
+
+describe("bestThreshold", () => {
+  it("cuts halfway between the classes when they separate", () => {
+    const choice = bestThreshold([0.8, 0.9], [0.5, 0.6]);
+    expect(choice?.threshold).toBeCloseTo(0.7);
+    expect(choice).toMatchObject({ correct: 4, total: 4 });
+  });
+
+  it("keeps the lower cut when two are equally right", () => {
+    // 0.55 or 0.75 both get three of four right; the lower keeps 0.6's answer.
+    const choice = bestThreshold([0.6, 0.9], [0.5, 0.7]);
+    expect(choice?.threshold).toBeCloseTo(0.55);
+    expect(choice?.correct).toBe(3);
+  });
+
+  it("has nothing to say without both kinds of question", () => {
+    expect(bestThreshold([0.8], [])).toBeUndefined();
   });
 });

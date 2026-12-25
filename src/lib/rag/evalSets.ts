@@ -23,8 +23,11 @@ export const knowledgeQuestionSchema = z.object({
   q: z.string().min(1),
   /** City articles the trip has, as retrieval would be told. */
   cities: z.array(z.string().min(1)).default([]),
-  /** Any one of these answers the question. */
-  relevant: z.array(sectionLabelSchema).min(1),
+  /**
+   * Any one of these answers the question. Empty: the knowledge file can't
+   * answer it, and retrieval should find nothing; these set the threshold.
+   */
+  relevant: z.array(sectionLabelSchema),
 });
 export type KnowledgeQuestion = z.infer<typeof knowledgeQuestionSchema>;
 
