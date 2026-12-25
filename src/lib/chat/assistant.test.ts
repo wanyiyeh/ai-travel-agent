@@ -622,6 +622,8 @@ describe("a travel-knowledge answer", () => {
       proposals: [],
     });
     expect(answer.free).toBeUndefined();
+    // Low effort turned what the articles say into its opposite (#571).
+    expect(llmRequests(generateObject)[1]).toMatchObject({ effort: "medium" });
   });
 
   it("searches with the classifier's query, and answers the traveler's words", async () => {

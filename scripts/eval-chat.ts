@@ -257,6 +257,8 @@ const CASES: Case[] = [
     expect: "cited",
     cites: ["Tokyo"],
     replyIncludes: ["24"],
+    // The article says the 1-Day Ticket does cover Roppongi and Odaiba.
+    replyExcludes: ["不包含", "不包括", "不涵蓋"],
   },
   {
     id: "w-tmoney",

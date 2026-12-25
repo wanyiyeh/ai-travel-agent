@@ -65,6 +65,10 @@ const CLASSIFY_MAX_TOKENS = 1000;
 const REPLY_MAX_TOKENS = 8000;
 // Thinking counts here too; the answer itself is a few sentences.
 const KNOWLEDGE_MAX_TOKENS = 4000;
+// At the default low effort, 3 of 5 answers turned "turn your head away from
+// seniors" into "toward"; a prompt rule didn't help. More thought makes this
+// rarer, not impossible (#571).
+const KNOWLEDGE_EFFORT = "medium";
 // Rounds of tool calls a reply may make before it must answer (PLAN-007);
 // each round is one more Claude call.
 export const CHAT_MAX_TOOL_ROUNDS = 3;
@@ -385,6 +389,7 @@ async function knowledgeAnswer(
         `旅客的新訊息：\n${wrapUntrusted(input.message)}`,
       ].join("\n\n"),
       schema: KnowledgeReplySchema,
+      effort: KNOWLEDGE_EFFORT,
       maxTokens: KNOWLEDGE_MAX_TOKENS,
       signal: input.signal,
       mock: () => mockKnowledgeReply(),
