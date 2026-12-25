@@ -11,6 +11,8 @@
  *   npm run rag-eval -- knowledge --candidates=local     the open model a server runs (ADR-0045), on this
  *                                                        machine; RAG_LOCAL_MODEL and RAG_LOCAL_DTYPE try others,
  *                                                        RAG_LOCAL_DEVICE picks cpu, dml (Windows GPU) or webgpu
+ *   npm run rag-eval -- knowledge --query=q               the Chinese questions as asked, instead of the English
+ *                                                        queries the classifier wrote (rag-eval-queries, ADR-0046)
  *   npm run rag-eval -- knowledge --country=jp           one country only
  *   npm run rag-eval -- places --max-places=20000        more places per city than the
  *                                                        default nearest PLACE_EVAL_MAX_PER_CITY
@@ -205,7 +207,12 @@ interface Row {
   ms: number;
   misses: { id: string; got: string[] }[];
   /** Top similarity of each answerable and unanswerable question (vector candidates). */
-  top?: { answerable: number[]; unanswerable: number[] };
+  top?: {
+    answerable: number[];
+    unanswerable: number[];
+    /** The best piece holding the answer, which the cut must keep. */
+    answer: number[];
+  };
 }
 
 async function evalKnowledge(
@@ -216,10 +223,22 @@ async function evalKnowledge(
   const all = readSet("knowledge-questions.json", (r) =>
     knowledgeQuestionSchema.parse(r),
   );
+  const asChinese = arg("query") === "q";
   const rows: Row[] = [];
   for (const country of countries) {
-    const asked = all.filter((q) => q.country === country);
+    const ofCountry = all.filter((q) => q.country === country);
+    // As the chat searches: a question the classifier wrote no query for
+    // isn't searched at all.
+    const asked = asChinese
+      ? ofCountry
+      : ofCountry.filter((q) => q.search !== "");
     if (!asked.length) continue;
+    const unwritten = asChinese ? [] : asked.filter((q) => !q.search);
+    if (unwritten.length)
+      console.log(
+        `  no English query for ${unwritten.map((q) => q.id).join(", ")}: searching the question itself (npm run rag-eval-queries)`,
+      );
+    const queryOf = (q: KnowledgeQuestion) => (!asChinese && q.search) || q.q;
     const questions = asked.filter((q) => q.relevant.length);
     const unanswerable = asked.filter((q) => !q.relevant.length);
     const { path, file } = newestKnowledgeFile(country);
@@ -234,14 +253,14 @@ async function evalKnowledge(
       for (const label of q.relevant)
         if (!chunks.some((c) => chunkMatches(c, label)))
           console.log(
-            `  label matches no piece: ${q.id} → ${label.article} > ${label.section.join(" > ")}`,
+            `  label matches no piece: ${q.id} → ${label.article} > ${label.section.join(" > ")}: ${label.text}`,
           );
 
     for (const candidate of candidates) {
       const retriever = await retrieverFor(
         candidate,
         documents,
-        asked.map((q) => q.q),
+        asked.map(queryOf),
         paid,
       );
       if (!retriever) continue;
@@ -253,15 +272,24 @@ async function evalKnowledge(
       };
       const recall: number[] = [];
       const hit: number[] = [];
+      const served: number[] = [];
       const rr: number[] = [];
       const misses: Row["misses"] = [];
-      const top = { answerable: [] as number[], unanswerable: [] as number[] };
+      const top = {
+        answerable: [] as number[],
+        unanswerable: [] as number[],
+        answer: [] as number[],
+      };
       for (const q of unanswerable) {
-        const [best] = await retriever.search(q.q, 1, allowFor(q));
+        const [best] = await retriever.search(queryOf(q), 1, allowFor(q));
         top.unanswerable.push(best?.score ?? -1);
       }
       for (const q of questions) {
-        const found = await retriever.search(q.q, MRR_DEPTH, allowFor(q));
+        const found = await retriever.search(
+          queryOf(q),
+          MRR_DEPTH,
+          allowFor(q),
+        );
         top.answerable.push(found[0]?.score ?? -1);
         const got = found.map((h) => chunks[h.row]);
         const labels = q.relevant.map(
@@ -270,6 +298,15 @@ async function evalKnowledge(
         const relevant = got.map((c) => labels.some((m) => m(c)));
         recall.push(recallAtK(got, labels, K));
         hit.push(relevant.slice(0, K).some(Boolean) ? 1 : 0);
+        // What the model gets to read: the cut drops the rest.
+        const cut = minSimilarityFor(retriever.name);
+        served.push(
+          found.slice(0, K).some((h, i) => relevant[i] && h.score >= cut)
+            ? 1
+            : 0,
+        );
+        if (relevant.some(Boolean))
+          top.answer.push(found[relevant.indexOf(true)].score);
         rr.push(reciprocalRank(relevant));
         if (!hit.at(-1))
           misses.push({
@@ -285,6 +322,7 @@ async function evalKnowledge(
         scores: {
           [`recall@${K}`]: mean(recall),
           [`hit@${K}`]: mean(hit),
+          ...(retriever.vector ? { [`served@${K}`]: mean(served) } : {}),
           MRR: mean(rr),
         },
         ms: mean(retriever.queryMs),
@@ -314,7 +352,7 @@ function printThresholds(rows: Row[]) {
         ? `${Math.min(...xs).toFixed(3)}–${Math.max(...xs).toFixed(3)}`
         : "none";
     console.log(
-      `  threshold ${candidate}: answerable top ${range(answerable)}, unanswerable top ${range(unanswerable)}; ` +
+      `  threshold ${candidate}: answerable top ${range(answerable)}, unanswerable top ${range(unanswerable)}, the answer itself ${range(rs.flatMap((r) => r.top!.answer))}; ` +
         (choice
           ? `best ${choice.threshold.toFixed(3)} (${choice.correct}/${choice.total} right)`
           : "needs both kinds of question") +

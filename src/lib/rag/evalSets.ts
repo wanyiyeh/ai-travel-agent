@@ -1,7 +1,7 @@
 // PLAN-014 (#546): the hand-labelled question sets in scripts/rag-eval/ and
-// what counts as a right answer. Knowledge questions name the Wikivoyage
-// article and section that answer them, not piece ids, and place queries
-// name what kind of place answers them, not OSM ids, so neither set goes
+// what counts as a right answer. Knowledge questions name the article,
+// section and words that answer them, not piece ids, and place queries name
+// what kind of place answers them, not OSM ids, so neither set goes
 // stale when the files are rebuilt.
 
 import { z } from "zod";
@@ -14,6 +14,11 @@ const sectionLabelSchema = z.object({
   article: z.string().min(1),
   /** A heading path prefix: ["Buy"] also matches ["Buy", "Tipping"]. */
   section: z.array(z.string().min(1)),
+  /**
+   * A pattern (any case) in the pieces that hold the answer. A section alone
+   * counted 「Buy > Tax」 as answering a question about tips (ADR-0046).
+   */
+  text: z.string().min(1),
 });
 export type SectionLabel = z.infer<typeof sectionLabelSchema>;
 
@@ -21,6 +26,12 @@ export const knowledgeQuestionSchema = z.object({
   id: z.string().min(1),
   country: z.string().regex(/^[a-z]{2}$/),
   q: z.string().min(1),
+  /**
+   * The English query the chat's classifier wrote for q (rag-eval-queries),
+   * kept so a re-run is free. Empty: it isn't travel knowledge to the
+   * classifier, so nothing is searched.
+   */
+  search: z.string().optional(),
   /** City articles the trip has, as retrieval would be told. */
   cities: z.array(z.string().min(1)).default([]),
   /**
@@ -67,7 +78,8 @@ export function chunkMatches(
 ): boolean {
   return (
     chunk.article === label.article &&
-    label.section.every((s, i) => chunk.section[i] === s)
+    label.section.every((s, i) => chunk.section[i] === s) &&
+    new RegExp(label.text, "i").test(chunk.text)
   );
 }
 

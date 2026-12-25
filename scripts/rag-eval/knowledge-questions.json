@@ -7,15 +7,18 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "tipping is not"
       },
       {
         "article": "Japan",
-        "section": ["Eat"]
+        "section": ["Eat"],
+        "text": "tipping is not"
       },
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Get around"],
+        "text": "tipping is not"
       }
     ]
   },
@@ -27,7 +30,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "only accept cash"
       }
     ]
   },
@@ -39,7 +43,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "ATMs?[^.]*foreign|foreign cards"
       }
     ]
   },
@@ -51,7 +56,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "tax-free shopping|refund on the consumption tax"
       }
     ]
   },
@@ -63,7 +69,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "Japan Rail Pass offers"
       }
     ]
   },
@@ -75,7 +82,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "IC cards can be used|IC cards sometimes give"
       }
     ]
   },
@@ -84,24 +92,14 @@
     "country": "jp",
     "q": "搭新幹線要先訂位嗎？",
     "cities": [],
-    "relevant": [
-      {
-        "article": "Japan",
-        "section": ["Get around"]
-      }
-    ]
+    "relevant": []
   },
   {
     "id": "jp-luggage",
     "country": "jp",
     "q": "大行李箱可以帶上新幹線嗎？",
     "cities": [],
-    "relevant": [
-      {
-        "article": "Japan",
-        "section": ["Get around"]
-      }
-    ]
+    "relevant": []
   },
   {
     "id": "jp-onsen",
@@ -111,15 +109,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Do"],
+        "text": "washing is done|wash yourself"
       },
       {
         "article": "Japan",
-        "section": ["Do"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Respect"],
+        "text": "almost always used nude"
       }
     ]
   },
@@ -131,15 +127,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Do"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Do"],
+        "text": "tattoo"
       }
     ]
   },
@@ -151,7 +140,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Understand"],
+        "text": "remove your shoes"
+      },
+      {
+        "article": "Japan",
+        "section": ["Respect"],
+        "text": "take your shoes off|slip off and on"
       }
     ]
   },
@@ -163,11 +158,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Eat"],
+        "text": "leave chopsticks upright"
       },
       {
         "article": "Japan",
-        "section": ["Eat"]
+        "section": ["Respect"],
+        "text": "chopsticks standing upright"
       }
     ]
   },
@@ -179,11 +176,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
-      },
-      {
-        "article": "Japan",
-        "section": ["See"]
+        "section": ["Respect"],
+        "text": "fill the dipper"
       }
     ]
   },
@@ -195,11 +189,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Get around"]
+        "section": ["Respect"],
+        "text": "mobile phone on a train"
       }
     ]
   },
@@ -211,7 +202,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Stay safe"]
+        "section": ["Stay safe"],
+        "text": "evacuation area|early warning system"
       }
     ]
   },
@@ -223,15 +215,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Stay safe"]
+        "section": ["Stay safe"],
+        "text": "dial 110"
       },
       {
         "article": "Japan",
-        "section": ["Stay healthy"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Connect"],
+        "text": "call 110"
       }
     ]
   },
@@ -243,11 +233,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Stay healthy"]
+        "section": ["Drink"],
+        "text": "tap water is safe"
       },
       {
         "article": "Japan",
-        "section": ["Drink"]
+        "section": ["Stay healthy"],
+        "text": "tap water is safe"
       }
     ]
   },
@@ -259,11 +251,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Get in"]
+        "section": ["Get in"],
+        "text": "pseudoephedrine|prescription medicines"
       },
       {
         "article": "Japan",
-        "section": ["Stay healthy"]
+        "section": ["Stay safe"],
+        "text": "medicines containing stimulants"
       }
     ]
   },
@@ -275,7 +269,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Get in"]
+        "section": ["Get in"],
+        "text": "entry permission on arrival without a visa"
       }
     ]
   },
@@ -287,7 +282,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Connect"]
+        "section": ["Connect"],
+        "text": "SIM card|public wi-fi"
       }
     ]
   },
@@ -299,11 +295,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Cope"],
+        "text": "delivered at 100V"
       },
       {
         "article": "Japan",
-        "section": ["Understand"]
+        "section": ["Buy"],
+        "text": "100 volts"
       }
     ]
   },
@@ -315,11 +313,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Respect"]
+        "section": ["Cope"],
+        "text": "rubbish bins"
       },
       {
         "article": "Japan",
-        "section": ["Cope"]
+        "section": ["Respect"],
+        "text": "trash cans"
       }
     ]
   },
@@ -331,11 +331,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Eat"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Buy"]
+        "section": ["Eat"],
+        "text": "onigiri"
       }
     ]
   },
@@ -347,7 +344,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Talk"]
+        "section": ["Talk"],
+        "text": "conversant in English"
       }
     ]
   },
@@ -359,7 +357,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Drink"]
+        "section": ["Drink"],
+        "text": "drinking age"
       }
     ]
   },
@@ -371,7 +370,8 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Understand"]
+        "section": ["Understand"],
+        "text": "best times of year"
       }
     ]
   },
@@ -383,11 +383,13 @@
     "relevant": [
       {
         "article": "Japan",
-        "section": ["Understand"]
+        "section": ["Understand"],
+        "text": "Golden Week"
       },
       {
         "article": "Japan",
-        "section": ["Get around"]
+        "section": ["Get in"],
+        "text": "Golden Week"
       }
     ]
   },
@@ -399,7 +401,8 @@
     "relevant": [
       {
         "article": "Kyoto",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "bus network is the only|subway and city buses|Bus Navi|Raku Bus"
       }
     ]
   },
@@ -408,16 +411,7 @@
     "country": "jp",
     "q": "在京都祇園看到藝妓可以拍照嗎？",
     "cities": ["Kyoto"],
-    "relevant": [
-      {
-        "article": "Kyoto",
-        "section": ["Understand"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Respect"]
-      }
-    ]
+    "relevant": []
   },
   {
     "id": "osaka-food",
@@ -427,7 +421,8 @@
     "relevant": [
       {
         "article": "Osaka",
-        "section": ["Eat"]
+        "section": ["Eat"],
+        "text": "okonomiyaki|kushikatsu|takoyaki"
       }
     ]
   },
@@ -436,36 +431,14 @@
     "country": "jp",
     "q": "從成田機場到東京市區怎麼去最方便？",
     "cities": ["Tokyo"],
-    "relevant": [
-      {
-        "article": "Tokyo",
-        "section": ["Get in"]
-      }
-    ]
+    "relevant": []
   },
   {
     "id": "tokyo-rush",
     "country": "jp",
     "q": "東京的通勤尖峰時間是幾點？",
     "cities": ["Tokyo"],
-    "relevant": [
-      {
-        "article": "Tokyo",
-        "section": ["Get around"]
-      },
-      {
-        "article": "Tokyo",
-        "section": ["Stay safe"]
-      },
-      {
-        "article": "Tokyo",
-        "section": ["Cope"]
-      },
-      {
-        "article": "Japan",
-        "section": ["Get around"]
-      }
-    ]
+    "relevant": []
   },
   {
     "id": "kr-tipping",
@@ -475,15 +448,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Buy"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Eat"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Respect"]
+        "section": ["Buy"],
+        "text": "tipping is not expected"
       }
     ]
   },
@@ -495,7 +461,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "Tmoney"
       }
     ]
   },
@@ -507,7 +474,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "pre-booking any train tickets|Korail Pass is"
       }
     ]
   },
@@ -519,7 +487,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get in"]
+        "section": ["Get in"],
+        "text": "K-ETA"
       }
     ]
   },
@@ -531,11 +500,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Respect"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Drink"]
+        "section": ["Drink"],
+        "text": "fill your own glass"
       }
     ]
   },
@@ -547,11 +513,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Respect"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Talk"]
+        "section": ["Respect"],
+        "text": "much older than you"
       }
     ]
   },
@@ -563,11 +526,13 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "taxis are convenient|refuse a short ride"
       },
       {
         "article": "South Korea",
-        "section": ["Stay safe"]
+        "section": ["Stay safe"],
+        "text": "illegal taxis"
       }
     ]
   },
@@ -579,11 +544,13 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "Google Maps"
       },
       {
         "article": "South Korea",
-        "section": ["Connect"]
+        "section": ["Connect"],
+        "text": "Google Maps"
       }
     ]
   },
@@ -595,15 +562,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Stay safe"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Stay healthy"]
-      },
-      {
-        "article": "South Korea",
-        "section": ["Cope"]
+        "section": ["Stay safe"],
+        "text": "Police: 112"
       }
     ]
   },
@@ -615,7 +575,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Connect"]
+        "section": ["Connect"],
+        "text": "Wi-?Fi"
       }
     ]
   },
@@ -627,7 +588,8 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Buy"]
+        "section": ["Buy"],
+        "text": "credit card acceptance"
       }
     ]
   },
@@ -636,12 +598,7 @@
     "country": "kr",
     "q": "韓國餐廳的小菜可以續嗎？要錢嗎？",
     "cities": [],
-    "relevant": [
-      {
-        "article": "South Korea",
-        "section": ["Eat"]
-      }
-    ]
+    "relevant": []
   },
   {
     "id": "kr-hangul",
@@ -651,7 +608,13 @@
     "relevant": [
       {
         "article": "South Korea",
-        "section": ["Talk"]
+        "section": ["Talk"],
+        "text": "hangul"
+      },
+      {
+        "article": "South Korea",
+        "section": ["Respect"],
+        "text": "Annyeonghaseyo"
       }
     ]
   },
@@ -663,7 +626,8 @@
     "relevant": [
       {
         "article": "Seoul",
-        "section": ["Get in"]
+        "section": ["Get in"],
+        "text": "AREX\\) connects"
       }
     ]
   },
@@ -675,7 +639,8 @@
     "relevant": [
       {
         "article": "Busan",
-        "section": ["Get around"]
+        "section": ["Get around"],
+        "text": "transfers between the metro|Busan Metro mobile app"
       }
     ]
   },

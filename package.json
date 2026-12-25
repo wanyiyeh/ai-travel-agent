@@ -34,6 +34,7 @@
     "rag-fetch-wikivoyage": "tsx scripts/rag-fetch-wikivoyage.ts",
     "rag-build": "tsx scripts/rag-build.ts",
     "rag-eval": "tsx scripts/rag-eval.ts",
+    "rag-eval-queries": "tsx scripts/rag-eval-queries.ts",
     "rag-upload": "tsx scripts/rag-upload.ts",
     "claim-demo-itineraries": "tsx scripts/claim-demo-itineraries.ts",
     "cleanup-expired-guests": "tsx scripts/cleanup-expired-guests.ts",

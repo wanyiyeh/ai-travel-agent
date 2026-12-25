@@ -161,6 +161,7 @@ flowchart LR
 | `npm run rag-fetch-wikivoyage`           | PLAN-014：`-- <國家>` 抓英文 Wikivoyage 的國家與城市條目，切段存成 `.cache/rag/knowledge/` 的知識檔；`--from-cache` 用存好的頁面重建；免費                                                                                                                                        |
 | `npm run rag-build -- <國家>`            | PLAN-014：把最新的知識檔算成向量索引（`.cache/rag/index/`）；預設 `hash`，`--embedder=local` 用本機模型（免費），`voyage` 要加 `--yes`（付費）                                                                                                                                    |
 | `npm run rag-eval -- <題組>`             | PLAN-014：`knowledge` 或 `places`，用 `scripts/rag-eval/` 的題組比較檢索方案，結果存 `eval-results/`；預設只跑免費的 `bm25`、`hash`，用法見腳本開頭註解                                                                                                                           |
+| `npm run rag-eval-queries`               | PLAN-014：請真的 Claude（聊天的分類器）替 `knowledge` 題組每題寫一句英文查詢，存回題組，之後 `rag-eval` 可以免費重跑；預設只列出題數，`-- --yes` 才呼叫（付費，每題一次）                                                                                                         |
 | `npm run rag-upload -- <國家>`           | PLAN-014：把最新的知識檔與它的索引上傳到 R2，最後才換 `rag/current.json`；預設只列出要傳什麼，`--yes` 才上傳                                                                                                                                                                      |
 
 `scripts/vercel-ignore-build.sh` 不是 npm 指令：Vercel 部署前執行它，只改文件時跳過建置（見 `docs/runbook.md`）。
