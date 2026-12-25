@@ -1,8 +1,9 @@
-// PLAN-014 (#549): turning text into vectors for retrieval. Which embedder a
-// real server uses is still open (ADR draft from #546's eval); every one of
-// them sits behind this interface, so the index, retrieval and chat code
-// don't change with the choice. The hashing embedder costs nothing and
-// gives the same vector every time: dev:free, tests and the eval's baseline.
+// PLAN-014 (#549): turning text into vectors for retrieval. A real server
+// runs a multilingual open model in-process (ADR-0039, localEmbedder); Voyage
+// stays as the fallback should that not fit on Vercel. Every embedder sits
+// behind this interface, so the index, retrieval and chat code don't change
+// with the choice. The hashing embedder costs nothing and gives the same
+// vector every time: dev:free, MOCK_AI, tests and the eval's baseline.
 
 import { z } from "zod";
 
@@ -31,6 +32,12 @@ export const VOYAGE_BATCH_SIZE = 64;
 /** One embedding call holds up a chat reply; give up rather than wait. */
 export const EMBED_TIMEOUT_MS = 10_000;
 const VOYAGE_URL = "https://api.voyageai.com/v1/embeddings";
+/** The model ADR-0039 chose: e5 trained on about a hundred languages. */
+export const LOCAL_MODEL = "Xenova/multilingual-e5-small";
+/** 8-bit weights: a quarter of the download and memory of the full model. */
+export const LOCAL_DTYPE = "q8";
+/** Texts per model run: keeps memory flat when a whole file is embedded. */
+export const LOCAL_BATCH_SIZE = 32;
 
 export function normalize(vector: Float32Array): Float32Array {
   let sum = 0;
@@ -159,6 +166,110 @@ export function voyageEmbedder(options: VoyageOptions): Embedder {
  * The embedder this process should use. MOCK_AI and an unset RAG_EMBEDDER
  * both give the free hashing one, so no environment pays by accident.
  */
+/** The feature-extraction pipeline of @huggingface/transformers, as used here. */
+export type FeatureExtractor = (
+  texts: string[],
+  options: { pooling: "mean"; normalize: boolean },
+) => Promise<{ tolist(): number[][] }>;
+
+export interface LocalModelSettings {
+  model: string;
+  dtype: string;
+  /** cpu (default), dml or webgpu: the execution providers Node offers. */
+  device?: string;
+  /** Where downloaded model files are kept; transformers.js picks one when unset. */
+  cacheDir?: string;
+  onProgress?: (file: string, percent: number) => void;
+}
+
+export interface LocalEmbedderOptions extends Partial<LocalModelSettings> {
+  /** Loads the model; tests pass a fake so no model is downloaded. */
+  load?: (settings: LocalModelSettings) => Promise<FeatureExtractor>;
+}
+
+export function localEmbedderId(model: string, dtype: string): string {
+  return `local-${model.replace(/[^\w.-]/g, "_")}-${dtype}`;
+}
+
+async function loadTransformersPipeline(
+  settings: LocalModelSettings,
+): Promise<FeatureExtractor> {
+  const lib = await import("@huggingface/transformers");
+  if (settings.cacheDir) lib.env.cacheDir = settings.cacheDir;
+  const extract = await lib.pipeline("feature-extraction", settings.model, {
+    dtype: settings.dtype as "q8",
+    ...(settings.device ? { device: settings.device as "cpu" } : {}),
+    progress_callback: (p: {
+      status: string;
+      file?: string;
+      progress?: number;
+    }) => {
+      if (p.status === "progress" && p.file && p.progress !== undefined)
+        settings.onProgress?.(p.file, p.progress);
+    },
+  });
+  return extract as unknown as FeatureExtractor;
+}
+
+/**
+ * A multilingual model run in this process with transformers.js (ADR-0039).
+ * The model loads on first use and stays for the life of the instance; a load
+ * that fails isn't kept, so the next call tries again. e5 models want a
+ * "query: " or "passage: " prefix.
+ */
+export function localEmbedder(options: LocalEmbedderOptions = {}): Embedder {
+  const settings: LocalModelSettings = {
+    model: options.model ?? LOCAL_MODEL,
+    dtype: options.dtype ?? LOCAL_DTYPE,
+    device: options.device,
+    cacheDir: options.cacheDir,
+    onProgress: options.onProgress,
+  };
+  const load = options.load ?? loadTransformersPipeline;
+  const e5 = /e5/i.test(settings.model);
+  let loading: Promise<FeatureExtractor> | undefined;
+  let dims = 0;
+  const model = () => {
+    if (!loading) {
+      loading = load(settings);
+      loading.catch(() => (loading = undefined));
+    }
+    return loading;
+  };
+  return {
+    id: localEmbedderId(settings.model, settings.dtype),
+    get dims() {
+      return dims;
+    },
+    async embed(texts, kind) {
+      const prefix = e5 ? (kind === "query" ? "query: " : "passage: ") : "";
+      const out: Float32Array[] = [];
+      try {
+        const extract = await model();
+        for (let i = 0; i < texts.length; i += LOCAL_BATCH_SIZE) {
+          const batch = texts
+            .slice(i, i + LOCAL_BATCH_SIZE)
+            .map((t) => prefix + t);
+          const rows = (
+            await extract(batch, { pooling: "mean", normalize: true })
+          ).tolist();
+          for (const row of rows) out.push(normalize(Float32Array.from(row)));
+        }
+      } catch (cause) {
+        throw new EmbedderError(`Local model ${settings.model} failed`, {
+          cause,
+        });
+      }
+      if (out.length !== texts.length)
+        throw new EmbedderError(
+          `Local model returned ${out.length} vectors for ${texts.length} texts`,
+        );
+      dims = out[0]?.length ?? dims;
+      return out;
+    },
+  };
+}
+
 export function embedderFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): Embedder {
@@ -175,5 +286,12 @@ export function embedderFromEnv(
       dims: env.VOYAGE_DIMS ? Number(env.VOYAGE_DIMS) : undefined,
     });
   }
+  if (env.RAG_EMBEDDER === "local")
+    return localEmbedder({
+      model: env.RAG_LOCAL_MODEL || undefined,
+      dtype: env.RAG_LOCAL_DTYPE || undefined,
+      device: env.RAG_LOCAL_DEVICE || undefined,
+      cacheDir: env.RAG_MODEL_CACHE_DIR || undefined,
+    });
   throw new EmbedderError(`Unknown RAG_EMBEDDER: ${env.RAG_EMBEDDER}`);
 }

@@ -8,10 +8,9 @@
  *                                                        free: the token count Voyage would bill
  *   npm run rag-eval -- knowledge --candidates=voyage --yes
  *                                                        REAL Voyage calls (VOYAGE_API_KEY, VOYAGE_MODEL)
- *   npm run rag-eval -- knowledge --candidates=local     an open-source model run on this machine;
- *                                                        needs `npm i --no-save @huggingface/transformers`
- *                                                        (RAG_LOCAL_MODEL picks it, RAG_LOCAL_DTYPE its precision: q8 by default,
- *                                                        RAG_LOCAL_DEVICE picks cpu, dml (Windows GPU) or webgpu)
+ *   npm run rag-eval -- knowledge --candidates=local     the open model a server runs (ADR-0039), on this
+ *                                                        machine; RAG_LOCAL_MODEL and RAG_LOCAL_DTYPE try others,
+ *                                                        RAG_LOCAL_DEVICE picks cpu, dml (Windows GPU) or webgpu
  *   npm run rag-eval -- knowledge --country=jp           one country only
  *   npm run rag-eval -- places --max-places=20000        more places per city than the
  *                                                        default nearest PLACE_EVAL_MAX_PER_CITY
@@ -39,7 +38,7 @@ import { localPlaceFileReader } from "@/lib/osm/placeFileStore";
 import {
   embedderFromEnv,
   hashEmbedder,
-  normalize,
+  localEmbedder,
   type Embedder,
 } from "@/lib/rag/embed";
 import {
@@ -83,8 +82,8 @@ const PLACE_EVAL_RADIUS_KM = 10;
  * aquarium by the port) may not be searched: --max-places raises it.
  */
 const PLACE_EVAL_MAX_PER_CITY = 3000;
-const DEFAULT_LOCAL_MODEL = "Xenova/multilingual-e5-small";
-const DEFAULT_LOCAL_DTYPE = "q8";
+/** Texts per progress line while the local model embeds a set. */
+const PROGRESS_EVERY = 512;
 const ALL_FREE = ["bm25", "hash"];
 
 /** A ranked list of row numbers for a query, among the allowed rows. */
@@ -138,75 +137,38 @@ async function vectorRetriever(
   return r;
 }
 
-/** e5 models want a "query: " or "passage: " prefix. */
-async function localEmbedder(): Promise<Embedder> {
-  const model = process.env.RAG_LOCAL_MODEL || DEFAULT_LOCAL_MODEL;
-  const moduleName = "@huggingface/transformers";
-  let lib: {
-    pipeline: (
-      task: string,
-      model: string,
-      options: object,
-    ) => Promise<
-      (texts: string[], options: object) => Promise<{ tolist(): number[][] }>
-    >;
-  };
-  try {
-    lib = await import(moduleName);
-  } catch (cause) {
-    throw new Error(`"local" needs: npm i --no-save ${moduleName}`, {
-      cause,
-    });
-  }
-  console.log(`  local: loading ${model} (downloaded once)`);
-  // The 8-bit model is a quarter of the download and memory of the full one.
-  const dtype = process.env.RAG_LOCAL_DTYPE || DEFAULT_LOCAL_DTYPE;
+/** The model ADR-0039 chose, with progress shown, since a first run downloads it. */
+function evalLocalEmbedder(): Embedder {
   const shown = new Map<string, number>();
-  // RAG_LOCAL_DEVICE picks the execution provider. Node offers cpu (the
-  // default), dml (DirectML, a Windows GPU) and webgpu; there is no wasm.
-  // dml is worth a try where cpu crashes on Windows (0xC0000005).
-  const device = process.env.RAG_LOCAL_DEVICE || undefined;
-  if (device) console.log(`  local: running on ${device}`);
-  const extract = await lib.pipeline("feature-extraction", model, {
-    dtype,
-    ...(device ? { device } : {}),
-    progress_callback: (p: {
-      status: string;
-      file?: string;
-      progress?: number;
-    }) => {
-      if (p.status !== "progress" || !p.file || p.progress === undefined)
-        return;
-      const step = Math.floor(p.progress / 25) * 25;
-      if ((shown.get(p.file) ?? -1) >= step) return;
-      shown.set(p.file, step);
-      console.log(`  local: downloading ${p.file} ${step}%`);
+  const inner = localEmbedder({
+    model: process.env.RAG_LOCAL_MODEL || undefined,
+    dtype: process.env.RAG_LOCAL_DTYPE || undefined,
+    device: process.env.RAG_LOCAL_DEVICE || undefined,
+    cacheDir: process.env.RAG_MODEL_CACHE_DIR || undefined,
+    onProgress(file, percent) {
+      const step = Math.floor(percent / 25) * 25;
+      if ((shown.get(file) ?? -1) >= step) return;
+      shown.set(file, step);
+      console.log(`  local: downloading ${file} ${step}%`);
     },
   });
-  console.log("  local: model loaded");
-  let dims = 0;
+  console.log(`  local: ${inner.id} (downloaded once)`);
+  if (process.env.RAG_LOCAL_DEVICE)
+    console.log(`  local: running on ${process.env.RAG_LOCAL_DEVICE}`);
   return {
-    id: `local-${model.replace(/[^\w.-]/g, "_")}-${dtype}`,
+    id: inner.id,
     get dims() {
-      return dims;
+      return inner.dims;
     },
     async embed(texts, kind) {
-      const prefix = /e5/i.test(model)
-        ? kind === "query"
-          ? "query: "
-          : "passage: "
-        : "";
       const out: Float32Array[] = [];
-      for (let i = 0; i < texts.length; i += 32) {
-        if (texts.length > 32 && i % 512 === 0)
+      for (let i = 0; i < texts.length; i += PROGRESS_EVERY) {
+        if (texts.length > PROGRESS_EVERY)
           console.log(`  local: ${i}/${texts.length} texts`);
-        const batch = texts.slice(i, i + 32).map((t) => prefix + t);
-        const rows = (
-          await extract(batch, { pooling: "mean", normalize: true })
-        ).tolist();
-        for (const row of rows) out.push(normalize(Float32Array.from(row)));
+        out.push(
+          ...(await inner.embed(texts.slice(i, i + PROGRESS_EVERY), kind)),
+        );
       }
-      dims = out[0]?.length ?? dims;
       return out;
     },
   };
@@ -220,7 +182,7 @@ async function makeEmbedder(name: string): Promise<Embedder> {
       MOCK_AI: undefined,
       RAG_EMBEDDER: "voyage",
     });
-  if (name === "local") return localEmbedder();
+  if (name === "local") return evalLocalEmbedder();
   throw new Error(`Unknown candidate ${name}`);
 }
 

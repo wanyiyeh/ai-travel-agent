@@ -1,9 +1,10 @@
 /**
  * PLAN-014 (#549): embed a country's newest knowledge file into a vector
  * index, .cache/rag/index/kb-<country>-<version>.<embedder>.vec.br (not in
- * git). Where indexes are served from waits for #546's ADR.
+ * git). `npm run rag-upload` then puts it on R2 (ADR-0039).
  *
- *   npm run rag-build -- jp                         the free hashing embedder
+ *   npm run rag-build -- jp                         the free hashing embedder (dev:free, MOCK_AI)
+ *   npm run rag-build -- jp --embedder=local        free: the model a server runs (ADR-0039), on this machine
  *   npm run rag-build -- jp --embedder=voyage       free: the pieces and a rough token count
  *   npm run rag-build -- jp --embedder=voyage --yes REAL Voyage calls (VOYAGE_API_KEY, VOYAGE_MODEL)
  *
@@ -36,7 +37,7 @@ async function main() {
   const country = process.argv.slice(2).find((a) => !a.startsWith("--"));
   if (!country)
     throw new Error(
-      "Usage: rag-build <country> [--embedder=hash|voyage] [--yes]",
+      "Usage: rag-build <country> [--embedder=hash|local|voyage] [--yes]",
     );
   const which = arg("embedder") ?? "hash";
   const { path, file } = newestKnowledgeFile(country);
@@ -45,7 +46,7 @@ async function main() {
     `${path}: ${file.articles.length} articles, ${documents.length} pieces`,
   );
 
-  if (which !== "hash" && !process.argv.includes("--yes")) {
+  if (which === "voyage" && !process.argv.includes("--yes")) {
     console.log(
       `~${roughTokens(documents)} tokens to embed with ${which}. Add --yes to pay for it.`,
     );

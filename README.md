@@ -102,9 +102,10 @@ flowchart LR
 | `OSM_PLACE_FILE_DRAFTS`                                                  | 否   | `1` 時也讀翻譯還沒完成的 `*-draft` 地點檔，只在本機試用                                                                                     |
 | `OSM_DESCRIPTION_DIR`                                                    | 否   | 地點介紹檔的資料夾，預設 `.cache/osm/descriptions`（`npm run osm-describe` 的輸出）                                                         |
 | `R2_ACCOUNT_ID`、`R2_BUCKET`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` | 否   | Cloudflare R2；四個都設才從 R2 讀地點檔與介紹檔（ADR-0029）。本機放可寫的金鑰給 `osm-upload`，Vercel 只放唯讀的（`docs/deploy.md` 第 6 節） |
-| `RAG_EMBEDDER`                                                           | 否   | PLAN-014 聊天檢索的 embedding：`hash`（預設，免費）或 `voyage`；`MOCK_AI` 時一律 `hash`                                                     |
+| `RAG_EMBEDDER`                                                           | 否   | PLAN-014 聊天檢索的 embedding：`hash`（預設）、`local`（ADR-0039）或 `voyage`；`MOCK_AI` 時是 `hash`                                        |
 | `VOYAGE_API_KEY`、`VOYAGE_MODEL`、`VOYAGE_DIMS`                          | 否   | `RAG_EMBEDDER=voyage` 或 RAG 腳本用 Voyage 時必填前兩個（付費，R1）                                                                         |
-| `RAG_CACHE_DIR`、`RAG_LOCAL_MODEL`、`WIKIMEDIA_USER_AGENT`               | 否   | RAG 腳本的資料夾（預設 `.cache/rag`）、`rag-eval` 的 local 模型、抓 Wikivoyage 的 User-Agent                                                |
+| `RAG_CACHE_DIR`、`RAG_LOCAL_*`、`RAG_MODEL_CACHE_DIR`                    | 否   | RAG 的資料夾（預設 `.cache/rag`）、local 模型的設定與下載位置；Windows 要裝新版 Visual C++ 執行環境                                         |
+| `WIKIMEDIA_USER_AGENT`                                                   | 否   | 抓 Wikivoyage 的 User-Agent                                                                                                                 |
 | `CSP_ENFORCE`                                                            | 否   | `1` 時 CSP 改成強制執行（預設只回報，#250）                                                                                                 |
 | `CRON_SECRET`                                                            | 正式 | 每日清理路由（`/api/cron/daily`）的密碼，16 個字元以上；沒設定時一律拒絕                                                                    |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`                                         | 正式 | Cloudflare Turnstile 的 site key（生成前的人機驗證）                                                                                        |
@@ -157,8 +158,9 @@ flowchart LR
 | `npm run osm-download -- [國家]`         | #497：把 R2 上目前上線的地點檔與介紹檔下載回 `.cache/osm/`，並用地點檔的分數重建景點分數快取（重新打包不用再請 Claude 評分）；不指定國家就下載 `current.json` 裡的全部；本機已有的檔案不覆蓋，`--force` 才覆蓋；唯讀的 R2 金鑰就夠，在免費額度內                                  |
 | `npm run osm-must-see`                   | #490：用本機的地點檔走正式的 OSM 生成路徑，排出東京、首爾各一份 5 天行程（PLAN-009 的設定），印每天的站與必去清單命中數；`-- --city=seoul` 只跑一個城市；免費（Claude 用假回應、不讀 R2、不呼叫 Google），需要的臨時資料庫見腳本開頭註解                                          |
 | `npm run rag-fetch-wikivoyage`           | PLAN-014：`-- <國家>` 抓英文 Wikivoyage 的國家與城市條目，切段存成 `.cache/rag/knowledge/` 的知識檔；`--from-cache` 用存好的頁面重建；免費                                                                                                                                        |
-| `npm run rag-build -- <國家>`            | PLAN-014：把最新的知識檔算成向量索引（`.cache/rag/index/`）；預設用免費的 `hash`，`--embedder=voyage` 只印估算，加 `--yes` 才呼叫 Voyage（付費）                                                                                                                                  |
+| `npm run rag-build -- <國家>`            | PLAN-014：把最新的知識檔算成向量索引（`.cache/rag/index/`）；預設 `hash`，`--embedder=local` 用本機模型（免費），`voyage` 要加 `--yes`（付費）                                                                                                                                    |
 | `npm run rag-eval -- <題組>`             | PLAN-014：`knowledge` 或 `places`，用 `scripts/rag-eval/` 的題組比較檢索方案，結果存 `eval-results/`；預設只跑免費的 `bm25`、`hash`，用法見腳本開頭註解                                                                                                                           |
+| `npm run rag-upload -- <國家>`           | PLAN-014：把最新的知識檔與它的索引上傳到 R2，最後才換 `rag/current.json`；預設只列出要傳什麼，`--yes` 才上傳                                                                                                                                                                      |
 
 `scripts/vercel-ignore-build.sh` 不是 npm 指令：Vercel 部署前執行它，只改文件時跳過建置（見 `docs/runbook.md`）。
 
