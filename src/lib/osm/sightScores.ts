@@ -28,9 +28,11 @@ type LatLng = { lat: number; lng: number };
 
 /**
  * The cities scored, by the name findCity looks up (the user chose them,
- * 2026-12-20). 箱根 and the other resorts findCity finds since #489 are not
- * scored yet: adding one needs a scoring run. Tokyo's city in OSM is named
- * 東京都 (findCity does not strip 都).
+ * 2026-12-20; 箱根 and the 17 after it 2026-12-26, #579). Adding one needs a
+ * scoring run. Score its neighbours too: where a scored city's radius ends
+ * halfway across a resort, its minor scored sights outrank the unscored
+ * famous ones. Tokyo's city in OSM is named 東京都 (findCity does not strip
+ * 都).
  */
 export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
   jp: [
@@ -57,6 +59,24 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "函館",
     "那霸",
     "仙台",
+    "箱根",
+    "熱海",
+    "河口湖",
+    "輕井澤",
+    "松本",
+    "富山",
+    "伊勢",
+    "岡山",
+    "倉敷",
+    "高松",
+    "松山",
+    "名護",
+    "石垣",
+    "宮古島",
+    "旭川",
+    "富良野",
+    "美瑛",
+    "登別",
   ],
   kr: [
     "首爾",
