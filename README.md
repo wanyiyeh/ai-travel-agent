@@ -119,7 +119,7 @@ flowchart LR
   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
   ```
 - **`AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`**：在 Google Auth Platform → 用戶端 → 建立「網頁應用程式」，重新導向 URI 填 `http://localhost:3000/api/auth/callback/google`。
-- **`MOCK_AI`**：`1` 立即回傳假資料、`slow` 模擬 3.5 秒延遲、`error` 模擬失敗。涵蓋整個行程生成流程，沒有 mock 的 Claude 呼叫會被擋下而不是計費（`src/lib/mockAi.ts`）。完全不花錢的開發直接用 `npm run dev:free`。
+- **`MOCK_AI`**：`1` 立即回傳假資料、`slow` 模擬 3.5 秒延遲、`error` 模擬失敗。涵蓋整個行程生成流程，沒有 mock 的 Claude 呼叫會被擋下而不是計費（`src/lib/mockAi.ts`）。聊天的旅遊知識用內建的假知識檔；設了 `RAG_CACHE_DIR` 才讀那個資料夾裡的真檔。完全不花錢的開發直接用 `npm run dev:free`。
 - **`MOCK_PLACES` / `MOCK_DATABASE_URL`**：不要在正式環境設定。
 - **Turnstile**：開發環境沒設定時會略過驗證；正式環境沒設定則一律拒絕生成。
 - **`OSM_PUBLIC_COUNTRIES` / `OSM_PLACE_COUNTRIES`**：抵達與回程的機場都在開啟的國家時（所有人看 `OSM_PUBLIC_COUNTRIES`，管理者另外加上 `OSM_PLACE_COUNTRIES`），地點改從地點檔找、交通時間用估算，整份不呼叫 Google。讀不到地點檔就照舊用 Google。本機試用：先 `npm run osm-package` 產生檔案（翻譯沒完成時加 `--draft` 並設 `OSM_PLACE_FILE_DRAFTS=1`），再用 `npm run dev:free` 以 `ADMIN_EMAILS` 裡的帳號登入。
