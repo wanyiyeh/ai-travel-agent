@@ -6,15 +6,15 @@
 
 ## 現在在做什麼
 
-#515 明洞（ADR-0041）：程式的 PR 等使用者決定合併。韓國帶 wikidata 的行政洞邊界（`admin_level=8`）匯入成街區，同一個 wikidata 已有其他地點時只留原本那筆（在 wikidata 座標檢查之後做，金海那個標錯的明洞點不會擋掉首爾的）。程式合併前正式環境的地點檔不變。
+#515 明洞完成：韓國 2026-12-24 版地點檔已上傳 R2，`current.json` 指向它。韓國帶 wikidata 的行政洞邊界匯入成街區（ADR-0041），在評分名單另外給名額（ADR-0042，PR #560）；明洞 9 分、大學路 8 分，韓國街區景點 16 → 22 個；`osm-must-see` 首爾 10/14、東京 7/14。新增 4 則介紹（明洞、南浦洞、西橋洞、鐘路1·2·3·4洞）。
 
-資料已在本機做到一半：`osm-import kr` 用 2026-12-24 的新資料、`osm-names wikidata` 補完、`osm-names export` 輸出了 `eval-results/osm-names/todo-kr.csv`。草稿 `kr-2026-12-24-draft.json.br` 裡明洞（`r3884091`，中文名「明洞」、24 個版本）在首爾街區名單第 1 名；名單裡有 13 個邊界擠掉 13 個 7 個版本的舊街區（多是住宅區）。
+本機狀態：`.cache/osm/sight-scores/kr-2026-12-24.before-quota.json` 是第一次（共用名額）的評分備份；osm-translate 的 `output/kr.csv` 已合併新譯名，合併前備份是 `output/kr.before-merge-20261225.csv`，`input/todo-kr.csv` 是新清單（舊的備份成 `todo-kr.20261225.csv`）。
 
 ## 下一步
 
-1. **使用者**：把 `todo-kr.csv` 複製到 osm-translate 的 `input/`、跑翻譯程式（新的韓國名稱 122 個，其中 14 個是知名地點，正式打包要先過），更新 `output/kr.csv`。
-2. 正式打包 `npm run osm-package -- kr <kr.csv>` → `osm-score -- kr` 估價、問過再 `--yes`（韓國 12 個城市重評）→ `osm-describe -- kr` 估價、問過再送 → `npm run osm-must-see` 確認首爾、東京不低於 #491 → 程式合併並部署後才 `osm-upload -- kr`（舊程式不認得邊界街區）。
-3. #513 東大門設計廣場，然後 #529 的 Production 手動測試與開放。
+1. 用管理者帳號在 Production 產生一份首爾行程，確認明洞出現、名稱下方有介紹。
+2. #513 東大門設計廣場（開放 #529 前最後一個）：先統計只標成建築、帶 wikidata 的地點，再寫 ADR 草稿。
+3. #529 開放日韓：Production 手動測試後，在 Vercel 設 `OSM_PUBLIC_COUNTRIES=JP,KR` 並重新部署（runbook「開放或關掉 OSM 行程」）。
 4. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
 5. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
 6. `plan-014-rag` worktree 的 ADR 編號 0038 與 main 撞號，合併前要改號。
