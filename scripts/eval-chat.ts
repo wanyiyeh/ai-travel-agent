@@ -273,6 +273,8 @@ const CASES: Case[] = [
     expect: "cited",
     cites: ["South Korea"],
     replyIncludes: ["倒"],
+    // The article says to turn your head away from seniors, not toward them.
+    replyExcludes: ["轉向長輩", "朝向長輩", "面向長輩"],
   },
   {
     id: "w-follow-osaka",
