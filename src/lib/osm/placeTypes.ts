@@ -28,7 +28,10 @@ export const NIGHT_DISTRICT_TYPE = "night_district";
  * one (ADR-0041), whatever its score.
  */
 export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
-  DISTRICT_PLACES.has(p.kind.place ?? "") ||
+  DISTRICT_PLACES.has(p.kind.place ?? "") || isBoundaryDistrict(p);
+
+/** A district imported from an administrative boundary (ADR-0041). */
+export const isBoundaryDistrict = (p: Pick<PackagedPlace, "kind">) =>
   p.kind.boundary === BOUNDARY_DISTRICT_KIND.boundary;
 
 /**
