@@ -166,18 +166,20 @@ export function withAllowedWorship<T extends ImportedPlace>(
 }
 
 /**
- * The places without the boundary districts that add nothing (ADR-0041): one
- * whose Wikidata entry another place already has (the node is where mappers
- * put the area, and the boundary would be the same district twice), or one
- * left with no entry once ADR-0030's check dropped a wrong link. Run after
- * that check: a node with a wrong link (the 명동 node near 金海, Q484407) must not keep
- * the right boundary out.
+ * The places without the boundary districts (ADR-0041) and landmarks
+ * (ADR-0043) that add nothing: one whose Wikidata entry another place
+ * already has (the node is where mappers put the area, a museum's tags say
+ * more than its building's, and either would be listed twice), or one left
+ * with no entry once ADR-0030's check dropped a wrong link. Run after that
+ * check: a node with a wrong link (the 명동 node near 金海, Q484407) must not
+ * keep the right boundary out.
  */
 export function withoutRedundantBoundaries<T extends ImportedPlace>(
   places: readonly T[],
 ): { places: T[]; dropped: number } {
   const isBoundary = (p: T) =>
-    p.kind.boundary === BOUNDARY_DISTRICT_KIND.boundary;
+    p.kind.boundary === BOUNDARY_DISTRICT_KIND.boundary ||
+    p.categories.includes("landmarks");
   const heldElsewhere = new Set(
     places
       .filter((p) => !isBoundary(p) && p.tags.wikidata)
@@ -236,7 +238,14 @@ export function toPackagedPlace(
 function chainKey(place: PackagedPlace): string {
   const has = (...cs: PlaceCategory[]) =>
     cs.some((c) => place.categories.includes(c));
-  const group = has("sights", "worship", "markets", "shopping", "districts")
+  const group = has(
+    "sights",
+    "worship",
+    "markets",
+    "shopping",
+    "districts",
+    "landmarks",
+  )
     ? "sight"
     : has("lodging")
       ? "lodging"

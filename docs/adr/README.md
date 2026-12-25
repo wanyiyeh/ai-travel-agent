@@ -48,7 +48,7 @@
 | 0040 | [開放 OSM 行程給所有使用者，範圍由環境變數 `OSM_PUBLIC_COUNTRIES` 的國家清單決定](0040-osm-for-everyone-by-env-country-list.md)                    | Accepted                     | 2026-12-25 |
 | 0041 | [韓國帶 wikidata 的行政洞邊界（admin_level 8）也匯入成街區，日本不收](0041-korean-admin-dong-boundaries-as-districts.md)                           | Accepted                     | 2026-12-25 |
 | 0042 | [行政洞邊界的街區另外給評分名額，不跟地名街區搶](0042-boundary-districts-get-their-own-shortlist-quota.md)                                         | Accepted                     | 2026-12-25 |
-| 0043 | [韓國只標成建築、帶 wikidata 的知名地點匯入成「地標」，由 Claude 評分決定是不是景點](0043-known-buildings-as-landmarks-by-claude-score.md)         | Proposed                     | 2026-12-25 |
+| 0043 | [韓國只標成建築、帶 wikidata 的知名地點匯入成「地標」，由 Claude 評分決定是不是景點](0043-known-buildings-as-landmarks-by-claude-score.md)         | Accepted                     | 2026-12-25 |
 
 ## 模板
 
