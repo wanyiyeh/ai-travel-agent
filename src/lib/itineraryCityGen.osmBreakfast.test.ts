@@ -49,14 +49,15 @@ function useSource(name: "osm" | "google", cafes: PlaceCandidate[]) {
   } as unknown as PlaceSource;
 }
 
-const meals = async (days: number) =>
+type Prefs = NonNullable<Parameters<typeof generateMealsAndAccommodation>[4]>;
+const meals = async (days: number, prefs: Prefs = {}) =>
   (
     await generateMealsAndAccommodation(
       "京都",
       days,
       "JPY",
       "moderate",
-      {},
+      prefs,
       {
         firstDate: MONDAY,
       },
@@ -118,6 +119,38 @@ describe("breakfast on an OSM trip", () => {
     ]);
     const days = await meals(2);
     expect(days.map((d) => d.snack?.name)).toEqual(["Late 0", "Late 1"]);
+  });
+});
+
+describe("breakfast on an OSM trip with a late start", () => {
+  const late: Prefs = { startTimePreference: "late" };
+
+  it("picks a café open by the time they leave, though not at 8:30", async () => {
+    useSource("osm", [
+      cafe("Opens at noon", "12:00-20:00"),
+      cafe("Brunch", "10:30-20:00"),
+      cafe("Early", "07:00-18:00"),
+    ]);
+    expect((await meals(1, late))[0].breakfast?.name).toBe("Brunch");
+    expect((await meals(1))[0].breakfast?.name).toBe("Early");
+    expect(
+      (await meals(1, { startTimePreference: "early" }))[0].breakfast?.name,
+    ).toBe("Early");
+  });
+
+  it("doesn't pick a café that has shut by then", async () => {
+    useSource("osm", [
+      cafe("Dawn only", "06:00-10:00"),
+      cafe("Brunch", "10:30-20:00"),
+    ]);
+    expect((await meals(1, late))[0].breakfast?.name).toBe("Brunch");
+  });
+
+  it("keeps the snack to well-known cafés, not the few with unknown hours", async () => {
+    useSource("osm", [...lateCafes, cafe("Unknown")]);
+    const days = await meals(2, late);
+    expect(days.map((d) => d.breakfast?.name)).toEqual(["Late 0", "Late 1"]);
+    expect(days.map((d) => d.snack?.name)).toEqual(["Late 2", "Late 3"]);
   });
 });
 
