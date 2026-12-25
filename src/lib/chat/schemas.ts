@@ -42,10 +42,13 @@ export const EditActionSchema = z.discriminatedUnion("action", [
     stopNumber: StopNumber,
     toPosition: StopNumber,
   }),
+  // What the new place should be, in the owner's words ("室內的"); empty for
+  // any. A plain string, as mustSee is: it keeps the strict grammar small.
   z.object({
     action: z.literal("replace_stop"),
     dayNumber: DayNumber,
     stopNumber: StopNumber,
+    request: z.string(),
   }),
   // The owner's own words for what to add ("室內的"), or null.
   z.object({

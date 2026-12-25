@@ -53,6 +53,20 @@ describe("autoPicker", () => {
     );
   });
 
+  it("takes the place the plan already found, without searching (ADR-0048)", async () => {
+    const picked = { placeId: "osm:n1", name: "京都水族館" };
+    expect(
+      await pick(
+        {
+          action: "suggest_stops",
+          params: { dayId: "d1", request: "室內", picked },
+        },
+        days,
+      ),
+    ).toEqual({ ok: true, item: picked });
+    expect(findStopCandidates).not.toHaveBeenCalled();
+  });
+
   it("goes back to a place planned elsewhere when it's all there is", async () => {
     findLodgingCandidates.mockResolvedValue({
       ok: true,

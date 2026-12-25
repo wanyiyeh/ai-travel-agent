@@ -107,7 +107,7 @@ describe("buildChangePlan", () => {
 
   it("keeps steps that need a pick, checked now and picked on confirm", () => {
     const plan = built([
-      { action: "replace_stop", dayNumber: 1, stopNumber: 1 },
+      { action: "replace_stop", dayNumber: 1, stopNumber: 1, request: "" },
       { action: "suggest_stops", dayNumber: 2, request: "室內" },
       {
         action: "replace_meal",
@@ -127,7 +127,7 @@ describe("buildChangePlan", () => {
     // A booked stop can't be swapped, here as with the button.
     expect(
       buildChangePlan(days(), [
-        { action: "replace_stop", dayNumber: 2, stopNumber: 2 },
+        { action: "replace_stop", dayNumber: 2, stopNumber: 2, request: "" },
       ]).ok,
     ).toBe(false);
   });
@@ -204,7 +204,7 @@ describe("applyChangePlan", () => {
 describe("applyChangePlan with picks", () => {
   const plan = () =>
     built([
-      { action: "replace_stop", dayNumber: 1, stopNumber: 1 },
+      { action: "replace_stop", dayNumber: 1, stopNumber: 1, request: "" },
       { action: "suggest_stops", dayNumber: 1, request: null },
       {
         action: "replace_meal",
@@ -422,7 +422,7 @@ describe("buildChangePlan with a route change", () => {
   it("counts a pick and the route change as paid edits", () => {
     const plan = buildChangePlan(
       trip(),
-      [{ action: "replace_stop", dayNumber: 1, stopNumber: 1 }],
+      [{ action: "replace_stop", dayNumber: 1, stopNumber: 1, request: "" }],
       dropKyoto,
     );
     if (!plan.ok) throw new Error(plan.problem);

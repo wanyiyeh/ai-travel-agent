@@ -97,6 +97,8 @@ type Params = Record<string, unknown> & {
   at?: string;
   mealType: MealType;
   request: string | null;
+  /** The place already found for the request (ADR-0048). */
+  picked?: { name?: string; description?: string };
 };
 
 /** One line saying what confirming the card will do. */
@@ -140,6 +142,10 @@ export function describeProposal(proposal: ProposalLike, days: Day[]): string {
 
 const wanted = (p: { request: string | null }) =>
   p.request ? `，找「${p.request}」` : "";
+
+/** 「國立科學博物館」（介紹）, for a place found before confirming. */
+const pickedLabel = (picked: NonNullable<Params["picked"]>) =>
+  `「${picked.name}」${picked.description ? `（${picked.description}）` : ""}`;
 
 /** What a plan's route change does, as the cities a preview row lists and a note. */
 export function describePlanCities(
@@ -202,21 +208,28 @@ export function describePlanStep(
         before: `${dayLabel(days, p.dayId)}的${MEAL_LABELS[p.mealType]}（已刪除）`,
         after: "加回，之後挑餐廳",
       };
-    // Picked on confirm (ADR-0016): the preview says what, not which place.
+    // Picked on confirm (ADR-0016): the preview says what, not which place,
+    // unless it was found for a request already (ADR-0048).
     case "replace_stop":
       return {
         before: stopLabel(days, p),
-        after: "換成附近的其他景點（確認後挑選）",
+        after: p.picked
+          ? `換成${pickedLabel(p.picked)}`
+          : `換成附近的其他景點${wanted(p)}（確認後挑選）`,
       };
     case "suggest_stops":
       return {
         before: dayLabel(days, p.dayId),
-        after: `加一個附近的景點${wanted(p)}（確認後挑選）`,
+        after: p.picked
+          ? `加${pickedLabel(p.picked)}`
+          : `加一個附近的景點${wanted(p)}（確認後挑選）`,
       };
     case "replace_meal":
       return {
         before: mealLabel(days, p.dayId, p.mealType),
-        after: `換一家${wanted(p)}（確認後挑選）`,
+        after: p.picked
+          ? `換成${pickedLabel(p.picked)}`
+          : `換一家${wanted(p)}（確認後挑選）`,
       };
     case "replace_accommodation":
       return {

@@ -1,0 +1,210 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { failWith, replyWith } from "@tests/contracts/llm";
+import {
+  SHINJUKU,
+  syntheticJapanFile,
+  TOKYO,
+} from "@tests/fixtures/osmPlaceFile";
+import { estimateTravelTimeSource } from "@/lib/estimateTravelTimeSource";
+import { createOsmPlaceSource } from "@/lib/osm/osmPlaceSource";
+import type { PackagedPlace } from "@/lib/osm/placeFile";
+import type { PlaceSource } from "@/lib/placeSource";
+import { runWithTripSources } from "@/lib/requestSourceContext";
+
+const generateObject = vi.fn();
+vi.mock("@/lib/llm", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/llm")>()),
+  generateObject: (req: unknown) => generateObject(req),
+}));
+
+const { withRequestedPlaces } = await import("@/lib/chat/requestedPlaces");
+
+const sight = (
+  n: number,
+  name: string,
+  fields: Partial<PackagedPlace> = {},
+): PackagedPlace => ({
+  id: `n${n}`,
+  name,
+  zh: name,
+  lat: TOKYO.lat + n / 1000,
+  lng: TOKYO.lng,
+  categories: ["sights"],
+  kind: { tourism: "museum" },
+  ...fields,
+});
+// Best known first: 甲 (10), 乙 (9), 丙 (closed on Tuesdays), and one nobody knows.
+const osm = createOsmPlaceSource([
+  {
+    ...syntheticJapanFile(),
+    places: [
+      sight(1, "甲美術館", { score: 10 }),
+      sight(2, "乙水族館", { score: 9 }),
+      sight(3, "丙博物館", {
+        score: 8,
+        tags: { opening_hours: "Tu off; Mo,We-Su 09:00-17:00" },
+      }),
+      sight(4, "無名資料館", { score: 2 }),
+      sight(500, "遠方美術館", { score: 10 }),
+      ...syntheticJapanFile().places.filter((p) =>
+        p.categories.some((c) => c === "restaurants" || c === "cafes"),
+      ),
+    ],
+  },
+]);
+const inOsmTrip = <T>(fn: () => Promise<T>) =>
+  runWithTripSources({ place: osm, travel: estimateTravelTimeSource }, fn);
+
+const days = [
+  { id: "d1", stops: [{ id: "s1", name: "站", placeId: "osm:x", ...TOKYO }] },
+  { id: "d2", stops: [{ id: "s2", placeId: "osm:y", ...SHINJUKU }] },
+];
+// Day 1 is a Tuesday.
+const context = { config: {}, departureDate: "2026-12-01" };
+const addStop = (request: string | null) => ({
+  action: "suggest_stops" as const,
+  params: { dayId: "d1", request },
+});
+const picks = (...list: [n: number, fits: boolean][]) =>
+  replyWith({ picks: list.map(([n, fits]) => ({ n, reason: "r", fits })) });
+const pickedNames = (r: Awaited<ReturnType<typeof withRequestedPlaces>>) =>
+  r.ok
+    ? r.steps.map(
+        (s) => (s.params as { picked?: { name: string } }).picked?.name,
+      )
+    : r.problem;
+
+beforeEach(() => generateObject.mockReset());
+
+describe("withRequestedPlaces: sights", () => {
+  it("offers the known, open sights nearby and takes the first that fits", async () => {
+    generateObject.mockImplementationOnce(
+      picks([1, false], [9, true], [2, true]),
+    );
+    const onSearch = vi.fn();
+    const result = await inOsmTrip(() =>
+      withRequestedPlaces(days, [addStop("室內")], { ...context, onSearch }),
+    );
+    expect(pickedNames(result)).toEqual(["乙水族館"]);
+    expect(result).toMatchObject({
+      notes: [],
+      steps: [
+        {
+          params: {
+            request: "室內",
+            picked: { placeId: "osm:n2", duration_minutes: expect.any(Number) },
+          },
+        },
+      ],
+    });
+    expect(onSearch).toHaveBeenCalledOnce();
+    const { system, user } = generateObject.mock.calls[0][0];
+    expect(user).toContain("1. 甲美術館");
+    expect(user).not.toMatch(/丙博物館|無名資料館|遠方美術館/);
+    // R7: neither the places nor the request reach the system prompt.
+    expect(system).not.toMatch(/甲美術館|旅客的要求/);
+  });
+
+  it("never finds one place for two steps", async () => {
+    generateObject
+      .mockImplementationOnce(picks([1, true]))
+      .mockImplementationOnce(picks([1, true]));
+    const result = await inOsmTrip(() =>
+      withRequestedPlaces(days, [addStop("室內"), addStop("藝術")], context),
+    );
+    expect(pickedNames(result)).toEqual(["甲美術館", "乙水族館"]);
+  });
+
+  it("finds one for the stop being replaced", async () => {
+    generateObject.mockImplementationOnce(picks([1, true]));
+    const result = await inOsmTrip(() =>
+      withRequestedPlaces(
+        days,
+        [
+          {
+            action: "replace_stop",
+            params: { dayId: "d1", stopId: "s1", request: "室內" },
+          },
+        ],
+        context,
+      ),
+    );
+    expect(pickedNames(result)).toEqual(["甲美術館"]);
+  });
+
+  it("says so when none fits, or the pick fails", async () => {
+    generateObject.mockImplementationOnce(picks([1, false]));
+    const run = () =>
+      inOsmTrip(() => withRequestedPlaces(days, [addStop("動漫")], context));
+    expect(await run()).toEqual({
+      ok: false,
+      problem: "第1天附近的知名景點裡，找不到符合「動漫」的",
+    });
+    generateObject.mockImplementationOnce(failWith("max_tokens"));
+    expect(await run()).toMatchObject({ ok: false });
+  });
+
+  it("notes a condition the data can't confirm", async () => {
+    generateObject.mockImplementationOnce(picks([1, true]));
+    const result = await inOsmTrip(() =>
+      withRequestedPlaces(days, [addStop("安靜的美術館")], context),
+    );
+    expect(result).toMatchObject({
+      notes: [expect.stringContaining("「安靜」")],
+    });
+  });
+});
+
+describe("withRequestedPlaces: meals", () => {
+  const meal = (request: string, mealType: "dinner" | "snack" = "dinner") =>
+    inOsmTrip(() =>
+      withRequestedPlaces(
+        days,
+        [
+          {
+            action: "replace_meal",
+            params: { dayId: "d2", mealType, request },
+          },
+        ],
+        context,
+      ),
+    );
+
+  it("matches them in code, without the model", async () => {
+    expect(await meal("拉麵")).toMatchObject({
+      ok: true,
+      notes: [],
+      steps: [{ params: { picked: { cuisine: "ramen" } } }],
+    });
+    expect(await meal("安靜的咖啡廳", "snack")).toMatchObject({
+      notes: [expect.stringContaining("「安靜」")],
+      steps: [{ params: { picked: { cuisine: "coffee_shop" } } }],
+    });
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+
+  it("doesn't pass another restaurant off as what was asked for", async () => {
+    expect(await meal("壽司")).toEqual({
+      ok: false,
+      problem: "第2天的晚餐附近找不到符合「壽司」的店",
+    });
+  });
+});
+
+it("leaves steps without a request, and Google trips, to be picked on confirm", async () => {
+  const steps = [addStop(null)];
+  expect(
+    await inOsmTrip(() => withRequestedPlaces(days, steps, context)),
+  ).toEqual({ ok: true, steps, notes: [] });
+  const asked = [addStop("室內")];
+  expect(
+    await runWithTripSources(
+      {
+        place: { name: "google" } as PlaceSource,
+        travel: estimateTravelTimeSource,
+      },
+      () => withRequestedPlaces(days, asked, context),
+    ),
+  ).toEqual({ ok: true, steps: asked, notes: [] });
+  expect(generateObject).not.toHaveBeenCalled();
+});

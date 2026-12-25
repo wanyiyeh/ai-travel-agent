@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { failWith, llmRequests, replyWith } from "@tests/contracts/llm";
+import { syntheticJapanFile, TOKYO } from "@tests/fixtures/osmPlaceFile";
+import { estimateTravelTimeSource } from "@/lib/estimateTravelTimeSource";
+import { createOsmPlaceSource } from "@/lib/osm/osmPlaceSource";
 import { wrapUntrusted } from "@/lib/untrustedInput";
 import {
   runWithTripSources,
@@ -22,6 +25,7 @@ vi.mock("@/lib/chat/knowledge", async (importOriginal) => ({
 const {
   answerChatMessage,
   CHAT_FAILURE_REPLY,
+  CHAT_PROGRESS,
   isUnfinishedReply,
   KNOWLEDGE_NOT_FOUND_REPLY,
   KNOWLEDGE_WARMING_REPLY,
@@ -159,7 +163,12 @@ describe("answerChatMessage", () => {
         tripReply({
           reply: "確認後才會修改。",
           actions: [
-            { action: "replace_stop", dayNumber: 1, stopNumber: 2 },
+            {
+              action: "replace_stop",
+              dayNumber: 1,
+              stopNumber: 2,
+              request: "",
+            },
             {
               action: "replace_meal",
               dayNumber: 2,
@@ -585,6 +594,83 @@ describe("place facts by the trip's source", () => {
     expect(req.tools.map((t) => t.name)).toEqual(["get_day", "compare_days"]);
     expect(req.system).toContain("請旅客點「照片與詳情」查看");
     expect(req.system).not.toContain("get_place");
+  });
+});
+
+// ADR-0048: an OpenStreetMap trip finds a described place before the confirm.
+describe("a described place", () => {
+  const sources: TripSources = {
+    place: createOsmPlaceSource([
+      {
+        ...syntheticJapanFile(),
+        places: [
+          {
+            id: "n1",
+            name: "甲美術館",
+            zh: "甲美術館",
+            ...TOKYO,
+            categories: ["sights"],
+            kind: { tourism: "museum" },
+            score: 10,
+          },
+        ],
+      },
+    ]),
+    travel: estimateTravelTimeSource,
+  };
+  const tokyoDays = [
+    { id: "d1", stops: [{ id: "s1", placeId: "osm:x", ...TOKYO }] },
+  ];
+  const ask = async (osm: boolean, request: string, fits = true) => {
+    generateObject
+      .mockImplementationOnce(classify("trip"))
+      .mockImplementationOnce(
+        tripReply({
+          reply: "第1天加一個景點。",
+          actions: [{ action: "suggest_stops", dayNumber: 1, request }],
+        }),
+      )
+      .mockImplementationOnce(
+        replyWith({ picks: [{ n: 1, reason: "r", fits }] }),
+      );
+    const progress: string[] = [];
+    const run = () =>
+      answerChatMessage(
+        { ...input(`第1天加一個${request}的景點`), days: tokyoDays },
+        (text) => progress.push(text),
+      );
+    const answer = await (osm ? runWithTripSources(sources, run) : run());
+    return { answer, progress };
+  };
+  const step = (answer: Awaited<ReturnType<typeof ask>>["answer"]) => {
+    const [plan] = answer.proposals;
+    return plan.action === "change_plan" && plan.params.steps[0];
+  };
+
+  it("is in the plan, with what the data can't confirm said in the reply", async () => {
+    const { answer, progress } = await ask(true, "安靜的室內");
+    expect(step(answer)).toMatchObject({
+      params: { request: "安靜的室內", picked: { placeId: "osm:n1" } },
+    });
+    expect(answer.reply).toContain("第1天加一個景點。");
+    expect(answer.reply).toContain("沒辦法確認「安靜」");
+    expect(progress).toContain(CHAT_PROGRESS.searching);
+  });
+
+  it("gives no plan, and the reason, when nothing nearby fits", async () => {
+    const { answer } = await ask(true, "滑雪", false);
+    expect(answer.proposals).toEqual([]);
+    expect(answer.reply).toMatch(/找不到符合「滑雪」的.*換個條件/);
+  });
+
+  it("is still picked on confirm on a Google trip", async () => {
+    const { answer, progress } = await ask(false, "室內");
+    expect(step(answer)).toEqual({
+      action: "suggest_stops",
+      params: { dayId: "d1", request: "室內" },
+    });
+    expect(generateObject).toHaveBeenCalledTimes(2);
+    expect(progress).not.toContain(CHAT_PROGRESS.searching);
   });
 });
 

@@ -423,7 +423,7 @@ describe("chat proposal decisions", () => {
         mealType: "dinner",
         request: null,
       },
-      { action: "replace_stop", dayNumber: 1, stopNumber: 1 },
+      { action: "replace_stop", dayNumber: 1, stopNumber: 1, request: "" },
     ]);
     if (!built.ok) throw new Error(built.problem);
     const id = await proposal("change_plan", built.params);

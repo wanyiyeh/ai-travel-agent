@@ -338,6 +338,41 @@ describe("editing an OpenStreetMap trip", () => {
     expectNoGoogle();
   });
 
+  // ADR-0048: found when the plan is made, shown on the card, and exactly
+  // that place goes on the trip.
+  it("adds the place a chat message described, as the card showed it", async () => {
+    const params = Promise.resolve({ id: itineraryId });
+    const asked = await chatRoute.POST(
+      post({ message: "第一天加一個室內的景點" }),
+      { params },
+    );
+    expect(asked.status).toBe(200);
+    const { messages } = (await asked.json()) as {
+      messages: {
+        proposals: {
+          id: string;
+          params: {
+            steps: { params: { picked?: { placeId: string; name: string } } }[];
+          };
+        }[];
+      }[];
+    };
+    const [proposal] = messages.at(-1)!.proposals;
+    const picked = proposal.params.steps[0].params.picked;
+    expect(picked?.placeId).toMatch(/^osm:n\d+$/);
+
+    const res = await proposalRoute.POST(post({ decision: "confirm" }), {
+      params: Promise.resolve({ id: itineraryId, proposalId: proposal.id }),
+    });
+    expect(res.status).toBe(200);
+    const [first] = await days();
+    expect(first.stops.at(-1)).toMatchObject({
+      placeId: picked!.placeId,
+      name: picked!.name,
+    });
+    expectNoGoogle();
+  });
+
   it("brings a stop back from the trash with its name", async () => {
     const [first] = await days();
     const stop = first.stops.find((s) => s.placeId);

@@ -26,7 +26,7 @@ function dayLabel(days: Rec[], dayId: string): string {
 }
 
 /** The first candidate that isn't what's there now, preferring places not planned elsewhere on the trip. */
-function firstNew(candidates: Rec[]): Rec | undefined {
+export function firstNew(candidates: Rec[]): Rec | undefined {
   const fresh = candidates.filter((c) => !c.isCurrent);
   return fresh.find((c) => !c.plannedElsewhere) ?? fresh[0];
 }
@@ -116,6 +116,9 @@ async function candidatesFor(
 /** The Picker a confirmed change plan uses for this trip. */
 export function autoPicker(trip: Trip): Picker {
   return async (step, days) => {
+    // Found when the plan was made, and what its card showed (ADR-0048).
+    if ("picked" in step.params && step.params.picked)
+      return { ok: true, item: step.params.picked };
     const found = await candidatesFor(step, days, trip);
     const where = dayLabel(days, step.params.dayId);
     if ("problem" in found) return failed(`${where}挑選失敗：${found.problem}`);
