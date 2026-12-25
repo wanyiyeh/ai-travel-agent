@@ -1,8 +1,9 @@
 // PLAN-010 (#477, ADR-0022): whether a new trip is made from OpenStreetMap,
-// and the sources it is made with. Only for admins while it's tried out, and
-// only when every city the trip flies to and from is in a country turned on
-// in OSM_PLACE_COUNTRIES (for example "JP,KR"); otherwise the trip is
-// Google's, exactly as before.
+// and the sources it is made with. A trip is OSM's only when every city it
+// flies to and from is in a country turned on; otherwise it is Google's,
+// exactly as before. Countries in OSM_PUBLIC_COUNTRIES are on for everyone,
+// guests included; OSM_PLACE_COUNTRIES adds countries only admins try out
+// first (ADR-0040). Both take a list such as "JP,KR".
 
 import { lookupAirport } from "@/lib/airportIndex";
 import { estimateTravelTimeSource } from "@/lib/estimateTravelTimeSource";
@@ -12,14 +13,20 @@ import { placeDescriptionLookup } from "./descriptionStore";
 import { createOsmPlaceSource } from "./osmPlaceSource";
 import { loadPlaceFiles, type PlaceFileReader } from "./placeFileStore";
 
-/** The countries turned on, upper case. */
-function enabledCountries(raw = process.env.OSM_PLACE_COUNTRIES): Set<string> {
-  return new Set(
-    (raw ?? "")
-      .split(",")
-      .map((c) => c.trim().toUpperCase())
-      .filter(Boolean),
-  );
+/** A comma-separated country list, upper case. */
+function countryList(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((c) => c.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+/** The countries turned on for this user, upper case. */
+function enabledCountries(isAdmin: boolean): Set<string> {
+  return new Set([
+    ...countryList(process.env.OSM_PUBLIC_COUNTRIES),
+    ...(isAdmin ? countryList(process.env.OSM_PLACE_COUNTRIES) : []),
+  ]);
 }
 
 /**
@@ -31,8 +38,7 @@ export function osmCountriesFor(
   airports: readonly string[],
   isAdmin: boolean,
 ): string[] | undefined {
-  if (!isAdmin) return undefined;
-  const enabled = enabledCountries();
+  const enabled = enabledCountries(isAdmin);
   if (enabled.size === 0) return undefined;
   const countries = countriesOf(airports);
   if (!countries || countries.some((c) => !enabled.has(c.toUpperCase())))

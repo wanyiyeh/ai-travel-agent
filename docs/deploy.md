@@ -102,11 +102,12 @@
 6. 上傳：`npm run osm-upload -- jp` 先看要傳什麼，再加 `--yes`；韓國同樣用 `kr`。步驟見 [runbook](runbook.md)「更新 OSM 地點檔」。
 7. Vercel → Settings → Environment Variables，只在 **Production** 加：
 
-   | 變數                                       | 值                                        |
-   | ------------------------------------------ | ----------------------------------------- |
-   | `R2_ACCOUNT_ID`、`R2_BUCKET`               | 同上                                      |
-   | `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` | **唯讀**那把                              |
-   | `OSM_PLACE_COUNTRIES`                      | `JP,KR`（只對 `ADMIN_EMAILS` 的帳號生效） |
+   | 變數                                       | 值                                                            |
+   | ------------------------------------------ | ------------------------------------------------------------- |
+   | `R2_ACCOUNT_ID`、`R2_BUCKET`               | 同上                                                          |
+   | `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` | **唯讀**那把                                                  |
+   | `OSM_PLACE_COUNTRIES`                      | `JP,KR`（只對 `ADMIN_EMAILS` 的帳號生效）                     |
+   | `OSM_PUBLIC_COUNTRIES`                     | 先不設；開放給所有人時才設，見 runbook「開放或關掉 OSM 行程」 |
 
    Preview 不設：preview 用假資料，讀不到地點檔就用 Google 的假資料。
 

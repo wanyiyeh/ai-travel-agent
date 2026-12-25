@@ -45,7 +45,7 @@
 | 0037 | [OSM 行程從聊天加新城市時，必去景點在伺服器用地點檔比對，當成一般景點排進新城市的行程](0037-chat-must-see-sights-for-new-osm-cities.md)            | Accepted                     | 2026-12-25 |
 | 0038 | [聊天改城市時，新城市被排在回程城市後面，伺服器把它移到回程城市前面；新城市排在最前面時不多出一天](0038-chat-moves-new-city-before-return-city.md) | Accepted                     | 2026-12-25 |
 | 0039 | [聊天推薦城市時，由模型在同一則回覆附上交通方式、約略時數與建議天數，標示僅供參考](0039-chat-recommends-cities-with-estimated-transit.md)          | Accepted                     | 2026-12-25 |
-| 0040 | [開放 OSM 行程給所有使用者，範圍由環境變數 `OSM_PUBLIC_COUNTRIES` 的國家清單決定](0040-osm-for-everyone-by-env-country-list.md)                    | Proposed                     | 2026-12-25 |
+| 0040 | [開放 OSM 行程給所有使用者，範圍由環境變數 `OSM_PUBLIC_COUNTRIES` 的國家清單決定](0040-osm-for-everyone-by-env-country-list.md)                    | Accepted                     | 2026-12-25 |
 
 ## 模板
 
