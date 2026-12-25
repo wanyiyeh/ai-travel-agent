@@ -1,0 +1,367 @@
+[
+  {
+    "id": "tokyo-quiet-cafe",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "安靜、可以坐著看書的咖啡廳",
+    "relevant": [
+      {
+        "categories": ["cafes"]
+      }
+    ]
+  },
+  {
+    "id": "tokyo-ramen",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "好吃的拉麵店",
+    "relevant": [
+      {
+        "cuisine": ["ramen"]
+      }
+    ]
+  },
+  {
+    "id": "tokyo-sushi",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "想吃壽司",
+    "relevant": [
+      {
+        "cuisine": ["sushi"]
+      }
+    ]
+  },
+  {
+    "id": "tokyo-museum",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "下雨天可以逛的博物館或美術館",
+    "relevant": [
+      {
+        "kind": {
+          "tourism": ["museum", "gallery"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "tokyo-garden",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "有日式庭園可以散步的地方",
+    "relevant": [
+      {
+        "kind": {
+          "leisure": ["garden", "park"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "tokyo-view",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "可以看夜景的展望台",
+    "relevant": [
+      {
+        "kind": {
+          "tourism": ["viewpoint", "attraction"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "tokyo-vegan",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "有素食或純素的餐廳",
+    "relevant": [
+      {
+        "diet": ["vegan", "vegetarian"]
+      }
+    ]
+  },
+  {
+    "id": "tokyo-izakaya",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "晚上喝一杯的居酒屋",
+    "relevant": [
+      {
+        "categories": ["bars"]
+      },
+      {
+        "cuisine": ["japanese", "izakaya"]
+      }
+    ]
+  },
+  {
+    "id": "tokyo-shopping",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "買伴手禮的百貨公司",
+    "relevant": [
+      {
+        "categories": ["shopping"]
+      }
+    ]
+  },
+  {
+    "id": "tokyo-temple",
+    "country": "jp",
+    "city": "Tokyo",
+    "q": "有歷史的寺廟",
+    "relevant": [
+      {
+        "categories": ["worship"]
+      }
+    ]
+  },
+  {
+    "id": "kyoto-shrine",
+    "country": "jp",
+    "city": "Kyoto",
+    "q": "有名的神社",
+    "relevant": [
+      {
+        "categories": ["worship"]
+      }
+    ]
+  },
+  {
+    "id": "kyoto-matcha",
+    "country": "jp",
+    "city": "Kyoto",
+    "q": "可以喝抹茶、吃和菓子的店",
+    "relevant": [
+      {
+        "categories": ["cafes"]
+      },
+      {
+        "cuisine": ["japanese", "tea"]
+      }
+    ]
+  },
+  {
+    "id": "kyoto-tofu",
+    "country": "jp",
+    "city": "Kyoto",
+    "q": "湯豆腐或精進料理",
+    "relevant": [
+      {
+        "diet": ["vegetarian", "vegan"]
+      },
+      {
+        "cuisine": ["japanese", "tofu"]
+      }
+    ]
+  },
+  {
+    "id": "kyoto-garden",
+    "country": "jp",
+    "city": "Kyoto",
+    "q": "安靜的庭園",
+    "relevant": [
+      {
+        "kind": {
+          "leisure": ["garden", "park"]
+        }
+      },
+      {
+        "categories": ["worship"]
+      }
+    ]
+  },
+  {
+    "id": "kyoto-market",
+    "country": "jp",
+    "city": "Kyoto",
+    "q": "可以邊走邊吃的市場",
+    "relevant": [
+      {
+        "categories": ["markets"]
+      }
+    ]
+  },
+  {
+    "id": "osaka-takoyaki",
+    "country": "jp",
+    "city": "Osaka",
+    "q": "章魚燒",
+    "relevant": [
+      {
+        "cuisine": ["takoyaki", "okonomiyaki", "japanese"]
+      },
+      {
+        "categories": ["fastFood"]
+      }
+    ]
+  },
+  {
+    "id": "osaka-aquarium",
+    "country": "jp",
+    "city": "Osaka",
+    "q": "帶小孩去的水族館或動物園",
+    "relevant": [
+      {
+        "kind": {
+          "tourism": ["aquarium", "zoo", "theme_park"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "osaka-castle",
+    "country": "jp",
+    "city": "Osaka",
+    "q": "城堡",
+    "relevant": [
+      {
+        "kind": {
+          "historic": ["castle"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "osaka-bar",
+    "country": "jp",
+    "city": "Osaka",
+    "q": "有氣氛的酒吧",
+    "relevant": [
+      {
+        "categories": ["bars"]
+      }
+    ]
+  },
+  {
+    "id": "osaka-curry",
+    "country": "jp",
+    "city": "Osaka",
+    "q": "咖哩飯",
+    "relevant": [
+      {
+        "cuisine": ["curry", "indian", "japanese"]
+      }
+    ]
+  },
+  {
+    "id": "seoul-palace",
+    "country": "kr",
+    "city": "Seoul",
+    "q": "古宮",
+    "relevant": [
+      {
+        "kind": {
+          "historic": ["castle", "monument"],
+          "tourism": ["attraction", "museum"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "seoul-cafe",
+    "country": "kr",
+    "city": "Seoul",
+    "q": "網美咖啡廳",
+    "relevant": [
+      {
+        "categories": ["cafes"]
+      }
+    ]
+  },
+  {
+    "id": "seoul-bbq",
+    "country": "kr",
+    "city": "Seoul",
+    "q": "韓式烤肉",
+    "relevant": [
+      {
+        "cuisine": ["korean", "barbecue", "bbq"]
+      }
+    ]
+  },
+  {
+    "id": "seoul-market",
+    "country": "kr",
+    "city": "Seoul",
+    "q": "傳統市場吃小吃",
+    "relevant": [
+      {
+        "categories": ["markets"]
+      }
+    ]
+  },
+  {
+    "id": "seoul-museum",
+    "country": "kr",
+    "city": "Seoul",
+    "q": "下雨天的博物館",
+    "relevant": [
+      {
+        "kind": {
+          "tourism": ["museum", "gallery"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "seoul-temple",
+    "country": "kr",
+    "city": "Seoul",
+    "q": "佛寺",
+    "relevant": [
+      {
+        "categories": ["worship"]
+      }
+    ]
+  },
+  {
+    "id": "seoul-shopping",
+    "country": "kr",
+    "city": "Seoul",
+    "q": "逛街買衣服的百貨商場",
+    "relevant": [
+      {
+        "categories": ["shopping"]
+      }
+    ]
+  },
+  {
+    "id": "busan-seafood",
+    "country": "kr",
+    "city": "Busan",
+    "q": "海鮮餐廳",
+    "relevant": [
+      {
+        "cuisine": ["seafood", "fish", "korean"]
+      }
+    ]
+  },
+  {
+    "id": "busan-view",
+    "country": "kr",
+    "city": "Busan",
+    "q": "看海的景點",
+    "relevant": [
+      {
+        "kind": {
+          "tourism": ["viewpoint", "attraction"],
+          "leisure": ["park"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "busan-temple",
+    "country": "kr",
+    "city": "Busan",
+    "q": "海邊的寺廟",
+    "relevant": [
+      {
+        "categories": ["worship"]
+      }
+    ]
+  }
+]

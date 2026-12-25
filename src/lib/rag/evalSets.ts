@@ -1,0 +1,94 @@
+// PLAN-014 (#546): the hand-labelled question sets in scripts/rag-eval/ and
+// what counts as a right answer. Knowledge questions name the Wikivoyage
+// article and section that answer them, not piece ids, and place queries
+// name what kind of place answers them, not OSM ids, so neither set goes
+// stale when the files are rebuilt.
+
+import { z } from "zod";
+
+import type { PackagedPlace } from "@/lib/osm/placeFile";
+
+import type { KnowledgeChunk } from "./knowledgeFile";
+
+const sectionLabelSchema = z.object({
+  article: z.string().min(1),
+  /** A heading path prefix: ["Buy"] also matches ["Buy", "Tipping"]. */
+  section: z.array(z.string().min(1)),
+});
+export type SectionLabel = z.infer<typeof sectionLabelSchema>;
+
+export const knowledgeQuestionSchema = z.object({
+  id: z.string().min(1),
+  country: z.string().regex(/^[a-z]{2}$/),
+  q: z.string().min(1),
+  /** City articles the trip has, as retrieval would be told. */
+  cities: z.array(z.string().min(1)).default([]),
+  /** Any one of these answers the question. */
+  relevant: z.array(sectionLabelSchema).min(1),
+});
+export type KnowledgeQuestion = z.infer<typeof knowledgeQuestionSchema>;
+
+const placeMatchSchema = z
+  .object({
+    categories: z.array(z.string().min(1)).optional(),
+    /** OSM key → values, e.g. { tourism: ["museum"] }. */
+    kind: z.record(z.string(), z.array(z.string().min(1))).optional(),
+    /** Any of these in the cuisine tag. */
+    cuisine: z.array(z.string().min(1)).optional(),
+    diet: z.array(z.enum(["vegan", "vegetarian", "halal"])).optional(),
+  })
+  .refine((m) => Object.values(m).some((v) => v !== undefined), {
+    message: "A match needs at least one condition",
+  });
+export type PlaceMatch = z.infer<typeof placeMatchSchema>;
+
+export const placeQuerySchema = z.object({
+  id: z.string().min(1),
+  country: z.string().regex(/^[a-z]{2}$/),
+  /** The place file city's English name; places near it are searched. */
+  city: z.string().min(1),
+  q: z.string().min(1),
+  /** Any one of these makes a place relevant. */
+  relevant: z.array(placeMatchSchema).min(1),
+});
+export type PlaceQuery = z.infer<typeof placeQuerySchema>;
+
+export function chunkMatches(
+  chunk: KnowledgeChunk,
+  label: SectionLabel,
+): boolean {
+  return (
+    chunk.article === label.article &&
+    label.section.every((s, i) => chunk.section[i] === s)
+  );
+}
+
+/** Every condition of the match holds for the place. */
+export function placeMatches(place: PackagedPlace, match: PlaceMatch): boolean {
+  if (
+    match.categories &&
+    !match.categories.some((c) => (place.categories as string[]).includes(c))
+  )
+    return false;
+  if (match.kind) {
+    const ok = Object.entries(match.kind).some(([key, values]) => {
+      const v = place.kind[key];
+      return v !== undefined && values.includes(v);
+    });
+    if (!ok) return false;
+  }
+  if (match.cuisine) {
+    const cuisines = (place.tags?.cuisine ?? "")
+      .split(";")
+      .map((c) => c.trim());
+    if (!match.cuisine.some((c) => cuisines.includes(c))) return false;
+  }
+  if (match.diet) {
+    const ok = match.diet.some((d) => {
+      const v = place.tags?.[`diet:${d}`];
+      return v === "yes" || v === "only";
+    });
+    if (!ok) return false;
+  }
+  return true;
+}
