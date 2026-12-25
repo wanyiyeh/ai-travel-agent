@@ -101,6 +101,16 @@ const CITY_ALIASES: Record<
   淡路島: { city: "洲本市" },
   巨濟島: { city: "巨濟市" },
   江華島: { city: "江華邑" },
+  佐渡島: { city: "佐渡市" },
+  對馬島: { city: "對馬市" },
+  利尻島: { city: "利尻富士町" },
+  禮文島: { city: "禮文町" },
+  竹富島: { city: "竹富町" },
+  奄美大島: { city: "奄美市" },
+  伊豆大島: { city: "大島町" },
+  鬱陵島: { city: "鬱陵邑" },
+  珍島: { city: "珍島邑" },
+  莞島: { city: "莞島邑" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),

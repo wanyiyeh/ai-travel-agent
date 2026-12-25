@@ -106,6 +106,24 @@ describe("placeSearch", () => {
     expect(findCity(cities, "昭和島")).toBeUndefined();
   });
 
+  it.each([
+    ["佐渡島", "佐渡市"],
+    ["對馬島", "對馬市"],
+    ["利尻島", "利尻富士町"],
+    ["禮文島", "禮文町"],
+    ["竹富島", "竹富町"],
+    ["奄美大島", "奄美市"],
+    ["伊豆大島", "大島町"],
+    ["鬱陵島", "鬱陵邑"],
+    ["珍島", "珍島邑"],
+    ["莞島", "莞島邑"],
+  ])("finds %s as %s", (island, town) => {
+    const cities = [
+      { id: "n1", place: "town" as const, name: town, lat: 35, lng: 135 },
+    ];
+    expect(findCity(cities, island)?.id).toBe("n1");
+  });
+
   it("takes a city's node over its boundary, even a more populous one", () => {
     const busan = {
       place: "city" as const,
