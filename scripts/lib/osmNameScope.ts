@@ -6,10 +6,17 @@ import type { NameTask } from "@/lib/experimental/osmNames";
 import type { ImportedCity } from "@/lib/osm/importFeatures";
 import {
   inNameScope,
+  namedByScore,
   SESSION_NAMED_COUNTRIES,
 } from "@/lib/experimental/nameBatches";
-import { toPackagedCity, type PackagedCity } from "@/lib/osm/placeFile";
+import {
+  placeFileVersion,
+  toPackagedCity,
+  type PackagedCity,
+} from "@/lib/osm/placeFile";
 import { scoredCitiesIn } from "@/lib/osm/sightScores";
+
+import { loadSightScoreCache } from "./osmSightScoreCache";
 
 /** Where a session-named country's translation file is kept (not in git). */
 export const sessionNamesFile = (country: string) =>
@@ -33,6 +40,24 @@ export async function loadPopularCities(
   return found;
 }
 
+/** The places whose kept score asks for a name; none before osm-score ran. */
+export async function loadNamedByScore(
+  db: PrismaClient,
+  country: string,
+): Promise<ReadonlySet<string>> {
+  const [meta] = await db.$queryRaw<{ extract_timestamp: string }[]>`
+    SELECT extract_timestamp FROM osm_import WHERE country = ${country}`;
+  if (!meta) return new Set();
+  const cache = loadSightScoreCache(
+    country,
+    placeFileVersion(meta.extract_timestamp),
+  );
+  return namedByScore(
+    country,
+    Object.values(cache.cities).map((c) => c.scores),
+  );
+}
+
 /**
  * The ids a translation file must answer for, or undefined for a country
  * whose whole list is translated (Japan, Korea).
@@ -44,5 +69,8 @@ export async function loadRequiredNames(
 ): Promise<ReadonlySet<string> | undefined> {
   if (!SESSION_NAMED_COUNTRIES.includes(country)) return undefined;
   const cities = await loadPopularCities(db, country);
-  return new Set(tasks.filter((t) => inNameScope(t, cities)).map((t) => t.id));
+  const byScore = await loadNamedByScore(db, country);
+  return new Set(
+    tasks.filter((t) => inNameScope(t, cities, byScore)).map((t) => t.id),
+  );
 }

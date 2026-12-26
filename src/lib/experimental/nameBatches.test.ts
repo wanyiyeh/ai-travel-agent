@@ -11,6 +11,7 @@ import {
   inNameScope,
   mergeNames,
   nameBatchText,
+  namedByScore,
 } from "./nameBatches";
 import type { PackagedCity } from "@/lib/osm/placeFile";
 import { displayNameOf, findCity } from "@/lib/osm/placeSearch";
@@ -60,6 +61,26 @@ describe("inNameScope by city", () => {
     expect(inNameScope(task({ sitelinks: 3 }), [BANGKOK])).toBe(true);
     const temple = task({ sitelinks: 1, lat: 18.79, lng: 98.98 });
     expect(inNameScope(temple, [BANGKOK, CHIANG_MAI])).toBe(true);
+  });
+});
+
+describe("namedByScore", () => {
+  const scores: Record<string, { score: number }>[] = [
+    { n1: { score: 10 }, n2: { score: 6 } },
+    { n3: { score: 7 } },
+  ];
+
+  it("asks for Vietnam's highly scored places, within reach of a city", () => {
+    const ids = namedByScore("vn", scores);
+    expect([...ids]).toEqual(["n1", "n3"]);
+    const bay = task({ id: "n1", sitelinks: 0 });
+    expect(inNameScope(bay, [BANGKOK], ids)).toBe(true);
+    expect(inNameScope(bay, [CHIANG_MAI], ids)).toBe(false);
+    expect(inNameScope({ ...bay, id: "n2" }, [BANGKOK], ids)).toBe(false);
+  });
+
+  it("leaves Thailand to its Wikipedia coverage", () => {
+    expect(namedByScore("th", scores).size).toBe(0);
   });
 });
 

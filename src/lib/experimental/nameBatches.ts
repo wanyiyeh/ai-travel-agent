@@ -29,20 +29,47 @@ export const NAMES_PER_BATCH = 100;
  */
 const MIN_SITELINKS: Readonly<Record<string, number>> = { 曼谷: 3 };
 
+/**
+ * Claude's score from which a sight is named whatever Wikipedia says, by
+ * country (#612): most of Vietnam's best sights have no Wikidata entry in
+ * OSM, 下龍灣 and all of 沙壩's among them. Asked once the city is scored.
+ */
+const MIN_NAMED_SCORE: Readonly<Record<string, number>> = { vn: 7 };
+
+/** The places of `country` any of its cities' scores ask a name for. */
+export function namedByScore(
+  country: string,
+  cityScores: readonly Readonly<Record<string, { score: number }>>[],
+): Set<string> {
+  const min = MIN_NAMED_SCORE[country];
+  if (min === undefined) return new Set();
+  return new Set(
+    cityScores.flatMap((scores) =>
+      Object.entries(scores)
+        .filter(([, { score }]) => score >= min)
+        .map(([id]) => id),
+    ),
+  );
+}
+
 /** A popular city, by its name in SCORED_CITIES. */
 export interface NameCity {
   name: string;
   city: { lat: number; lng: number };
 }
 
-/** Well known for a popular city within reach: as far as sights are scored. */
+/**
+ * Well known, or scored high (namedByScore), for a popular city within
+ * reach: as far as sights are scored.
+ */
 export function inNameScope(
-  task: Pick<NameTask, "sitelinks" | "lat" | "lng">,
+  task: Pick<NameTask, "id" | "sitelinks" | "lat" | "lng">,
   cities: readonly NameCity[],
+  byScore: ReadonlySet<string> = new Set(),
 ): boolean {
   return cities.some(
     ({ name, city }) =>
-      task.sitelinks >= (MIN_SITELINKS[name] ?? 1) &&
+      (byScore.has(task.id) || task.sitelinks >= (MIN_SITELINKS[name] ?? 1)) &&
       haversineKm(task.lat, task.lng, city.lat, city.lng) <=
         SHORTLIST_RADIUS_KM,
   );
