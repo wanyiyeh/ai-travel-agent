@@ -332,6 +332,7 @@ describe("isAllowedReligion", () => {
     expect(isAllowedReligion("buddhist;shinto")).toBe(true);
     expect(isAllowedReligion("曹洞宗")).toBe(true);
     expect(isAllowedReligion("천주교")).toBe(true);
+    expect(isAllowedReligion("vietnamese_folk")).toBe(true);
     expect(isAllowedReligion(undefined)).toBe(true);
   });
 

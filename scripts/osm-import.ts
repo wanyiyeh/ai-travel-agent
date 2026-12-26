@@ -40,6 +40,7 @@ const EXTRACTS: Record<string, string> = {
   jp: "asia/japan",
   kr: "asia/south-korea",
   th: "asia/thailand",
+  vn: "asia/vietnam",
 };
 const CACHE_DIR = resolve(".cache", "osm");
 const IMAGE = "ai-travel-agent-osmium";
@@ -162,7 +163,7 @@ async function importCountry(db: PrismaClient, country: string) {
     "-o",
     `${country}-filtered.osm.pbf`,
     `${country}.osm.pbf`,
-    ...osmiumFilterExpressions(),
+    ...osmiumFilterExpressions(country),
   );
   console.log(`${country}: exporting`);
   osmium(
@@ -284,7 +285,7 @@ async function stats(db: PrismaClient) {
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0)
-    throw new Error("Usage: osm-import <jp|kr|th>... | stats");
+    throw new Error("Usage: osm-import <jp|kr|th|vn>... | stats");
   mkdirSync(CACHE_DIR, { recursive: true });
   const db = await ensureDatabase();
   try {

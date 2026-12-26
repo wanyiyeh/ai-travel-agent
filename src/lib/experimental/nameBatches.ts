@@ -14,11 +14,14 @@ import {
 import { haversineKm } from "@/lib/geo";
 import { wrapUntrusted } from "@/lib/untrustedInput";
 
-import { SHORTLIST_RADIUS_KM } from "@/lib/osm/sightScores";
+import {
+  SHORTLIST_RADIUS_KM,
+  WELL_KNOWN_MIN_SCORE,
+} from "@/lib/osm/sightScores";
 import { simplifiedIn } from "@/lib/osm/traditionalChinese";
 
 /** Countries named this way; Japan's and Korea's lists were translated whole. */
-export const SESSION_NAMED_COUNTRIES: readonly string[] = ["th"];
+export const SESSION_NAMED_COUNTRIES: readonly string[] = ["th", "vn"];
 /** Places per batch file: a reply short enough to write in one go. */
 export const NAMES_PER_BATCH = 100;
 
@@ -29,20 +32,43 @@ export const NAMES_PER_BATCH = 100;
  */
 const MIN_SITELINKS: Readonly<Record<string, number>> = { 曼谷: 3 };
 
+/**
+ * The places of `country` any of its cities' scores ask a name for
+ * (WELL_KNOWN_MIN_SCORE), once the city is scored.
+ */
+export function namedByScore(
+  country: string,
+  cityScores: readonly Readonly<Record<string, { score: number }>>[],
+): Set<string> {
+  const min = WELL_KNOWN_MIN_SCORE[country];
+  if (min === undefined) return new Set();
+  return new Set(
+    cityScores.flatMap((scores) =>
+      Object.entries(scores)
+        .filter(([, { score }]) => score >= min)
+        .map(([id]) => id),
+    ),
+  );
+}
+
 /** A popular city, by its name in SCORED_CITIES. */
 export interface NameCity {
   name: string;
   city: { lat: number; lng: number };
 }
 
-/** Well known for a popular city within reach: as far as sights are scored. */
+/**
+ * Well known, or scored high (namedByScore), for a popular city within
+ * reach: as far as sights are scored.
+ */
 export function inNameScope(
-  task: Pick<NameTask, "sitelinks" | "lat" | "lng">,
+  task: Pick<NameTask, "id" | "sitelinks" | "lat" | "lng">,
   cities: readonly NameCity[],
+  byScore: ReadonlySet<string> = new Set(),
 ): boolean {
   return cities.some(
     ({ name, city }) =>
-      task.sitelinks >= (MIN_SITELINKS[name] ?? 1) &&
+      (byScore.has(task.id) || task.sitelinks >= (MIN_SITELINKS[name] ?? 1)) &&
       haversineKm(task.lat, task.lng, city.lat, city.lng) <=
         SHORTLIST_RADIUS_KM,
   );

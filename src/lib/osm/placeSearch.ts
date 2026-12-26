@@ -127,6 +127,14 @@ const CITY_ALIASES: Record<
   蘇梅島: { city: "Ko Samui" },
   喀比: { city: "Krabi" },
   甲米: { city: "Krabi" },
+  // Vietnam (#612): 下龍 is no longer a city in OSM; the province's point is
+  // in the middle of it.
+  胡志明市: { city: "Ho Chi Minh City" },
+  胡志明: { city: "Ho Chi Minh City" },
+  下龍灣: { city: "Quảng Ninh" },
+  下龍: { city: "Quảng Ninh" },
+  沙壩: { city: "Sa Pa" },
+  富國島: { city: "Phú Quốc" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),
