@@ -198,6 +198,40 @@ describe("the city's best known sight on an OSM trip", () => {
     expect(names[0]).not.toContain("Falls");
   });
 
+  // 清邁 (#613): 契迪龍寺 was planned, so 素帖寺, just as famous, never was.
+  it("takes the day when another just as famous is already planned", async () => {
+    const inTown = place("Cathedral", 0.1, 10);
+    useSource("osm", [inTown, landmark(), ...TOWN, ...NEAR_SHRINE]);
+    const { names } = await plan(2);
+    expect(names.flat()).toContain("Cathedral");
+    expect(names.filter((day) => day.includes("Shrine"))).toHaveLength(1);
+  });
+
+  it("takes the first of several left out, for one day only", async () => {
+    useSource("osm", [
+      place("Cathedral", 0.1, 10),
+      landmark(),
+      place("Fort", -8, 10),
+      ...TOWN,
+      ...NEAR_SHRINE,
+      place("Moat", -8.3, 4),
+    ]);
+    const names = (await plan(3)).names.flat();
+    expect(names).toContain("Cathedral");
+    expect(names).toContain("Shrine");
+    expect(names).not.toContain("Fort");
+  });
+
+  it("changes nothing when the one left out is less famous than the best", async () => {
+    useSource("osm", [
+      place("Cathedral", 0.1, 10),
+      landmark({ fame: 9 }),
+      ...TOWN,
+      ...NEAR_SHRINE,
+    ]);
+    expect((await plan(2)).names.flat()).not.toContain("Shrine");
+  });
+
   it("leaves a day planned around something else alone", async () => {
     useSource("osm", [landmark(), ...TOWN, ...NEAR_SHRINE]);
     const { names } = await plan(1, { ownTitleDays: new Set([0]) });
