@@ -1,7 +1,7 @@
 # ADR-0051：新國家的 OSM 只替熱門城市的知名地點寫中文名稱與介紹，由 Claude Code session 寫
 
 日期：2026-12-26
-狀態：Proposed
+狀態：Accepted
 
 ## 背景
 

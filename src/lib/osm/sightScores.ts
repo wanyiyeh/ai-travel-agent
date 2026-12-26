@@ -92,6 +92,19 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "光州",
     "麗水",
   ],
+  // PLAN-016, chosen by the user 2026-12-26; also the cities whose known
+  // places a session names and describes (ADR-0051).
+  th: [
+    "曼谷",
+    "清邁",
+    "清萊",
+    "普吉",
+    "芭達雅",
+    "大城",
+    "華欣",
+    "蘇梅島",
+    "喀比",
+  ],
 };
 
 /** Enough to reach markets and shopping streets with few Wikipedia pages. */

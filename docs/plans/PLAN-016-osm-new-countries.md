@@ -1,7 +1,7 @@
 ---
-status: draft # draft | approved | in-progress | done
+status: in-progress # draft | approved | in-progress | done
 branch: plan-016-osm-new-countries
-issue: # 父 issue 編號，approved 後填寫
+issue: 599
 created: 2026-12-26
 ---
 
@@ -11,7 +11,7 @@ created: 2026-12-26
 
 讓日韓以外的行程也能用 OpenStreetMap 產生，不付 Google 費用。先做一個國家的熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫。取捨見 [ADR-0051](../adr/0051-session-names-and-describes-popular-osm-sights.md)。
 
-國家順序（**待使用者確認**）：
+國家順序（使用者 2026-12-26 確認）：
 
 1. **泰國**：曼谷、清邁、清萊、普吉、芭達雅、大城、華欣、蘇梅島、喀比
 2. 越南
@@ -78,12 +78,12 @@ flowchart LR
 
 ## 任務拆解
 
-1. 匯入泰國：下載設定、熱門城市清單；印出每個城市範圍內的知名地點數與可用的現成中文名數
-2. 名稱的匯出、匯入與檢查，以及沒有中文名時顯示英文名，含單元測試
-3. session 寫泰國的名稱，先寫曼谷一批給使用者看，同意後寫其餘城市
-4. 打包、評分（先問），session 寫介紹
-5. 曼谷、清邁試排（先問），使用者依三項標準判斷；通過後上傳 R2，加進 `OSM_PLACE_COUNTRIES` 給管理者試用
-6. 文件：功能頁、runbook 的「加一個新國家」步驟、README 腳本表、`docs/data-sources.md`
+1. （#600）匯入泰國：下載設定、熱門城市清單；印出每個城市範圍內的知名地點數與可用的現成中文名數
+2. （#601）名稱的匯出、匯入與檢查，以及沒有中文名時顯示英文名，含單元測試
+3. （#602）session 寫泰國的名稱，先寫曼谷一批給使用者看，同意後寫其餘城市
+4. （#603）打包、評分（先問），session 寫介紹
+5. （#604）曼谷、清邁試排（先問），使用者依三項標準判斷；通過後上傳 R2，加進 `OSM_PLACE_COUNTRIES` 給管理者試用
+6. （#605）文件：功能頁、runbook 的「加一個新國家」步驟、README 腳本表、`docs/data-sources.md`
 
 ## 完成後遷移清單
 
