@@ -47,10 +47,18 @@ OSM 行程沒有地圖：Google 的條款不能跟別家的內容混用，所以
 - 地圖上必須顯示 OpenMapTiles 與 OpenStreetMap 的出處；OpenFreeMap 的可省略，我們一起標。
 - `@vis.gl/react-google-maps` 在 Google 行程還存在時繼續保留，兩套地圖並存。
 
-## 還沒驗證（PLAN-015 任務 1）
+## 技術驗證（2026-12-26，#586）
 
-- MapLibre 6 只提供 ES module，worker 是獨立的檔案；在 Turbopack 能不能正常打包
-- `@vis.gl/react-maplibre` 8.2.0 搭配 MapLibre 6（套件宣告支援 4.0 以上）
+用暫時的測試頁（沒有合併）在 Next.js 16.5.3 的正式建置與 `dev:design` 跑過，兩者都強制執行 CSP，東京與首爾的底圖、標記、連線、出處都正常：
+
+- **worker 要自己指定位址**：MapLibre 預設在自己的檔案旁邊找 worker，Turbopack 打包後那裡沒有這個檔，地圖會是空白。把 `new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href` 傳給 `<Map>` 的 `workerUrl` 就正常。
+- **CSP**：`connect-src` 加 `https://tiles.openfreemap.org` 就夠，worker 與圖示現有設定已允許。
+- **下載量**：地圖程式約 285 KB 加 worker 約 145 KB（壓縮後），點開地圖才下載；第一次開地圖的圖磚與字型約 0.8～2.3 MB，越放大越多。
+- **中文地名**：文字圖層的 `text-field` 改成先取 `name:zh-Hant`、`name:zh`，區名顯示成「澀谷區」「首爾特別市」；街道與車站多半仍是當地文字加拼音。
+- **`@vis.gl/react-maplibre` 8.2.0 搭配 MapLibre 6.23.1** 沒有問題。
+- liberty 樣式會在 Console 印出幾則公路編號的警告，不影響畫面。
+
+只在無頭 Chromium 測過，還沒測真的手機與 Safari。
 
 ## 相關
 
