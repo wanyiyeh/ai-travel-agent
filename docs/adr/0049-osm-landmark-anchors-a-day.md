@@ -1,7 +1,7 @@
 # ADR-0049：OSM 行程漏掉代表景點時，讓它當其中一天的主景點，當天扣掉往返交通
 
 日期：2026-12-26
-狀態：Accepted（決策 6 由 [ADR-0051](0051-osm-lunch-by-the-days-sights.md) 取代）
+狀態：Accepted（決策 2 由 [ADR-0053](0053-osm-tied-landmarks.md)、決策 6 由 [ADR-0051](0051-osm-lunch-by-the-days-sights.md) 取代）
 
 ## 背景
 

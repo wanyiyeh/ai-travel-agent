@@ -62,6 +62,33 @@ export const isNightCandidate = (
   (p.score ?? 0) >= DISTRICT_MIN_SCORE &&
   (isDistrict(p) ? !!p.tags?.wikidata : isPlainAttraction(p));
 
+/**
+ * Names of convenience store chains, at the start of the local name. Mappers
+ * tag many of these stores as restaurants, and one was planned for lunch
+ * (#614). The name tells them apart better than the tags: `shop=convenience`
+ * is also on real noodle shops, and a `brand` of 7-Eleven on 吉野家.
+ */
+const CONVENIENCE_STORE_NAMES = [
+  /^(7|seven)[\s-]?eleven/,
+  /^7-11(?!\d)/,
+  /^セブン[\s・-]?イレブン/,
+  /^เซเว่น\s?อีเลฟเว่น/,
+  /^세븐일레븐/,
+  /^(ファミリーマート|family\s?mart)/,
+  /^(ローソン|lawson($|\s))/,
+  /^(ミニストップ|미니스톱|mini\s?stop)/,
+  /^(デイリーヤマザキ|セイコーマート)/,
+  /^(이마트|emart\s?)24/,
+  /^gs\s?25/,
+  // Two letters start many other names: alone, or with a branch's name.
+  /^cu($|\s.*점$)/,
+];
+
+function isConvenienceStore(name: string | undefined): boolean {
+  const plain = name?.normalize("NFKC").trim().toLowerCase() ?? "";
+  return CONVENIENCE_STORE_NAMES.some((pattern) => pattern.test(plain));
+}
+
 const CUISINE_TYPES: Record<string, string> = {
   ramen: "ramen_restaurant",
   sushi: "sushi_restaurant",
@@ -118,23 +145,12 @@ const listOf = (value: string | undefined) =>
     .map((v) => v.trim().toLowerCase())
     .filter(Boolean);
 
-/**
- * The types a place carries, main type first: the rule engine reads types[0]
- * as the primary type. Temples, parks, markets and malls have no
- * "attraction" tag in OSM, so they count as a tourist_attraction only with a
- * Wikidata entry; every neighbourhood shrine would otherwise be a sight.
- * A district is one only with Claude's score (DISTRICT_MIN_SCORE). Its type
- * is our own "district", not Google's "neighborhood", so the stay a district
- * gets never changes what a Google place's types map to.
- */
-export function placeTypesOf(
-  place: Pick<PackagedPlace, "kind" | "tags" | "score" | "night">,
+/** The types of a place to eat or drink; none for anything else. */
+function foodTypesOf(
+  kind: PackagedPlace["kind"],
+  tags: NonNullable<PackagedPlace["tags"]>,
 ): string[] {
-  const { kind } = place;
-  const tags = place.tags ?? {};
   const out: string[] = [];
-  const notable = !!tags.wikidata;
-
   if (kind.amenity === "restaurant" || kind.amenity === "fast_food") {
     for (const c of listOf(tags.cuisine)) {
       if (CUISINE_TYPES[c]) out.push(CUISINE_TYPES[c]);
@@ -161,6 +177,29 @@ export function placeTypesOf(
         : "pub",
     );
   }
+  return out;
+}
+
+/**
+ * The types a place carries, main type first: the rule engine reads types[0]
+ * as the primary type. Temples, parks, markets and malls have no
+ * "attraction" tag in OSM, so they count as a tourist_attraction only with a
+ * Wikidata entry; every neighbourhood shrine would otherwise be a sight.
+ * A district is one only with Claude's score (DISTRICT_MIN_SCORE). Its type
+ * is our own "district", not Google's "neighborhood", so the stay a district
+ * gets never changes what a Google place's types map to.
+ */
+export function placeTypesOf(
+  place: Pick<PackagedPlace, "kind" | "tags" | "score" | "night"> &
+    Partial<Pick<PackagedPlace, "name">>,
+): string[] {
+  const { kind } = place;
+  const tags = place.tags ?? {};
+  const out: string[] = [];
+  const notable = !!tags.wikidata;
+
+  if (isConvenienceStore(place.name)) out.push("convenience_store");
+  else out.push(...foodTypesOf(kind, tags));
 
   if (kind.historic === "castle") out.push("castle", "tourist_attraction");
   if (kind.amenity === "place_of_worship") {
