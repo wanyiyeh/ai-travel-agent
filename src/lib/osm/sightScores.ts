@@ -105,6 +105,18 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "蘇梅島",
     "喀比",
   ],
+  // Chosen by the user 2026-12-26, named and described the same way.
+  vn: [
+    "河內",
+    "胡志明市",
+    "峴港",
+    "會安",
+    "順化",
+    "下龍灣",
+    "沙壩",
+    "芽莊",
+    "富國島",
+  ],
 };
 
 /** Enough to reach markets and shopping streets with few Wikipedia pages. */

@@ -173,3 +173,27 @@ describe("Thai names", () => {
     expect(ids).toEqual(["n1", "n2", "n3", "n4", "n5", "n6"]);
   });
 });
+
+describe("Vietnamese cities (#612)", () => {
+  it("finds the ones OSM has under another name", () => {
+    const city = (id: string, name: string, zh?: string): PackagedCity => ({
+      id,
+      place: "city",
+      name,
+      ...(zh ? { zh } : {}),
+      lat: 0,
+      lng: 0,
+    });
+    const cities = [
+      city("n1", "Quảng Ninh", "廣寧城庯"),
+      city("n2", "Sa Pa"),
+      city("n3", "Phú Quốc", "富國市"),
+      { ...city("n4", "Hạ Long"), place: "village" as const },
+      { ...city("n5", "Thành phố Hồ Chí Minh"), en: "Ho Chi Minh City" },
+    ];
+    const ids = ["下龍灣", "沙壩", "富國島", "胡志明市"].map(
+      (name) => findCity(cities, name)?.id,
+    );
+    expect(ids).toEqual(["n1", "n2", "n3", "n5"]);
+  });
+});
