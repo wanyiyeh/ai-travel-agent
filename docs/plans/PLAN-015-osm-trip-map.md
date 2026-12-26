@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: claude/nice-bardeen-yna4bf
 issue: 585
 created: 2026-12-26
@@ -11,7 +11,7 @@ created: 2026-12-26
 
 日本、韓國的新行程已經對所有人改用 OpenStreetMap（OSM）的地點（#529），但切到地圖模式只看到「這份行程暫時沒有地圖」（`src/components/ViewContent.tsx`）。這份計畫讓 OSM 行程有自己的地圖：標出每天的景點、三餐、住宿與順序，不呼叫 Google、不需要金鑰、不計費。
 
-方向在 [ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md) 已決定（MapLibre 加 OpenFreeMap，不穩時改自己放 Protomaps 檔案）。實作的選擇見 [ADR-0050 草稿](../adr/0050-maplibre-openfreemap-for-osm-trip-maps.md)。
+方向在 [ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md) 已決定（MapLibre 加 OpenFreeMap，不穩時改自己放 Protomaps 檔案）。實作的選擇見 [ADR-0050](../adr/0050-maplibre-openfreemap-for-osm-trip-maps.md)。
 
 ## 非目標
 
