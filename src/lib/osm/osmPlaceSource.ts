@@ -103,7 +103,7 @@ export function createOsmPlaceSource(
   const typesOf = new Map(places.map((p) => [p.id, placeTypesOf(p)]));
   const placeById = new Map(places.map((p) => [p.id, p]));
   const cityById = new Map(cities.map((c) => [c.id, c]));
-  const { rank, fameOf } = createOsmRanking(places);
+  const { rank, fameOf, chainOf } = createOsmRanking(places);
 
   const grid = new Map<string, PackagedPlace[]>();
   for (const p of places) {
@@ -271,6 +271,11 @@ export function createOsmPlaceSource(
         lat: p.lat,
         lng: p.lng,
       };
+    },
+
+    chainOf(placeId) {
+      const place = placeById.get(elementIdOf(placeId) ?? "");
+      return place && chainOf(place);
     },
   };
 }

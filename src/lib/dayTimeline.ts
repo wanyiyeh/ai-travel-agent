@@ -30,6 +30,20 @@ export function isMovableMeal(mealType: MealType): mealType is MovableMeal {
 }
 
 /**
+ * How many of the day's stops come before lunch when the traveler didn't
+ * place it: those up to the first afternoon stop, or half when none is tagged.
+ */
+export function lunchIndexByRule<S>(
+  stops: readonly S[],
+  getTimeOfDay: (stop: S) => TimeOfDay | undefined,
+): number {
+  const firstAfternoon = stops.findIndex(
+    (s) => getTimeOfDay(s) === "afternoon",
+  );
+  return firstAfternoon >= 0 ? firstAfternoon : Math.ceil(stops.length / 2);
+}
+
+/**
  * One day's stops and meals as a single ordered list. Shared by the day card
  * and the map's route polyline so both show the same order.
  *
@@ -53,17 +67,28 @@ export function buildDayTimeline<S, M>(
   // A stop that dinner comes right before: an evening show, eaten near the
   // venue (fixedEvents.ts hasDinnerBefore) instead of after a 21:00 finish.
   dinnerBefore?: (stop: S) => boolean,
-  { positions = {}, indexOf }: { positions?: MealPositions; indexOf?: (stop: S, listIndex: number) => number } = {}
+  {
+    positions = {},
+    indexOf,
+  }: {
+    positions?: MealPositions;
+    indexOf?: (stop: S, listIndex: number) => number;
+  } = {},
 ): DayTimelineItem<S, M>[] {
   const mealItem = (mealType: MealType): DayTimelineItem<S, M>[] =>
-    mealType in meals ? [{ kind: "meal", mealType, meal: meals[mealType] as M }] : [];
+    mealType in meals
+      ? [{ kind: "meal", mealType, meal: meals[mealType] as M }]
+      : [];
   const dayIndexAt = (listIndex: number) =>
-    listIndex < stops.length ? (indexOf ? indexOf(stops[listIndex], listIndex) : listIndex) : Infinity;
+    listIndex < stops.length
+      ? indexOf
+        ? indexOf(stops[listIndex], listIndex)
+        : listIndex
+      : Infinity;
 
-  const firstAfternoon = stops.findIndex((s) => getTimeOfDay(s) === "afternoon");
   const show = dinnerBefore ? stops.findIndex((s) => dinnerBefore(s)) : -1;
   const ruled: Record<MovableMeal, number> = {
-    lunch: dayIndexAt(firstAfternoon >= 0 ? firstAfternoon : Math.ceil(stops.length / 2)),
+    lunch: dayIndexAt(lunchIndexByRule(stops, getTimeOfDay)),
     snack: show >= 0 ? dayIndexAt(show) : Infinity,
     dinner: show >= 0 ? dayIndexAt(show) : Infinity,
   };
@@ -72,8 +97,11 @@ export function buildDayTimeline<S, M>(
   const effective = {} as Record<MovableMeal, number>;
   let floor = -Infinity;
   MOVABLE_MEALS.forEach((mealType, i) => {
-    const laterPlaced = MOVABLE_MEALS.slice(i + 1).flatMap((m) => (positions[m] !== undefined ? [positions[m]] : []));
-    const own = positions[mealType] ?? Math.min(ruled[mealType], ...laterPlaced);
+    const laterPlaced = MOVABLE_MEALS.slice(i + 1).flatMap((m) =>
+      positions[m] !== undefined ? [positions[m]] : [],
+    );
+    const own =
+      positions[mealType] ?? Math.min(ruled[mealType], ...laterPlaced);
     effective[mealType] = Math.max(own, floor);
     floor = effective[mealType];
   });
@@ -81,7 +109,9 @@ export function buildDayTimeline<S, M>(
 
   const placed = new Set<MovableMeal>();
   const mealsDueBy = (dayIndex: number) =>
-    MOVABLE_MEALS.filter((m) => !placed.has(m) && before(m) <= dayIndex).flatMap((m) => {
+    MOVABLE_MEALS.filter(
+      (m) => !placed.has(m) && before(m) <= dayIndex,
+    ).flatMap((m) => {
       placed.add(m);
       return mealItem(m);
     });
@@ -90,27 +120,42 @@ export function buildDayTimeline<S, M>(
     ...mealsDueBy(dayIndexAt(listIndex)),
     { kind: "stop", stop, stopIndex: listIndex },
   ]);
-  return [...mealItem("breakfast"), ...middle, ...mealsDueBy(Infinity), ...mealItem("nightcap")];
+  return [
+    ...mealItem("breakfast"),
+    ...middle,
+    ...mealsDueBy(Infinity),
+    ...mealItem("nightcap"),
+  ];
 }
 
 /**
  * Where each movable meal sits in a timeline, as the count of stops before
  * it — what gets saved once the traveler drags a meal (ADR-0010).
  */
-export function mealPositionsOf<S, M>(timeline: readonly DayTimelineItem<S, M>[]): MealPositions {
+export function mealPositionsOf<S, M>(
+  timeline: readonly DayTimelineItem<S, M>[],
+): MealPositions {
   const positions: MealPositions = {};
   let stopsSoFar = 0;
   for (const item of timeline) {
     if (item.kind === "stop") stopsSoFar++;
-    else if (isMovableMeal(item.mealType)) positions[item.mealType] = stopsSoFar;
+    else if (isMovableMeal(item.mealType))
+      positions[item.mealType] = stopsSoFar;
   }
   return positions;
 }
 
 /** Whether a timeline keeps lunch, snack and dinner in their fixed order. */
-export function mealsInOrder<S, M>(timeline: readonly DayTimelineItem<S, M>[]): boolean {
-  const order = timeline.flatMap((item) => (item.kind === "meal" && isMovableMeal(item.mealType) ? [item.mealType] : []));
-  return order.every((m, i) => i === 0 || MOVABLE_MEALS.indexOf(order[i - 1]) < MOVABLE_MEALS.indexOf(m));
+export function mealsInOrder<S, M>(
+  timeline: readonly DayTimelineItem<S, M>[],
+): boolean {
+  const order = timeline.flatMap((item) =>
+    item.kind === "meal" && isMovableMeal(item.mealType) ? [item.mealType] : [],
+  );
+  return order.every(
+    (m, i) =>
+      i === 0 || MOVABLE_MEALS.indexOf(order[i - 1]) < MOVABLE_MEALS.indexOf(m),
+  );
 }
 
 /**
@@ -118,7 +163,10 @@ export function mealsInOrder<S, M>(timeline: readonly DayTimelineItem<S, M>[]): 
  * is morning, from dinner on is evening, between them afternoon. Undefined
  * when neither lunch nor dinner was placed — the caller's own rule applies.
  */
-export function timeOfDayBetweenMeals(index: number, positions: MealPositions): TimeOfDay | undefined {
+export function timeOfDayBetweenMeals(
+  index: number,
+  positions: MealPositions,
+): TimeOfDay | undefined {
   const { lunch, dinner } = positions;
   if (lunch === undefined && dinner === undefined) return undefined;
   if (lunch !== undefined && index < lunch) return "morning";

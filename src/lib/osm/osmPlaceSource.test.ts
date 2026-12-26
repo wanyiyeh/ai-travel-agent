@@ -276,6 +276,17 @@ describe("ranking", () => {
     expect(rank(branches, TOKYO)).toHaveLength(1);
   });
 
+  it("tells which chain a branch belongs to, and nothing for the rest", () => {
+    const branches = [1, 2, 3, 4].map((i) =>
+      place({ id: `n${i}`, name: "大阪王将", lat: TOKYO.lat + i / 100 }),
+    );
+    const alone = place({ id: "n9", name: "まるいち食堂" });
+    const { chainOf } = createOsmRanking([...branches, alone]);
+    expect(chainOf(branches[0])).toBeTruthy();
+    expect(chainOf(branches[0])).toBe(chainOf(branches[3]));
+    expect(chainOf(alone)).toBeUndefined();
+  });
+
   it("knows a branch without a brand tag by another branch's brand", () => {
     const tagged = place({
       id: "n1",

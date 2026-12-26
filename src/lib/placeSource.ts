@@ -169,6 +169,11 @@ export interface PlaceSource {
   lookup(placeId: string): Promise<ResolvedPlace | null>;
   /** Name, address and position of a place this source found before; null when it can't say, never throws. */
   display(placeId: string): Promise<PlaceDisplay | null>;
+  /**
+   * The chain a restaurant or shop belongs to, the same for all its branches;
+   * undefined for any other place. Only a source that can tell for free has it.
+   */
+  chainOf?(placeId: string): string | undefined;
 }
 
 /** A point, or an address the source looks up itself. */

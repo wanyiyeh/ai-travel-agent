@@ -70,7 +70,12 @@ import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
 import { isClosedOn } from "@/lib/osm/openingHours";
 import { MUST_SEE_PER_DAY } from "@/lib/inputLimits";
-import { lunchNearSights } from "@/lib/lunchNearSights";
+import {
+  addMeals,
+  withLunchNearSights,
+  type LunchContext,
+  type TripMeals,
+} from "@/lib/lunchNearSights";
 
 // A city's sightseeing days, with everything the form's preferences add to
 // them: the day's theme, a day trip, the seasonal and film days, booked
@@ -115,6 +120,11 @@ export type StayContext = {
   townCentersBesides: (cityName: string) => { lat: number; lng: number }[];
   /** Day-trip places used anywhere on the trip. */
   usedSuburbIds: Set<string>;
+  /**
+   * Restaurants on the trip, so a lunch found by the sights is a new one
+   * (ADR-0051). Callers add a city's picked meals before planning its days.
+   */
+  tripMeals: TripMeals;
   /** One night camping per trip. */
   campNightPlanned: boolean;
 };
@@ -185,7 +195,23 @@ export function stayContextOf(input: {
         .filter((a) => a.domestic && a.cityZh !== cityName)
         .map((a) => ({ lat: a.lat, lng: a.lng })),
     usedSuburbIds: new Set(),
+    tripMeals: [],
     campNightPlanned: input.campNightPlanned ?? false,
+  };
+}
+
+/** What finding a day's lunch by its sights needs to know of the trip. */
+export function lunchContextOf(
+  ctx: StayContext,
+  date: string | undefined,
+): LunchContext {
+  return {
+    budget: ctx.budget,
+    currency: ctx.currency,
+    dietaryRestrictions: ctx.eventMealContext.dietaryRestrictions,
+    kids: ctx.preferenceIntent.kids,
+    solo: ctx.preferenceIntent.solo,
+    date,
   };
 }
 
@@ -197,7 +223,7 @@ export type StayDaysInput = {
   firstDayNumber: number;
   /** Where the traveler sleeps; stops are planned around it. */
   accommodation: Record<string, unknown> | undefined;
-  /** Each day's meals, already picked (generateMealsAndAccommodation). */
+  /** Each day's meals, already picked (generateMealsAndAccommodation) and added to the trip's tripMeals. */
   mealsByDay: Array<Record<string, unknown> | undefined>;
   /** Places already on the trip in this city — added to as days are planned. */
   usedPlaceIds: Set<string>;
@@ -632,7 +658,6 @@ export async function buildStayDays(
     stopsByDay,
     themeByDay,
     coreIdsByDay = [],
-    farSightsByDay = [],
   } = await generateThemedDayStops(
     cityName,
     count,
@@ -656,30 +681,30 @@ export async function buildStayDays(
     }
   }
 
-  // A day out by a far sight has lunch there, not back by the lodging (ADR-0049).
-  // One day at a time, so two days don't get the same restaurant.
-  const usedMealIds = new Set(
-    [...mealsByDay, ...sightseeingEvents.map((e) => e.meals)].flatMap((meals) =>
-      Object.values(meals ?? {}).map((meal) =>
-        String((meal as Record<string, unknown> | undefined)?.placeId),
-      ),
-    ),
+  // Lunch by the day's sights, not back by the lodging (ADR-0051). One day at
+  // a time, so two days don't get the same restaurant.
+  addMeals(
+    ctx.tripMeals,
+    sightseeingEvents.map((e) => e.meals),
   );
-  const lunchOutByDay = new Map<number, Record<string, unknown>>();
-  for (const [i, sights] of farSightsByDay.entries()) {
-    if (!sights) continue;
-    const lunch = await lunchNearSights(sights, {
-      budget: ctx.budget,
-      currency: ctx.currency,
-      dietaryRestrictions: eventMealContext.dietaryRestrictions,
-      kids: preferenceIntent.kids,
-      solo: preferenceIntent.solo,
-      date: datesByDay[i],
-      usedPlaceIds: usedMealIds,
-    }).catch(() => undefined);
-    if (!lunch) continue;
-    usedMealIds.add(String(lunch.placeId));
-    lunchOutByDay.set(i, lunch);
+  const lunchOutByDay: unknown[] = [];
+  for (const [i, stops] of stopsByDay.entries()) {
+    const planned = { ...(mealsByDay[i] ?? {}), ...sightseeingEvents[i].meals };
+    const settled =
+      sightseeingEvents[i].meals.lunch ??
+      (suburbTrip?.dayIndex === i ? suburbTrip.lunch : undefined);
+    lunchOutByDay.push(
+      settled
+        ? planned.lunch
+        : (
+            await withLunchNearSights(
+              stops,
+              planned,
+              lunchContextOf(ctx, datesByDay[i]),
+              ctx.tripMeals,
+            )
+          ).lunch,
+    );
   }
 
   const days = stopsByDay.map((stops, i) => {
@@ -690,7 +715,7 @@ export async function buildStayDays(
     const note = weatherNote(conditionsByDay[i]);
     const dayMeals: Record<string, unknown> = {
       ...(mealsByDay[i] ?? {}),
-      ...(lunchOutByDay.has(i) ? { lunch: lunchOutByDay.get(i) } : {}),
+      ...(lunchOutByDay[i] ? { lunch: lunchOutByDay[i] } : {}),
       ...sightseeingEvents[i].meals,
       ...(trip?.lunch ? { lunch: trip.lunch } : {}),
       // 市場美食: lunch is had walking round the day's market.
