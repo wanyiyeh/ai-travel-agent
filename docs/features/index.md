@@ -9,9 +9,9 @@
 | [移動日](transit-days.md)                           | stable | 2026-10-27 |
 | [餐點的位置與刪除](meal-positions.md)               | stable | 2026-10-27 |
 | [機場](airports.md)                                 | stable | 2026-10-29 |
-| [手機版排版](mobile-layout.md)                      | stable | 2026-11-24 |
+| [手機版排版](mobile-layout.md)                      | stable | 2026-12-26 |
 | [行程聊天助理](itinerary-chat.md)                   | stable | 2026-12-25 |
-| [設計系統](design-system.md)                        | draft  | 2026-12-04 |
+| [設計系統](design-system.md)                        | draft  | 2026-12-26 |
 | [OpenStreetMap 行程](osm-trips.md)                  | draft  | 2026-12-26 |
 
 ## 功能頁模板

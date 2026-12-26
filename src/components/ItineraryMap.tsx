@@ -8,60 +8,17 @@ import {
   InfoWindow,
   useMap,
 } from "@vis.gl/react-google-maps";
-import { MEAL_TYPES, type Day, type MealType } from "@/types/itinerary";
+import MapDayPicker, { dayColor } from "@/components/MapDayPicker";
+import type { Day, MealType } from "@/types/itinerary";
 import { buildPlaceMapsUrl, buildDirectionsUrl } from "@/lib/googleMapsUrl";
-import { buildDayTimeline, type MealPositions } from "@/lib/dayTimeline";
-import { isDinnerBeforeStop } from "@/lib/fixedEvents";
-
-const DAY_COLORS = [
-  "#3b82f6",
-  "#10b981",
-  "#f59e0b",
-  "#ef4444",
-  "#8b5cf6",
-  "#06b6d4",
-  "#f97316",
-  "#ec4899",
-];
-
-interface MapStop {
-  id: string;
-  name: string;
-  description: string;
-  lat: number;
-  lng: number;
-  address?: string;
-  rating?: number | null;
-  dayIndex: number;
-  stopIndex: number;
-  timeOfDay?: "morning" | "afternoon" | "evening";
-  /** An evening show: dinner comes right before it in the day's route (fixedEvents.ts). */
-  dinnerBefore?: boolean;
-}
-
-interface MapAccommodation {
-  dayId: string;
-  name: string;
-  area: string;
-  lat: number;
-  lng: number;
-  address?: string;
-  rating?: number | null;
-  placeId?: string;
-  dayIndex: number;
-}
-
-
-interface MapMeal {
-  dayId: string;
-  mealType: MealType;
-  name: string;
-  lat: number;
-  lng: number;
-  address?: string;
-  rating?: number | null;
-  dayIndex: number;
-}
+import type { MealPositions } from "@/lib/dayTimeline";
+import {
+  buildDayRoutes,
+  collectMapMarkers,
+  type MapAccommodation,
+  type MapMeal,
+  type MapStop,
+} from "@/lib/mapMarkers";
 
 const MEAL_META: Record<MealType, { icon: string; label: string }> = {
   breakfast: { icon: "🌅", label: "早餐" },
@@ -130,37 +87,15 @@ function MapContent({
   useEffect(() => {
     if (!map || visibleStops.length + visibleMeals.length < 2) return;
 
-    const dayIndices = new Set([
-      ...visibleStops.map((s) => s.dayIndex),
-      ...visibleMeals.map((m) => m.dayIndex),
-    ]);
-
-    const polylines: google.maps.Polyline[] = [];
-
-    dayIndices.forEach((dayIndex) => {
-      const sorted = visibleStops
-        .filter((s) => s.dayIndex === dayIndex)
-        .sort((a, b) => a.stopIndex - b.stopIndex);
-      const meals = Object.fromEntries(
-        visibleMeals.filter((m) => m.dayIndex === dayIndex).map((m) => [m.mealType, m])
-      ) as Partial<Record<MealType, MapMeal>>;
-      // Stops with no coordinates aren't on the map, so positions count by
-      // each stop's index in the whole day, not in this list.
-      const ordered: Array<MapStop | MapMeal> = buildDayTimeline(sorted, meals, (s) => s.timeOfDay, (s) => Boolean(s.dinnerBefore), {
-        positions: mealPositionsByDay[dayIndex],
-        indexOf: (s) => s.stopIndex,
-      }).map((item) =>
-        item.kind === "stop" ? item.stop : item.meal
-      );
-
-      if (ordered.length < 2) return;
-
-      const path = ordered.map((s) => ({ lat: s.lat, lng: s.lng }));
-
+    const polylines = buildDayRoutes(
+      visibleStops,
+      visibleMeals,
+      mealPositionsByDay,
+    ).map(({ dayIndex, path }) => {
       const polyline = new google.maps.Polyline({
         path,
         geodesic: true,
-        strokeColor: DAY_COLORS[dayIndex % DAY_COLORS.length],
+        strokeColor: dayColor(dayIndex),
         strokeOpacity: 0.75,
         strokeWeight: 3,
         map,
@@ -170,7 +105,7 @@ function MapContent({
             icon: {
               path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
               scale: 3,
-              strokeColor: DAY_COLORS[dayIndex % DAY_COLORS.length],
+              strokeColor: dayColor(dayIndex),
             },
             offset: "100%",
           },
@@ -179,11 +114,14 @@ function MapContent({
 
       // Click polyline → open Google Maps directions for this day's route
       polyline.addListener("click", () => {
-        const url = buildDirectionsUrl(path.map((p) => `${p.lat},${p.lng}`), travelMode);
+        const url = buildDirectionsUrl(
+          path.map((p) => `${p.lat},${p.lng}`),
+          travelMode,
+        );
         window.open(url, "_blank");
       });
 
-      polylines.push(polyline);
+      return polyline;
     });
 
     return () => {
@@ -201,7 +139,7 @@ function MapContent({
         >
           <div
             style={{
-              background: DAY_COLORS[stop.dayIndex % DAY_COLORS.length],
+              background: dayColor(stop.dayIndex),
               color: "white",
               borderRadius: "50%",
               width: "28px",
@@ -285,31 +223,46 @@ function MapContent({
               {selectedStop.name}
             </div>
             {selectedStop.address && (
-              <div className="text-xs text-zinc-500">{selectedStop.address}</div>
+              <div className="text-xs text-zinc-500">
+                {selectedStop.address}
+              </div>
             )}
             {selectedStop.rating != null && (
-              <div className="text-xs text-amber-500">★ {selectedStop.rating}</div>
+              <div className="text-xs text-amber-500">
+                ★ {selectedStop.rating}
+              </div>
             )}
-            <div className="text-xs text-zinc-600">{selectedStop.description}</div>
+            <div className="text-xs text-zinc-600">
+              {selectedStop.description}
+            </div>
           </div>
         </InfoWindow>
       )}
 
       {selectedAccommodation && (
         <InfoWindow
-          position={{ lat: selectedAccommodation.lat, lng: selectedAccommodation.lng }}
+          position={{
+            lat: selectedAccommodation.lat,
+            lng: selectedAccommodation.lng,
+          }}
           onCloseClick={onCloseInfoWindow}
         >
           <div className="p-1 max-w-[220px] space-y-1">
             <div className="font-semibold text-zinc-900 text-sm">
               🏨 {selectedAccommodation.name}
             </div>
-            <div className="text-xs text-zinc-500">{selectedAccommodation.area}</div>
+            <div className="text-xs text-zinc-500">
+              {selectedAccommodation.area}
+            </div>
             {selectedAccommodation.address && (
-              <div className="text-xs text-zinc-500">{selectedAccommodation.address}</div>
+              <div className="text-xs text-zinc-500">
+                {selectedAccommodation.address}
+              </div>
             )}
             {selectedAccommodation.rating != null && (
-              <div className="text-xs text-amber-500">★ {selectedAccommodation.rating}</div>
+              <div className="text-xs text-amber-500">
+                ★ {selectedAccommodation.rating}
+              </div>
             )}
             {selectedAccommodation.placeId && (
               <a
@@ -338,10 +291,14 @@ function MapContent({
               {MEAL_META[selectedMeal.mealType].label}
             </div>
             {selectedMeal.address && (
-              <div className="text-xs text-zinc-500">{selectedMeal.address}</div>
+              <div className="text-xs text-zinc-500">
+                {selectedMeal.address}
+              </div>
             )}
             {selectedMeal.rating != null && (
-              <div className="text-xs text-amber-500">★ {selectedMeal.rating}</div>
+              <div className="text-xs text-amber-500">
+                ★ {selectedMeal.rating}
+              </div>
             )}
           </div>
         </InfoWindow>
@@ -359,131 +316,55 @@ export default function ItineraryMap({
   travelMode = "transit",
 }: ItineraryMapProps) {
   const [mapStops, setMapStops] = useState<MapStop[]>([]);
-  const [mapAccommodations, setMapAccommodations] = useState<MapAccommodation[]>([]);
+  const [mapAccommodations, setMapAccommodations] = useState<
+    MapAccommodation[]
+  >([]);
   const [mapMeals, setMapMeals] = useState<MapMeal[]>([]);
   const [enriching, setEnriching] = useState(false);
   const [enrichProgress, setEnrichProgress] = useState(0);
   const [totalToEnrich, setTotalToEnrich] = useState(0);
   const [selectedStop, setSelectedStop] = useState<MapStop | null>(null);
-  const [selectedAccommodation, setSelectedAccommodation] = useState<MapAccommodation | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] =
+    useState<MapAccommodation | null>(null);
   const [selectedMeal, setSelectedMeal] = useState<MapMeal | null>(null);
   const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
   // Stable across renders, so the route lines redraw only when a meal moves.
-  const mealPositionsByDay = useMemo(() => days.map((d) => d.mealPositions), [days]);
+  const mealPositionsByDay = useMemo(
+    () => days.map((d) => d.mealPositions),
+    [days],
+  );
 
   useEffect(() => {
     async function run() {
-      const alreadyEnriched: MapStop[] = [];
-      const needsEnrich: Array<{
-        id: string;
-        name: string;
-        description: string;
-        dayIndex: number;
-        stopIndex: number;
-        timeOfDay?: "morning" | "afternoon" | "evening";
-        dinnerBefore?: boolean;
-      }> = [];
-
-      setMapAccommodations([]);
-      setMapMeals([]);
-
-      days.forEach((day, dayIndex) => {
-        day.stops.forEach((stop, stopIndex) => {
-          if (!stop.id) return;
-          if (stop.lat && stop.lng) {
-            alreadyEnriched.push({
-              id: stop.id,
-              name: stop.name,
-              description: stop.description,
-              lat: stop.lat,
-              lng: stop.lng,
-              address: stop.address ?? undefined,
-              rating: stop.rating,
-              dayIndex,
-              stopIndex,
-              timeOfDay: stop.time_of_day,
-              dinnerBefore: isDinnerBeforeStop(stop),
-            });
-          } else {
-            needsEnrich.push({
-              id: stop.id,
-              name: stop.name,
-              description: stop.description,
-              dayIndex,
-              stopIndex,
-              timeOfDay: stop.time_of_day,
-              dinnerBefore: isDinnerBeforeStop(stop),
-            });
-          }
-        });
-      });
-
-      setMapStops(alreadyEnriched);
-
-      // Collect meals with lat/lng already available
-      days.forEach((day, dayIndex) => {
-        if (!day.id || !day.meals) return;
-        MEAL_TYPES.forEach((mealType) => {
-          const meal = day.meals?.[mealType];
-          if (!meal || !meal.lat || !meal.lng) return;
-          setMapMeals((prev) => {
-            if (prev.some((m) => m.dayId === day.id && m.mealType === mealType)) return prev;
-            return [
-              ...prev,
-              {
-                dayId: day.id!,
-                mealType,
-                name: meal.name,
-                lat: meal.lat!,
-                lng: meal.lng!,
-                address: meal.address,
-                rating: meal.rating,
-                dayIndex,
-              },
-            ];
-          });
-        });
-      });
-
-      // Collect accommodations with lat/lng already available
-      days.forEach((day, dayIndex) => {
-        if (!day.id || !day.accommodation) return;
-        const acc = day.accommodation;
-        if (acc.lat && acc.lng) {
-          setMapAccommodations((prev) => {
-            if (prev.some((a) => a.dayId === day.id)) return prev;
-            return [
-              ...prev,
-              {
-                dayId: day.id!,
-                name: acc.name ?? acc.area,
-                area: acc.area,
-                lat: acc.lat!,
-                lng: acc.lng!,
-                address: acc.address,
-                rating: acc.rating,
-                placeId: acc.placeId,
-                dayIndex,
-              },
-            ];
-          });
-        }
-      });
+      const markers = collectMapMarkers(days);
+      const needsEnrich = markers.unlocatedStops;
+      setMapStops(markers.stops);
+      setMapMeals(markers.meals);
+      setMapAccommodations(markers.accommodations);
 
       if (readOnly) return;
 
       // Enrich accommodations that lack lat/lng
       const needsAccEnrich = days
         .map((day, dayIndex) => ({ day, dayIndex }))
-        .filter(({ day }) => day.id && day.accommodation && !day.accommodation.lat && !day.accommodation.noneFound);
+        .filter(
+          ({ day }) =>
+            day.id &&
+            day.accommodation &&
+            !day.accommodation.lat &&
+            !day.accommodation.noneFound,
+        );
 
       for (const { day, dayIndex } of needsAccEnrich) {
         try {
-          const res = await fetch(`/api/v1/days/${day.id}/accommodation/enrich`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ itineraryId }),
-          });
+          const res = await fetch(
+            `/api/v1/days/${day.id}/accommodation/enrich`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ itineraryId }),
+            },
+          );
           if (res.ok) {
             const { accommodation: acc } = await res.json();
             if (acc.lat && acc.lng) {
@@ -532,17 +413,11 @@ export default function ItineraryMap({
               return [
                 ...prev,
                 {
-                  id: stop.id,
-                  name: stop.name,
-                  description: stop.description,
+                  ...stop,
                   lat: result.lat,
                   lng: result.lng,
                   address: result.address,
                   rating: result.rating,
-                  dayIndex: stop.dayIndex,
-                  stopIndex: stop.stopIndex,
-                  timeOfDay: stop.timeOfDay,
-                  dinnerBefore: stop.dinnerBefore,
                 },
               ];
             });
@@ -605,46 +480,11 @@ export default function ItineraryMap({
 
       {/* Day selector */}
       {mapStops.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => handleDaySelect(null)}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-              selectedDayIndex === null
-                ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-            }`}
-          >
-            全部天數
-          </button>
-          {days.map((day, idx) => {
-            const color = DAY_COLORS[idx % DAY_COLORS.length];
-            const active = selectedDayIndex === idx;
-            return (
-              <button
-                key={idx}
-                onClick={() => handleDaySelect(idx)}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors"
-                style={
-                  active
-                    ? { background: color, color: "white" }
-                    : {
-                        background: "transparent",
-                        border: `1.5px solid ${color}`,
-                        color: color,
-                      }
-                }
-              >
-                <span
-                  className="w-2 h-2 rounded-full flex-shrink-0"
-                  style={{
-                    background: active ? "rgba(255,255,255,0.65)" : color,
-                  }}
-                />
-                第 {day.day} 天{day.theme ? ` · ${day.theme}` : ""}
-              </button>
-            );
-          })}
-        </div>
+        <MapDayPicker
+          days={days}
+          selectedDayIndex={selectedDayIndex}
+          onSelect={handleDaySelect}
+        />
       )}
 
       {mapStops.length === 0 && !enriching && (
@@ -659,7 +499,9 @@ export default function ItineraryMap({
         </div>
       )}
 
-      {(visibleStops.length > 0 || visibleAccommodations.length > 0 || visibleMeals.length > 0) && (
+      {(visibleStops.length > 0 ||
+        visibleAccommodations.length > 0 ||
+        visibleMeals.length > 0) && (
         <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY!}>
           <div
             className="rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700"
@@ -686,18 +528,25 @@ export default function ItineraryMap({
                 onStopClick={(stop) => {
                   setSelectedAccommodation(null);
                   setSelectedMeal(null);
-                  setSelectedStop((prev) => prev?.id === stop.id ? null : stop);
+                  setSelectedStop((prev) =>
+                    prev?.id === stop.id ? null : stop,
+                  );
                 }}
                 onAccommodationClick={(acc) => {
                   setSelectedStop(null);
                   setSelectedMeal(null);
-                  setSelectedAccommodation((prev) => prev?.dayId === acc.dayId ? null : acc);
+                  setSelectedAccommodation((prev) =>
+                    prev?.dayId === acc.dayId ? null : acc,
+                  );
                 }}
                 onMealClick={(meal) => {
                   setSelectedStop(null);
                   setSelectedAccommodation(null);
                   setSelectedMeal((prev) =>
-                    prev?.dayId === meal.dayId && prev?.mealType === meal.mealType ? null : meal
+                    prev?.dayId === meal.dayId &&
+                    prev?.mealType === meal.mealType
+                      ? null
+                      : meal,
                   );
                 }}
                 onCloseInfoWindow={() => {

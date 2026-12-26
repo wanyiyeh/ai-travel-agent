@@ -245,6 +245,13 @@ export const COMPONENTS: ComponentEntry[] = [
     summary: "把景點拖進去刪除的資料夾",
   },
   {
+    slug: "osm-itinerary-map",
+    name: "OsmItineraryMap",
+    group: "itinerary",
+    file: "itinerary/OsmItineraryMap.tsx",
+    summary: "OSM 行程的地圖：標記、每天的路線與地點資訊",
+  },
+  {
     slug: "chat-message",
     name: "ChatMessage",
     group: "chat",
