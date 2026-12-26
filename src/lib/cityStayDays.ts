@@ -360,20 +360,27 @@ export async function buildStayDays(
     // An OSM trip's whole day goes to a top sight just out of the city first
     // (巴拿山 from 峴港, ADR-0055); the source finds none for any other trip.
     if (kind === "day") {
-      const nearby = await findLandmarkDayTrip(
-        center,
-        placeSource,
-        new Set([...usedPlaceIds, ...ctx.usedSuburbIds]),
-        DAY_APART_KM,
-        async (place) =>
-          !isInOtherCity(
-            place,
-            await ctx.otherCityCenters(cityName, placeSource),
-          ) &&
-          isClosedOn(place.openingHours, tripDate) !== true &&
-          !isInClosedArea(place, tripDate) &&
-          (await isInSeason(place, tripDate)),
-      ).catch(() => undefined);
+      const findNearby = () =>
+        findLandmarkDayTrip(
+          center,
+          placeSource,
+          new Set([...usedPlaceIds, ...ctx.usedSuburbIds]),
+          DAY_APART_KM,
+          async (place) =>
+            !isInOtherCity(
+              place,
+              await ctx.otherCityCenters(cityName, placeSource),
+            ) &&
+            isClosedOn(place.openingHours, tripDate) !== true &&
+            !isInClosedArea(place, tripDate) &&
+            (await isInSeason(place, tripDate)),
+        ).catch(() => undefined);
+      let nearby = await findNearby();
+      // 重新規劃 builds its cities at the same time, and two can share a
+      // landmark (上高地 from 高山 and 松本): look again when another city
+      // took one of these during the search.
+      while (nearby?.sights.some((s) => ctx.usedSuburbIds.has(s.placeId)))
+        nearby = await findNearby();
       if (nearby) {
         const events = landmarkTripEvents(
           nearby,
