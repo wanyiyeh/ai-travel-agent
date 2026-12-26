@@ -8,7 +8,7 @@
 
 PLAN-015（OSM 行程的地圖，#585）：地圖已合併（PR #598，ADR-0050），日韓行程切到地圖模式就看得到。只剩任務 5（#590）的驗證；通過後把計畫改成 `status: done`，關閉 #591 與 #585。
 
-#597：OSM 行程的午餐一律在當天景點附近找，已在 `claude/nice-bardeen-yna4bf` 實作（[ADR-0051](adr/0051-osm-lunch-by-the-days-sights.md)，取代 ADR-0049 的決策 6），單元與整合測試通過，還沒開 PR。只用合成的地點檔試過；要在使用者電腦用真的地點檔驗收（見「下一步」第 1 點）。
+#597：OSM 行程的午餐一律在當天景點附近找，已在 `claude/nice-bardeen-yna4bf` 實作（[ADR-0051](adr/0051-osm-lunch-by-the-days-sights.md)，取代 ADR-0049 的決策 6），單元與整合測試通過，PR 已開。使用者看過一份大阪行程，覺得可以；477 份試排的數字還沒有（見「下一步」第 1 點）。
 
 #513 東大門設計廣場已完成並關閉：韓國地點檔 2026-12-24 重新打包上傳到 R2（同版本覆蓋），加入只標成建築、帶 wikidata 的地標，Claude 評到 `DISTRICT_MIN_SCORE` 才是景點（東大門設計廣場 9、崇禮門 9、光化門 8）。首爾 `osm-must-see` 從 10/14 變 9/14：9 分以上的地點變多，五天行程排不下，數字與抽樣在 #513 留言。上傳前的檔備份在 `.cache/osm/packages/kr-2026-12-24.before-landmarks.json.br`（評分快取、介紹也有 `.before-landmarks` 備份），R2 另有 2026-12-20 可退回。
 
@@ -33,7 +33,7 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 ## 下一步
 
-1. #597 的驗收（免費）：在 `claude/nice-bardeen-yna4bf` 跑 `npm run osm-lunches`（需要 `travel_osm_gate_app`），看午餐距離中位數是否在 1 公里內、重複是否為 0；再用 `dev:free` 重新產生 7 天東京行程看地圖。結果寫回 ADR-0051。
+1. #597 的驗收（免費）：在 `claude/nice-bardeen-yna4bf` 跑 `npm run osm-lunches`（需要 `travel_osm_gate_app`），看午餐距離中位數是否在 1 公里內、重複是否為 0；結果寫回 ADR-0051 再關 #597。
 2. #592：在本機 `npm run osm-describe -- jp --export --rewrite --near=35.68,139.76,1` 匯出一小批東京的景點（超過 40 個就縮小公里數），請 session 寫、匯入後看內容。
 3. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
 4. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
