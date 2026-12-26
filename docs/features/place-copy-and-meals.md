@@ -59,7 +59,7 @@ flowchart TD
 ## 成本
 
 - 生成時的文案、補文案、三餐住宿挑選、店名翻譯都不再呼叫 LLM。
-- OSM 的地點介紹只在打包時花錢（Message Batches）；資料沒變的地點沿用舊介紹。`osm-describe` 預設只印估算，`--sample`、`--submit` 加 `--yes` 才呼叫 Claude。
+- OSM 的地點介紹只在打包時花錢（Message Batches）；資料沒變的地點沿用舊介紹。`osm-describe` 預設只印估算，`--sample`、`--submit` 加 `--yes` 才呼叫 Claude。也可以用 `--export`、`--import` 改由 Claude Code session 寫，不付 API 費用（步驟見 [runbook](../runbook.md)）。
 - `containingPlaces` 加在候選查詢的 Pro field mask 裡，不多付錢。
 - 使用者點「照片與詳情」時，Places UI Kit 每打開一次計費一次。
 

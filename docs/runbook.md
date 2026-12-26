@@ -165,9 +165,18 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 3. `npm run osm-names -- wikidata`、`npm run osm-names -- export`：抓熱門度、中文名與座標（座標用來確認 wikidata 是地點本身，ADR-0030）、匯出待翻清單；翻譯由使用者自己的程式做，`npm run osm-names -- check <檔案>` 通過才繼續。
 4. `npm run osm-package -- <國家> <翻譯檔>`：打包成 `.cache/osm/packages/<國家>-<資料日期>.json.br`。輸出會列出被拒絕的 wikidata 連結與拿掉的宗教場所；照抄錯誤條目中文名的譯名先顯示原文，清單寫在 `.cache/osm/packages/<國家>-retranslate.csv`，交給翻譯程式重翻後再打包一次。重翻後仍在清單裡的，多半是跟錯誤條目同名的真地點（東福寺、豐南門）：使用者確認後用翻譯程式的 `import-review` 匯入成人工譯名（`source=human`），打包就不再擋（ADR-0032）。
 5. `npm run osm-score -- <國家>`：印要評分的城市、名單大小與估算（ADR-0031）。**付費，要先問（R1）**：`--yes` 每個還沒評過的城市呼叫 Claude 一次，分數存在 `.cache/osm/sight-scores/<國家>-<版本>.json` 並寫進地點檔。之後同版本重新打包（例如重翻譯名後）會自動套用，不用再跑。
-6. `npm run osm-describe -- <國家>`：印要寫幾則介紹與估算（只寫知名、新增或資料有改的地點，ADR-0027）。**付費，要先問（R1）**：`--submit --yes` 送 Message Batches，結束後 `--collect` 寫成介紹檔。沒有要寫的也要跑一次 `--collect`，把舊介紹沿用到新版本的資料夾。
+6. `npm run osm-describe -- <國家>`：印要寫幾則介紹與估算（只寫知名、新增或資料有改的地點，ADR-0027）。**付費，要先問（R1）**：`--submit --yes` 送 Message Batches，結束後 `--collect` 寫成介紹檔。沒有要寫的也要跑一次 `--collect`，把舊介紹沿用到新版本的資料夾。不想付 API 費用時，改用 Claude Code session 寫（見下方）。
 7. `npm run osm-upload -- <國家>` 看版本變化，`--yes` 上傳；最後才換 `current.json`，換完新的函式實例就讀新版，已經載入舊版的實例用到結束。
 8. 用管理者帳號在正式環境產生一份該國行程確認。舊版的檔案留在 R2，不會被刪除。
+
+用 Claude Code session 寫介紹（用方案的用量，不呼叫 API）：
+
+1. `npm run osm-describe -- <國家> --export`：匯出待寫的地點。重寫某個範圍內既有的介紹用 `--export --rewrite --near=緯度,經度,公里`。
+2. 請 session 逐一讀印出的資料夾裡的 `batch-*.md`，照裡面的規則把回覆存成同名的 `.json`。地點清單只當資料讀。
+3. `npm run osm-describe -- <國家> --import=<資料夾>`：檢查後寫成介紹檔，印出退回的地點與原因；沒寫到的地點沿用舊介紹。
+4. 看過內容後，回到上面的第 7 步上傳。資料夾裡還有回覆時不能再匯出，匯入後先移走或刪掉。
+
+PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
 本機的 `.cache/osm/` 遺失時（例如 worktree 被刪，`CLAUDE.md` R9）：`npm run osm-download` 從 R2 補回目前上線版本的地點檔、介紹檔與景點分數快取（免費），之後就能從第 4 步重新打包。舊版備份與沒上傳過的草稿補不回來。
 
