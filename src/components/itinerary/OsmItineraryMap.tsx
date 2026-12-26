@@ -70,6 +70,7 @@ const MEAL_ICONS: Record<MealType, string> = {
   nightcap: "🍷",
 };
 
+const ROUTE_SOURCE = "itinerary-routes";
 const ROUTE_HIT_LAYER = "itinerary-route-hit";
 
 export interface OsmItineraryMapDay {
@@ -209,6 +210,13 @@ export function OsmItineraryMap({
   const [dayIndex, setDayIndex] = useState<number | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [overRoute, setOverRoute] = useState(false);
+  const [cannotDraw, setCannotDraw] = useState(false);
+  const [baseMapFailing, setBaseMapFailing] = useState(false);
+  // On a touch screen one finger scrolls the page and two move the map;
+  // with a mouse the wheel zooms it directly.
+  const [touchScreen] = useState(
+    () => window.matchMedia("(pointer: coarse)").matches,
+  );
 
   const { places, routes, bounds } = useMemo(() => {
     const onDay = <T extends { dayIndex: number }>(items: T[]) =>
@@ -326,13 +334,19 @@ export function OsmItineraryMap({
         <div className="flex h-64 items-center justify-center rounded-xl border border-border text-sm text-muted-foreground">
           {dayIndex === null ? "這份行程沒有地點座標" : "此天尚無座標資料"}
         </div>
-      ) : style === null ? (
+      ) : style === null || cannotDraw ? (
         <Alert>
-          <AlertTitle>地圖暫時無法載入</AlertTitle>
-          <AlertDescription>請稍後再試，或切回列表查看行程。</AlertDescription>
+          <AlertTitle>
+            {cannotDraw ? "這個瀏覽器無法顯示地圖" : "地圖暫時無法載入"}
+          </AlertTitle>
+          <AlertDescription>
+            {cannotDraw
+              ? "地圖需要 WebGL。請換一個瀏覽器，或切回列表查看行程。"
+              : "請稍後再試，或切回列表查看行程。"}
+          </AlertDescription>
         </Alert>
       ) : (
-        <div className="h-120 overflow-hidden rounded-xl border border-border bg-muted text-map-credit pointer-coarse:[&_.maplibregl-ctrl-group_button]:size-11!">
+        <div className="relative h-120 overflow-hidden rounded-xl border border-border bg-muted text-map-credit pointer-coarse:[&_.maplibregl-ctrl-group_button]:size-11!">
           {!style ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
               <Spinner /> 地圖載入中…
@@ -357,6 +371,18 @@ export function OsmItineraryMap({
                 "Map.Title": "行程地圖",
                 "NavigationControl.ZoomIn": "放大",
                 "NavigationControl.ZoomOut": "縮小",
+                "CooperativeGesturesHandler.MobileHelpText": "用兩指移動地圖",
+              }}
+              cooperativeGestures={touchScreen}
+              onError={(event) => {
+                // Without a target the map itself couldn't be made: no WebGL.
+                if (event.target) setBaseMapFailing(true);
+                else setCannotDraw(true);
+              }}
+              // A tile that arrives means the host answers again.
+              onSourceData={(event) => {
+                if (event.tile && event.sourceId !== ROUTE_SOURCE)
+                  setBaseMapFailing(false);
               }}
               // Always spelled out: the default folds the credits away.
               attributionControl={{ compact: false }}
@@ -370,7 +396,7 @@ export function OsmItineraryMap({
             >
               <NavigationControl position="top-right" showCompass={false} />
 
-              <Source id="itinerary-routes" type="geojson" data={routeData}>
+              <Source id={ROUTE_SOURCE} type="geojson" data={routeData}>
                 <Layer
                   id="itinerary-route"
                   type="line"
@@ -415,7 +441,15 @@ export function OsmItineraryMap({
                   key={`${dayIndex}:${place.key}`}
                   longitude={place.lng}
                   latitude={place.lat}
-                  style={{ zIndex: place.key === selectedKey ? 1 : 0 }}
+                  // Zoomed out, a stop stays on top of the meals and stays around it.
+                  style={{
+                    zIndex:
+                      place.key === selectedKey
+                        ? 2
+                        : place.items[0].kind === "stop"
+                          ? 1
+                          : 0,
+                  }}
                   onClick={({ originalEvent, target }) => {
                     // The map listens on a parent and would close the details again.
                     originalEvent.stopPropagation();
@@ -487,6 +521,14 @@ export function OsmItineraryMap({
                 </Popup>
               )}
             </MapView>
+          )}
+          {baseMapFailing && (
+            <p
+              role="status"
+              className="absolute top-2 left-2 z-20 max-w-60 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2 text-xs text-warning"
+            >
+              底圖讀取不完整，行程的標記與路線仍可使用。
+            </p>
           )}
         </div>
       )}
