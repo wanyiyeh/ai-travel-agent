@@ -1,4 +1,4 @@
-// PLAN-016 (#601, ADR-0051): Chinese names a Claude Code session writes, for
+// PLAN-016 (#601, ADR-0052): Chinese names a Claude Code session writes, for
 // the countries added after Japan and Korea. Only well-known places around
 // the country's popular cities (SCORED_CITIES) are asked about; the rest
 // show the name OSM has. The pure part of `npm run osm-names -- batches` and

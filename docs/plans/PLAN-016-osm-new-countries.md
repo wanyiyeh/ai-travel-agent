@@ -9,7 +9,7 @@ created: 2026-12-26
 
 ## 目標
 
-讓日韓以外的行程也能用 OpenStreetMap 產生，不付 Google 費用。先做一個國家的熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫。取捨見 [ADR-0051](../adr/0051-session-names-and-describes-popular-osm-sights.md)。
+讓日韓以外的行程也能用 OpenStreetMap 產生，不付 Google 費用。先做一個國家的熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫。取捨見 [ADR-0052](../adr/0052-session-names-and-describes-popular-osm-sights.md)。
 
 國家順序（使用者 2026-12-26 確認）：
 
@@ -89,5 +89,5 @@ flowchart LR
 ## 完成後遷移清單
 
 - [ ] 功能頁：`docs/features/osm-trips.md`、`docs/features/place-copy-and-meals.md`
-- [ ] ADR：ADR-0051 改為 Accepted
+- [ ] ADR：ADR-0052 改為 Accepted
 - [ ] glossary 新詞：熱門城市（`SCORED_CITIES`）

@@ -83,6 +83,8 @@ export function syntheticJapanFile(): PlaceFile {
       ...ring("テスト美術館", "museum", 12, 2000),
       ...ring("テスト公園", "park", 8, 2500),
       ...ring("テストラーメン", "restaurant", 60, 3000, SHINJUKU),
+      // By the sights, for their days' lunches (ADR-0051).
+      ...ring("テスト食堂", "restaurant", 40, 3500),
       ...ring("テストカフェ", "cafe", 20, 4000, SHINJUKU),
       ...ring("テストパン", "bakery", 10, 4500, SHINJUKU),
       ...ring("テストバー", "bar", 12, 5000, SHINJUKU),

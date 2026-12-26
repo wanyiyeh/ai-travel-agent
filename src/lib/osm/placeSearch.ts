@@ -64,7 +64,7 @@ const THAI = /\p{Script=Thai}/u;
 /**
  * The name shown: Traditional Chinese if there is one, else the local name,
  * or the English one for a name in Thai, where only well-known places have a
- * Chinese name (ADR-0051).
+ * Chinese name (ADR-0052).
  */
 export const displayNameOf = (p: Pick<PackagedPlace, "name" | "zh" | "en">) =>
   p.zh ?? (THAI.test(p.name) ? (p.en ?? p.name) : p.name);

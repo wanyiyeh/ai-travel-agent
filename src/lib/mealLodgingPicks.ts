@@ -202,8 +202,8 @@ function pickForSlot(
 }
 
 /** A place's own kind of food (ramen_restaurant), or undefined when Google only says "restaurant". */
-function specificFoodType(
-  place: PlaceCandidate | undefined,
+export function specificFoodType(
+  place: Pick<PlaceCandidate, "types"> | undefined,
 ): string | undefined {
   const primary = place?.types?.[0];
   return primary && !GENERIC_FOOD_TYPES.has(primary) ? primary : undefined;

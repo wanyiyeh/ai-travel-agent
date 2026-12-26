@@ -93,7 +93,7 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "麗水",
   ],
   // PLAN-016, chosen by the user 2026-12-26; also the cities whose known
-  // places a session names and describes (ADR-0051).
+  // places a session names and describes (ADR-0052).
   th: [
     "曼谷",
     "清邁",

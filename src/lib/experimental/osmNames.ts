@@ -164,7 +164,7 @@ export interface TranslationReport {
 
 /**
  * Checks a finished file against the list it was made from. With `required`
- * (ADR-0051), only those places have to be in the file, and an empty name
+ * (ADR-0052), only those places have to be in the file, and an empty name
  * counts: a session looked and left the original name.
  */
 export function checkTranslations(

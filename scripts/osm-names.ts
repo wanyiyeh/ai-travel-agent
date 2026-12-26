@@ -9,7 +9,7 @@
  *                                          name, best known first, one CSV per country
  *   npm run osm-names -- check <file.csv>  check a finished translation file
  *   npm run osm-names -- batches <country> [--city=曼谷]
- *                                          ADR-0051: the well-known places around
+ *                                          ADR-0052: the well-known places around
  *                                          the popular cities still without a name,
  *                                          in batches for a Claude Code session
  *   npm run osm-names -- import <folder>   the session's replies, merged into

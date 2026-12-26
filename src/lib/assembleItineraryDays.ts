@@ -27,10 +27,12 @@ import {
 } from "@/lib/domesticTrips";
 import {
   buildStayDays,
+  lunchContextOf,
   conditionsIn,
   locationOf,
   stayContextOf,
 } from "@/lib/cityStayDays";
+import { addMeals, withLunchNearSights } from "@/lib/lunchNearSights";
 import { weatherNote } from "@/lib/dayConditions";
 import { dateOfTripDay } from "@/lib/fixedEvents";
 import {
@@ -342,6 +344,7 @@ export async function assembleItineraryDays(
     }
 
     const mealsAndAccommodation = await mealsAndAccommodationPromise;
+    addMeals(stay.tripMeals, mealsAndAccommodation.mealsByDay);
     breakfastBeforeLeaving = mealsAndAccommodation.extraMealsByDay?.[0]
       ?.breakfast as Record<string, unknown> | undefined;
     const hasAccommodation =
@@ -424,6 +427,13 @@ export async function assembleItineraryDays(
         departureConditions,
         dateOfTripDay(flightInfo.departureDate, nextDayNumber),
       );
+      addMeals(stay.tripMeals, [departureEvents.meals]);
+      const departureMeals = {
+        ...withoutNightcap(
+          mealsAndAccommodation.mealsByDay[transitMealDays + sightseeingCount],
+        ),
+        ...departureEvents.meals,
+      };
       pushDay({
         id: crypto.randomUUID(),
         theme: "返程日",
@@ -432,14 +442,18 @@ export async function assembleItineraryDays(
         // The last day is a departure day — no accommodation, matching the
         // existing big-prompt rule (itineraryGen.ts buildSystemPrompt rule 7).
         accommodation: null,
-        meals: {
-          ...withoutNightcap(
-            mealsAndAccommodation.mealsByDay[
-              transitMealDays + sightseeingCount
-            ],
-          ),
-          ...departureEvents.meals,
-        },
+        // Lunch by the day's sights too, unless it's booked (ADR-0051).
+        meals: departureEvents.meals.lunch
+          ? departureMeals
+          : await withLunchNearSights(
+              departureStops,
+              departureMeals,
+              lunchContextOf(
+                stay,
+                dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+              ),
+              stay.tripMeals,
+            ),
         ...(weatherNote(departureConditions)
           ? { weatherNote: weatherNote(departureConditions) }
           : {}),
