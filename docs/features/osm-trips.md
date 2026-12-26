@@ -75,16 +75,17 @@ adr:
     49,
     50,
     51,
+    52,
     53,
   ]
-plan: PLAN-010, PLAN-011, PLAN-012, PLAN-013, PLAN-015
+plan: PLAN-010, PLAN-011, PLAN-012, PLAN-013, PLAN-015, PLAN-016
 ---
 
 # OpenStreetMap 行程
 
 ## 一句話
 
-日本、韓國的行程怎麼不呼叫 Google，改用 OpenStreetMap（OSM）的地點與估算的交通時間產生、編輯與顯示。
+日本、韓國、泰國的行程怎麼不呼叫 Google，改用 OpenStreetMap（OSM）的地點與估算的交通時間產生、編輯與顯示。
 
 ## 流程
 
@@ -100,7 +101,7 @@ flowchart TD
   F --> H[之後的編輯依 Itinerary.placeSource<br/>載入同一來源]
 ```
 
-地點檔與介紹檔在本機打包、上傳到 R2，更新步驟見 [runbook](../runbook.md#更新-osm-地點檔)，R2 設定見 [deploy.md](../deploy.md) 第 6 節。
+地點檔與介紹檔在本機打包、上傳到 R2，更新步驟見 [runbook](../runbook.md#更新-osm-地點檔)，加國家見[加一個新國家](../runbook.md#加一個新國家)，R2 設定見 [deploy.md](../deploy.md) 第 6 節。
 
 ## 規則 / 狀態
 
@@ -129,7 +130,7 @@ flowchart TD
 | 連鎖店                                           | 同一個連鎖整份行程只排一家；分店沒有品牌標籤時，名稱以別家分店的品牌開頭、後面接空白就算同一連鎖（`src/lib/osm/ranking.ts` 的 `createChainKey`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 城市名稱                                         | 行程的城市名（`getCityCenter`）在地點檔的市、町、村裡找，去掉結尾的「市／町／村」比對，同名時市優先；箱根、輕井澤這類町村直接找得到。不是行政區的地名（白川鄉、宮島、由布院、河口湖、嵐山）、「草津」（群馬的草津町，不是滋賀的草津市），以及「東京」（檔裡是東京都）與石垣島、濟州島等島名，用 `src/lib/osm/placeSearch.ts` 的 `CITY_ALIASES` 對照                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 營業時間                                         | 排程讀 OSM 的 `opening_hours`（[ADR-0033](../adr/0033-osm-opening-hours-own-subset-parser.md)）：景點不排在公休那天，有別天可放就換天，每天都公休的只在當天站數不夠時才放；一天內時段不完全在營業時間內的景點（抵達時沒開，或時段結束前就關門），先跟其他景點換順序，換不開就拿掉；三餐不挑那餐時間沒營業的店，全都沒開才照挑；早餐從住宿區附近的所有咖啡廳、麵包店挑（不只最知名的那幾家），先挑早餐時間有開的，再挑不知道營業時間的，最後才是確定沒開的，早開的店留給早餐、點心先用其他店（`byBreakfastHours`、`src/lib/osm/fullPool.ts`）。重新規劃新增的天依它落在第幾天算日期，同樣檢查。看不懂的寫法、Google 地點、沒有日期時一律當「不知道」，照舊排                                                                                                                                                                                                                                                                                                                                          |
-| 名稱沒有譯名                                     | 顯示原文                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 名稱沒有譯名                                     | 日韓顯示原文；原文是泰文時改顯示英文名，沒有英文名才顯示原文（`src/lib/osm/placeSearch.ts` 的 `displayNameOf`，[ADR-0052](../adr/0052-session-names-and-describes-popular-osm-sights.md)）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | R2 的版本                                        | `current.json` 指定各國用哪一版；同一個函式實例載入過的檔案留在記憶體（[ADR-0029](../adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## 參數
@@ -139,7 +140,7 @@ flowchart TD
 - 便利商店：店名是便利商店連鎖的（`src/lib/osm/placeTypes.ts` 的 `CONVENIENCE_STORE_NAMES`），標成餐廳也不排進三餐。整間歇業（`opening_hours` 只有 `closed` 或 `off`）的店也不排。
 - 營業時間：三餐的代表時間見 `src/lib/mealLodgingPicks.ts` 的 `MEAL_MINUTE`；晚起的旅客早餐改用出門時間（`src/lib/itineraryCityGen.ts` 的 `breakfastMinuteFor`）。
 - 代表景點換掉一天的門檻見 `src/lib/itineraryCityGen.ts` 的 `LANDMARK_FAME_GAP`、`LANDMARK_DAY_MIN_STOPS`，離住宿多遠算遠用 `DAY_APART_KM`，午餐的搜尋範圍見 `src/lib/lunchNearSights.ts` 的 `LUNCH_RADIUS_M`。
-- 打包的翻譯門檻見 `src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`（已確認）。
+- 打包的翻譯門檻見 `src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`（已確認）；只翻熱門城市知名地點的國家見 `src/lib/experimental/nameBatches.ts` 的 `SESSION_NAMED_COUNTRIES`、`MIN_SITELINKS`，這些國家只要求範圍內的地點都看過。
 - 評分的城市清單與名單大小見 `src/lib/osm/sightScores.ts` 的 `SCORED_CITIES`、`SHORTLIST_SIZE`、`SHORTLIST_RADIUS_KM`、`DISTRICT_SHORTLIST_SIZE`、`BOUNDARY_DISTRICT_SHORTLIST_SIZE`、`LANDMARK_SHORTLIST_SIZE`；街區算景點的門檻見 `src/lib/osm/placeTypes.ts` 的 `DISTRICT_MIN_SCORE`。夜間候選的條件見 `src/lib/osm/placeTypes.ts` 的 `isNightCandidate`；夜間街區的時間見 `src/lib/nightDistrictEvenings.ts` 的 `NIGHT_DISTRICT_START_MINUTE`、`NIGHT_DISTRICT_MINUTES`。
 - 介紹的提示詞版本見 `src/lib/osm/placeDescriptions.ts` 的 `DESCRIPTION_PROMPT_VERSION`。
 
@@ -158,6 +159,7 @@ flowchart TD
 - 沒有 wikidata 的地點不算街區（澀谷十字路口）；日本只標成建築、沒有景點標籤的知名地點不收（ADR-0043，#561）。韓國以外只標成行政區邊界的街區不收（ADR-0041）。
 - 往返交通用直線距離以市區電車估計，公車班次少的鄉下會低估；移動日抵達後與返程日沒有扣（ADR-0049）。
 - 代表景點只看候選池裡最高分的景點，範圍外的（富良野的青池）不會出現（ADR-0049）；同分的漏掉好幾個時，每段停留只補一個（ADR-0053）。
+- 泰國只有熱門城市範圍內的知名地點有中文名與介紹，餐廳、住宿多半顯示英文名或原文（ADR-0052）；聊天的旅遊知識只有日韓。
 
 ## 相關連結
 

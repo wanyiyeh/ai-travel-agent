@@ -88,6 +88,6 @@ flowchart LR
 
 ## 完成後遷移清單
 
-- [ ] 功能頁：`docs/features/osm-trips.md`、`docs/features/place-copy-and-meals.md`
-- [ ] ADR：ADR-0052 改為 Accepted
-- [ ] glossary 新詞：熱門城市（`SCORED_CITIES`）
+- [x] 功能頁：`docs/features/osm-trips.md`、`docs/features/place-copy-and-meals.md`
+- [x] ADR：ADR-0052 改為 Accepted
+- [x] glossary 新詞：熱門城市（`SCORED_CITIES`）
