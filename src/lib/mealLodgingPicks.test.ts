@@ -276,6 +276,19 @@ describe("pickMeals with opening hours", () => {
     expect(day.breakfast?.name).toBe("Cafe A");
   });
 
+  it("leaves the meal empty rather than pick one that has shut down (#611)", () => {
+    const gone = withHours(place("Cafe A"), "closed");
+    const [day] = pickMeals(
+      { ...pools, breakfast: [gone] },
+      1,
+      "JPY",
+      newPickHistory(),
+      0,
+      [MON],
+    ) as Day[];
+    expect(day.breakfast).toBeUndefined();
+  });
+
   it("changes nothing without dates", () => {
     const evening = withHours(place("Ramen X"), "17:00-23:00");
     const [day] = pickMeals(

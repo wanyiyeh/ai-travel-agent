@@ -7,7 +7,7 @@ import {
 } from "@/lib/priceLevelCost";
 import { estimateFromPriceRange, isPriceFloor } from "@/lib/mealBudget";
 import { osmFieldsOf } from "@/lib/placeStorage";
-import { isOpenAt } from "@/lib/osm/openingHours";
+import { isOpenAt, isShutDown } from "@/lib/osm/openingHours";
 import { dateOfTripDay } from "@/lib/fixedEvents";
 
 // Real Nearby Search candidates for one city's meals and accommodation,
@@ -258,10 +258,11 @@ export function pickMeals(
           pickForSlot(pool, dayOfStay, slotIndex, history)
         );
       };
-      // Open places first; a closed one only rather than an empty slot.
+      // Open places first; one closed then only rather than an empty slot, and
+      // one that has shut down never.
       const place =
         (date !== undefined ? choose((c) => !closedThen(c)) : undefined) ??
-        choose(() => true);
+        choose((c) => !isShutDown(c.openingHours));
       if (!place) return;
       if (mealKey === "lunch") lunchPlace = place;
 
