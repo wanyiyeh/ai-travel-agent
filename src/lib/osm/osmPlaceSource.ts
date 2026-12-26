@@ -27,6 +27,7 @@ import {
 
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
 import { kindLineOf } from "./kindLine";
+import { createNearbyLandmarks } from "./nearbyLandmarks";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
   displayNameOf,
@@ -106,6 +107,7 @@ export function createOsmPlaceSource(
   const placeById = new Map(places.map((p) => [p.id, p]));
   const cityById = new Map(cities.map((c) => [c.id, c]));
   const { rank, fameOf, chainOf } = createOsmRanking(places);
+  const landmarksOutOf = createNearbyLandmarks(files);
 
   const grid = new Map<string, PackagedPlace[]>();
   for (const p of places) {
@@ -297,6 +299,10 @@ export function createOsmPlaceSource(
     chainOf(placeId) {
       const place = placeById.get(elementIdOf(placeId) ?? "");
       return place && chainOf(place);
+    },
+
+    async landmarksOutOf(center) {
+      return toCandidates(landmarksOutOf(center));
     },
   };
 }

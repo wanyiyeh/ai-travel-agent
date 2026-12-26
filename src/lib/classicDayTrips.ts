@@ -204,7 +204,7 @@ export function travelMinutes(km: number): number {
   return Math.min(150, Math.max(45, Math.round(km)));
 }
 
-const hoursLabel = (minutes: number) => {
+export const hoursLabel = (minutes: number) => {
   const h = Math.round((minutes / 60) * 2) / 2;
   return `${h % 1 === 0 ? h : h.toFixed(1)} 小時`;
 };

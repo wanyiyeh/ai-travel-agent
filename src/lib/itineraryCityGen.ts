@@ -1600,7 +1600,7 @@ const SUPPLEMENT_ATTRACTION_TYPES = [
 // a day centred on 皇居 span 6.5km; 5km between every pair kept each day
 // within 4.5km and placed as many stops or more, 4km between every pair left
 // an intensive 東京 day with 3 of 6 (plan/attraction-candidate-pool.md).
-const DAY_APART_KM = 5;
+export const DAY_APART_KM = 5;
 
 // OSM trips (ADR-0049): how much more famous than the best sight of the
 // stay's weakest day the city's best known one must be to take that day over,
