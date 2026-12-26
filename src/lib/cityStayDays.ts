@@ -70,6 +70,7 @@ import {
 } from "@/lib/nightDistrictEvenings";
 import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
+import { isInClosedArea } from "@/lib/enclosedAreas";
 import { isClosedOn } from "@/lib/osm/openingHours";
 import { MUST_SEE_PER_DAY } from "@/lib/inputLimits";
 import {
@@ -370,6 +371,7 @@ export async function buildStayDays(
             await ctx.otherCityCenters(cityName, placeSource),
           ) &&
           isClosedOn(place.openingHours, tripDate) !== true &&
+          !isInClosedArea(place, tripDate) &&
           (await isInSeason(place, tripDate)),
       ).catch(() => undefined);
       if (nearby) {

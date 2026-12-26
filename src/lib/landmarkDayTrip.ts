@@ -3,6 +3,7 @@ import {
   hoursLabel,
   travelMinutes,
 } from "@/lib/classicDayTrips";
+import { inSameArea } from "@/lib/enclosedAreas";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
 import { haversineKm } from "@/lib/geo";
@@ -72,6 +73,7 @@ export async function findLandmarkDayTrip(
           (s) =>
             s.placeId !== place.placeId &&
             !isSamePlace(s, place) &&
+            inSameArea(s, place) &&
             kmBetween(s, place) <= apartKm,
         ) &&
         (await accept(place))

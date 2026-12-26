@@ -66,6 +66,19 @@ describe("findLandmarkDayTrip (ADR-0055)", () => {
     expect(await names(find(source))).toEqual(["金橋", "北", "旁"]);
   });
 
+  it("pairs 上高地 only with sights in its own valley", async () => {
+    const at = (name: string, lat: number, lng: number) =>
+      place(name, 0, 10, { lat, lng });
+    const { source } = sourceOf(
+      [at("上高地", 36.2462, 137.6355)],
+      [
+        at("西穗高口站 展望台", 36.2682, 137.6016),
+        at("明神橋", 36.2526, 137.6662),
+      ],
+    );
+    expect(await names(find(source))).toEqual(["上高地", "明神橋"]);
+  });
+
   it("takes the next landmark when the first is used or not accepted", async () => {
     const landmarks = [bridge, place("古道", 20), place("瀑布", 22)];
     const { source } = sourceOf(landmarks, []);
