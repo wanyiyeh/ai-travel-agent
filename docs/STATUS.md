@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-PLAN-015（OSM 行程的地圖，#585）：程式、文件與隱私權頁都完成（#586～#589、#591），在分支 `claude/nice-bardeen-yna4bf`，還沒開 PR。只剩任務 5（#590）：用真的 OSM 行程驗證。驗證通過後才把計畫改成 `status: done`、關閉 #585。
+PLAN-015（OSM 行程的地圖，#585）：程式、文件與隱私權頁都完成（#586～#589、#591），在分支 `claude/nice-bardeen-yna4bf` 的 PR。只剩任務 5（#590）：用真的 OSM 行程驗證。驗證通過後才把計畫改成 `status: done`、關閉 #585。
 
 #513 東大門設計廣場已完成並關閉：韓國地點檔 2026-12-24 重新打包上傳到 R2（同版本覆蓋），加入只標成建築、帶 wikidata 的地標，Claude 評到 `DISTRICT_MIN_SCORE` 才是景點（東大門設計廣場 9、崇禮門 9、光化門 8）。首爾 `osm-must-see` 從 10/14 變 9/14：9 分以上的地點變多，五天行程排不下，數字與抽樣在 #513 留言。上傳前的檔備份在 `.cache/osm/packages/kr-2026-12-24.before-landmarks.json.br`（評分快取、介紹也有 `.before-landmarks` 備份），R2 另有 2026-12-20 可退回。
 
@@ -34,7 +34,7 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 ## 卡點與待決定
 
-- **PLAN-015 的驗證（#590）**：目前只用假行程在 Chromium 測過。要在有地點檔的本機用 `dev:free` 產生東京、首爾、多城市行程看地圖（免費，不要切到 Google 行程的地圖），也要用真的手機與 Safari 試兩指移動。
+- **PLAN-015 的驗證（#590）**：使用者已在本機用真的東京 OSM 行程看到地圖（三餐都在住宿區、路線每天折回，是挑餐廳的方式，見 #597）。還要用 `dev:free` 看首爾與多城市行程（免費，不要切到 Google 行程的地圖），也要用真的手機與 Safari 試兩指移動。
 
 - **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
 
