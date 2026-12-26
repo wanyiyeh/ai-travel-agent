@@ -61,7 +61,7 @@
 | 0053 | [OSM 行程漏掉任何一個最高分的代表景點時都補排，不只看第一個](0053-osm-tied-landmarks.md)                                                           | Accepted                     | 2026-12-26 |
 | 0054 | [越南有 Wikidata 條目的宗教用地算宗教場所](0054-religious-land-with-wikidata-as-worship-in-vietnam.md)                                             | Accepted                     | 2026-12-26 |
 | 0055 | [OSM 行程的一日遊先看 15～40 公里內的頂級景點](0055-osm-nearby-landmark-day-trip.md)                                                               | Accepted                     | 2026-12-26 |
-| 0056 | [OSM 行程補代表景點時多試幾天、幾個景點，空白的天另外補滿](0056-osm-try-more-landmarks-and-days.md)                                                | Proposed                     | 2026-12-27 |
+| 0057 | [OSM 行程補代表景點時多試幾天、幾個景點，空白的天另外補滿](0057-osm-try-more-landmarks-and-days.md)                                                | Accepted                     | 2026-12-27 |
 
 ## 模板
 

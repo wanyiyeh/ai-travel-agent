@@ -1,7 +1,7 @@
-# ADR-0056：OSM 行程補代表景點時多試幾天、幾個景點，空白的天另外補滿
+# ADR-0057：OSM 行程補代表景點時多試幾天、幾個景點，空白的天另外補滿
 
 日期：2026-12-27
-狀態：Proposed（取代 [ADR-0049](0049-osm-landmark-anchors-a-day.md) 的決策 4，與 [ADR-0053](0053-osm-tied-landmarks.md) 決策 1 的「只取排在最前面的那一個」）
+狀態：Accepted（取代 [ADR-0049](0049-osm-landmark-anchors-a-day.md) 的決策 4，與 [ADR-0053](0053-osm-tied-landmarks.md) 決策 1 的「只取排在最前面的那一個」）
 
 ## 背景
 
