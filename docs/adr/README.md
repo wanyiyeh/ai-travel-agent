@@ -55,6 +55,7 @@
 | 0047 | [旅遊知識的回答那次呼叫改用 Claude Sonnet 5.6](0047-sonnet-for-travel-knowledge-answers.md)                                                        | Accepted                     | 2026-12-25 |
 | 0048 | [聊天依描述找地點時，由 Claude 從附近的候選挑，不建地點的向量索引](0048-claude-picks-nearby-places-for-chat-requests.md)                           | Accepted                     | 2026-12-25 |
 | 0049 | [OSM 行程漏掉代表景點時，讓它當其中一天的主景點，當天扣掉往返交通](0049-osm-landmark-anchors-a-day.md)                                             | Accepted                     | 2026-12-26 |
+| 0051 | [新國家的 OSM 只替熱門城市的知名地點寫中文名稱與介紹，由 Claude Code session 寫](0051-session-names-and-describes-popular-osm-sights.md)           | Proposed                     | 2026-12-26 |
 
 ## 模板
 
