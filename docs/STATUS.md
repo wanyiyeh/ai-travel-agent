@@ -29,9 +29,10 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 **PLAN-016（#599，泰國）進行中**，分支 `plan-016-osm-new-countries`，worktree 在 `.claude/worktrees/plan-016`（有自己的 `node_modules` 與 `.env`，指令都在那裡跑）：
 
-- 泰國已匯入本機 `travel_osm`（資料日期 2026-12-25）；九個熱門城市 841 個知名地點都看過、831 個有中文名，`osm-package` 的檢查通過，只打包過草稿檔。譯名檔是 worktree 的 `.cache/osm/names/th.csv`，備份在主目錄同一路徑。
+- 泰國已匯入本機 `travel_osm`（資料日期 2026-12-25）；九個熱門城市 841 個知名地點都看過、831 個有中文名（考山路、倫披尼公園、臥佛寺是使用者改的，`source=human`；沒把握的維持留空）。地點檔 `th-2026-12-25` 已打包，比韓國的小、載入約 0.5 秒。譯名檔是 worktree 的 `.cache/osm/names/th.csv`，備份在主目錄同一路徑。
 - 名稱規則（使用者決定）：原有的中文名照用，只做簡轉繁；沒有的才由 session 寫。曼谷只寫 3 種語言以上維基條目的地點（`src/lib/experimental/nameBatches.ts`）。
-- 還沒評分、沒寫介紹、沒上傳 R2。
+- 九個城市都評分了，191 個地點有介紹。熱門城市範圍內只剩喀比一間咖啡廳「กระบี่」沒寫（誤掛喀比市的維基條目）。介紹等使用者看過；沒上傳 R2。
+- 評分發現兩個問題還沒修：重複的景點留下沒有中文名與介紹的那筆（普吉大佛、萱儂律，#608）、4 個地點名稱是簡體（#609）。
 
 `OSM_PUBLIC_COUNTRIES` 已在 Production 開啟（2026-12-25），新的東京行程確認是 OSM 地點；#529 還沒關。
 
@@ -39,7 +40,7 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 ## 下一步
 
-1. #603（PLAN-016）：在 worktree 跑 `npm run osm-package -- th .cache/osm/names/th.csv`，再 `npm run osm-score -- th`（不加 `--yes` 只印估算）。加 `--yes` 會呼叫 Claude 最多約 18 次、約 US$0.05，**使用者還沒同意，要先問**。評完用 `osm-describe -- th --export --near=<城市座標>,40` 逐城市寫介紹，列新介紹給使用者看，之後才是試排（#604）與文件（#605）。
+1. PLAN-016：使用者看過泰國介紹後關閉 #603；決定 #608 要不要在試排前修（建議先修，不用付費）。之後是曼谷、清邁試排（#604，會呼叫真的 Claude，**要先問**），通過才上傳 R2，再做文件（#605）。
 2. Production 用管理者帳號產生並編輯東京、大阪、首爾、釜山的行程（換餐廳、換住宿、加景點、聊天修改、問營業時間）。
 3. 在 `dev:free` 看營業時間的排法、黃金街排在晚餐後，並試「加京都兩天，想去清水寺」的整個流程（`MOCK_AI` 的假回覆會把新城市排第一個）。#543 是既有城市與 Google 行程的必去景點（已知限制，等需求）。
 4. 在正式站打開日本或韓國行程的聊天，問一題（例如「在日本要給小費嗎？」），看有沒有答案與出處卡，順便看暖機要多久（本機約 24 秒，Vercel 沒量過）。也在日韓的 OSM 行程試一次「第2天加一個下雨也能去的景點」，看預覽卡的樣子。
@@ -53,8 +54,8 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 - **OSM 本機檔案**：主目錄的 `.cache/osm/`（不再用 worktree，避免 R9）現在有 2026-12-20 的 `{jp,kr}.osm.pbf`；`probe-*`、`bbox-*` 是調查用的暫存檔，可以刪。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
 - **OSM 檢查**：`npm run osm-must-see` 需要臨時資料庫 `travel_osm_gate_app`（本機已建，見腳本開頭），只讀本機 `.cache/osm/packages/`。
-- **PLAN-016 待使用者回答**：七個原有中文因為像是指別的東西而留空，是否照用（Krabi 餐廳「甲米市」、Phi Phi Island Cabana「披披群島」、Khlong San 站「吞武里城站」、Amphorn Sathan「律實宮」、Wat Kan Matuyaram「聖玫瑰堂」、Wat Bang Sai Kai「老撾寺廟」、Platinum Fashion Mall「水門市場」）；「米路」（考山路）、「是樂園」（倫披尼公園）、「帕徹獨彭大寺院」（臥佛寺）要不要改成台灣常見的叫法。要改就在 `th.csv` 把 `source` 設成 `human`，之後匯入不會覆蓋。
-- **移除 worktree 之前**（R9）：`.claude/worktrees/plan-016/.cache/osm/` 的泰國地點檔、評分與介紹不進 git，要先複製到主目錄的 `.cache/osm/`。合併 PR 時不加 `--delete-branch`。
+- **PLAN-016 待使用者確認**：普吉大佛園區 2024 年山崩後曾關閉，介紹沒有提到，現況要在上線前確認。
+- **移除 worktree 之前**（R9）：`.claude/worktrees/plan-016/.cache/osm/` 的泰國資料不進 git。地點檔、評分、譯名、介紹 2026-12-26 已複製到主目錄的 `.cache/osm/`，之後有改動要再複製一次。合併 PR 時不加 `--delete-branch`。
 - **譯名流程**：osm-translate 讀的是它自己的 `input/todo-{jp,kr}.csv`，`osm-names -- export` 之後要複製過去（舊檔備份在同資料夾 `*.20261219.csv`）。
 - **OSM 本機環境**：主目錄 `.env` 已設 `OSM_PLACE_COUNTRIES="JP,KR"`，直接 `npm run dev:free`，用 `ADMIN_EMAILS` 的帳號產生的日韓行程就是 OSM（改了 `.env` 要重開 dev server；行程的來源在產生時決定，舊的 Google 行程不會變）；`.env` 有 `R2_*` 就讀 R2，否則讀本機 `.cache/osm/packages/`（兩邊都是 2026-12-20 版）。用的是主目錄的 Postgres 容器 `ai-travel-agent-db-1`。
 - **譯名**：原檔在使用者自己的 repo `C:\Users\whps4\osm-translate`（Gemini），打包用 `output/{jp,kr}.csv`。重翻的 181 筆已是人工覆寫。翻譯程式從快取重建的檔（`output/rebuilt-{jp,kr}.csv`）跟現在的 `jp.csv` 有 911 列不同（`kr.csv` 49 列，多是連鎖店名），不要拿重建的檔取代。
