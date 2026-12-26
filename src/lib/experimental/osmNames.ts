@@ -4,6 +4,8 @@
 // original name, so refreshing the data doesn't lose them and a changed
 // name shows up as out of date.
 
+import { simplifiedIn } from "@/lib/osm/traditionalChinese";
+
 export interface NameTask {
   id: string;
   country: string;
@@ -104,19 +106,6 @@ export function parseCsv(text: string): Record<string, string>[] {
   );
 }
 
-// Characters that only exist in simplified Chinese (Japanese forms such as
-// 国, 会, 学 are shared, and wrong here too). Common in place names, not
-// every simplified character: a clean result isn't proof.
-const SIMPLIFIED = new Set(
-  "国会学区书馆园门东车马鸟鱼龙庙场团图广厅长乐兴华师归汉汤汇泽济浅湾滨潮滩灯灵点热爱现环画礼离种积称稳稻穷窑竞筑简粮纪纯纳纸线练组细织终经绍结绕绘给络绝统继续绿编罗职联聪肃胜脑脚艺节苏药莲获营萧蓝虑虽蚕补装观规视览觉认讨让训议记讲许论设访证评识诉词试诗诚话语说请诸诺读课谁调谈谢贝负贡财责败货质贩购贯贵贸费贺资赏赛赞赤赵趋跃踪轨转轮软轻载较辆辉输边达过运还这进远违连迟适选递逻遗邓邮邻郑酱释针钟钢钱铁铃银铜铺链销锁锅锋锦键镇镜闪闭问闲间闻闽阁阅队阳阴阵阶际陆陈险随隐难雾静韩页顶项顺须顾顿预领颐频题颜额风飞饭饮饰饼馆驻驿骑骨鸡鸣鸿鹤鹰麦黄齐齿",
-);
-// Shared with Traditional Chinese, so not a sign of anything (筑 as in 筑波,
-// 筑紫, written the same way in Taiwan).
-for (const c of "潮稻赤骨黄筑") SIMPLIFIED.delete(c);
-
-export const simplifiedIn = (text: string): string[] => [
-  ...new Set([...text].filter((c) => SIMPLIFIED.has(c))),
-];
 const FOREIGN_SCRIPT =
   /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
 

@@ -4,7 +4,6 @@ import {
   checkTranslations,
   humanTranslatedIds,
   parseCsv,
-  simplifiedIn,
   toCsv,
   translatedNames,
   TRANSLATION_COLUMNS,
@@ -79,12 +78,6 @@ describe("checkTranslations", () => {
     expect(checkTranslations(tasks, [{ id: "r1" }]).errors.join()).toContain(
       "missing column: zh",
     );
-  });
-
-  it("leaves Traditional names alone", () => {
-    expect(
-      simplifiedIn("國立歷史博物館、淺草寺、台北潮州街黃金骨稻赤、筑波山"),
-    ).toEqual([]);
   });
 });
 

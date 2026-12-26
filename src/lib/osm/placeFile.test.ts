@@ -103,6 +103,14 @@ describe("toPackagedPlace", () => {
     expect(out.zh).toBe("景福宮");
   });
 
+  it("converts a Traditional tag written in Simplified (#609)", () => {
+    const out = toPackagedPlace(
+      place({ names: { name: "ชาฉุยฟง", "name:zh-Hant": "翠峰茶园" } }),
+      new Map(),
+    );
+    expect(out.zh).toBe("翠峰茶園");
+  });
+
   it("leaves out empty optional fields", () => {
     const out = toPackagedPlace(
       place({ names: { name: "작은 카페" }, tags: {}, sitelinks: 0 }),

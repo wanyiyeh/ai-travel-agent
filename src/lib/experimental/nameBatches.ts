@@ -8,7 +8,6 @@ import { z } from "zod";
 
 import {
   leftoverScriptIn,
-  simplifiedIn,
   type NameTask,
   type Translation,
 } from "@/lib/experimental/osmNames";
@@ -16,6 +15,7 @@ import { haversineKm } from "@/lib/geo";
 import { wrapUntrusted } from "@/lib/untrustedInput";
 
 import { SHORTLIST_RADIUS_KM } from "@/lib/osm/sightScores";
+import { simplifiedIn } from "@/lib/osm/traditionalChinese";
 
 /** Countries named this way; Japan's and Korea's lists were translated whole. */
 export const SESSION_NAMED_COUNTRIES: readonly string[] = ["th"];
