@@ -12,7 +12,7 @@ import {
   vi,
 } from "vitest";
 
-import { TOKYO, syntheticJapanFile } from "@tests/fixtures/osmPlaceFile";
+import { KYOTO, TOKYO, syntheticJapanFile } from "@tests/fixtures/osmPlaceFile";
 import { signInAs } from "@tests/setup/mockAuth";
 import { prisma } from "@/lib/db";
 import { mockGoogleResponse } from "@/lib/mockPlaces";
@@ -42,12 +42,31 @@ vi.mock("@/lib/assembleItineraryDays", async (importOriginal) => {
 
 const { POST } = await import("@/app/api/v1/generate-stream/route");
 const { GET: getItinerary } = await import("@/app/api/v1/itinerary/[id]/route");
+const stopsRoute = await import("@/app/api/v1/days/[dayId]/stops/route");
+const suggestionsRoute =
+  await import("@/app/api/v1/days/[dayId]/stop-suggestions/route");
+const mealRoute =
+  await import("@/app/api/v1/days/[dayId]/meals/[mealType]/regenerate/route");
+const mealSelectRoute =
+  await import("@/app/api/v1/days/[dayId]/meals/[mealType]/select/route");
 
 // Story: a traveler names the places they want to go to (PLAN-017, ADR-0056).
 // Each is on the trip or listed with the reason it isn't; when the trip can't
 // be planned around them there is an error, not a trip without them.
 
 type StreamEvent = { type: string; [key: string]: unknown };
+type SavedDay = {
+  id: string;
+  isTransitDay?: boolean;
+  stops: {
+    placeId?: string;
+    name: string;
+    kind?: string;
+    fixedEvent?: unknown;
+  }[];
+  meals?: Record<string, { name: string } | undefined>;
+  accommodation?: { name: string } | null;
+};
 type Unplaced = { name: string; reason: string; place?: { placeId: string } };
 
 const stamp = Date.now();
@@ -63,8 +82,11 @@ const isGoogle = (url: string) => {
   return host === "googleapis.com" || host.endsWith(".googleapis.com");
 };
 
-/** Five days in 東京, 2026-11-10 to 11-14. */
-async function generate(preferences: TripPreferences): Promise<StreamEvent[]> {
+/** Five days in 東京, 2026-11-10 to 11-15, or flying home from `returnFrom`. */
+async function generate(
+  preferences: TripPreferences,
+  returnFrom = "NRT",
+): Promise<StreamEvent[]> {
   const res = await POST(
     new Request("http://test/api", {
       method: "POST",
@@ -73,9 +95,9 @@ async function generate(preferences: TripPreferences): Promise<StreamEvent[]> {
         flightInfo: {
           departureCity: "TPE",
           arrivalCity: "NRT",
-          returnDepartureCity: "NRT",
+          returnDepartureCity: returnFrom,
           departureDate: "2026-11-10",
-          returnDate: "2026-11-14",
+          returnDate: "2026-11-15",
         },
         preferences,
       }),
@@ -87,19 +109,18 @@ async function generate(preferences: TripPreferences): Promise<StreamEvent[]> {
     .map((chunk) => JSON.parse(chunk.slice("data: ".length)) as StreamEvent);
 }
 
-async function savedTrip(preferences: TripPreferences) {
-  const events = await generate(preferences);
+async function savedTrip(preferences: TripPreferences, returnFrom?: string) {
+  const events = await generate(preferences, returnFrom);
   expect(events.find((e) => e.type === "error")).toBeUndefined();
   const complete = events.find((e) => e.type === "complete")!;
   const saved = await prisma.itinerary.findUniqueOrThrow({
     where: { id: complete.id as string },
   });
-  const days = saved.days as unknown as {
-    theme?: string;
-    stops: { placeId?: string; name: string }[];
-  }[];
+  const days = saved.days as unknown as SavedDay[];
   return {
     id: saved.id,
+    days,
+    warnings: (complete.warnings as { code: string }[]).map((w) => w.code),
     names: days.map((d) => d.stops.map((s) => s.name)),
     unplaced: (saved.config as { unplacedWanted?: Unplaced[] }).unplacedWanted,
     config: saved.config as Record<string, unknown>,
@@ -121,6 +142,27 @@ beforeAll(async () => {
     categories: ["sights"],
     kind: { tourism: "attraction" },
   });
+  // 大阪, for flying home from another city: 京都's places, moved there.
+  const osaka = { lat: 34.6937, lng: 135.5023 };
+  file.cities.push({
+    id: "r9",
+    place: "city",
+    name: "大阪市",
+    zh: "大阪市",
+    ...osaka,
+  });
+  file.places.push(
+    ...file.places
+      .filter((p) => p.name.startsWith("京都テスト"))
+      .map((p) => ({
+        ...p,
+        id: `n1${p.id.slice(1)}`,
+        name: p.name.replace("京都", "大阪"),
+        zh: p.zh?.replace("京都", "大阪"),
+        lat: p.lat - KYOTO.lat + osaka.lat,
+        lng: p.lng - KYOTO.lng + osaka.lng,
+      })),
+  );
   writeFileSync(join(fileDir, "jp-2026-12-17.json.br"), encodePlaceFile(file));
 });
 
@@ -224,6 +266,101 @@ describe("generate-stream with wanted places", () => {
   it("adds nothing to a trip that names none", async () => {
     const { config } = await savedTrip({});
     expect(config).not.toHaveProperty("unplacedWanted");
+  });
+});
+
+describe("generate-stream with the gaps left empty (留白)", () => {
+  const post = (body: unknown) =>
+    new Request("http://test", { method: "POST", body: JSON.stringify(body) });
+
+  it("has only the wanted places, booked events, rides and lodging, in every city", async () => {
+    const wantedPlaces = ["テスト名所3", "大阪テスト名所2", "近郊名所"];
+    const { days, unplaced, warnings } = await savedTrip(
+      {
+        wantedPlaces,
+        leaveGaps: true,
+        fixedEvents: [
+          {
+            type: "concert",
+            date: "2026-11-10",
+            startTime: "19:00",
+            venueName: "テスト名所9",
+          },
+        ],
+      },
+      "KIX",
+    );
+    expect(unplaced).toBeUndefined();
+    const stops = days.flatMap((d) => d.stops);
+    const chosen = stops.filter((s) => s.kind !== "transit" && !s.fixedEvent);
+    expect(chosen.map((s) => s.name).sort()).toEqual(
+      [zh("テスト名所3"), zh("大阪テスト名所2"), "近郊名所"].sort(),
+    );
+    expect(stops.filter((s) => s.fixedEvent)).toHaveLength(1);
+    // The ride between the cities is there, alone on its day.
+    const transit = days.filter((d) => d.isTransitDay);
+    expect(transit).toHaveLength(1);
+    expect(transit[0].stops.map((s) => s.kind)).toEqual(["transit"]);
+    for (const day of days) expect(day.meals).toEqual({});
+    for (const day of days.slice(0, -1))
+      expect(day.accommodation?.name).toBeTruthy();
+    expect(warnings).not.toContain("DAY_TOO_FEW_STOPS");
+    expect(warnings).not.toContain("DAY_MISSING_MEALS");
+    expect(googleUrls).toEqual([]);
+  });
+
+  it("saves a trip with nothing in it, which opens and takes a stop and a meal", async () => {
+    const { id, days } = await savedTrip({ leaveGaps: true });
+    expect(days).toHaveLength(5);
+    expect(days.flatMap((d) => d.stops)).toEqual([]);
+    const day = days[1];
+
+    const opened = await getItinerary(new Request("http://test"), {
+      params: Promise.resolve({ id }),
+    });
+    expect(opened.status).toBe(200);
+    expect((await opened.json()).data.days).toHaveLength(5);
+
+    const added = await stopsRoute.POST(
+      post({
+        itineraryId: id,
+        stops: [
+          {
+            name: "テスト名所1",
+            description: "",
+            duration_minutes: 60,
+            placeId: "osm:n1000",
+            lat: TOKYO.lat,
+            lng: TOKYO.lng,
+          },
+        ],
+      }),
+      { params: Promise.resolve({ dayId: day.id }) },
+    );
+    expect(added.status).toBe(200);
+
+    // On a day still without stops, too: the pickers' real logic, which
+    // calls no model.
+    vi.stubEnv("MOCK_AI", "");
+    const suggested = await suggestionsRoute.POST(post({ itineraryId: id }), {
+      params: Promise.resolve({ dayId: days[2].id }),
+    });
+    expect((await suggested.json()).candidates[0].placeId).toMatch(/^osm:/);
+    const params = Promise.resolve({ dayId: days[2].id, mealType: "lunch" });
+    const offered = await mealRoute.POST(post({ itineraryId: id }), { params });
+    expect(offered.status).toBe(200);
+    const [meal] = (await offered.json()).candidates;
+    expect(meal.placeId).toMatch(/^osm:/);
+    const picked = await mealSelectRoute.POST(post({ itineraryId: id, meal }), {
+      params,
+    });
+    expect(picked.status).toBe(200);
+
+    const saved = await prisma.itinerary.findUniqueOrThrow({ where: { id } });
+    const after = saved.days as unknown as SavedDay[];
+    expect(after[1].stops.map((s) => s.name)).toEqual(["テスト名所1"]);
+    expect(after[2].meals?.lunch?.name).toBe(meal.name);
+    expect(googleUrls).toEqual([]);
   });
 });
 

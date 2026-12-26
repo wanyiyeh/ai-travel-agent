@@ -1005,7 +1005,9 @@ export async function restructureItinerary(
       d.isTransitDay !== true &&
       !d.isLocked &&
       Array.isArray(d.stops) &&
-      d.stops.length === 0
+      d.stops.length === 0 &&
+      // Left empty on purpose (留白); a new day never is.
+      !(preferences?.leaveGaps && daysById.has(d.id as string))
     ) {
       warnings.push(`第 ${dayNum} 天（${d.theme}）沒有任何景點`);
     }

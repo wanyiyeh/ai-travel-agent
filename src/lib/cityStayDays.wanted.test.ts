@@ -51,12 +51,14 @@ async function stay(
     others = [],
     preferences,
     firstDayStartMinute,
+    leaveGaps,
   }: {
     count?: number;
     /** On the map, not asked for. */
     others?: PackagedPlace[];
     preferences?: TripPreferences;
     firstDayStartMinute?: number;
+    leaveGaps?: boolean;
   } = {},
 ) {
   const file = syntheticJapanFile();
@@ -72,6 +74,7 @@ async function stay(
     departureDate: "2027-04-12",
     returnDate: "2027-04-20",
     routeCityNames: ["東京"],
+    leaveGaps,
   });
   const { days, wantedLeft } = await runWithTripSources(
     { place, travel: estimateTravelTimeSource },
@@ -263,5 +266,90 @@ describe("buildStayDays with wanted places (ADR-0056)", () => {
     // Nothing the traveler didn't ask for while some of theirs wait.
     const planned = ids.flat().filter((id) => id.startsWith("n92"));
     expect(planned.length).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe("buildStayDays with the gaps left empty (留白, ADR-0056)", () => {
+  const eager: TripPreferences = {
+    interests: ["culture", "shopping", "film"],
+    shoppingWants: ["家電"],
+  };
+
+  it("plans the wanted places and nothing else, on whichever days", async () => {
+    const wanted = [
+      sight("n9101", 1, 0),
+      sight("n9102", 9, 0),
+      // Out of town: a day trip, without the famous sight beside it.
+      sight("n9103", 25, 0),
+    ];
+    const { ids, days, left, dayOf } = await stay(wanted, {
+      count: 5,
+      preferences: eager,
+      leaveGaps: true,
+      others: [
+        sight("n9104", 25, 1, { score: 7 }),
+        sight("n9105", 0, 25, { score: 10 }),
+        sight("n9106", 1, 1, { score: 10 }),
+        sight("n9107", 0, 1, { score: 9, night: true }),
+      ],
+    });
+    expect(left).toEqual({});
+    expect(ids.flat().sort()).toEqual(["n9101", "n9102", "n9103"]);
+    expect(ids).toHaveLength(5);
+    expect(days[dayOf("n9103")].theme).toBe("東京 一日遊：想去n9103");
+    for (const day of days) expect(day.meals).toEqual({});
+  });
+
+  it("starts the day later for a place not open first thing", async () => {
+    const late = (hours: string) => ({ tags: { opening_hours: hours } });
+    const { left, days } = await stay(
+      [
+        sight("n9101", 1, 0, late("10:00-16:00")),
+        sight("n9102", -9, 0, late("13:00-18:00")),
+      ],
+      { count: 2, leaveGaps: true },
+    );
+    expect(left).toEqual({});
+    expect(days.flatMap((d) => d.stops as unknown[])).toHaveLength(2);
+  });
+
+  it("gives empty days when nothing is wanted", async () => {
+    const { ids, days } = await stay([], {
+      count: 3,
+      preferences: eager,
+      leaveGaps: true,
+    });
+    expect(ids).toEqual([[], [], []]);
+    expect(days.map((d) => d.theme)).toEqual(Array(3).fill("東京 探索"));
+  });
+
+  it("keeps the booked events and meals, and adds no dinner near a show", async () => {
+    const { days } = await stay([sight("n9101", 1, 0)], {
+      count: 2,
+      leaveGaps: true,
+      preferences: {
+        fixedEvents: [
+          {
+            type: "concert",
+            date: "2027-04-12",
+            startTime: "19:00",
+            venueName: "テスト名所1",
+          },
+          {
+            type: "reservation",
+            date: "2027-04-13",
+            startTime: "12:00",
+            venueName: "テスト食堂1",
+          },
+        ],
+      },
+    });
+    const events = days.map((d) =>
+      (d.stops as Record<string, unknown>[]).filter((s) => s.fixedEvent),
+    );
+    expect(events.map((e) => e.length)).toEqual([1, 0]);
+    expect(days[0].meals).toEqual({});
+    expect(Object.keys(days[1].meals as object)).toEqual(["lunch"]);
+    expect(days.flatMap((d) => d.stops as unknown[]).length).toBe(2);
   });
 });

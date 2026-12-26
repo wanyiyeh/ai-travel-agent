@@ -76,6 +76,8 @@ const LODGING_TYPES = new Set([
 
 /** What a dinner near the venue has to respect — the same as the trip's other meals. */
 export type MealContext = {
+  /** Only the meals the traveler booked: no dinner is found near a show (留白). */
+  bookedOnly?: boolean;
   budget?: BudgetLevel;
   dietaryRestrictions?: string[];
   currency?: string;
@@ -170,7 +172,12 @@ export async function planDayEvents(
       block: blockOf(event),
       stop: eventStop(event, venue, eventNotes(event, km)),
     });
-    if (venue && !dinnerBefore && hasDinnerBefore(event)) {
+    if (
+      venue &&
+      !dinnerBefore &&
+      !mealContext.bookedOnly &&
+      hasDinnerBefore(event)
+    ) {
       dinnerBefore = await restaurantNear(
         venue,
         mealContext,

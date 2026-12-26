@@ -468,6 +468,7 @@ async function generateTransitDayStopsViaScheduler(
   fixed: DayFixedEvents,
   conditions?: DayConditions,
   date?: string,
+  leaveGaps = false,
 ): Promise<Array<Record<string, unknown>> | null> {
   try {
     // Between two islands of 馬祖 or 澎湖, the boat from the group's data:
@@ -483,6 +484,16 @@ async function generateTransitDayStopsViaScheduler(
         preferenceIntent.domestic,
       ));
     if (!plan) return null;
+    if (leaveGaps)
+      return [
+        plan.transitStop,
+        ...(await eventStopsWithLegs(
+          fixed,
+          currency,
+          preferenceIntent,
+          toCity,
+        )),
+      ];
 
     // How many arrival-city stops fit is clock arithmetic from the arrival
     // time, same as a sightseeing day — not a count the LLM guesses. Checked
@@ -632,6 +643,8 @@ export async function generateTransitDayStops(
   conditions?: DayConditions,
   // The day's date (YYYY-MM-DD): places closed that day are left out (ADR-0033).
   date?: string,
+  // 留白 (ADR-0056): the ride and the booked events only.
+  leaveGaps = false,
 ): Promise<Array<Record<string, unknown>>> {
   const scheduled = await generateTransitDayStopsViaScheduler(
     fromCity,
@@ -643,8 +656,11 @@ export async function generateTransitDayStops(
     fixed,
     conditions,
     date,
+    leaveGaps,
   );
   if (scheduled) return scheduled;
+  // The model would add stops of its own (ADR-0056).
+  if (leaveGaps) throw new Error("couldn't plan the ride of a transit day");
   // The fallback can't plan around them, but the booked events still show.
   const llmStops = await generateTransitDayStopsWithLLM(
     fromCity,
@@ -720,6 +736,8 @@ export async function generateDepartureDayStops(
   conditions?: DayConditions,
   // The day's date (YYYY-MM-DD): places closed that day are left out (ADR-0033).
   date?: string,
+  // 留白 (ADR-0056): the booked events and the car's return only.
+  leaveGaps = false,
 ): Promise<Array<Record<string, unknown>>> {
   let fixed = dayEvents;
   try {
@@ -747,6 +765,13 @@ export async function generateDepartureDayStops(
           },
         ]
       : dayEvents;
+    if (leaveGaps)
+      return await eventStopsWithLegs(
+        fixed,
+        currency,
+        preferenceIntent,
+        cityName,
+      );
     if (estimatedCount === 0) return fixedEventStopsOnly(fixed);
 
     const placeSource = requestPlaceSourceAssumingKey();
@@ -2059,6 +2084,25 @@ async function stopsWithFixedEvents(
 // The longest walk a self-driver is given between stops before taking the car.
 const SELF_DRIVE_LONGEST_WALK_SECONDS = 15 * 60;
 
+/** The day's fixed events and the way between them, on a day with nothing else (留白). */
+function eventStopsWithLegs(
+  events: DayFixedEvents,
+  currency: string,
+  preferenceIntent: PreferenceIntent,
+  cityName: string,
+): Promise<Array<Record<string, unknown>>> {
+  return stopsWithFixedEvents(
+    [],
+    events,
+    {},
+    new Map(),
+    currency,
+    modePickerFor(preferenceIntent),
+    preferenceIntent.selfDrive,
+    isIslandCity(cityName),
+  );
+}
+
 /** Just the day's fixed-event stops, for a day with no room or no pool for anything else. */
 function fixedEventStopsOnly(
   events: DayFixedEvents,
@@ -2094,7 +2138,7 @@ async function generateDayStopsViaScheduler(
   ownTitleDays: ReadonlySet<number> = new Set(),
   datesByDay: (string | undefined)[] = [],
   mustSeeByDay: (PlaceCandidate[] | undefined)[] = [],
-  { byDay: wantedByDay, spare }: WantedStops = NO_WANTED_STOPS,
+  { byDay: wantedByDay, spare, only = false }: WantedStops = NO_WANTED_STOPS,
 ): Promise<ThemedDayStops | null> {
   const allWanted = [...wantedByDay.flat(), ...spare];
   const wantedIds = new Set(allWanted.map((p) => p.placeId));
@@ -2105,7 +2149,7 @@ async function generateDayStopsViaScheduler(
     if (!coords) return null;
 
     const dayThemes = dayThemeKeys(
-      themesOf(preferenceIntent.interestBoost),
+      only ? [] : themesOf(preferenceIntent.interestBoost),
       dayCount,
       firstThemeIndex,
       ownTitleDays,
@@ -2119,7 +2163,7 @@ async function generateDayStopsViaScheduler(
     // Nearby cache stores 20 regardless, so asking for fewer saves nothing.
     // Each theme used in this city adds its own pool (cached like any other).
     const [places, ...themePools] = await Promise.all([
-      fetchCitySights(cityName, coords, placeSource),
+      only ? [] : fetchCitySights(cityName, coords, placeSource),
       ...cityThemes.map(async (theme) => {
         const { textSearches, searchTypes } = THEMES[theme];
         const [byType, ...byText] = await Promise.all([
@@ -2151,7 +2195,7 @@ async function generateDayStopsViaScheduler(
         return uniqueByPlaceId([...byType, ...byText.flat()]);
       }),
     ]);
-    if (places.length === 0 && allWanted.length === 0) return null;
+    if (places.length === 0 && allWanted.length === 0 && !only) return null;
     const popularIds = new Set(places.map((p) => p.placeId));
     // 想買什麼 (購物): a shop for each, kept for the stay's first shopping day
     // like a seasonal highlight, but the day stays 購物散策.
@@ -2259,14 +2303,16 @@ async function generateDayStopsViaScheduler(
     );
     const neededStops = capacitiesFor(available).reduce((sum, n) => sum + n, 0);
     const visited = merged.filter((p) => lockedIds.has(p.placeId));
-    const pool = await withSupplementalAttractions(
-      coords,
-      placeSource,
-      available,
-      lockedIds,
-      neededStops,
-      visited,
-    );
+    const pool = only
+      ? available
+      : await withSupplementalAttractions(
+          coords,
+          placeSource,
+          available,
+          lockedIds,
+          neededStops,
+          visited,
+        );
 
     // The traveler's own come first: of two places with one name, the first stays.
     const converted = placeCandidatesToStopCandidates(
@@ -2280,7 +2326,7 @@ async function generateDayStopsViaScheduler(
     const candidates = preferenceIntent.seniors
       ? withAccessibleBoost(converted.candidates, candidateById)
       : converted.candidates;
-    if (candidates.length === 0) return null;
+    if (candidates.length === 0 && !only) return null;
 
     const shelter = shelterFor(preferenceIntent, candidateById);
     const baseWeights = shelter.weights(
@@ -2371,6 +2417,8 @@ async function generateDayStopsViaScheduler(
         },
       );
 
+      if (only) return firstPass.days;
+
       // A day left short of its capacity, by the reach limit or a pool that ran
       // out, looks again around its own seed and tops up from there.
       const shortSeeds = firstPass.seeds.filter(
@@ -2428,8 +2476,10 @@ async function generateDayStopsViaScheduler(
     const scheduleDay = (
       group: StopCandidate[],
       dayIdx: number,
+      startLaterBy = 0,
     ): SkeletonStop[] => {
       if (group.length === 0) return [];
+      const dayStart = dayStarts[dayIdx] + startLaterBy;
       const between = (startMinute: number, endMinute: number) =>
         withinDayEnd(
           buildDaySkeleton(group, {
@@ -2455,12 +2505,12 @@ async function generateDayStopsViaScheduler(
           }),
           endMinute,
         );
-      const skeleton = between(dayStarts[dayIdx], dayEndMinute);
+      const skeleton = between(dayStart, dayEndMinute);
       const [first] = skeleton;
       const last = skeleton.at(-1);
       return first && last && isFarOut(first)
         ? between(
-            dayStarts[dayIdx] + minutesFromLodging(first),
+            dayStart + minutesFromLodging(first),
             dayEndMinute - minutesFromLodging(last),
           )
         : skeleton;
@@ -2472,7 +2522,9 @@ async function generateDayStopsViaScheduler(
       capacities,
       lockedIds,
     );
-    const skeletonsByDay = dayGroups.map(scheduleDay);
+    const skeletonsByDay = dayGroups.map((group, dayIdx) =>
+      scheduleDay(group, dayIdx),
+    );
 
     // The places the traveler wants to go to (ADR-0056) come before what the
     // product adds: a day too full for all of them gives up its other stops,
@@ -2490,11 +2542,18 @@ async function generateDayStopsViaScheduler(
       const others = dayGroups[dayIdx].filter((c) => !wantedIds.has(c.id));
       const room = Math.max(0, capacities[dayIdx] - stops.length);
       let best: SkeletonStop[] = [];
-      for (let n = Math.min(room, others.length); n >= 0; n--) {
-        const skeleton = scheduleDay([...stops, ...others.slice(0, n)], dayIdx);
-        if (holds(skeleton, stops) === stops.length) return skeleton;
-        if (holds(skeleton, stops) > holds(best, stops)) best = skeleton;
-      }
+      // Starting later when that takes one not open yet first thing, with
+      // nothing else on the day to come before it.
+      for (const startLaterBy of WANTED_DAY_DELAYS)
+        for (let n = Math.min(room, others.length); n >= 0; n--) {
+          const skeleton = scheduleDay(
+            [...stops, ...others.slice(0, n)],
+            dayIdx,
+            startLaterBy,
+          );
+          if (holds(skeleton, stops) === stops.length) return skeleton;
+          if (holds(skeleton, stops) > holds(best, stops)) best = skeleton;
+        }
       return best.length > 0
         ? best
         : scheduleDay(others.slice(0, capacities[dayIdx]), dayIdx);
@@ -2672,7 +2731,11 @@ export type WantedStops = {
   byDay: readonly PlaceCandidate[][];
   /** Those estimated not to fit: on any day that turns out to have the time. */
   spare: readonly PlaceCandidate[];
+  /** 留白: nothing besides them and the fixed events. */
+  only?: boolean;
 };
+/** How much later, in minutes, a day can start for the traveler's places. */
+const WANTED_DAY_DELAYS = [0, 30, 60, 90, 120, 180, 240, 300];
 const NO_WANTED_STOPS: WantedStops = { byDay: [], spare: [] };
 
 export type ThemedDayStops = {
@@ -2746,7 +2809,11 @@ export async function generateThemedDayStops(
   );
   if (scheduled) return scheduled;
   // The model would plan its own days, without the traveler's places (ADR-0056).
-  if (wantedStops.byDay.flat().length > 0 || wantedStops.spare.length > 0)
+  if (
+    wantedStops.only ||
+    wantedStops.byDay.flat().length > 0 ||
+    wantedStops.spare.length > 0
+  )
     throw new Error("the rule engine couldn't plan the traveler's places");
   const llmDays = await generateDayStopsWithLLM(cityName, stayDays, currency);
   // The fallback can't plan around them, but the booked events still show.

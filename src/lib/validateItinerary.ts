@@ -18,7 +18,10 @@ export interface ValidationResult {
 function calcExpectedDays(departureDate: string, returnDate: string): number {
   const dep = new Date(departureDate);
   const ret = new Date(returnDate);
-  return Math.max(1, Math.ceil((ret.getTime() - dep.getTime()) / (1000 * 60 * 60 * 24)));
+  return Math.max(
+    1,
+    Math.ceil((ret.getTime() - dep.getTime()) / (1000 * 60 * 60 * 24)),
+  );
 }
 
 export function validateItinerary(
@@ -26,10 +29,15 @@ export function validateItinerary(
   flightInfo: FlightInfo,
   arrivalCityName: string,
   returnCityName: string,
+  // 留白 (ADR-0056): days without stops or meals are what the traveler asked for.
+  { leaveGaps = false }: { leaveGaps?: boolean } = {},
 ): ValidationResult {
   const issues: ValidationIssue[] = [];
   const { days } = itinerary;
-  const expectedDays = calcExpectedDays(flightInfo.departureDate, flightInfo.returnDate);
+  const expectedDays = calcExpectedDays(
+    flightInfo.departureDate,
+    flightInfo.returnDate,
+  );
   const isMultiCity = arrivalCityName !== returnCityName;
 
   // Day count
@@ -69,7 +77,11 @@ export function validateItinerary(
   // LOOP_MIN_DAYS), so transit days are fine as long as the trip ends back
   // in the arrival city to fly home. Without that, they're still an error.
   const lastDayCity = days[days.length - 1]?.waypointCity;
-  if (!isMultiCity && transitDays.length > 0 && lastDayCity !== returnCityName) {
+  if (
+    !isMultiCity &&
+    transitDays.length > 0 &&
+    lastDayCity !== returnCityName
+  ) {
     issues.push({
       severity: "error",
       code: "TRANSIT_DAY_UNEXPECTED",
@@ -96,7 +108,11 @@ export function validateItinerary(
   // The route must actually end up in the return city — check the final day's
   // resolved city (tagged via tagWaypointCities) rather than every transit day's
   // transitTo, since intermediate transit days correctly point elsewhere.
-  if (isMultiCity && lastDay?.waypointCity && lastDay.waypointCity !== returnCityName) {
+  if (
+    isMultiCity &&
+    lastDay?.waypointCity &&
+    lastDay.waypointCity !== returnCityName
+  ) {
     issues.push({
       severity: "error",
       code: "FINAL_CITY_MISMATCH",
@@ -136,7 +152,7 @@ export function validateItinerary(
     // stops that are all "morning", is expected there.
     const isReturnDay = day.day === days.length;
 
-    if (!isTransit && !isReturnDay && day.stops.length < 2) {
+    if (!leaveGaps && !isTransit && !isReturnDay && day.stops.length < 2) {
       issues.push({
         severity: "warning",
         code: "DAY_TOO_FEW_STOPS",
@@ -145,7 +161,14 @@ export function validateItinerary(
       });
     }
 
-    if (!day.meals || (!day.meals.breakfast && !day.meals.lunch && !day.meals.dinner && !day.meals.snack)) {
+    if (
+      !leaveGaps &&
+      (!day.meals ||
+        (!day.meals.breakfast &&
+          !day.meals.lunch &&
+          !day.meals.dinner &&
+          !day.meals.snack))
+    ) {
       issues.push({
         severity: "warning",
         code: "DAY_MISSING_MEALS",

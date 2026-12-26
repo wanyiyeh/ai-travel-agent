@@ -137,6 +137,9 @@ export async function assembleItineraryDays(
         )
       : undefined;
   const wantedLeft = new Map<string, WantedLeftReason>();
+  // 留白 (ADR-0056): only the traveler's own places and events; no meals.
+  const leaveGaps =
+    osmSource?.name === "osm" && preferences?.leaveGaps === true;
 
   const budget = preferences?.budget as BudgetLevel | undefined;
   const domestic = isDomestic(flightInfo);
@@ -222,6 +225,7 @@ export async function assembleItineraryDays(
     returnDate: flightInfo.returnDate,
     routeCityNames: plan.cities.map((c) => c.name),
     tripAirports: [flightInfo.arrivalCity, flightInfo.returnDepartureCity],
+    leaveGaps,
   });
   // 固定行程 (plan/form-preference-wiring.md 1.11) by the trip day they fall on.
   const { eventsOn, eventMealContext } = stay;
@@ -290,9 +294,19 @@ export async function assembleItineraryDays(
         // The stay's meal days start today: its transit day, or day 1.
         firstDate: dateOfTripDay(flightInfo.departureDate, nextDayNumber),
       },
-    ).catch((): Awaited<ReturnType<typeof generateMealsAndAccommodation>> =>
-      emptyMealsAndAccommodation(mealDays),
-    );
+    )
+      .catch((): Awaited<ReturnType<typeof generateMealsAndAccommodation>> =>
+        emptyMealsAndAccommodation(mealDays),
+      )
+      .then((picked) =>
+        leaveGaps
+          ? {
+              ...emptyMealsAndAccommodation(mealDays),
+              accommodation: picked.accommodation,
+              extraMealsByDay: undefined,
+            }
+          : picked,
+      );
 
     if (!isFirst) {
       const prevCity = plan.cities[cityIdx - 1];
@@ -325,6 +339,7 @@ export async function assembleItineraryDays(
           visitedIn(prevCity.name),
           transitConditions,
           dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+          leaveGaps,
         ),
         mealsAndAccommodationPromise,
       ]);
@@ -466,6 +481,7 @@ export async function assembleItineraryDays(
         outTransfer ?? 0,
         departureConditions,
         dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+        leaveGaps,
       );
       addMeals(stay.tripMeals, [departureEvents.meals]);
       const departureMeals = {
@@ -483,17 +499,18 @@ export async function assembleItineraryDays(
         // existing big-prompt rule (itineraryGen.ts buildSystemPrompt rule 7).
         accommodation: null,
         // Lunch by the day's sights too, unless it's booked (ADR-0051).
-        meals: departureEvents.meals.lunch
-          ? departureMeals
-          : await withLunchNearSights(
-              departureStops,
-              departureMeals,
-              lunchContextOf(
-                stay,
-                dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+        meals:
+          leaveGaps || departureEvents.meals.lunch
+            ? departureMeals
+            : await withLunchNearSights(
+                departureStops,
+                departureMeals,
+                lunchContextOf(
+                  stay,
+                  dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+                ),
+                stay.tripMeals,
               ),
-              stay.tripMeals,
-            ),
         ...(weatherNote(departureConditions)
           ? { weatherNote: weatherNote(departureConditions) }
           : {}),

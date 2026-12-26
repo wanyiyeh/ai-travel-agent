@@ -378,6 +378,11 @@ export async function POST(request: Request) {
                   flightInfo,
                   iataToCity(flightInfo.arrivalCity),
                   iataToCity(flightInfo.returnDepartureCity),
+                  {
+                    leaveGaps:
+                      osmSources !== undefined &&
+                      preferences?.leaveGaps === true,
+                  },
                 );
                 logicResult.issues.push(
                   ...validateGeography(finalItinerary as unknown as Itinerary),
