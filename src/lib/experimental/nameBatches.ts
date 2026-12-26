@@ -14,7 +14,10 @@ import {
 import { haversineKm } from "@/lib/geo";
 import { wrapUntrusted } from "@/lib/untrustedInput";
 
-import { SHORTLIST_RADIUS_KM } from "@/lib/osm/sightScores";
+import {
+  SHORTLIST_RADIUS_KM,
+  WELL_KNOWN_MIN_SCORE,
+} from "@/lib/osm/sightScores";
 import { simplifiedIn } from "@/lib/osm/traditionalChinese";
 
 /** Countries named this way; Japan's and Korea's lists were translated whole. */
@@ -30,18 +33,14 @@ export const NAMES_PER_BATCH = 100;
 const MIN_SITELINKS: Readonly<Record<string, number>> = { 曼谷: 3 };
 
 /**
- * Claude's score from which a sight is named whatever Wikipedia says, by
- * country (#612): most of Vietnam's best sights have no Wikidata entry in
- * OSM, 下龍灣 and all of 沙壩's among them. Asked once the city is scored.
+ * The places of `country` any of its cities' scores ask a name for
+ * (WELL_KNOWN_MIN_SCORE), once the city is scored.
  */
-const MIN_NAMED_SCORE: Readonly<Record<string, number>> = { vn: 7 };
-
-/** The places of `country` any of its cities' scores ask a name for. */
 export function namedByScore(
   country: string,
   cityScores: readonly Readonly<Record<string, { score: number }>>[],
 ): Set<string> {
-  const min = MIN_NAMED_SCORE[country];
+  const min = WELL_KNOWN_MIN_SCORE[country];
   if (min === undefined) return new Set();
   return new Set(
     cityScores.flatMap((scores) =>

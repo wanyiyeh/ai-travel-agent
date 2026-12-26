@@ -1,6 +1,6 @@
 /**
  * PLAN-010 (#485, ADR-0026): write the descriptions shown under OpenStreetMap
- * places known enough to describe (KNOWN_MIN_SITELINKS), after
+ * places known enough to describe (isDescribed), after
  * `npm run osm-package`. Claude writes them from the packaged
  * place file's own data; they are kept in tile files next to the place
  * files, and a description whose place hasn't changed is carried over, so a
@@ -337,6 +337,7 @@ async function main() {
     `${descriptionDirName(country, file.version)}.batch.json`,
   );
   const { kept: entries, described } = planDescriptions(
+    country,
     file.places,
     previousEntries(country, file.version),
   );

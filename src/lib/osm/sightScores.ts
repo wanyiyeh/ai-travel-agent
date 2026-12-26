@@ -119,6 +119,13 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/**
+ * Claude's score from which a sight is named and described whatever Wikipedia
+ * says, by country (#612): most of Vietnam's best sights have no Wikidata
+ * entry in OSM, 下龍灣 and all of 沙壩's among them.
+ */
+export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = { vn: 7 };
+
 /** Enough to reach markets and shopping streets with few Wikipedia pages. */
 export const SHORTLIST_SIZE = 200;
 /** Day trips further out keep their coverage score. */
