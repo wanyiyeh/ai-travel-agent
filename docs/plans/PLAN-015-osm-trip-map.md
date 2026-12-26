@@ -1,7 +1,7 @@
 ---
-status: draft # draft | approved | in-progress | done
-branch: plan-015-osm-trip-map
-issue: # 父 issue 編號，approved 後填寫
+status: in-progress # draft | approved | in-progress | done
+branch: claude/nice-bardeen-yna4bf
+issue: 585
 created: 2026-12-26
 ---
 
@@ -46,7 +46,7 @@ created: 2026-12-26
 - **圖磚服務中斷、被擋廣告外掛擋掉、沒有網路、瀏覽器不支援 WebGL**：顯示說明並引導切回列表
 - **來回切換列表與地圖**：離開時釋放地圖，不累積 WebGL context
 - **列印與下載 PDF**：照舊用列表，不受影響
-- **手機**：單指滑動不要讓人卡在地圖裡捲不動頁面（Google 版現在是 `gestureHandling="greedy"`，第一版用 MapLibre 的 cooperative gestures，實測後決定）
+- **手機**：單指滑動不要讓人卡在地圖裡捲不動頁面（Google 版現在是 `gestureHandling="greedy"`，第一版用 MapLibre 的 cooperative gestures，使用者 2026-12-26 核准，實測後微調）
 
 ## 成本
 
@@ -75,12 +75,12 @@ flowchart LR
 
 ## 任務拆解
 
-1. 技術驗證：在 Next.js 16（Turbopack）載入 MapLibre 與它的 worker，`npm run build` 通過；確認東京與首爾的顯示效果（含中文地名）與增加的下載量。結果補進 ADR-0049，使用者確認後才繼續
-2. 抽出共用的標記資料、當天順序與日期按鈕，Google 版改用它們，行為不變，補單元測試
-3. `OsmItineraryMap`：底圖、標記、連線、自動縮放、點標記的資訊、出處；加 `/dev/design` 文件頁（假座標）
-4. 接上 `ViewContent`；錯誤與沒有座標的狀態、手機手勢、鍵盤操作、CSP
-5. 驗證：`dev:free` 的東京、首爾、多城市行程，桌面與手機、深淺色、圖磚中斷、Google 行程沒有變；檢查沒有 Google 請求
-6. 文件遷移
+1. 技術驗證：在 Next.js 16（Turbopack）載入 MapLibre 與它的 worker，`npm run build` 通過；確認東京與首爾的顯示效果（含中文地名）與增加的下載量。結果補進 ADR-0049，使用者確認後才繼續（#586）
+2. 抽出共用的標記資料、當天順序與日期按鈕，Google 版改用它們，行為不變，補單元測試（#587）
+3. `OsmItineraryMap`：底圖、標記、連線、自動縮放、點標記的資訊、出處；加 `/dev/design` 文件頁（假座標）（#588）
+4. 接上 `ViewContent`；錯誤與沒有座標的狀態、手機手勢、鍵盤操作、CSP（#589）
+5. 驗證：`dev:free` 的東京、首爾、多城市行程，桌面與手機、深淺色、圖磚中斷、Google 行程沒有變；檢查沒有 Google 請求（#590）
+6. 文件遷移（#591）
 
 ## 完成後遷移清單
 
