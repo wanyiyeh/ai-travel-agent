@@ -14,11 +14,16 @@
  *   npm run osm-describe -- <country> --submit --yes      REAL Claude, Message Batches for every place to write
  *   npm run osm-describe -- <country> --collect           a submitted batch's results, once it has ended;
  *                                                          writes the tile files (free)
+ *   npm run osm-describe -- <country> --export            free: the places to write, in batches for a
+ *                                                          Claude Code session to write from (#592)
+ *   npm run osm-describe -- <country> --export --rewrite --near=35.68,139.76,30
+ *                                                          the same for every place in range, described or not
+ *   npm run osm-describe -- <country> --import=<folder>   free: the session's replies; writes the tile files
  *
  * REAL Claude with --yes: confirm before running (CLAUDE.md R1); the free
  * run prints the estimate to confirm. Reads the newest finished place file
- * in .cache/osm/packages; writes .cache/osm/descriptions/<country>-<version>/
- * (not in git). No Google, no upload.
+ * in .cache/osm/packages; writes .cache/osm/descriptions/<country>-<version>/,
+ * and exports to eval-results/osm-descriptions/ (neither in git). No Google, no upload.
  */
 
 import {
@@ -26,6 +31,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  unlinkSync,
   writeFileSync,
 } from "fs";
 import { join, resolve } from "path";
@@ -37,17 +43,21 @@ import {
   decodeDescriptionFile,
   DESCRIPTION_FILE_FORMAT,
   DESCRIPTION_SYSTEM_PROMPT,
+  descriptionBatchText,
   descriptionDirName,
-  descriptionHash,
-  descriptionInput,
+  descriptionExportSchema,
   descriptionReplySchema,
   descriptionTileFileName,
   descriptionTileOf,
   descriptionUserMessage,
   encodeDescriptionFile,
-  isDescribed,
+  importDescriptions,
   PLACES_PER_REQUEST,
+  planDescriptions,
+  type DescriptionEntry,
+  type DescriptionExport,
   type DescriptionInput,
+  type DescriptionPlan,
 } from "@/lib/osm/placeDescriptions";
 import { localPlaceFileReader } from "@/lib/osm/placeFileStore";
 
@@ -67,6 +77,11 @@ process.env.SHARED_STATE = "memory";
 delete process.env.MOCK_AI;
 
 const DESCRIPTION_ROOT = join(".cache", "osm", "descriptions");
+const EXPORT_ROOT = join("eval-results", "osm-descriptions");
+/** In an export's folder: what was asked for, beside its batches. */
+const EXPORT_FILE = "export.json";
+const REPLY_FILE = /^batch-\d+\.json$/;
+const BATCH_FILE = /^batch-\d+\.md$/;
 
 // claude-haiku-5-5 list prices per million tokens (claude-api reference,
 // 2026-11); Message Batches bill half.
@@ -89,8 +104,6 @@ interface BatchState {
   requests: Record<string, { inputs: DescriptionInput[]; hashes: string[] }>;
 }
 
-type Entry = { text: string; hash: string };
-
 function arg(name: string): string | undefined {
   const prefix = `--${name}=`;
   return process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length);
@@ -105,8 +118,11 @@ function estimateTokens(text: string): number {
 const usd = (n: number) => `US$${n.toFixed(2)}`;
 
 /** Every description already written for the country, newest place file first. */
-function previousEntries(country: string, version: string): Map<string, Entry> {
-  const out = new Map<string, Entry>();
+function previousEntries(
+  country: string,
+  version: string,
+): Map<string, DescriptionEntry> {
+  const out = new Map<string, DescriptionEntry>();
   if (!existsSync(DESCRIPTION_ROOT)) return out;
   const dirs = readdirSync(DESCRIPTION_ROOT, { withFileTypes: true })
     .filter((d) => d.isDirectory() && d.name.startsWith(`${country}-`))
@@ -152,7 +168,7 @@ function writeTiles(
   country: string,
   version: string,
   places: readonly PackagedPlace[],
-  entries: Map<string, Entry>,
+  entries: Map<string, DescriptionEntry>,
 ): { tiles: number; written: number } {
   const dir = join(DESCRIPTION_ROOT, descriptionDirName(country, version));
   mkdirSync(dir, { recursive: true });
@@ -163,7 +179,7 @@ function writeTiles(
   const earlier = readdirSync(dir)
     .filter((name) => name.endsWith(".json.br"))
     .map((name) => name.slice(0, -".json.br".length));
-  const byTile = new Map<string, Record<string, Entry>>();
+  const byTile = new Map<string, Record<string, DescriptionEntry>>();
   for (const p of places) {
     const entry = entries.get(p.id);
     if (!entry) continue;
@@ -189,6 +205,106 @@ function writeTiles(
   return { tiles: byTile.size, written };
 }
 
+/** The --near value, or undefined without one; a malformed one would match nothing. */
+function nearArg(): [number, number, number] | undefined {
+  const value = arg("near");
+  if (value === undefined) return undefined;
+  const parts = value.split(",").map((v) => (v.trim() ? Number(v) : NaN));
+  if (parts.length !== 3 || !parts.every(Number.isFinite))
+    throw new Error(
+      "--near takes <lat>,<lng>,<km>, e.g. --near=35.68,139.76,30",
+    );
+  return [parts[0], parts[1], parts[2]];
+}
+
+function exportBatches(
+  country: string,
+  version: string,
+  todo: readonly { input: DescriptionInput; hash: string }[],
+): void {
+  if (todo.length === 0) {
+    console.log(
+      "nothing to write (--rewrite --near=... exports described places too)",
+    );
+    return;
+  }
+  const dir = join(EXPORT_ROOT, descriptionDirName(country, version));
+  mkdirSync(dir, { recursive: true });
+  const existing = readdirSync(dir);
+  // The new batches reuse the names, so old replies would pass for theirs.
+  if (existing.some((name) => REPLY_FILE.test(name)))
+    throw new Error(
+      `${dir} still has replies: import them, then move or delete the folder`,
+    );
+  for (const name of existing)
+    if (BATCH_FILE.test(name)) unlinkSync(join(dir, name));
+  const groups = chunks(todo, PLACES_PER_REQUEST);
+  groups.forEach((g, i) => {
+    const name = `batch-${String(i + 1).padStart(3, "0")}`;
+    writeFileSync(
+      join(dir, `${name}.md`),
+      descriptionBatchText(
+        g.map((t) => t.input),
+        `${name}.json`,
+      ),
+    );
+  });
+  const asked: DescriptionExport = {
+    country,
+    version,
+    hashes: Object.fromEntries(todo.map((t) => [t.input.id, t.hash])),
+  };
+  writeFileSync(join(dir, EXPORT_FILE), JSON.stringify(asked));
+  console.log(
+    `exported ${todo.length} places in ${groups.length} batches to ${dir}; ` +
+      `write each batch's reply beside it, then run --import=${dir}`,
+  );
+}
+
+/** The replies in an export's folder that can be kept, by place id. */
+function readReplies(
+  dir: string,
+  country: string,
+  described: DescriptionPlan["described"],
+): Map<string, DescriptionEntry> {
+  const readJson = (name: string): unknown =>
+    JSON.parse(readFileSync(join(dir, name), "utf8").replace(/^\uFEFF/, ""));
+  const asked = descriptionExportSchema.parse(readJson(EXPORT_FILE));
+  if (asked.country !== country)
+    throw new Error(`${dir} is an export of ${asked.country}, not ${country}`);
+  const names = readdirSync(dir)
+    .filter((name) => REPLY_FILE.test(name))
+    .sort();
+  if (names.length === 0) throw new Error(`${dir} has no batch-*.json replies`);
+  const out = new Map<string, DescriptionEntry>();
+  let rejectedCount = 0;
+  for (const name of names) {
+    let reply;
+    try {
+      reply = descriptionReplySchema.parse(readJson(name));
+    } catch (err) {
+      console.log(`- ${name}: not a valid reply, skipped: ${err}`);
+      process.exitCode = 1;
+      continue;
+    }
+    const { accepted, rejected } = importDescriptions(
+      reply,
+      asked.hashes,
+      described,
+    );
+    for (const [id, entry] of accepted) out.set(id, entry);
+    for (const { id, reason } of rejected)
+      console.log(`- ${name} ${id}: ${reason}`);
+    rejectedCount += rejected.length;
+  }
+  const unanswered = Object.keys(asked.hashes).filter((id) => !out.has(id));
+  console.log(
+    `imported ${out.size} descriptions, rejected ${rejectedCount}; ` +
+      `${unanswered.length} of the ${Object.keys(asked.hashes).length} exported have no new one`,
+  );
+  return out;
+}
+
 async function main() {
   const country = process.argv.slice(2).find((a) => !a.startsWith("--"));
   if (!country) throw new Error("Usage: osm-describe <country> [options]");
@@ -196,36 +312,74 @@ async function main() {
   const sample = Number(arg("sample") ?? 0);
   const submit = process.argv.includes("--submit");
   const collect = process.argv.includes("--collect");
-  const near = arg("near")?.split(",").map(Number);
+  const near = nearArg();
+  const exporting = process.argv.includes("--export");
+  const rewrite = process.argv.includes("--rewrite");
+  const importDir = arg("import");
+  if (process.argv.includes("--import") || importDir === "")
+    throw new Error("--import takes the export's folder: --import=<folder>");
+  const importing = importDir !== undefined;
+  if (
+    (exporting || importing) &&
+    [exporting, importing, sample > 0, submit, collect].filter(Boolean).length >
+      1
+  )
+    throw new Error("--export and --import run on their own");
+  if (rewrite && !exporting) throw new Error("--rewrite goes with --export");
+  if (rewrite && !near)
+    throw new Error(
+      "--rewrite needs --near=<lat>,<lng>,<km>, so it can't export a whole country",
+    );
 
   const file = decodePlaceFile(await localPlaceFileReader()(country));
   const statePath = join(
     DESCRIPTION_ROOT,
     `${descriptionDirName(country, file.version)}.batch.json`,
   );
-  let places = file.places.filter(isDescribed);
-  if (near) {
-    const [lat, lng, km] = near;
-    places = places.filter((p) => haversineKm(lat, lng, p.lat, p.lng) <= km);
-  }
-
-  const previous = previousEntries(country, file.version);
-  const entries = new Map<string, Entry>();
-  const todo: { input: DescriptionInput; hash: string }[] = [];
-  /** The places described now, by id, with their data's hash. */
-  const currentHash = new Map<string, string>();
-  for (const p of places) {
-    const input = descriptionInput(p);
-    const hash = descriptionHash(input);
-    currentHash.set(p.id, hash);
-    const old = previous.get(p.id);
-    if (old?.hash === hash) entries.set(p.id, old);
-    else todo.push({ input, hash });
-  }
+  const { kept: entries, described } = planDescriptions(
+    file.places,
+    previousEntries(country, file.version),
+  );
+  // --near narrows only what is written, never `entries`: writeTiles empties
+  // every tile it has nothing for.
+  const position = new Map(file.places.map((p) => [p.id, p]));
+  const places = [...described.values()].filter(({ input }) => {
+    if (!near) return true;
+    const p = position.get(input.id)!;
+    return haversineKm(near[0], near[1], p.lat, p.lng) <= near[2];
+  });
+  const todo = rewrite
+    ? places
+    : places.filter(({ input }) => !entries.has(input.id));
   console.log(
     `${country} ${file.version}: ${places.length} places to describe; ` +
-      `${entries.size} carried over, ${todo.length} to write`,
+      `${places.length - todo.length} carried over, ${todo.length} to write`,
   );
+
+  const finish = () => {
+    const { tiles, written } = writeTiles(
+      country,
+      file.version,
+      file.places,
+      entries,
+    );
+    const missing = [...described.keys()].filter((id) => !entries.has(id));
+    console.log(
+      `wrote ${written} descriptions in ${tiles} tiles; ` +
+        `${missing.length} places still have none (written on the next --submit or --export)`,
+    );
+  };
+
+  if (exporting) {
+    exportBatches(country, file.version, todo);
+    return;
+  }
+  if (importDir !== undefined) {
+    for (const [id, entry] of readReplies(importDir, country, described))
+      entries.set(id, entry);
+    finish();
+    return;
+  }
 
   const {
     createLlmBatch,
@@ -273,7 +427,12 @@ async function main() {
           // A batch outlives the place file it was written for: a place no
           // longer described (ADR-0030 took its fame) or whose data changed
           // keeps no description from it.
-          if (text && currentHash.get(i.id) === asked.hashes[k])
+          // One written since the batch was sent (an import) is newer.
+          if (
+            text &&
+            !entries.has(i.id) &&
+            described.get(i.id)?.hash === asked.hashes[k]
+          )
             entries.set(i.id, { text, hash: asked.hashes[k] });
         });
       }
@@ -285,17 +444,7 @@ async function main() {
           `${input} input + ${output} output tokens, about ${usd(cost)}`,
       );
     }
-    const { tiles, written } = writeTiles(
-      country,
-      file.version,
-      file.places,
-      entries,
-    );
-    const missing = places.filter((p) => !entries.has(p.id)).length;
-    console.log(
-      `wrote ${written} descriptions in ${tiles} tiles; ` +
-        `${missing} places still have none (written on the next --submit)`,
-    );
+    finish();
     return;
   }
 
