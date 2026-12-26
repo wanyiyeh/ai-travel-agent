@@ -66,6 +66,32 @@ export const rounds: Round[] = [
       },
     ],
   },
+  {
+    topic: "wanted-places",
+    round: "form",
+    title: "表單：想去的地方、補滿或留白",
+    question: "旅客怎麼填想去的地方、怎麼選空檔，最不費力又不會誤會？（#628）",
+    variants: [
+      {
+        id: "chips",
+        label: "標籤",
+        hypothesis:
+          "一格輸入，每加一個變成一個標籤；空檔是下面的小切換。適合邊想邊加。",
+      },
+      {
+        id: "lines",
+        label: "一行一個",
+        hypothesis:
+          "像備忘錄一行一個，刪改就是改文字；適合已經有清單、整段貼上。",
+      },
+      {
+        id: "plan-first",
+        label: "先問怎麼排",
+        hypothesis:
+          "把空檔的選擇變成第一個問題，選了要自己指定才出現輸入框；不指定的人幾乎不受影響。",
+      },
+    ],
+  },
 ];
 
 export function findRound(topic: string, round: string) {
