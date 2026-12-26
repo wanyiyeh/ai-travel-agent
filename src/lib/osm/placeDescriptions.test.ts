@@ -7,13 +7,16 @@ import {
   DESCRIPTION_FILE_FORMAT,
   DESCRIPTION_MAX_CHARS,
   DESCRIPTION_SYSTEM_PROMPT,
+  descriptionBatchText,
   descriptionHash,
   descriptionInput,
   descriptionTileOf,
   descriptionUserMessage,
   encodeDescriptionFile,
+  importDescriptions,
   isDescribed,
   KNOWN_MIN_SITELINKS,
+  planDescriptions,
 } from "./placeDescriptions";
 
 function place(overrides: Partial<PackagedPlace> = {}): PackagedPlace {
@@ -131,6 +134,83 @@ describe("acceptedDescriptions", () => {
       inputs,
     );
     expect([...accepted]).toEqual([["n1", "以壽司為主的小店。"]]);
+  });
+});
+
+// Story: descriptions are exported for a Claude Code session to write, then
+// imported (#592); nothing the session didn't rewrite may be lost.
+describe("export and import", () => {
+  const places = ["n1", "n2", "n3"].map((id) => place({ id }));
+  const hash = descriptionHash(descriptionInput(places[0]));
+  const hashOf = (id: string) =>
+    descriptionHash(descriptionInput(place({ id })));
+  const written = new Map(
+    ["n1", "n2"].map((id) => [id, { text: `舊介紹 ${id}`, hash: hashOf(id) }]),
+  );
+
+  it("keeps a description while its place is unchanged", () => {
+    const changed = [place({ id: "n1", zh: "新名稱" }), ...places.slice(1)];
+    const plan = planDescriptions(
+      [...changed, place({ id: "n4", sitelinks: undefined })],
+      written,
+    );
+    expect([...plan.kept.keys()]).toEqual(["n2"]);
+    expect([...plan.described.keys()]).toEqual(["n1", "n2", "n3"]);
+  });
+
+  it("replaces only the imported places' descriptions", () => {
+    const { kept, described } = planDescriptions(places, written);
+    const { accepted, rejected } = importDescriptions(
+      { descriptions: [{ id: "n1", text: " 新介紹。 " }] },
+      { n1: hash },
+      described,
+    );
+    expect(rejected).toEqual([]);
+    expect(new Map([...kept, ...accepted])).toEqual(
+      new Map([
+        ["n1", { text: "新介紹。", hash }],
+        ["n2", written.get("n2")],
+      ]),
+    );
+  });
+
+  it("rejects a bad line and says why", () => {
+    const { described } = planDescriptions(places, new Map());
+    const { accepted, rejected } = importDescriptions(
+      {
+        descriptions: [
+          { id: "n1", text: " " },
+          { id: "n2", text: "長".repeat(DESCRIPTION_MAX_CHARS + 1) },
+          { id: "n3", text: "資料改過的地點。" },
+          { id: "n5", text: "已不在地點檔。" },
+          { id: "n9", text: "沒問過的地點。" },
+          { id: "constructor", text: "沒問過的地點。" },
+        ],
+      },
+      { n1: hash, n2: hashOf("n2"), n3: "old", n5: "old" },
+      described,
+    );
+    expect(accepted.size).toBe(0);
+    expect(rejected).toEqual([
+      { id: "n1", reason: "empty" },
+      { id: "n2", reason: "too long" },
+      { id: "n3", reason: "place changed" },
+      { id: "n5", reason: "place changed" },
+      { id: "n9", reason: "not asked for" },
+      { id: "constructor", reason: "not asked for" },
+    ]);
+  });
+
+  it("gives the session the rules, the reply file and the places as data", () => {
+    const text = descriptionBatchText(
+      places.map(descriptionInput),
+      "batch-001.json",
+    );
+    expect(text).toContain(DESCRIPTION_SYSTEM_PROMPT);
+    expect(text).toContain("batch-001.json");
+    expect(text).toContain(
+      descriptionUserMessage(places.map(descriptionInput)),
+    );
   });
 });
 
