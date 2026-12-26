@@ -15,7 +15,9 @@
 
 - 留白（`leaveGaps`，只有 OSM 行程）：只排想去的地方、固定行程、交通與住宿，三餐是空位（訂好位的餐廳除外），演唱會前也不自動找晚餐。沒有景點的天可以存檔、開啟、加景點與選餐廳。只在產生行程時有效：之後重新規劃新增的天仍會補滿（#637）。
 
-#628（表單）已完成：首頁的「想去的地方」（`src/components/WantedPlacesField.tsx`）只在 OSM 行程出現，由 `GET /api/v1/trip-options` 判斷；填了第一個地方才問空檔要補滿或留白（使用者要減少問題），所以從表單產生不出「留白但沒填地方」的空行程。整個 PLAN-017 做完前不要合併這個分支：一合併，正式站的首頁就會出現這個欄位。接著是 #629（行程頁「還沒排進去」），也要由使用者選版本；之後是 #630（假資料、實跑驗收、文件）。
+#628（表單）已完成：首頁的「想去的地方」（`src/components/WantedPlacesField.tsx`）只在 OSM 行程出現，由 `GET /api/v1/trip-options` 判斷；填了第一個地方才問空檔要補滿或留白（使用者要減少問題），所以從表單產生不出「留白但沒填地方」的空行程。整個 PLAN-017 做完前不要合併這個分支：一合併，正式站的首頁就會出現這個欄位。之後是 #630（假資料、實跑驗收、文件）。
+
+#629（行程頁「還沒排進去」）進行中，在分支 `claude/amazing-hopper-32pqkk`（從 `plan-017-wanted-places` 接續，做完要合回去）。後端已完成：`POST`／`DELETE /api/v1/itinerary/[id]/wanted-places` 加入某天、換掉景點（進垃圾桶）、從清單移除，讀取行程時會略過已經排進去的（`src/lib/unplacedWanted.ts`）。畫面還沒接上行程頁：三個版本在 `/dev/design/rounds/unplaced-wanted/trip-page`，等使用者選。接上時要注意：加入後呼叫 `recalculate-transport`、天數多時選天的按鈕要能換行、`readOnly` 不顯示。
 
 重新規劃時，兩個城市共用的頂級景點（高山與松本的上高地）會排進兩次一日遊，已修正（`src/lib/cityStayDays.ts` 的 `planSuburbTrip`）；只用假的地點檔測過。
 

@@ -2,6 +2,11 @@ import type { ComponentType } from "react";
 
 import { DemoBroken, DemoOk } from "./demo/variants";
 import {
+  UnplacedDialog,
+  UnplacedList,
+  UnplacedOnDays,
+} from "./unplaced-wanted/variants";
+import {
   WantedChips,
   WantedLines,
   WantedPlanFirst,
@@ -14,4 +19,7 @@ export const variants: Record<string, ComponentType> = {
   "wanted-places/form/chips": WantedChips,
   "wanted-places/form/lines": WantedLines,
   "wanted-places/form/plan-first": WantedPlanFirst,
+  "unplaced-wanted/trip-page/list": UnplacedList,
+  "unplaced-wanted/trip-page/dialog": UnplacedDialog,
+  "unplaced-wanted/trip-page/on-days": UnplacedOnDays,
 };

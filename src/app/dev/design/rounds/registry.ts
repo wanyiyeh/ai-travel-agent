@@ -93,6 +93,33 @@ export const rounds: Round[] = [
       },
     ],
   },
+  {
+    topic: "unplaced-wanted",
+    round: "trip-page",
+    title: "行程頁：還沒排進去",
+    question:
+      "旅客怎麼看到哪些地方沒排進去、為什麼，並自己加進某天或換掉景點？（#629）",
+    variants: [
+      {
+        id: "list",
+        label: "清單",
+        hypothesis:
+          "行程上方一張卡片，原因一眼看到；按「排進行程」就在那一列選哪天、加在最後或換掉誰。",
+      },
+      {
+        id: "dialog",
+        label: "一行加視窗",
+        hypothesis:
+          "平常只有一行「幾個還沒排進去」，不佔版面；查看與選位置都在視窗裡。",
+      },
+      {
+        id: "on-days",
+        label: "在行程上選",
+        hypothesis:
+          "先選地方，再直接在每天的行程上按「加在這天」或「換掉這個」，看得到前後是什麼。",
+      },
+    ],
+  },
 ];
 
 export function findRound(topic: string, round: string) {
