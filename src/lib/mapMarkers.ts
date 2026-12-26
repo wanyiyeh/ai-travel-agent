@@ -10,6 +10,16 @@ import {
 } from "@/lib/dayTimeline";
 import { isDinnerBeforeStop } from "@/lib/fixedEvents";
 
+/** What a marker's details show and link to, besides the name. */
+interface PlaceFacts {
+  placeId?: string;
+  /** The name as signed locally; OpenStreetMap places only. */
+  originalName?: string;
+  description?: string;
+  address?: string;
+  rating?: number | null;
+}
+
 /** A stop with no coordinates yet: everything its marker needs but the spot. */
 export interface UnlocatedMapStop {
   id: string;
@@ -23,33 +33,27 @@ export interface UnlocatedMapStop {
   dinnerBefore?: boolean;
 }
 
-export interface MapStop extends UnlocatedMapStop {
+export interface MapStop extends UnlocatedMapStop, PlaceFacts {
+  description: string;
   lat: number;
   lng: number;
-  address?: string;
-  rating?: number | null;
 }
 
-export interface MapAccommodation {
+export interface MapAccommodation extends PlaceFacts {
   dayId: string;
   name: string;
   area: string;
   lat: number;
   lng: number;
-  address?: string;
-  rating?: number | null;
-  placeId?: string;
   dayIndex: number;
 }
 
-export interface MapMeal {
+export interface MapMeal extends PlaceFacts {
   dayId: string;
   mealType: MealType;
   name: string;
   lat: number;
   lng: number;
-  address?: string;
-  rating?: number | null;
   dayIndex: number;
 }
 
@@ -59,6 +63,22 @@ export interface MapMarkers {
   unlocatedStops: UnlocatedMapStop[];
   accommodations: MapAccommodation[];
   meals: MapMeal[];
+}
+
+function factsOf({
+  placeId,
+  originalName,
+  description,
+  address,
+  rating,
+}: PlaceFacts): PlaceFacts {
+  return {
+    placeId,
+    originalName,
+    description,
+    address: address ?? undefined,
+    rating,
+  };
 }
 
 /** The trip's markers. Items not saved yet (no id) are left out. */
@@ -87,8 +107,8 @@ export function collectMapMarkers(days: readonly Day[]): MapMarkers {
           ...base,
           lat: stop.lat,
           lng: stop.lng,
-          address: stop.address ?? undefined,
-          rating: stop.rating,
+          ...factsOf(stop),
+          description: stop.description,
         });
       } else {
         markers.unlocatedStops.push(base);
@@ -106,8 +126,7 @@ export function collectMapMarkers(days: readonly Day[]): MapMarkers {
         name: meal.name,
         lat: meal.lat,
         lng: meal.lng,
-        address: meal.address,
-        rating: meal.rating,
+        ...factsOf(meal),
         dayIndex,
       });
     }
@@ -120,9 +139,7 @@ export function collectMapMarkers(days: readonly Day[]): MapMarkers {
         area: stay.area,
         lat: stay.lat,
         lng: stay.lng,
-        address: stay.address,
-        rating: stay.rating,
-        placeId: stay.placeId,
+        ...factsOf(stay),
         dayIndex,
       });
     }
@@ -169,4 +186,59 @@ export function buildDayRoutes(
     });
     return path.length < 2 ? [] : [{ dayIndex, path }];
   });
+}
+
+export type MapPlaceItem =
+  | ({ kind: "stop" } & MapStop)
+  | ({ kind: "meal" } & MapMeal)
+  /** `dayIndices`: every night spent there. */
+  | ({ kind: "stay"; dayIndices: number[] } & MapAccommodation);
+
+/** Everything the trip has at one spot, drawn as one marker. */
+export interface MapPlace {
+  key: string;
+  lat: number;
+  lng: number;
+  items: MapPlaceItem[];
+}
+
+/**
+ * One marker per spot, day by day and stops first, so that nothing hides
+ * under another marker at the same coordinates: a hotel kept for several
+ * nights is one item, a restaurant inside a sight shares its marker.
+ */
+export function groupMapPlaces({
+  stops,
+  meals,
+  accommodations,
+}: Pick<MapMarkers, "stops" | "meals" | "accommodations">): MapPlace[] {
+  const places = new Map<string, MapPlace>();
+  const placeAt = (lat: number, lng: number) => {
+    // Five decimals is about a meter.
+    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    const place = places.get(key) ?? { key, lat, lng, items: [] };
+    places.set(key, place);
+    return place;
+  };
+
+  const items: MapPlaceItem[] = [
+    ...stops.map((s) => ({ kind: "stop" as const, ...s })),
+    ...meals.map((m) => ({ kind: "meal" as const, ...m })),
+    ...accommodations.map((a) => ({
+      kind: "stay" as const,
+      dayIndices: [a.dayIndex],
+      ...a,
+    })),
+  ];
+  // sort is stable: within a day, stops, then meals, then the stay.
+  for (const item of items.sort((a, b) => a.dayIndex - b.dayIndex)) {
+    const place = placeAt(item.lat, item.lng);
+    const sameStay =
+      item.kind === "stay"
+        ? place.items.find((i) => i.kind === "stay" && i.name === item.name)
+        : undefined;
+    if (sameStay?.kind === "stay") sameStay.dayIndices.push(item.dayIndex);
+    else place.items.push(item);
+  }
+  return [...places.values()];
 }

@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-PLAN-015（OSM 行程的地圖，#585）進行中，分支 `claude/nice-bardeen-yna4bf`。任務 1 技術驗證（#586，結果在 ADR-0049，已確認）與任務 2（#587，標記與路線抽到 `src/lib/mapMarkers.ts`，日期按鈕抽成 `MapDayPicker`）做完，還沒開 PR。下一個是任務 3（#588，`OsmItineraryMap`）。
+PLAN-015（OSM 行程的地圖，#585）進行中，分支 `claude/nice-bardeen-yna4bf`。任務 1 技術驗證（#586，結果在 ADR-0049，已確認）與任務 2（#587，標記與路線抽到 `src/lib/mapMarkers.ts`，日期按鈕抽成 `MapDayPicker`）做完。任務 3（#588，`src/components/itinerary/OsmItineraryMap.tsx`，展示頁 `/dev/design/components/osm-itinerary-map`）也做完，還沒接上行程頁、還沒開 PR。下一個是任務 4（#589：接上 `ViewContent`、錯誤狀態、手機手勢、CSP）。
 
 #513 東大門設計廣場已完成並關閉：韓國地點檔 2026-12-24 重新打包上傳到 R2（同版本覆蓋），加入只標成建築、帶 wikidata 的地標，Claude 評到 `DISTRICT_MIN_SCORE` 才是景點（東大門設計廣場 9、崇禮門 9、光化門 8）。首爾 `osm-must-see` 從 10/14 變 9/14：9 分以上的地點變多，五天行程排不下，數字與抽樣在 #513 留言。上傳前的檔備份在 `.cache/osm/packages/kr-2026-12-24.before-landmarks.json.br`（評分快取、介紹也有 `.before-landmarks` 備份），R2 另有 2026-12-20 可退回。
 

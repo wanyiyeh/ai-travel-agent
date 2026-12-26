@@ -35,6 +35,8 @@ const toggleVariants = cva(
     compoundVariants: [
       { shape: "segment", size: "default", class: "px-3 py-1 text-xs" },
       { shape: "segment", size: "lg", class: "px-4 py-2 text-sm" },
+      // 44px tall on phones, for chips tapped on their own (the map's days).
+      { shape: "chip", size: "lg", class: "min-h-11 px-4 sm:min-h-9" },
     ],
     defaultVariants: { shape: "option", size: "default" },
   },
@@ -46,9 +48,14 @@ function Toggle({
   shape = "option",
   size = "default",
   ...props
-}: ComponentProps<typeof TogglePrimitive.Root> & VariantProps<typeof toggleVariants>) {
+}: ComponentProps<typeof TogglePrimitive.Root> &
+  VariantProps<typeof toggleVariants>) {
   return (
-    <TogglePrimitive.Root data-slot="toggle" className={cn(toggleVariants({ shape, size, className }))} {...props} />
+    <TogglePrimitive.Root
+      data-slot="toggle"
+      className={cn(toggleVariants({ shape, size, className }))}
+      {...props}
+    />
   );
 }
 

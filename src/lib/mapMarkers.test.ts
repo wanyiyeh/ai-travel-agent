@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Day, Meal, Stop } from "@/types/itinerary";
-import { buildDayRoutes, collectMapMarkers } from "./mapMarkers";
+import {
+  buildDayRoutes,
+  collectMapMarkers,
+  groupMapPlaces,
+} from "./mapMarkers";
 
 const stop = (id: string, lat?: number, extra: Partial<Stop> = {}): Stop => ({
   id,
@@ -138,5 +142,38 @@ describe("buildDayRoutes", () => {
 
   it("draws nothing for a day with a single place", () => {
     expect(routes([day({ stops: [stop("a", 1)] })])).toEqual([]);
+  });
+});
+
+describe("groupMapPlaces", () => {
+  const hotel = { name: "Hotel", area: "淺草", lat: 9, lng: 109 };
+  const summary = (days: Day[]) =>
+    groupMapPlaces(collectMapMarkers(days)).map((p) =>
+      p.items.map((i) => `${i.kind}:${i.name}`),
+    );
+
+  it("merges the nights at one hotel into one item", () => {
+    const places = groupMapPlaces(
+      collectMapMarkers([
+        day({ accommodation: hotel }),
+        day({ id: "d2", accommodation: hotel }),
+      ]),
+    );
+    expect(places).toHaveLength(1);
+    expect(places[0].items).toMatchObject([
+      { kind: "stay", name: "Hotel", dayIndices: [0, 1] },
+    ]);
+  });
+
+  it("puts places at the same spot under one marker, the stop first", () => {
+    expect(
+      summary([
+        day({
+          stops: [stop("museum", 9), stop("park", 2)],
+          meals: { lunch: meal("cafe", 9) },
+          accommodation: hotel,
+        }),
+      ]),
+    ).toEqual([["stop:museum", "meal:cafe", "stay:Hotel"], ["stop:park"]]);
   });
 });
