@@ -55,6 +55,7 @@
 | 街區           | `districts` / `isDistrict` / `district`                          | OSM 有 wikidata 的地名（仁寺洞、三清洞）；地點檔的類別是 `districts`、地點種類是 `district`，Claude 評到門檻才算景點（ADR-0034）                |
 | 夜間街區       | `night` / `NIGHT_DISTRICT_TYPE` / `night_district`               | Claude 標為晚上才值得去的街區或酒吧街（新宿黃金街）；地點檔的欄位是 `night`，地點種類多一個 `night_district`，排成晚餐後的固定行程（ADR-0035）  |
 | 地標           | `landmarks` / `isLandmark`                                       | OSM 只標成建築、帶 wikidata 的知名地點（東大門設計廣場、崇禮門）；地點檔的類別是 `landmarks`，Claude 評到門檻才算景點，目前只收韓國（ADR-0043） |
+| 代表景點       | `landmark`（`itineraryCityGen.ts`）                              | 城市候選池裡知名度最高的景點；OSM 行程漏掉它時換掉最弱的一天（ADR-0049）。跟地點檔的「地標」類別無關                                            |
 | 機場查詢模組   | `airportIndex`（`lookupAirport`）                                | 依 IATA 代碼查城市、座標、國家、貨幣；人工清單 `AIRPORTS` 優先，生成資料補上（ADR-0011）                                                        |
 | 生成的機場資料 | `airports.generated.json` / `countries.generated.json`           | `npm run build-airports` 從開放資料產生的機場與國家資料                                                                                         |
 | 物價水準       | `priceLevel`                                                     | 一國物價相對美國的比例，由世界銀行的購買力平價換算係數除以匯率；用來粗估物價表沒有的貨幣                                                        |
