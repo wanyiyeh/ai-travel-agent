@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-016-osm-new-countries
 issue: 599
 created: 2026-12-26
