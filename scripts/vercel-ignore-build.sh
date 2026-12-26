@@ -17,6 +17,13 @@ if ! git cat-file -e "$VERCEL_GIT_PREVIOUS_SHA^{commit}" 2>/dev/null; then
   exit 1
 fi
 
+# The same commit again is a Redeploy, how a changed environment variable
+# takes effect: nothing differs, so the check below would skip it.
+if [ "$(git rev-parse "$VERCEL_GIT_PREVIOUS_SHA^{commit}")" = "$(git rev-parse HEAD)" ]; then
+  echo "Redeploy of $VERCEL_GIT_PREVIOUS_SHA: building."
+  exit 1
+fi
+
 if git diff --quiet "$VERCEL_GIT_PREVIOUS_SHA" HEAD -- . \
   ':(exclude)docs/' \
   ':(exclude)*.md' \
