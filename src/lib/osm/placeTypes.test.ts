@@ -39,3 +39,29 @@ describe("placeTypesOf: convenience stores (#614)", () => {
     ).toEqual(["restaurant"]);
   });
 });
+
+describe("placeTypesOf: monuments (#615)", () => {
+  const monument = (score?: number, tags?: Record<string, string>) => ({
+    name: "Quan Âm",
+    kind: { tourism: "artwork", historic: "monument" },
+    ...(score !== undefined ? { score } : {}),
+    ...(tags ? { tags } : {}),
+  });
+
+  it("makes a highly scored one a sight, Wikidata entry or not", () => {
+    expect(placeTypesOf(monument(9))).toEqual([
+      "monument",
+      "historical_landmark",
+      "tourist_attraction",
+    ]);
+  });
+
+  it("leaves the rest out of the sights", () => {
+    const plain = ["monument", "historical_landmark"];
+    expect(placeTypesOf(monument())).toEqual(plain);
+    expect(placeTypesOf(monument(5))).toEqual(plain);
+    expect(placeTypesOf(monument(undefined, { wikidata: "Q1" }))).toEqual(
+      plain,
+    );
+  });
+});

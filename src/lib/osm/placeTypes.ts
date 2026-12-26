@@ -12,6 +12,12 @@ import type { PackagedPlace } from "./placeFile";
  * residential ones, which Claude scores 1 to 3.
  */
 export const DISTRICT_MIN_SCORE = 6;
+/**
+ * A monument tagged as nothing else is a sight from the same score (#615):
+ * 靈應寺's 67 m Guanyin has no Wikidata entry, while most monuments are
+ * roadside memorials, a Wikidata entry or not.
+ */
+const MONUMENT_MIN_SCORE = DISTRICT_MIN_SCORE;
 const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
 /** The place type a district carries, in our own vocabulary (not Google's). */
 export const DISTRICT_TYPE = "district";
@@ -185,7 +191,8 @@ function foodTypesOf(
  * as the primary type. Temples, parks, markets and malls have no
  * "attraction" tag in OSM, so they count as a tourist_attraction only with a
  * Wikidata entry; every neighbourhood shrine would otherwise be a sight.
- * A district is one only with Claude's score (DISTRICT_MIN_SCORE). Its type
+ * A district or a monument is one only with Claude's score
+ * (DISTRICT_MIN_SCORE, MONUMENT_MIN_SCORE). A district's type
  * is our own "district", not Google's "neighborhood", so the stay a district
  * gets never changes what a Google place's types map to.
  */
@@ -220,8 +227,11 @@ export function placeTypesOf(
   if (kind.shop === "mall" || kind.shop === "department_store") {
     out.push(kind.shop === "mall" ? "shopping_mall" : "department_store");
   }
-  if (kind.historic === "monument") out.push("monument", "historical_landmark");
-  else if (kind.historic === "castle") out.push("historical_landmark");
+  if (kind.historic === "monument") {
+    out.push("monument", "historical_landmark");
+    if ((place.score ?? 0) >= MONUMENT_MIN_SCORE)
+      out.push("tourist_attraction");
+  } else if (kind.historic === "castle") out.push("historical_landmark");
   if (kind.railway === "station") out.push("train_station", "subway_station");
   if (isDistrict(place)) {
     out.push(DISTRICT_TYPE);
