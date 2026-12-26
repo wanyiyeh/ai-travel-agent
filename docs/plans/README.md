@@ -27,6 +27,7 @@
 | [PLAN-014](PLAN-014-rag-knowledge-and-place-search.md) | RAG：聊天回答日韓旅遊知識、用語意搜尋 OSM 地點              | done        | #545     |
 | [PLAN-015](PLAN-015-osm-trip-map.md)                   | OSM 行程的地圖（MapLibre + OpenFreeMap）                    | done        | #585     |
 | [PLAN-016](PLAN-016-osm-new-countries.md)              | 從熱門城市開始，把 OSM 行程擴到新國家                       | done        | #599     |
+| [PLAN-017](PLAN-017-wanted-places.md)                  | 你選想去的地方，剩下的由產品排好                            | in-progress | #622     |
 
 ## 模板
 
