@@ -135,6 +135,7 @@ flowchart TD
 
 - wikidata 的距離門檻見 `src/lib/osm/wikidataLink.ts` 的 `WIKIDATA_MAX_DISTANCE_KM`，宗教白名單見 `src/lib/osm/placeFile.ts` 的 `WORSHIP_RELIGIONS`（已確認）。
 - 開啟的國家：環境變數 `OSM_PUBLIC_COUNTRIES` 對所有人（含訪客）開啟，`OSM_PLACE_COUNTRIES` 只對管理者另外開啟（例如 `JP,KR`），管理者由 `ADMIN_EMAILS` 決定（[ADR-0040](../adr/0040-osm-for-everyone-by-env-country-list.md)）。開放與關掉的步驟見 [runbook](../runbook.md#開放或關掉-osm-行程)。
+- 便利商店：店名是便利商店連鎖的（`src/lib/osm/placeTypes.ts` 的 `CONVENIENCE_STORE_NAMES`），標成餐廳也不排進三餐。整間歇業（`opening_hours` 只有 `closed` 或 `off`）的店也不排。
 - 營業時間：三餐的代表時間見 `src/lib/mealLodgingPicks.ts` 的 `MEAL_MINUTE`；晚起的旅客早餐改用出門時間（`src/lib/itineraryCityGen.ts` 的 `breakfastMinuteFor`）。
 - 代表景點換掉一天的門檻見 `src/lib/itineraryCityGen.ts` 的 `LANDMARK_FAME_GAP`、`LANDMARK_DAY_MIN_STOPS`，離住宿多遠算遠用 `DAY_APART_KM`，午餐的搜尋範圍見 `src/lib/lunchNearSights.ts` 的 `LUNCH_RADIUS_M`。
 - 打包的翻譯門檻見 `src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`（已確認）。
