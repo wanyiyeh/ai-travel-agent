@@ -63,7 +63,7 @@ describe("checkTranslations", () => {
     ["a changed original", { name: "창덕궁" }, "original name differs"],
     ["simplified characters", { zh: "历史博物馆" }, "simplified characters"],
     ["Japanese forms", { zh: "国立公園" }, "simplified characters"],
-    ["hangul left in", { zh: "景福궁" }, "kana or hangul"],
+    ["hangul left in", { zh: "景福궁" }, "kana, hangul or Thai"],
     ["an unknown source", { source: "google" }, "source must be"],
     ["an unclear confidence", { confident: "maybe" }, "confident must be"],
   ])("reports %s", (_label, over, message) => {

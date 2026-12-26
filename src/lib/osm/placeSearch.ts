@@ -59,9 +59,15 @@ export function namesOf(
   return [p.name, p.zh, p.en].filter((n): n is string => !!n);
 }
 
-/** The name shown: Traditional Chinese if there is one, else the local name. */
-export const displayNameOf = (p: Pick<PackagedPlace, "name" | "zh">) =>
-  p.zh ?? p.name;
+const THAI = /\p{Script=Thai}/u;
+
+/**
+ * The name shown: Traditional Chinese if there is one, else the local name,
+ * or the English one for a name in Thai, where only well-known places have a
+ * Chinese name (ADR-0051).
+ */
+export const displayNameOf = (p: Pick<PackagedPlace, "name" | "zh" | "en">) =>
+  p.zh ?? (THAI.test(p.name) ? (p.en ?? p.name) : p.name);
 
 /** A name shorter than this only matches exactly: 「港」 is in hundreds of names. */
 const CONTAINS_MIN_LENGTH = 3;
@@ -111,6 +117,16 @@ const CITY_ALIASES: Record<
   鬱陵島: { city: "鬱陵邑" },
   珍島: { city: "珍島邑" },
   莞島: { city: "莞島邑" },
+  // Thailand (PLAN-016): OSM has no Traditional name for these cities.
+  清邁: { city: "Chiang Mai" },
+  清萊: { city: "Chiang Rai" },
+  普吉: { city: "Phuket" },
+  普吉島: { city: "Phuket" },
+  芭達雅: { city: "Pattaya" },
+  芭提雅: { city: "Pattaya" },
+  蘇梅島: { city: "Ko Samui" },
+  喀比: { city: "Krabi" },
+  甲米: { city: "Krabi" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),

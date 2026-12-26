@@ -118,7 +118,11 @@ export const simplifiedIn = (text: string): string[] => [
   ...new Set([...text].filter((c) => SIMPLIFIED.has(c))),
 ];
 const FOREIGN_SCRIPT =
-  /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+  /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
+
+/** Whether a Chinese name still has kana, hangul or Thai in it. */
+export const leftoverScriptIn = (text: string): boolean =>
+  FOREIGN_SCRIPT.test(text);
 
 /**
  * Name to show by OSM id: confident translations only, and only while the
@@ -169,10 +173,15 @@ export interface TranslationReport {
   ok: boolean;
 }
 
-/** Checks a finished file against the list it was made from. */
+/**
+ * Checks a finished file against the list it was made from. With `required`
+ * (ADR-0051), only those places have to be in the file, and an empty name
+ * counts: a session looked and left the original name.
+ */
 export function checkTranslations(
   tasks: readonly Pick<NameTask, "id" | "name" | "sitelinks">[],
   rows: readonly Partial<Translation>[],
+  required?: ReadonlySet<string>,
 ): TranslationReport {
   const errors: string[] = [];
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -211,7 +220,7 @@ export function checkTranslations(
     const simplified = simplifiedIn(zh);
     if (simplified.length)
       fail(`simplified characters in "${zh}": ${simplified.join("")}`);
-    if (FOREIGN_SCRIPT.test(zh)) fail(`kana or hangul left in "${zh}"`);
+    if (leftoverScriptIn(zh)) fail(`kana, hangul or Thai left in "${zh}"`);
     if (confident === "yes") done.add(id);
   }
   const share = (known: boolean) => {
@@ -229,7 +238,9 @@ export function checkTranslations(
     coverage,
     ok:
       errors.length === 0 &&
-      enough(coverage.known, REQUIRED_COVERAGE.known) &&
-      enough(coverage.other, REQUIRED_COVERAGE.other),
+      (required
+        ? [...required].every((id) => seen.has(id))
+        : enough(coverage.known, REQUIRED_COVERAGE.known) &&
+          enough(coverage.other, REQUIRED_COVERAGE.other)),
   };
 }
