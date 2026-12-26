@@ -11,7 +11,7 @@
 - 比對：`src/lib/wantedPlaces.ts` 的 `matchWantedPlaces`，回傳找到的地點與沒找到的原因。路線：`planTrip` 只在 OSM 行程帶入名稱；填的數量夠每天一個、或選留白時，來回同一城市可以不繞去附近過夜。提示詞還沒用真的 Claude 跑過。
 - 分天：`src/lib/scheduler/assignWantedPlaces.ts`。近郊那天的距離上限是硬性的；市區只是偏好，天數不夠時會把相距較遠的排在同一天，不會因此漏排。
 
-下一步是 #626（接進生成流程），要等 PR #621（ADR-0055 的實作）合併；到時把 `main` 合併進這個分支（`src/lib/placeSource.ts`、`src/lib/osm/osmPlaceSource.ts` 兩邊都加了方法），`apartKm` 用 #621 匯出的 `DAY_APART_KM`，`outskirtsKm` 用它的近郊下限（`LANDMARK_MIN_KM`，目前沒有匯出）。
+下一步是 #626（接進生成流程）：PR #621 已合併，`main` 也已合併進這個分支。`apartKm` 用 `src/lib/itineraryCityGen.ts` 的 `DAY_APART_KM`，`outskirtsKm` 用 `src/lib/osm/nearbyLandmarks.ts` 的 `LANDMARK_MIN_KM`（要先匯出）。
 
 PLAN-015（OSM 行程的地圖，#585）已完成（PR #598，[ADR-0050](adr/0050-maplibre-openfreemap-for-osm-trip-maps.md)）：日韓行程切到地圖模式就看得到，東京、首爾、多城市行程與 iPhone Safari 都由使用者看過。
 
@@ -57,7 +57,6 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 ## 卡點與待決定
 
-- **#626**：等 PR #621 合併。
 - **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
 
 - **OSM 本機檔案**：主目錄的 `.cache/osm/`（不再用 worktree，避免 R9）現在有 2026-12-20 的 `{jp,kr}.osm.pbf`；`probe-*`、`bbox-*` 是調查用的暫存檔，可以刪。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
