@@ -16,6 +16,52 @@ const feature = (
   },
 ): ExportedFeature => ({ type: "Feature", geometry, properties });
 
+describe("religious land (ADR-0053)", () => {
+  const temple = {
+    "@type": "way",
+    "@id": 1582902103,
+    name: "Văn Miếu - Quốc Tử Giám",
+    landuse: "religious",
+    religion: "confucian",
+    wikidata: "Q1202019",
+  };
+
+  it("is a place of worship in Vietnam when it has a Wikidata entry", () => {
+    expect(featureToRow(feature(temple), "vn")).toMatchObject({
+      table: "place",
+      row: {
+        id: "w1582902103",
+        categories: ["worship"],
+        kind: { amenity: "place_of_worship" },
+      },
+    });
+    const { "@type": type, "@id": id, name, landuse } = temple;
+    const unknown = { "@type": type, "@id": id, name, landuse };
+    expect(featureToRow(feature(unknown), "vn")).toBeUndefined();
+  });
+
+  it("keeps what other tags say it is", () => {
+    const row = featureToRow(
+      feature({ ...temple, historic: "castle" }),
+      "vn",
+    )?.row;
+    expect(row).toMatchObject({
+      categories: ["sights"],
+      kind: { historic: "castle" },
+    });
+  });
+
+  it("changes nothing for other countries", () => {
+    for (const country of ["jp", "kr", "th"]) {
+      expect(featureToRow(feature(temple), country)).toBeUndefined();
+      expect(osmiumFilterExpressions(country)).toEqual(
+        osmiumFilterExpressions(),
+      );
+    }
+    expect(osmiumFilterExpressions("vn")).toContain("nwr/landuse=religious");
+  });
+});
+
 describe("osmiumFilterExpressions", () => {
   it("takes Korea's 洞 boundaries as relations only (ADR-0041)", () => {
     expect(osmiumFilterExpressions()).toContain("r/admin_level=8");

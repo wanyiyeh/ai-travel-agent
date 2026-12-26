@@ -73,6 +73,15 @@ export const BOUNDARY_DISTRICT_LEVELS: Readonly<
 /** The kind a boundary district carries, so isDistrict knows it. */
 export const BOUNDARY_DISTRICT_KIND = { boundary: "administrative" } as const;
 
+/**
+ * Countries where religious land with a Wikidata entry is a place of worship
+ * too (ADR-0053): Hanoi's 文廟 is mapped only as landuse=religious. Without
+ * the entry most of it is a parish's or a village temple's plot.
+ */
+export const RELIGIOUS_LAND_COUNTRIES: readonly string[] = ["vn"];
+/** The kind such land carries, so it is read as any place of worship. */
+export const RELIGIOUS_LAND_KIND = { amenity: "place_of_worship" } as const;
+
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
 export const LANDMARK_COUNTRIES: readonly string[] = ["kr"];
 /** Building values never worth a visit, left out of landmarks. */
@@ -185,8 +194,8 @@ export interface ImportedCity {
   population: string | null;
 }
 
-/** The osmium tags-filter expressions for everything this module reads. */
-export function osmiumFilterExpressions(): string[] {
+/** The osmium tags-filter expressions for what this module reads of `country`. */
+export function osmiumFilterExpressions(country = ""): string[] {
   const byKey = new Map<string, Set<string>>();
   for (const tags of Object.values(CATEGORY_TAGS)) {
     for (const [key, values] of Object.entries(tags)) {
@@ -203,6 +212,9 @@ export function osmiumFilterExpressions(): string[] {
     ...[...byKey].map(([key, values]) => `nwr/${key}=${[...values].join(",")}`),
     // Only relations: a boundary's ways carry admin_level too.
     ...(levels.size ? [`r/admin_level=${[...levels].join(",")}`] : []),
+    ...(RELIGIOUS_LAND_COUNTRIES.includes(country)
+      ? ["nwr/landuse=religious"]
+      : []),
   ];
 }
 
@@ -348,16 +360,28 @@ export function featureToRow(
       },
     };
   }
-  // A boundary is a district, and a building a landmark, only when nothing
-  // else says what it is.
+  // A boundary is a district, a building a landmark and religious land a
+  // place of worship only when nothing else says what it is.
   const untyped = categoriesOf(tagged).length === 0;
   const boundary = untyped && isBoundaryDistrict(feature, country);
-  const landmark = untyped && !boundary && isLandmarkBuilding(feature, country);
+  const religiousLand =
+    untyped &&
+    !boundary &&
+    RELIGIOUS_LAND_COUNTRIES.includes(country) &&
+    feature.properties.landuse === "religious" &&
+    !!tags.wikidata;
+  const landmark =
+    untyped &&
+    !boundary &&
+    !religiousLand &&
+    isLandmarkBuilding(feature, country);
   const kind = boundary
     ? { ...tagged, ...BOUNDARY_DISTRICT_KIND }
     : landmark
       ? { ...tagged, building: String(feature.properties.building) }
-      : tagged;
+      : religiousLand
+        ? { ...tagged, ...RELIGIOUS_LAND_KIND }
+        : tagged;
   const found: PlaceCategory[] = boundary
     ? ["districts"]
     : landmark

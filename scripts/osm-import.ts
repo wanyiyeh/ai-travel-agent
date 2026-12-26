@@ -163,7 +163,7 @@ async function importCountry(db: PrismaClient, country: string) {
     "-o",
     `${country}-filtered.osm.pbf`,
     `${country}.osm.pbf`,
-    ...osmiumFilterExpressions(),
+    ...osmiumFilterExpressions(country),
   );
   console.log(`${country}: exporting`);
   osmium(
