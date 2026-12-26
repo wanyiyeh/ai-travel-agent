@@ -70,6 +70,7 @@ import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
 import { isClosedOn } from "@/lib/osm/openingHours";
 import { MUST_SEE_PER_DAY } from "@/lib/inputLimits";
+import { lunchNearSights } from "@/lib/lunchNearSights";
 
 // A city's sightseeing days, with everything the form's preferences add to
 // them: the day's theme, a day trip, the seasonal and film days, booked
@@ -631,6 +632,7 @@ export async function buildStayDays(
     stopsByDay,
     themeByDay,
     coreIdsByDay = [],
+    farSightsByDay = [],
   } = await generateThemedDayStops(
     cityName,
     count,
@@ -654,6 +656,32 @@ export async function buildStayDays(
     }
   }
 
+  // A day out by a far sight has lunch there, not back by the lodging (ADR-0049).
+  // One day at a time, so two days don't get the same restaurant.
+  const usedMealIds = new Set(
+    [...mealsByDay, ...sightseeingEvents.map((e) => e.meals)].flatMap((meals) =>
+      Object.values(meals ?? {}).map((meal) =>
+        String((meal as Record<string, unknown> | undefined)?.placeId),
+      ),
+    ),
+  );
+  const lunchOutByDay = new Map<number, Record<string, unknown>>();
+  for (const [i, sights] of farSightsByDay.entries()) {
+    if (!sights) continue;
+    const lunch = await lunchNearSights(sights, {
+      budget: ctx.budget,
+      currency: ctx.currency,
+      dietaryRestrictions: eventMealContext.dietaryRestrictions,
+      kids: preferenceIntent.kids,
+      solo: preferenceIntent.solo,
+      date: datesByDay[i],
+      usedPlaceIds: usedMealIds,
+    }).catch(() => undefined);
+    if (!lunch) continue;
+    usedMealIds.add(String(lunch.placeId));
+    lunchOutByDay.set(i, lunch);
+  }
+
   const days = stopsByDay.map((stops, i) => {
     const dayTheme = themeByDay[i];
     const trip = suburbTrip?.dayIndex === i ? suburbTrip : undefined;
@@ -662,6 +690,7 @@ export async function buildStayDays(
     const note = weatherNote(conditionsByDay[i]);
     const dayMeals: Record<string, unknown> = {
       ...(mealsByDay[i] ?? {}),
+      ...(lunchOutByDay.has(i) ? { lunch: lunchOutByDay.get(i) } : {}),
       ...sightseeingEvents[i].meals,
       ...(trip?.lunch ? { lunch: trip.lunch } : {}),
       // 市場美食: lunch is had walking round the day's market.

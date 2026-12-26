@@ -20,6 +20,8 @@ const planTripMock = vi.fn();
 const dayStopsMock = vi.fn();
 const themeByDayMock = vi.fn();
 const coreIdsMock = vi.fn();
+const farSightsMock = vi.fn();
+const lunchNearMock = vi.fn();
 const transitStopsMock = vi.fn();
 const departureStopsMock = vi.fn();
 const mealsMock = vi.fn();
@@ -38,6 +40,7 @@ vi.mock("@/lib/itineraryCityGen", async (importOriginal) => ({
     stopsByDay: await dayStopsMock(...args),
     themeByDay: themeByDayMock(...args),
     coreIdsByDay: coreIdsMock(...args),
+    farSightsByDay: farSightsMock(...args),
   }),
   generateTransitDayStops: (...args: unknown[]) => transitStopsMock(...args),
   generateDepartureDayStops: (...args: unknown[]) =>
@@ -45,6 +48,9 @@ vi.mock("@/lib/itineraryCityGen", async (importOriginal) => ({
   generateMealsAndAccommodation: (...args: unknown[]) => mealsMock(...args),
 }));
 
+vi.mock("@/lib/lunchNearSights", () => ({
+  lunchNearSights: (...args: unknown[]) => lunchNearMock(...args),
+}));
 vi.mock("@/lib/fixedEventVenues", () => ({
   planDayEvents: (...args: unknown[]) => planEventsMock(...args),
   restaurantNear: (...args: unknown[]) => restaurantNearMock(...args),
@@ -1304,5 +1310,64 @@ describe("assembleItineraryDays — 市場美食 lunch", () => {
       (result!.days[0].meals as { lunch: { name: string } }).lunch.name,
     ).toBe("上野阿美橫商店街");
     coreIdsMock.mockReset();
+  });
+});
+
+describe("assembleItineraryDays — lunch on a day far from the lodging (ADR-0049)", () => {
+  const sights = [{ lat: 36.76, lng: 139.6 }];
+  const lunchOf = (day: Record<string, unknown>) =>
+    (day.meals as { lunch?: { name: string } }).lunch?.name;
+
+  beforeEach(() => {
+    mealsMock.mockImplementation(async (_city: string, nights: number) => ({
+      accommodation: { name: "Hotel" },
+      mealsByDay: Array.from({ length: nights }, (_, i) => ({
+        lunch: { name: "In town", placeId: `town${i}` },
+      })),
+    }));
+    farSightsMock.mockImplementation((_city: string, count: number) =>
+      Array.from({ length: count }, (_, i) => (i < 2 ? sights : undefined)),
+    );
+  });
+  afterEach(() => {
+    farSightsMock.mockReset();
+    lunchNearMock.mockReset();
+  });
+
+  it("is by the day's sights, a different place each day, and in town otherwise", async () => {
+    const usedAt: string[][] = [];
+    lunchNearMock.mockImplementation(
+      async (_sights, { usedPlaceIds }: { usedPlaceIds: Set<string> }) => {
+        usedAt.push([...usedPlaceIds]);
+        return { name: "By the shrine", placeId: `near${usedAt.length}` };
+      },
+    );
+
+    const result = await run(undefined, undefined);
+
+    expect(lunchNearMock.mock.calls[0][0]).toBe(sights);
+    expect(result!.days.slice(0, 3).map(lunchOf)).toEqual([
+      "By the shrine",
+      "By the shrine",
+      "In town",
+    ]);
+    expect(usedAt[0]).toContain("town0");
+    expect(usedAt[1]).toContain("near1");
+  });
+
+  it("stays as picked when nothing is near", async () => {
+    lunchNearMock.mockResolvedValue(undefined);
+    const result = await run(undefined, undefined);
+    expect(lunchOf(result!.days[0])).toBe("In town");
+  });
+
+  it("doesn't replace a lunch the traveler booked", async () => {
+    lunchNearMock.mockResolvedValue({ name: "By the shrine", placeId: "n" });
+    planEventsMock.mockImplementation(async () => ({
+      fixed: [],
+      meals: { lunch: { name: "Booked" } },
+    }));
+    const result = await run(undefined, undefined);
+    expect(lunchOf(result!.days[0])).toBe("Booked");
   });
 });
