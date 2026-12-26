@@ -58,7 +58,7 @@ OSM 行程沒有地圖：Google 的條款不能跟別家的內容混用，所以
 - **`@vis.gl/react-maplibre` 8.2.0 搭配 MapLibre 6.23.1** 沒有問題。
 - liberty 樣式會在 Console 印出幾則公路編號的警告，不影響畫面。
 
-只在無頭 Chromium 測過，還沒測真的手機與 Safari。
+上面只在無頭 Chromium 測過。上線後使用者看過東京、首爾、東京加京都的行程，也在 iPhone Safari 確認單指捲動頁面、兩指移動與縮放、標記的資訊卡都正常（#590）。
 
 ## 相關
 

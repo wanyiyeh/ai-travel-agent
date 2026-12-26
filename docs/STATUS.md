@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-PLAN-015（OSM 行程的地圖，#585）：地圖已合併（PR #598，ADR-0050），日韓行程切到地圖模式就看得到。只剩任務 5（#590）的驗證；通過後把計畫改成 `status: done`，關閉 #591 與 #585。
+PLAN-015（OSM 行程的地圖，#585）已完成（PR #598，[ADR-0050](adr/0050-maplibre-openfreemap-for-osm-trip-maps.md)）：日韓行程切到地圖模式就看得到，東京、首爾、多城市行程與 iPhone Safari 都由使用者看過。目前沒有進行中的計畫。
 
 #597 已完成（PR #607，[ADR-0051](adr/0051-osm-lunch-by-the-days-sights.md)，取代 ADR-0049 的決策 6）：OSM 行程的午餐一律在當天景點附近找。477 份試排的午餐距離中位數從 1.46 降到 0.64 公里，換過的午餐沒有重複；大分、宮古島、美瑛等景點分散的地方仍有約 4% 的天超過 1.5 公里。
 
@@ -47,8 +47,6 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 5. 在正式站產生一次箱根行程，看有沒有大涌谷；湖泊（蘆之湖）#584；附近找店（要做時再開 issue）；日本的地標 #561；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
-
-- **PLAN-015 的驗證（#590）**：使用者已在本機用真的東京 OSM 行程看到地圖（三餐都在住宿區、路線每天折回，是挑餐廳的方式，見 #597）。還要用 `dev:free` 看首爾與多城市行程（免費，不要切到 Google 行程的地圖），也要用真的手機與 Safari 試兩指移動。
 
 - **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
 
