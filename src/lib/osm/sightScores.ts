@@ -331,9 +331,12 @@ export function readSightScores(
 }
 
 /**
- * Moves each repeat link so the best covered entry stays (#608). Claude only
- * sees names, and kept a bare second entry of 普吉大佛 over the one with a
- * Chinese name and a description. The entry kept takes the higher score of
+ * Moves a repeat link to the best covered entry when the one Claude kept is a
+ * poor stand-in (#608): it has no Chinese name (a bare second entry of
+ * 普吉大佛), or only names the area around the sight (大鞦韆區). Otherwise
+ * Claude's choice stands however well covered the other is: its names are the
+ * ones travelers know (出島, not 出島荷蘭商館跡; the user's call, 2026-12-26).
+ * The entry kept takes the higher score of
  * the two and the night mark, which was asked with the first one in mind.
  * Claude's choice stands when the better covered entry would not be a sight
  * (a museum's building outline), or is too far from another of the repeats.
@@ -349,6 +352,7 @@ function withBestCoveredKept(
 
   for (const [keptId, repeats] of repeatsOf) {
     const kept = scores.get(keptId)!;
+    const keptPlace = byId.get(keptId)!;
     const group = [keptId, ...repeats].map((id) => byId.get(id)!);
     const scoreIfKept = (id: string): SightScore => ({
       score: Math.max(kept.score, scores.get(id)!.score),
@@ -359,6 +363,7 @@ function withBestCoveredKept(
         const p = byId.get(id)!;
         return (
           coverage(id) > coverage(keptId) &&
+          (!keptPlace.zh || (isDistrict(keptPlace) && !isDistrict(p))) &&
           isSight({ ...p, ...scoreIfKept(id) }) &&
           group.every(
             (q) => haversineKm(p.lat, p.lng, q.lat, q.lng) <= SAME_VISIT_MAX_KM,

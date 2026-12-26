@@ -324,6 +324,30 @@ describe("mergeCityScores", () => {
       expect(merged.get("n3")).toEqual({ score: 3, sameAs: "n2" });
     });
 
+    it("keeps Claude's choice when it has a Chinese name", () => {
+      const merged = merge(
+        [sight("n1", { zh: "出島" }), sight("n2", { sitelinks: 39 })],
+        { n1: { score: 10 }, n2: { score: 9, sameAs: "n1" } },
+      );
+      expect(merged.get("n1")).toEqual({ score: 10 });
+      expect(merged.get("n2")).toEqual({ score: 9, sameAs: "n1" });
+    });
+
+    it("moves from a named area to the sight it is named after", () => {
+      const area = sight("n1", {
+        zh: "大鞦韆區",
+        sitelinks: 4,
+        categories: ["districts"],
+        kind: { place: "quarter" },
+      });
+      const merged = merge([area, sight("w2", { sitelinks: 12 })], {
+        n1: { score: 6 },
+        w2: { score: 6, sameAs: "n1" },
+      });
+      expect(merged.get("w2")).toEqual({ score: 6 });
+      expect(merged.get("n1")?.sameAs).toBe("w2");
+    });
+
     it("keeps Claude's choice when coverage is equal", () => {
       const merged = merge(
         [sight("n1", { sitelinks: 4 }), sight("n2", { sitelinks: 4 })],
