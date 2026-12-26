@@ -6,6 +6,8 @@
 
 ## 現在在做什麼
 
+PLAN-015（OSM 行程的地圖）是 `draft`，計畫與 ADR-0049 草稿等使用者確認；確認前不寫程式。
+
 #513 東大門設計廣場已完成並關閉：韓國地點檔 2026-12-24 重新打包上傳到 R2（同版本覆蓋），加入只標成建築、帶 wikidata 的地標，Claude 評到 `DISTRICT_MIN_SCORE` 才是景點（東大門設計廣場 9、崇禮門 9、光化門 8）。首爾 `osm-must-see` 從 10/14 變 9/14：9 分以上的地點變多，五天行程排不下，數字與抽樣在 #513 留言。上傳前的檔備份在 `.cache/osm/packages/kr-2026-12-24.before-landmarks.json.br`（評分快取、介紹也有 `.before-landmarks` 備份），R2 另有 2026-12-20 可退回。
 
 PLAN-014（RAG，#545）已完成。日韓行程的聊天：
@@ -29,6 +31,8 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 4. 箱根的景點太少（#579）；附近找店（要做時再開 issue）；日本的地標 #561；OSM 後續 #510；安全性 #250；聊天 #364、#379；使用者操作 #181、#214 → #215。本機 Anthropic key 2 月 22 日到期。
 
 ## 卡點與待決定
+
+- **PLAN-015**：確認計畫後開父 issue 與子 issue，先做任務 1（技術驗證）。
 
 - **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
 
