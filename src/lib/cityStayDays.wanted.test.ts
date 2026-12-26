@@ -313,6 +313,35 @@ describe("buildStayDays with the gaps left empty (留白, ADR-0056)", () => {
     expect(days.flatMap((d) => d.stops as unknown[])).toHaveLength(2);
   });
 
+  it.each([true, false])(
+    "leaves a day its place can't be on empty, or fills it (leaveGaps: %s)",
+    async (leaveGaps) => {
+      // Arriving at 14:00, after the only place wanted has shut.
+      const { ids, left } = await stay(
+        [sight("n9101", 1, 0, { tags: { opening_hours: "07:30-10:30" } })],
+        {
+          count: 2,
+          leaveGaps,
+          firstDayStartMinute: 14 * 60,
+          others: [
+            sight("n9105", 1, 1, { score: 10 }),
+            sight("n9106", 0, 1, { score: 10 }),
+          ],
+        },
+      );
+      const others = ids.flat().filter((id) => id !== "n9101");
+      expect(ids[0]).not.toContain("n9101");
+      if (leaveGaps) {
+        expect(ids[0]).toEqual([]);
+        expect(others).toEqual([]);
+      } else expect(ids.every((d) => d.length > 0)).toBe(true);
+      // On the second day, or listed; never lost.
+      expect(ids[1].includes("n9101") !== (left.n9101 !== undefined)).toBe(
+        true,
+      );
+    },
+  );
+
   it("gives empty days when nothing is wanted", async () => {
     const { ids, days } = await stay([], {
       count: 3,

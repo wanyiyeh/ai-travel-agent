@@ -1,7 +1,7 @@
 # ADR-0053：OSM 行程漏掉任何一個最高分的代表景點時都補排，不只看第一個
 
 日期：2026-12-26
-狀態：Accepted（取代 [ADR-0049](0049-osm-landmark-anchors-a-day.md) 的決策 2）
+狀態：Accepted（取代 [ADR-0049](0049-osm-landmark-anchors-a-day.md) 的決策 2；決策 1 的「只取排在最前面的那一個」由 [ADR-0057](0057-osm-try-more-landmarks-and-days.md) 取代）
 
 ## 背景
 

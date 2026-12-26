@@ -1631,8 +1631,11 @@ export const DAY_APART_KM = 5;
 // stay's weakest day the city's best known one must be to take that day over,
 // on ranking.ts's 2-10 scale. At 3, 鹿兒島 still went without 仙巖園.
 const LANDMARK_FAME_GAP = 2;
-// Fewer stops than this and the day stays as it was without the landmark.
+// Fewer stops than this and the day stays as it was without the landmark,
+// unless it had fewer already.
 const LANDMARK_DAY_MIN_STOPS = 2;
+// How many times a day left empty by opening hours is planned again.
+const EMPTY_DAY_ATTEMPTS = 3;
 
 // How far out of town a seasonal highlight must be for its day to be left
 // without the DAY_APART_KM limit, so it can be the suburb in the morning and
@@ -2593,91 +2596,149 @@ async function generateDayStopsViaScheduler(
     }
     for (const stop of candidatesOf(spare)) moveIn(stop);
 
-    // The city's best known sight, or one just as famous, when the whole stay
-    // left it out: scored by distance from the lodging, 日光東照宮 lost to the
-    // small sights near the hotel. It takes over the day with the least to
-    // see, if that day is better for it (ADR-0049, ADR-0053). The other days
-    // stay as they are.
+    // The city's best known sights, when the whole stay left them out: scored
+    // by distance from the lodging, 日光東照宮 lost to the small sights near the
+    // hotel. One takes over the day with the least to see that is better for it
+    // (ADR-0049, ADR-0053). The other days stay as they are.
     const fameOf = (id: string) => candidateById.get(id)?.fame ?? 0;
-    const withLandmark = async (): Promise<
-      { dayIdx: number; skeleton: SkeletonStop[] } | undefined
-    > => {
-      if (!onOsm) return undefined;
-      const choosable = new Map(dayCandidates.map((c) => [c.id, c]));
+    const choosable = new Map(dayCandidates.map((c) => [c.id, c]));
+    // Fame is capped, so a big city has several at the top: any of them left
+    // out is missing, in the pool's order.
+    const missingLandmarks = (): StopCandidate[] => {
       // One already on the trip still sets how famous the best are.
       const known = places.filter(
         (p) => choosable.has(p.placeId) || lockedIds.has(p.placeId),
       );
       const topFame = Math.max(0, ...known.map((p) => p.fame ?? 0));
       const planned = new Set(skeletonsByDay.flat().map((s) => s.id));
-      // Fame is capped, so a big city has several at the top: any of them left
-      // out is missing, the first in the pool's order going first.
-      const missing = known.find(
-        (p) =>
+      return known.flatMap((p) => {
+        const landmark = choosable.get(p.placeId);
+        return landmark &&
           (p.fame ?? 0) === topFame &&
-          choosable.has(p.placeId) &&
           !lockedIds.has(p.placeId) &&
           !seasonalDayOf.has(p.placeId) &&
-          !planned.has(p.placeId),
-      );
-      const landmark = missing && choosable.get(missing.placeId);
-      if (!landmark) return undefined;
-      const weakest = skeletonsByDay
-        .map((skeleton, dayIdx) => ({
-          dayIdx,
-          fame: Math.max(0, ...skeleton.map((s) => fameOf(s.id))),
-        }))
-        // A day planned around something else (a day trip, a seasonal
-        // highlight, a must-see place) keeps it.
-        .filter(
-          ({ dayIdx }) =>
-            capacities[dayIdx] > 0 &&
-            !ownTitleDays.has(dayIdx) &&
-            !reservedByDay[dayIdx]?.length &&
-            !skeletonsByDay[dayIdx].some((s) => wantedIds.has(s.id)),
-        )
-        .sort((a, b) => a.fame - b.fame)[0];
-      if (
-        !weakest ||
-        fameOf(landmark.id) - weakest.fame < LANDMARK_FAME_GAP ||
-        closedOnDate(candidateById, landmark, datesByDay[weakest.dayIdx])
-      )
-        return undefined;
-      const { dayIdx } = weakest;
-      // Its group, and what the traveler's places moved there since.
-      const elsewhere = new Set(
-        [...dayGroups.entries(), ...skeletonsByDay.entries()].flatMap(
-          ([i, stops]) => (i === dayIdx ? [] : stops.map((s) => s.id)),
+          !planned.has(p.placeId)
+          ? [landmark]
+          : [];
+      });
+    };
+    // A day planned around something else (a day trip, a seasonal highlight, a
+    // must-see place, one the traveler wants) keeps it. A wanted place that
+    // was meant for the day and isn't on it after all doesn't count.
+    const isReplaceable = (dayIdx: number) =>
+      capacities[dayIdx] > 0 &&
+      !ownTitleDays.has(dayIdx) &&
+      !reservedByDay[dayIdx]?.some((p) => !wantedIds.has(p.placeId)) &&
+      !skeletonsByDay[dayIdx].some((s) => wantedIds.has(s.id));
+    // One day planned again from what the other days don't visit. A sight that
+    // was only meant for another day, and didn't fit there, is free too.
+    const replanDay = async (
+      dayIdx: number,
+      capacity: number,
+      landmark?: StopCandidate,
+      leftOut: ReadonlySet<string> = new Set(),
+    ): Promise<{ group: StopCandidate[]; skeleton: SkeletonStop[] }> => {
+      const taken = new Set([
+        ...lockedIds,
+        ...leftOut,
+        ...skeletonsByDay.flatMap((skeleton, i) =>
+          i === dayIdx ? [] : skeleton.map((s) => s.id),
         ),
+      ]);
+      const onlyThatDay = capacities.map((_, i) =>
+        i === dayIdx ? capacity : 0,
       );
-      const free = dayCandidates.filter((c) => !elsewhere.has(c.id));
+      const groups = await groupByDay(
+        dayCandidates.filter((c) => !taken.has(c.id)),
+        onlyThatDay,
+        onlyThatDay,
+        taken,
+        landmark && { id: landmark.id, dayIdx },
+      );
+      return {
+        group: groups[dayIdx],
+        skeleton: scheduleDay(groups[dayIdx], dayIdx),
+      };
+    };
+    // `dayIdx` around `landmark`, when that leaves it at least `minStops`.
+    const dayAround = async (
+      landmark: StopCandidate,
+      dayIdx: number,
+      minStops: number,
+    ): Promise<SkeletonStop[] | undefined> => {
+      if (closedOnDate(candidateById, landmark, datesByDay[dayIdx]))
+        return undefined;
       // As many stops as usual first, whatever ends too late being left out.
       // When that is the landmark itself (last on the way), as many as fit
       // beside the way there and back.
       const travel = isFarOut(landmark) ? 2 * minutesFromLodging(landmark) : 0;
       for (const travelMinutes of travel > 0 ? [0, travel] : [0]) {
-        const capacity = capacitiesFor(pool, travelMinutes)[dayIdx];
-        const onlyThatDay = capacities.map((_, i) =>
-          i === dayIdx ? capacity : 0,
+        const { skeleton } = await replanDay(
+          dayIdx,
+          capacitiesFor(pool, travelMinutes)[dayIdx],
+          landmark,
         );
-        const groups = await groupByDay(
-          free,
-          onlyThatDay,
-          onlyThatDay,
-          new Set([...lockedIds, ...elsewhere]),
-          { id: landmark.id, dayIdx },
-        );
-        const skeleton = scheduleDay(groups[dayIdx], dayIdx);
         if (
-          skeleton.length >= LANDMARK_DAY_MIN_STOPS &&
+          skeleton.length >= minStops &&
           skeleton.some((s) => s.id === landmark.id)
         )
-          return { dayIdx, skeleton };
+          return skeleton;
       }
       return undefined;
     };
-    const landmarkDay = await withLandmark();
-    if (landmarkDay) skeletonsByDay[landmarkDay.dayIdx] = landmarkDay.skeleton;
+    // A day whose places all close too early for it (a museum shut at 17:00,
+    // after a noon arrival) had nothing: a missing landmark first, else
+    // whatever is open. It isn't taken from anything, so it doesn't count as
+    // the stay's one swap below.
+    const fillEmptyDay = async (dayIdx: number): Promise<SkeletonStop[]> => {
+      for (const landmark of missingLandmarks()) {
+        const skeleton = await dayAround(landmark, dayIdx, 1);
+        if (skeleton) return skeleton;
+      }
+      const shut = new Set(dayGroups[dayIdx].map((c) => c.id));
+      for (let attempt = 0; attempt < EMPTY_DAY_ATTEMPTS; attempt++) {
+        const { group, skeleton } = await replanDay(
+          dayIdx,
+          capacities[dayIdx],
+          undefined,
+          shut,
+        );
+        if (skeleton.length > 0 || group.length === 0) return skeleton;
+        group.forEach((c) => shut.add(c.id));
+      }
+      return [];
+    };
+    const swapInLandmark = async (): Promise<void> => {
+      const weakestFirst = skeletonsByDay
+        .map((skeleton, dayIdx) => ({
+          dayIdx,
+          fame: Math.max(0, ...skeleton.map((s) => fameOf(s.id))),
+        }))
+        .filter(({ dayIdx }) => isReplaceable(dayIdx))
+        .sort((a, b) => a.fame - b.fame);
+      const missing = missingLandmarks();
+      for (const { dayIdx, fame } of weakestFirst)
+        for (const landmark of missing) {
+          if (fameOf(landmark.id) - fame < LANDMARK_FAME_GAP) return;
+          // A short day (a late arrival) had only one stop to begin with.
+          const minStops = Math.min(
+            LANDMARK_DAY_MIN_STOPS,
+            Math.max(1, skeletonsByDay[dayIdx].length),
+          );
+          const skeleton = await dayAround(landmark, dayIdx, minStops);
+          if (skeleton) {
+            skeletonsByDay[dayIdx] = skeleton;
+            return;
+          }
+        }
+    };
+    // Neither for 留白 (ADR-0056): its empty days are meant to be empty.
+    if (onOsm && !only) {
+      for (let dayIdx = 0; dayIdx < dayCount; dayIdx++)
+        if (skeletonsByDay[dayIdx].length === 0 && isReplaceable(dayIdx))
+          skeletonsByDay[dayIdx] = await fillEmptyDay(dayIdx);
+      await swapInLandmark();
+    }
 
     // A day only claims its theme when it actually got an on-theme stop.
     const themeByDay = skeletonsByDay.map((skeleton, dayIdx) => {
