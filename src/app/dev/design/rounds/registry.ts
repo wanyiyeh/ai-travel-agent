@@ -69,6 +69,7 @@ export const rounds: Round[] = [
   {
     topic: "wanted-places",
     round: "form",
+    archived: true,
     title: "表單：想去的地方、補滿或留白",
     question: "旅客怎麼填想去的地方、怎麼選空檔，最不費力又不會誤會？（#628）",
     variants: [
