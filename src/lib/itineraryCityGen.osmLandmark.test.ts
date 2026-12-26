@@ -9,7 +9,7 @@ import { NEUTRAL_PREFERENCE_INTENT } from "@/lib/schemas";
 
 // ADR-0049 (#593): on an OSM trip the city's best known sight takes over the
 // stay's weakest day when the stay left it out, a day out that far allows for
-// the way there and back, and its lunch is out there too.
+// the way there and back.
 
 const LODGING = { lat: 36.75, lng: 139.6 };
 const KM = 0.009; // degrees of latitude
@@ -50,7 +50,6 @@ vi.mock("@/lib/scheduler/buildDaySkeleton", async (importOriginal) => {
 
 const { generateThemedDayStops, SIGHTSEEING_DAY_END_MINUTE, dayStartFor } =
   await import("./itineraryCityGen");
-const { lunchNearSights } = await import("./lunchNearSights");
 const { estimateTransit } = await import("./transitEstimate");
 
 function place(
@@ -104,7 +103,6 @@ function useSource(name: "osm" | "google", places: PlaceCandidate[]) {
   } as unknown as PlaceSource;
 }
 
-const MONDAY = "2027-01-18";
 async function plan(
   days: number,
   {
@@ -146,12 +144,11 @@ beforeEach(() => {
 describe("the city's best known sight on an OSM trip", () => {
   it("takes the day when it was left out, with the sights around it", async () => {
     useSource("osm", [landmark(), ...TOWN, ...NEAR_SHRINE]);
-    const { names, farSightsByDay } = await plan(1);
+    const { names } = await plan(1);
     expect(names[0]).toContain("Shrine");
     expect(names[0].length).toBeGreaterThan(1);
     for (const name of names[0])
       expect(["Shrine", "Pagoda", "Cedars"]).toContain(name);
-    expect(farSightsByDay?.[0]).toHaveLength(names[0].length);
   });
 
   it("takes only the weakest day, leaving the other as it was", async () => {
@@ -185,9 +182,8 @@ describe("the city's best known sight on an OSM trip", () => {
       ...TOWN,
       ...NEAR_SHRINE,
     ]);
-    const { names, farSightsByDay } = await plan(1);
+    const { names } = await plan(1);
     expect(names[0]).not.toContain("Shrine");
-    expect(farSightsByDay).toEqual([undefined]);
   });
 
   it("changes nothing when it would be the day's only stop", async () => {
@@ -232,52 +228,11 @@ describe("a day far from the lodging", () => {
 describe("a Google trip", () => {
   it("is planned as before: no landmark day, no allowance, no extra search", async () => {
     useSource("google", [landmark(), ...TOWN, ...NEAR_SHRINE]);
-    const { names, farSightsByDay } = await plan(1);
+    const { names } = await plan(1);
     expect(names[0]).not.toContain("Shrine");
-    expect(farSightsByDay).toEqual([undefined]);
     expect(nearby).toHaveBeenCalledTimes(1);
     expect(skeletonHours.mock.calls).toEqual([
       [dayStartFor(NEUTRAL_PREFERENCE_INTENT), SIGHTSEEING_DAY_END_MINUTE],
     ]);
-  });
-});
-
-describe("lunchNearSights", () => {
-  const food = (name: string, km: number, extra = {}) =>
-    place(name, km, 0, { types: ["restaurant"], fame: undefined, ...extra });
-  const sights = [at(8), at(11)];
-  const context = {
-    currency: "JPY",
-    date: MONDAY,
-    usedPlaceIds: new Set<string>(),
-  };
-
-  it("picks a restaurant by the first sight that has one", async () => {
-    useSource("osm", [food("Town", 0), food("By the falls", 11.2)]);
-    expect((await lunchNearSights(sights, context))?.name).toBe("By the falls");
-  });
-
-  it("passes over one closed for lunch and one already on the trip", async () => {
-    useSource("osm", [
-      food("Shut", 8, { openingHours: "Tu-Su 11:00-15:00; Mo off" }),
-      food("Used", 8.1),
-      food("Open", 8.2),
-    ]);
-    const lunch = await lunchNearSights(sights, {
-      ...context,
-      usedPlaceIds: new Set(["osm:Used"]),
-    });
-    expect(lunch).toMatchObject({ name: "Open", placeId: "osm:Open" });
-  });
-
-  it("finds nothing when there's none nearby, so the day keeps its lunch", async () => {
-    useSource("osm", [food("Town", 0)]);
-    expect(await lunchNearSights(sights, context)).toBeUndefined();
-  });
-
-  it("sends no search on a Google trip", async () => {
-    useSource("google", [food("Near", 8)]);
-    expect(await lunchNearSights(sights, context)).toBeUndefined();
-    expect(nearby).not.toHaveBeenCalled();
   });
 });

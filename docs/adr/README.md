@@ -56,6 +56,7 @@
 | 0048 | [聊天依描述找地點時，由 Claude 從附近的候選挑，不建地點的向量索引](0048-claude-picks-nearby-places-for-chat-requests.md)                           | Accepted                     | 2026-12-25 |
 | 0049 | [OSM 行程漏掉代表景點時，讓它當其中一天的主景點，當天扣掉往返交通](0049-osm-landmark-anchors-a-day.md)                                             | Accepted                     | 2026-12-26 |
 | 0050 | [OSM 行程的地圖用 MapLibre 加 OpenFreeMap，跟 Google 地圖分成兩個元件](0050-maplibre-openfreemap-for-osm-trip-maps.md)                             | Accepted                     | 2026-12-26 |
+| 0051 | [OSM 行程每天的午餐都在當天景點附近找](0051-osm-lunch-by-the-days-sights.md)                                                                       | Accepted                     | 2026-12-26 |
 
 ## 模板
 

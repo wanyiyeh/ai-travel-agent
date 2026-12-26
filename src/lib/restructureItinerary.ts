@@ -11,9 +11,11 @@ import {
 } from "@/lib/itineraryCityGen";
 import {
   buildStayDays,
+  lunchContextOf,
   stayContextOf,
   type StayContext,
 } from "@/lib/cityStayDays";
+import { addMeals, withLunchNearSights } from "@/lib/lunchNearSights";
 import { blockStartDays } from "@/lib/restructureLayout";
 import { parsePreferenceIntent } from "@/lib/preferenceIntent";
 import { mergePreferenceIntent } from "@/lib/mergePreferenceIntent";
@@ -277,6 +279,36 @@ async function newStayDays(
   return days.map((d) => ({ ...d, day: 0 }));
 }
 
+/** The days spent at a place the traveler locked in, lunch near it (ADR-0051). */
+async function lockedDaysOf(
+  city: CityInput,
+  accommodation: Record<string, unknown> | undefined,
+  mealsByDay: (Record<string, unknown> | undefined)[],
+  dates: (string | undefined)[],
+  stay: StayContext,
+): Promise<Record<string, unknown>[]> {
+  const days: Record<string, unknown>[] = [];
+  for (const [i, attraction] of city.lockedAttractions.entries()) {
+    const stops = [makeLockedStop(attraction, stay.currency)];
+    days.push({
+      id: crypto.randomUUID(),
+      day: 0,
+      theme: attraction.name,
+      isLocked: true,
+      waypointCity: city.name,
+      stops,
+      accommodation,
+      meals: await withLunchNearSights(
+        stops,
+        mealsByDay[i] ?? {},
+        lunchContextOf(stay, dates[i]),
+        stay.tripMeals,
+      ),
+    });
+  }
+  return days;
+}
+
 async function buildCityBlock(
   city: CityInput,
   idx: number,
@@ -536,11 +568,17 @@ async function buildCityBlock(
         ? mealsAndAccommodation.accommodation
         : undefined)) as Record<string, unknown> | undefined;
 
+    addMeals(stay.tripMeals, [
+      ...mealsAndAccommodation.mealsByDay,
+      ...(mealsAndAccommodation.extraMealsByDay ?? []),
+    ]);
     // The new days come after the leading-in day and the kept sightseeing days.
+    const firstNewDay =
+      blockStartDay + (leadingInDay ? 1 : 0) + sightseeingKept.length;
     const extraDays = await newStayDays(
       city.name,
       extraCount,
-      blockStartDay + (leadingInDay ? 1 : 0) + sightseeingKept.length,
+      firstNewDay,
       accommodation,
       mealsAndAccommodation.mealsByDay.slice(0, extraCount),
       placesIn(kept, lockedPlaceIds),
@@ -561,16 +599,15 @@ async function buildCityBlock(
       };
     }
 
-    const lockedDays = city.lockedAttractions.map((attraction, i) => ({
-      id: crypto.randomUUID(),
-      day: 0,
-      theme: attraction.name,
-      isLocked: true,
-      waypointCity: city.name,
-      stops: [makeLockedStop(attraction, currency)],
+    const lockedDays = await lockedDaysOf(
+      city,
       accommodation,
-      meals: mealsAndAccommodation.mealsByDay[extraCount + i] ?? {},
-    }));
+      mealsAndAccommodation.mealsByDay.slice(extraCount),
+      city.lockedAttractions.map((_, i) =>
+        dateOf(firstNewDay + extraCount + i),
+      ),
+      stay,
+    );
 
     // A leading-in day (if generated above) goes first; transit-out/return
     // days are pinned after the sightseeing content so a newly-added day
@@ -658,6 +695,10 @@ async function buildCityBlock(
   const accommodation = hasAccommodation
     ? mealsAndAccommodation.accommodation
     : undefined;
+  addMeals(stay.tripMeals, [
+    ...mealsAndAccommodation.mealsByDay,
+    ...(mealsAndAccommodation.extraMealsByDay ?? []),
+  ]);
   // The transit day opens the block; the sightseeing days follow it.
   const sightseeingDays = await newStayDays(
     city.name,
@@ -690,16 +731,15 @@ async function buildCityBlock(
     meals: transitDayMeals(mealsAndAccommodation.extraMealsByDay?.[0]),
   };
 
-  const lockedDays = city.lockedAttractions.map((attraction, i) => ({
-    id: crypto.randomUUID(),
-    day: 0,
-    theme: attraction.name,
-    isLocked: true,
-    waypointCity: city.name,
-    stops: [makeLockedStop(attraction, currency)],
+  const lockedDays = await lockedDaysOf(
+    city,
     accommodation,
-    meals: mealsAndAccommodation.mealsByDay[aiDayCount + i] ?? {},
-  }));
+    mealsAndAccommodation.mealsByDay.slice(aiDayCount),
+    city.lockedAttractions.map((_, i) =>
+      dateOf(blockStartDay + 1 + aiDayCount + i),
+    ),
+    stay,
+  );
 
   return {
     days: [transitDay, ...sightseeingDays, ...lockedDays],
@@ -870,6 +910,10 @@ export async function restructureItinerary(
         ).startsWith("露營"),
     ),
   });
+  addMeals(
+    stay.tripMeals,
+    days.filter((d) => keptIds.has(d.id as string)).map((d) => d.meals),
+  );
   // Each block's first day (restructureLayout.ts).
   const blockStarts = blockStartDays(cities);
 

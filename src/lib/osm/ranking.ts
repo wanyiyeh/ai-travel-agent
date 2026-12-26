@@ -165,6 +165,8 @@ export interface OsmRanking {
   rank: Ranker;
   /** A sight's fame for the engine's scoring; undefined for anything else. */
   fameOf: (p: PackagedPlace) => number | undefined;
+  /** The chain a restaurant or shop is a branch of, if it is one. */
+  chainOf: (p: PackagedPlace) => string | undefined;
 }
 
 export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
@@ -202,5 +204,9 @@ export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
   return {
     rank,
     fameOf: (p) => (!isFood(p) && isSight(p) ? sightRating(p) : undefined),
+    chainOf: (p) => {
+      const key = isFood(p) ? chainKey(p) : undefined;
+      return key !== undefined && chains.has(key) ? key : undefined;
+    },
   };
 }

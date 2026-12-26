@@ -16,6 +16,7 @@ import {
 import { syntheticJapanFile } from "@tests/fixtures/osmPlaceFile";
 import { signInAs } from "@tests/setup/mockAuth";
 import { prisma } from "@/lib/db";
+import { haversineKm } from "@/lib/geo";
 import { mockGoogleResponse } from "@/lib/mockPlaces";
 import { encodePlaceFile } from "@/lib/osm/placeFile";
 import { clearLoadedPlaceFiles } from "@/lib/osm/placeFileStore";
@@ -101,6 +102,7 @@ type Item = {
   openingHours?: string;
   cuisine?: string;
   lat?: number;
+  lng?: number;
 };
 type SavedDay = {
   stops: Item[];
@@ -220,6 +222,16 @@ describe("generate-stream with OpenStreetMap turned on", () => {
       expect(item.lat).toBeTypeOf("number");
       // The local name, for the details card and the Google Maps link (#479).
       expect(item.originalName).toBeTruthy();
+    }
+    // Lunch is by the day's sights, a different place each day (ADR-0051).
+    const lunches = days.map((d) => d.meals!.lunch!);
+    expect(new Set(lunches.map((l) => l.placeId)).size).toBe(days.length);
+    for (const day of days) {
+      const lunch = day.meals!.lunch!;
+      const km = day.stops
+        .filter((s) => s.lat !== undefined)
+        .map((s) => haversineKm(s.lat!, s.lng!, lunch.lat!, lunch.lng!));
+      if (km.length > 0) expect(Math.min(...km)).toBeLessThanOrEqual(1.5);
     }
     // The details card's fields come along with a restaurant (#479).
     expect(days[0].meals?.lunch).toMatchObject({

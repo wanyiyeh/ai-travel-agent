@@ -34,6 +34,18 @@ vi.mock("@/lib/cityStayDays", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/cityStayDays")>()),
   buildStayDays: (...args: unknown[]) => stayDaysMock(...args),
 }));
+const lunchCalls: { stops: string[]; date?: string }[] = [];
+vi.mock("@/lib/lunchNearSights", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/lunchNearSights")>()),
+  withLunchNearSights: async (
+    stops: { name: string }[],
+    meals: Record<string, unknown>,
+    context: { date?: string },
+  ) => {
+    lunchCalls.push({ stops: stops.map((s) => s.name), date: context.date });
+    return { ...meals, lunch: { name: "By the sights" } };
+  },
+}));
 type MealOptions = {
   extraDays?: number;
   usedPlaceIds?: Iterable<string>;
@@ -473,6 +485,38 @@ describe("restructure with a new city before an existing one", () => {
     expect(trashMock).not.toHaveBeenCalled();
     // #378: the title's day count follows the trip's.
     expect(updateMock.mock.calls[0][0].data.title).toBe("東京京都 7 天");
+  });
+
+  // ADR-0051 (#597)
+  it("finds a locked sight's lunch by it, and tells new days what kept days eat", async () => {
+    lunchCalls.length = 0;
+    const trip = await findFirst();
+    trip.days[2].meals = { lunch: { name: "Kept", placeId: "osm:kept" } };
+    findFirst.mockResolvedValue(trip);
+    await restructure([
+      { name: "東京", isNew: false, targetDays: 1, keepDayIds: ["d1", "d2"] },
+      {
+        name: "名古屋",
+        isNew: true,
+        targetDays: 3,
+        lockedAttractions: [
+          { placeId: "osm:castle", name: "名古屋城", lat: 35.18, lng: 136.9 },
+        ],
+      },
+      {
+        name: "京都",
+        isNew: false,
+        targetDays: 4,
+        keepDayIds: ["d3", "d4", "d5"],
+      },
+    ]);
+    // 名古屋: the transit day on the 12th, one new day, then the locked one.
+    expect(lunchCalls).toEqual([{ stops: ["名古屋城"], date: "2026-11-14" }]);
+    const locked = updateMock.mock.calls[0][0].data.days.find(
+      (d: { isLocked?: boolean }) => d.isLocked,
+    );
+    expect(locked.meals.lunch.name).toBe("By the sights");
+    expect(stayDaysMock.mock.calls[0][1].tripMeals).toContain("osm:kept");
   });
 
   // #511: new days were planned undated, so a place closed that day could be picked.

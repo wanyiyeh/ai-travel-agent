@@ -2577,9 +2577,6 @@ async function generateDayStopsViaScheduler(
           .map((c) => c.id);
       }),
       themeByDay,
-      farSightsByDay: skeletonsByDay.map((skeleton) =>
-        isFarOut(skeleton[0]) ? skeleton : undefined,
-      ),
     };
   } catch (err) {
     console.warn("[generateDayStopsViaScheduler] falling back to LLM:", err);
@@ -2597,11 +2594,6 @@ export type ThemedDayStops = {
    * is a market, which its name doesn't say.
    */
   coreIdsByDay?: string[][];
-  /**
-   * The sights, in visiting order, of a day whose first one is far from the
-   * lodging, OSM trips only: lunch is found by them (ADR-0049).
-   */
-  farSightsByDay?: ({ lat: number; lng: number }[] | undefined)[];
 };
 
 /**
