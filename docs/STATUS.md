@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-PLAN-015（OSM 行程的地圖，#585）進行中，分支 `claude/nice-bardeen-yna4bf`。任務 1 技術驗證（#586）做完，MapLibre 加 OpenFreeMap 可行，結果在 ADR-0049。
+PLAN-015（OSM 行程的地圖，#585）進行中，分支 `claude/nice-bardeen-yna4bf`。任務 1 技術驗證（#586，結果在 ADR-0049，已確認）與任務 2（#587，標記與路線抽到 `src/lib/mapMarkers.ts`，日期按鈕抽成 `MapDayPicker`）做完，還沒開 PR。下一個是任務 3（#588，`OsmItineraryMap`）。
 
 #513 東大門設計廣場已完成並關閉：韓國地點檔 2026-12-24 重新打包上傳到 R2（同版本覆蓋），加入只標成建築、帶 wikidata 的地標，Claude 評到 `DISTRICT_MIN_SCORE` 才是景點（東大門設計廣場 9、崇禮門 9、光化門 8）。首爾 `osm-must-see` 從 10/14 變 9/14：9 分以上的地點變多，五天行程排不下，數字與抽樣在 #513 留言。上傳前的檔備份在 `.cache/osm/packages/kr-2026-12-24.before-landmarks.json.br`（評分快取、介紹也有 `.before-landmarks` 備份），R2 另有 2026-12-20 可退回。
 
@@ -34,7 +34,7 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 ## 卡點與待決定
 
-- **PLAN-015**：等使用者看過任務 1 的結果、確認 ADR-0049（Proposed → Accepted），再做任務 2（#587）。
+- **PLAN-015**：MapLibre 還沒在真的手機與 Safari 測過；圖磚主機 `tiles.openfreemap.org` 要等任務 4（#589）才加進 CSP。
 
 - **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
 

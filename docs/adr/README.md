@@ -54,7 +54,7 @@
 | 0046 | [旅遊知識的檢索改用英文查詢，由分類訊息的那次 Claude 呼叫順便寫出](0046-classifier-writes-english-query-for-knowledge-search.md)                   | Accepted                     | 2026-12-25 |
 | 0047 | [旅遊知識的回答那次呼叫改用 Claude Sonnet 5.6](0047-sonnet-for-travel-knowledge-answers.md)                                                        | Accepted                     | 2026-12-25 |
 | 0048 | [聊天依描述找地點時，由 Claude 從附近的候選挑，不建地點的向量索引](0048-claude-picks-nearby-places-for-chat-requests.md)                           | Accepted                     | 2026-12-25 |
-| 0049 | [OSM 行程的地圖用 MapLibre 加 OpenFreeMap，跟 Google 地圖分成兩個元件](0049-maplibre-openfreemap-for-osm-trip-maps.md)                             | Proposed                     | 2026-12-26 |
+| 0049 | [OSM 行程的地圖用 MapLibre 加 OpenFreeMap，跟 Google 地圖分成兩個元件](0049-maplibre-openfreemap-for-osm-trip-maps.md)                             | Accepted                     | 2026-12-26 |
 
 ## 模板
 
