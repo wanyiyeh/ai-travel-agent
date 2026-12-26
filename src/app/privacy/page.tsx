@@ -194,7 +194,7 @@ export default function PrivacyPage() {
           </p>
           {/* ODbL asks for this credit wherever OSM data is used (#479, ADR-0020). */}
           <p>
-            部分日本與韓國行程的景點、餐廳與住宿來自
+            部分日本、韓國與泰國行程的景點、餐廳與住宿來自
             <a
               href="https://www.openstreetmap.org/copyright"
               className="underline underline-offset-4 mx-1"
