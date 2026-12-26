@@ -11,6 +11,7 @@ import {
   inNameScope,
   mergeNames,
   nameBatchText,
+  namedByScore,
 } from "./nameBatches";
 import type { PackagedCity } from "@/lib/osm/placeFile";
 import { displayNameOf, findCity } from "@/lib/osm/placeSearch";
@@ -60,6 +61,26 @@ describe("inNameScope by city", () => {
     expect(inNameScope(task({ sitelinks: 3 }), [BANGKOK])).toBe(true);
     const temple = task({ sitelinks: 1, lat: 18.79, lng: 98.98 });
     expect(inNameScope(temple, [BANGKOK, CHIANG_MAI])).toBe(true);
+  });
+});
+
+describe("namedByScore", () => {
+  const scores: Record<string, { score: number }>[] = [
+    { n1: { score: 10 }, n2: { score: 6 } },
+    { n3: { score: 7 } },
+  ];
+
+  it("asks for Vietnam's highly scored places, within reach of a city", () => {
+    const ids = namedByScore("vn", scores);
+    expect([...ids]).toEqual(["n1", "n3"]);
+    const bay = task({ id: "n1", sitelinks: 0 });
+    expect(inNameScope(bay, [BANGKOK], ids)).toBe(true);
+    expect(inNameScope(bay, [CHIANG_MAI], ids)).toBe(false);
+    expect(inNameScope({ ...bay, id: "n2" }, [BANGKOK], ids)).toBe(false);
+  });
+
+  it("leaves Thailand to its Wikipedia coverage", () => {
+    expect(namedByScore("th", scores).size).toBe(0);
   });
 });
 
@@ -171,5 +192,29 @@ describe("Thai names", () => {
       (name) => findCity(cities, name)?.id,
     );
     expect(ids).toEqual(["n1", "n2", "n3", "n4", "n5", "n6"]);
+  });
+});
+
+describe("Vietnamese cities (#612)", () => {
+  it("finds the ones OSM has under another name", () => {
+    const city = (id: string, name: string, zh?: string): PackagedCity => ({
+      id,
+      place: "city",
+      name,
+      ...(zh ? { zh } : {}),
+      lat: 0,
+      lng: 0,
+    });
+    const cities = [
+      city("n1", "Quảng Ninh", "廣寧城庯"),
+      city("n2", "Sa Pa"),
+      city("n3", "Phú Quốc", "富國市"),
+      { ...city("n4", "Hạ Long"), place: "village" as const },
+      { ...city("n5", "Thành phố Hồ Chí Minh"), en: "Ho Chi Minh City" },
+    ];
+    const ids = ["下龍灣", "沙壩", "富國島", "胡志明市"].map(
+      (name) => findCity(cities, name)?.id,
+    );
+    expect(ids).toEqual(["n1", "n2", "n3", "n5"]);
   });
 });

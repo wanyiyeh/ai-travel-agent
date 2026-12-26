@@ -67,6 +67,7 @@ import {
 
 import { OSM_DB_URL } from "./lib/osmDb";
 import {
+  loadNamedByScore,
   loadPopularCities,
   loadRequiredNames,
   sessionNamesFile,
@@ -220,13 +221,14 @@ async function exportBatches(country: string | undefined, cityName?: string) {
       `--city must be one of ${cities.map((c) => c.name).join(", ")}`,
     );
   const tasks = await loadNameTasks(db, country);
+  const byScore = await loadNamedByScore(db, country);
   const current = new Map(tasks.map((t) => [t.id, t]));
   const answered = new Set(
     mergeNames(readNames(country), [], current).map((r) => r.id),
   );
   for (const popular of cities) {
     const { name, city } = popular;
-    const near = tasks.filter((t) => inNameScope(t, [popular]));
+    const near = tasks.filter((t) => inNameScope(t, [popular], byScore));
     console.log(
       `${name} (${city.name}, ${city.lat},${city.lng}): ${near.length} places, ` +
         `${near.filter((t) => t.zh_hint).length} with a Chinese hint, ` +
@@ -234,7 +236,7 @@ async function exportBatches(country: string | undefined, cityName?: string) {
     );
   }
   const todo = tasks
-    .filter((t) => inNameScope(t, chosen) && !answered.has(t.id))
+    .filter((t) => inNameScope(t, chosen, byScore) && !answered.has(t.id))
     .sort((a, b) => b.sitelinks - a.sitelinks || a.id.localeCompare(b.id));
   if (todo.length === 0) {
     console.log("nothing to write");

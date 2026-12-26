@@ -129,6 +129,8 @@ export const WORSHIP_RELIGIONS: ReadonlySet<string> = new Set([
   "sikh",
   "jain",
   "ryukyuan",
+  // Vietnam's village and hero temples, such as 玉山祠 in Hanoi (#612).
+  "vietnamese_folk",
   "shrine",
   "protestant",
   "soto",

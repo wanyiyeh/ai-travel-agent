@@ -56,11 +56,11 @@ describe("descriptionInput", () => {
   });
 
   it("describes only places known by their Wikipedia editions", () => {
-    expect(isDescribed(place())).toBe(true);
-    expect(isDescribed(place({ sitelinks: KNOWN_MIN_SITELINKS - 1 }))).toBe(
-      false,
-    );
-    expect(isDescribed(place({ sitelinks: undefined }))).toBe(false);
+    expect(isDescribed("jp", place())).toBe(true);
+    expect(
+      isDescribed("jp", place({ sitelinks: KNOWN_MIN_SITELINKS - 1 })),
+    ).toBe(false);
+    expect(isDescribed("jp", place({ sitelinks: undefined }))).toBe(false);
   });
 
   it("describes a district only once its score made it a sight", () => {
@@ -71,9 +71,9 @@ describe("descriptionInput", () => {
         tags: { wikidata: "Q488678" },
         ...(score !== undefined ? { score } : {}),
       });
-    expect(isDescribed(district())).toBe(false);
-    expect(isDescribed(district(2))).toBe(false);
-    expect(isDescribed(district(8))).toBe(true);
+    expect(isDescribed("jp", district())).toBe(false);
+    expect(isDescribed("jp", district(2))).toBe(false);
+    expect(isDescribed("jp", district(8))).toBe(true);
   });
 
   it("describes a landmark only once its score made it a sight (ADR-0043)", () => {
@@ -84,16 +84,32 @@ describe("descriptionInput", () => {
         tags: { wikidata: "Q5295847" },
         ...(score !== undefined ? { score } : {}),
       });
-    expect(isDescribed(landmark())).toBe(false);
-    expect(isDescribed(landmark(2))).toBe(false);
-    expect(isDescribed(landmark(8))).toBe(true);
+    expect(isDescribed("jp", landmark())).toBe(false);
+    expect(isDescribed("jp", landmark(2))).toBe(false);
+    expect(isDescribed("jp", landmark(8))).toBe(true);
+  });
+
+  it("describes Vietnam's highly scored sights without a Wikipedia page (#612)", () => {
+    const sight = (score: number) =>
+      place({
+        categories: ["sights"],
+        kind: { tourism: "attraction" },
+        sitelinks: undefined,
+        score,
+      });
+    expect(isDescribed("vn", sight(7))).toBe(true);
+    expect(isDescribed("vn", sight(6))).toBe(false);
+    expect(isDescribed("vn", place({ sitelinks: undefined, score: 9 }))).toBe(
+      false,
+    );
+    expect(isDescribed("jp", sight(10))).toBe(false);
   });
 
   it("leaves stations out", () => {
-    expect(isDescribed(place({ categories: ["stations"] }))).toBe(false);
-    expect(isDescribed(place({ categories: ["stations", "sights"] }))).toBe(
-      true,
-    );
+    expect(isDescribed("jp", place({ categories: ["stations"] }))).toBe(false);
+    expect(
+      isDescribed("jp", place({ categories: ["stations", "sights"] })),
+    ).toBe(true);
   });
 });
 
@@ -151,6 +167,7 @@ describe("export and import", () => {
   it("keeps a description while its place is unchanged", () => {
     const changed = [place({ id: "n1", zh: "新名稱" }), ...places.slice(1)];
     const plan = planDescriptions(
+      "jp",
       [...changed, place({ id: "n4", sitelinks: undefined })],
       written,
     );
@@ -159,7 +176,7 @@ describe("export and import", () => {
   });
 
   it("replaces only the imported places' descriptions", () => {
-    const { kept, described } = planDescriptions(places, written);
+    const { kept, described } = planDescriptions("jp", places, written);
     const { accepted, rejected } = importDescriptions(
       { descriptions: [{ id: "n1", text: " 新介紹。 " }] },
       { n1: hash },
@@ -175,7 +192,7 @@ describe("export and import", () => {
   });
 
   it("rejects a bad line and says why", () => {
-    const { described } = planDescriptions(places, new Map());
+    const { described } = planDescriptions("jp", places, new Map());
     const { accepted, rejected } = importDescriptions(
       {
         descriptions: [

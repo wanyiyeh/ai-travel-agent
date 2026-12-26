@@ -16,6 +16,7 @@ import { wrapUntrusted } from "@/lib/untrustedInput";
 import { cuisineLabel, openingHoursLines } from "./placeDetails";
 import type { PackagedPlace } from "./placeFile";
 import { isDistrict, isLandmark, isSight, placeTypesOf } from "./placeTypes";
+import { WELL_KNOWN_MIN_SCORE } from "./sightScores";
 
 /**
  * Raised whenever the prompt or model changes what a description should say:
@@ -59,16 +60,21 @@ export interface DescriptionInput {
  * Whether the place gets a description: a known place shown as a stop, meal
  * or lodging, not a station. A district or a landmark only once its score
  * made it a sight (ADR-0034, ADR-0043): thousands of residential quarters and
- * office buildings have a Wikipedia page.
+ * office buildings have a Wikipedia page. In a country of
+ * WELL_KNOWN_MIN_SCORE a sight scored that high is known enough too.
  */
 export function isDescribed(
+  country: string,
   p: Pick<
     PackagedPlace,
     "categories" | "sitelinks" | "kind" | "tags" | "score"
   >,
 ): boolean {
+  const minScore = WELL_KNOWN_MIN_SCORE[country];
+  const scoredHigh =
+    minScore !== undefined && (p.score ?? 0) >= minScore && isSight(p);
   return (
-    (p.sitelinks ?? 0) >= KNOWN_MIN_SITELINKS &&
+    ((p.sitelinks ?? 0) >= KNOWN_MIN_SITELINKS || scoredHigh) &&
     p.categories.some((c) => c !== "stations") &&
     ((!isDistrict(p) && !isLandmark(p)) || isSight(p))
   );
@@ -180,12 +186,13 @@ export interface DescriptionPlan {
 }
 
 export function planDescriptions(
+  country: string,
   places: readonly PackagedPlace[],
   previous: ReadonlyMap<string, DescriptionEntry>,
 ): DescriptionPlan {
   const plan: DescriptionPlan = { kept: new Map(), described: new Map() };
   for (const p of places) {
-    if (!isDescribed(p)) continue;
+    if (!isDescribed(country, p)) continue;
     const input = descriptionInput(p);
     const hash = descriptionHash(input);
     plan.described.set(p.id, { input, hash });
