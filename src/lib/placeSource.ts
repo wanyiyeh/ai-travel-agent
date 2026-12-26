@@ -150,6 +150,14 @@ export interface PlaceSource {
   nearby(query: NearbyQuery): Promise<PlaceCandidate[] | undefined>;
   /** Places matching free text, best match first. */
   searchText(query: TextQuery): Promise<PlaceCandidate[] | undefined>;
+  /**
+   * The places anywhere the source covers that go by exactly one of these
+   * names, by the name asked for, the best known first; a name nothing goes
+   * by is left out. Only a source that can tell for free has it (PLAN-017).
+   */
+  placesNamed?(
+    names: readonly string[],
+  ): Promise<Map<string, PlaceCandidate[]>>;
   /** The nearest rail station within the radius; null when there is none. */
   nearestStation(
     coords: { lat: number; lng: number },

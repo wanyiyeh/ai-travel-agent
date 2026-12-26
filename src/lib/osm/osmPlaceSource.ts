@@ -32,6 +32,8 @@ import {
   displayNameOf,
   findByName,
   findCity,
+  foldName,
+  namesOf,
   NAME_SEARCH_MAX_KM,
 } from "./placeSearch";
 import { safeWebsite } from "./placeDetails";
@@ -219,6 +221,25 @@ export function createOsmPlaceSource(
         ? found.filter((p) => types(p).includes(q.type!))
         : found;
       return toCandidates(kept);
+    },
+
+    async placesNamed(names) {
+      // One pass over the country for all of them: folding every name is slow.
+      const found = new Map<string, PackagedPlace[]>(
+        names.map((n) => [foldName(n), []]),
+      );
+      found.delete("");
+      if (found.size > 0)
+        for (const p of places)
+          for (const folded of new Set(namesOf(p).map(foldName)))
+            found.get(folded)?.push(p);
+      const byName = new Map<string, PlaceCandidate[]>();
+      for (const name of names) {
+        const matched = found.get(foldName(name)) ?? [];
+        if (matched.length > 0)
+          byName.set(name, await toCandidates(rank(matched, matched[0])));
+      }
+      return byName;
     },
 
     async nearestStation(coords, radiusM): Promise<FoundStation | null> {

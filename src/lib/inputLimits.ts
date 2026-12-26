@@ -15,6 +15,12 @@ export const MAX_CITY_DAYS = 14;
 // The chat refuses more than a city's days can take; the scheduler spreads them.
 export const MUST_SEE_PER_DAY = 2;
 
+// The places a traveler wants to go to, typed on the form (PLAN-017): room for
+// several a day on a long trip. Each is looked up in the place file and named
+// in the route prompt, so both the count and the length are capped.
+export const MAX_WANTED_PLACES = 30;
+export const WANTED_PLACE_MAX_LENGTH = 60;
+
 // The style blurb is spliced into several LLM prompts, so its length is
 // the caller's lever on token cost. The form's own input stops at
 // PROMPT_INPUT_MAX_LENGTH; the server allows more because the form appends

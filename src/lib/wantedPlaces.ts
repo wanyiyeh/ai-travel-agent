@@ -1,0 +1,136 @@
+import { haversineKm } from "@/lib/geo";
+import { isMealOrStay } from "@/lib/itineraryCityGen";
+import { findByNameNear } from "@/lib/placeByName";
+import type { PlaceCandidate, PlaceSource } from "@/lib/placeSource";
+import { getCityCenter } from "@/lib/placesTextSearch";
+
+// PLAN-017 (ADR-0056): the places a traveler named on the form, matched in
+// the trip's OpenStreetMap place file once the route is known. Unlike the
+// chat's must-see places, one that isn't found doesn't stop the others: it
+// comes back with the reason, for the trip page to list.
+
+/**
+ * How far from a city on the route a wanted place may be: as far out as the
+ * product's own day trips to a top sight go (ADR-0055).
+ */
+export const WANTED_PLACE_MAX_KM = 40;
+
+export type WantedPlaceMissReason =
+  /** Nothing goes by the name. */
+  | "not_found"
+  /** A restaurant or somewhere to stay. */
+  | "not_a_sight"
+  /** It exists, but not near any city on the route. */
+  | "off_route";
+
+export type WantedPlaceMatches = {
+  /** In the order the traveler gave them, each place once. */
+  found: {
+    /** The name as the traveler typed it. */
+    name: string;
+    place: PlaceCandidate;
+    /** The route's city it's nearest to, and how far from its center. */
+    cityName: string;
+    km: number;
+  }[];
+  missed: { name: string; reason: WantedPlaceMissReason }[];
+};
+
+type RouteCity = { name: string; center: { lat: number; lng: number } };
+
+/**
+ * What to look a typed name up as: in one piece, as searching word by word
+ * would take any bridge for 「Golden Bridge」, then without the words that only
+ * name a city (「京都 清水寺」).
+ */
+async function queriesFor(name: string, place: PlaceSource): Promise<string[]> {
+  const words = name.trim().split(/\s+/);
+  const isCity = await Promise.all(
+    words.map((word) =>
+      words.length > 1 ? place.resolve(word, null, "locality") : null,
+    ),
+  );
+  const whole = words.join("");
+  const withoutCity = words.filter((_, i) => !isCity[i]).join("");
+  return [...new Set([whole, withoutCity])].filter(Boolean);
+}
+
+/**
+ * Finds each name near the route's cities. A sight that goes by exactly the
+ * name comes before one whose name only contains it; among several (two
+ * cities each with a 清水寺) the best known, then the nearest to its city.
+ */
+export async function matchWantedPlaces(
+  names: readonly string[],
+  cityNames: readonly string[],
+  place: PlaceSource,
+): Promise<WantedPlaceMatches> {
+  const matches: WantedPlaceMatches = { found: [], missed: [] };
+  const typed = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+  if (typed.length === 0) return matches;
+
+  const cities: RouteCity[] = [];
+  for (const name of new Set(cityNames)) {
+    const center = await getCityCenter(name, place);
+    if (center) cities.push({ name, center });
+  }
+  const nearestCity = (p: PlaceCandidate) =>
+    cities
+      .map(({ name, center }) => ({
+        cityName: name,
+        km: haversineKm(center.lat, center.lng, p.lat, p.lng),
+      }))
+      .filter(({ km }) => km <= WANTED_PLACE_MAX_KM)
+      .sort((a, b) => a.km - b.km)[0];
+  const bestSight = (places: readonly PlaceCandidate[]) =>
+    places
+      .filter((p) => !isMealOrStay(p))
+      .flatMap((p) => {
+        const city = nearestCity(p);
+        return city ? [{ place: p, ...city }] : [];
+      })
+      .sort(
+        (a, b) => (b.place.fame ?? 0) - (a.place.fame ?? 0) || a.km - b.km,
+      )[0];
+
+  const queries = await Promise.all(typed.map((n) => queriesFor(n, place)));
+  const named =
+    (await place.placesNamed?.([...new Set(queries.flat())])) ??
+    new Map<string, PlaceCandidate[]>();
+
+  const taken = new Set<string>();
+  for (const [i, name] of typed.entries()) {
+    const exact = queries[i].flatMap((q) => named.get(q) ?? []);
+    let best = bestSight(exact);
+    let reason: WantedPlaceMissReason | undefined;
+    if (!best && exact.some((p) => isMealOrStay(p) && nearestCity(p)))
+      reason = "not_a_sight";
+    if (!best && !reason) {
+      const partial: PlaceCandidate[] = [];
+      for (const query of queries[i])
+        for (const { center } of cities)
+          partial.push(
+            ...(await findByNameNear(
+              place,
+              query,
+              center,
+              WANTED_PLACE_MAX_KM,
+            )),
+          );
+      best = bestSight(partial);
+      if (!best)
+        reason = exact.some((p) => !isMealOrStay(p))
+          ? "off_route"
+          : exact.length > 0 || partial.length > 0
+            ? "not_a_sight"
+            : "not_found";
+    }
+    if (!best) {
+      matches.missed.push({ name, reason: reason ?? "not_found" });
+    } else if (!taken.has(best.place.placeId)) {
+      taken.add(best.place.placeId);
+      matches.found.push({ name, ...best });
+    }
+  }
+  return matches;
+}

@@ -4,6 +4,8 @@ import {
   MAX_PROMPT_LENGTH,
   MAX_TEXT_LENGTH,
   MAX_TRIP_DAYS,
+  MAX_WANTED_PLACES,
+  WANTED_PLACE_MAX_LENGTH,
 } from "@/lib/inputLimits";
 
 // An airport's IATA code, or a place in Taiwan for a 國內 trip (airports.ts, TW-xxx).
@@ -193,6 +195,14 @@ export const TripPreferencesSchema = z.object({
       },
     )
     .optional(),
+  // 想去的地方 (PLAN-017, ADR-0056): sights by name, planned before the
+  // product fills the rest. OpenStreetMap trips only.
+  wantedPlaces: z
+    .array(z.string().trim().min(1).max(WANTED_PLACE_MAX_LENGTH))
+    .max(MAX_WANTED_PLACES)
+    .optional(),
+  // 留白: leave the time around them empty; off, the product fills it.
+  leaveGaps: z.boolean().optional(),
 });
 
 export type TripPreferences = z.infer<typeof TripPreferencesSchema>;

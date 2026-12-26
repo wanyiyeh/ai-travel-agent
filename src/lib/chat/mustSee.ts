@@ -1,8 +1,7 @@
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
-import { haversineKm } from "@/lib/geo";
 import { isMealOrStay } from "@/lib/itineraryCityGen";
+import { findByNameNear } from "@/lib/placeByName";
 import { getCityCenter } from "@/lib/placesTextSearch";
-import { isOsmPlaceId } from "@/lib/placeStorage";
 import { tripSourcesInRequest } from "@/lib/requestSourceContext";
 import type { MustSeePlace } from "@/lib/restructureItinerary";
 import type { ProposedCity } from "@/lib/chat/restructureProposal";
@@ -92,21 +91,11 @@ export async function withMustSeePlaces(
       continue;
     }
     const found = await Promise.all(
-      names.map(async (name) => {
-        const results = await place.searchText({
-          query: name,
-          coords: center,
-          radiusM: MUST_SEE_MAX_KM * 1000,
-          detail: "basic",
-        });
-        return (results ?? []).find(
-          (p) =>
-            isOsmPlaceId(p.placeId) &&
-            !isMealOrStay(p) &&
-            haversineKm(center.lat, center.lng, p.lat, p.lng) <=
-              MUST_SEE_MAX_KM,
-        );
-      }),
+      names.map(async (name) =>
+        (await findByNameNear(place, name, center, MUST_SEE_MAX_KM)).find(
+          (p) => !isMealOrStay(p),
+        ),
+      ),
     );
     const missing = names.filter((_, i) => !found[i]);
     if (missing.length > 0)
