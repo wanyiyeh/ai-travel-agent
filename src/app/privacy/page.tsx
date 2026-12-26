@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "隱私權說明 — AI Travel Agent"
 
 // The periods below are read from the code that enforces them, so this page
 // changes with it (#261).
-const UPDATED = "2026-12-23";
+const UPDATED = "2026-12-26";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (ms: number) => Math.round(ms / DAY_MS);
 
@@ -136,8 +136,22 @@ export default function PrivacyPage() {
           <ul className="list-disc pl-5 space-y-2">
             <li>
               <strong>Google</strong>：登入；地點資料由網站伺服器向 Google
-              查詢，不會附上你的個人資料。地圖與「照片與詳情」視窗則在你的瀏覽器中直接向
-              Google 載入，Google 會收到你的 IP 等連線資訊。
+              查詢，不會附上你的個人資料。使用 Google
+              地點的行程，地圖與「照片與詳情」視窗在你的瀏覽器中直接向 Google
+              載入，Google 會收到你的 IP 等連線資訊。
+            </li>
+            <li>
+              <strong>OpenFreeMap</strong>
+              ：打開 OpenStreetMap 行程的地圖時，你的瀏覽器會直接向 OpenFreeMap
+              載入底圖。對方（與它使用的 Cloudflare）會收到你的
+              IP、瀏覽器資訊、這個網站的網址，以及你正在看的地圖範圍，不會收到你的行程內容。只看列表時不會連線。見
+              <a
+                href="https://openfreemap.org/privacy/"
+                className="underline underline-offset-4 mx-1"
+              >
+                OpenFreeMap 的隱私權政策
+              </a>
+              。
             </li>
             <li>
               <strong>Anthropic（Claude）</strong>
@@ -190,6 +204,24 @@ export default function PrivacyPage() {
             ，以 Open Database
             License（ODbL）授權；地點的中文名稱部分由機器翻譯，可能與當地慣用的譯名不同。這類行程的地點資料存在網站自己的檔案裡，查詢時不會送到
             Google。
+          </p>
+          {/* The map itself shows these credits too (ADR-0049). */}
+          <p>
+            這類行程的地圖底圖由
+            <a
+              href="https://openfreemap.org/"
+              className="underline underline-offset-4 mx-1"
+            >
+              OpenFreeMap
+            </a>
+            提供，圖磚格式來自
+            <a
+              href="https://openmaptiles.org/"
+              className="underline underline-offset-4 mx-1"
+            >
+              © OpenMapTiles
+            </a>
+            ，地圖資料來自 OpenStreetMap。
           </p>
           {/* CC BY-SA asks for this credit (ADR-0044); each answer links its articles. */}
           <p>

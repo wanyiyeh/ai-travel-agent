@@ -194,3 +194,16 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 - **開放給所有人**：Vercel → Settings → Environment Variables，Production 加 `OSM_PUBLIC_COUNTRIES`（例如 `JP,KR`），再到 Deployments 對最新的 Production 部署選 Redeploy。完成後用沒登入的瀏覽器產生一份東京行程，行程頁有「© OpenStreetMap contributors」、沒有「照片與詳情」就是 OSM。
 - **關掉**：把 `OSM_PUBLIC_COUNTRIES` 刪掉或清空，同樣 Redeploy。新的行程回到 Google；已經產生的 OSM 行程依 `Itinerary.placeSource` 繼續讀地點檔編輯，不受影響。
 - **先給管理者試新國家**：國家只加在 `OSM_PLACE_COUNTRIES`，試過、品質關卡通過（[ADR-0020](adr/0020-osm-by-country-after-quality-gate.md)）再移到 `OSM_PUBLIC_COUNTRIES`。
+
+## OSM 行程的地圖讀不到
+
+底圖由 OpenFreeMap 提供，不保證服務（[ADR-0049](adr/0049-maplibre-openfreemap-for-osm-trip-maps.md)）。讀不到時行程頁仍可使用，不需要緊急處理。
+
+1. 看是哪一段壞掉。回 200 表示服務正常，問題可能在使用者的網路、擋廣告外掛或我們的設定：
+
+   ```bash
+   curl -sS -o /dev/null -w "%{http_code}\n" https://tiles.openfreemap.org/styles/liberty
+   ```
+
+2. 服務正常但地圖空白：看瀏覽器 Console。有 CSP 錯誤時，比對 `src/lib/securityHeaders.ts` 的 `connect-src` 與錯誤裡的主機；worker 載入失敗時，檢查 `OsmItineraryMap.tsx` 的 `WORKER_URL`（升級 `maplibre-gl` 後檔名可能改變）。
+3. 服務停止或常常讀不到：開 issue，照 ADR-0049 改成自己在 R2 放 Protomaps 的檔案。圖磚位址只在 `src/lib/osm/mapStyle.ts`，CSP 也從那裡讀。
