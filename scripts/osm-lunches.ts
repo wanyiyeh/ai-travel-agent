@@ -172,6 +172,7 @@ async function main() {
   try {
     let cities = 0;
     for (const country of Object.keys(SCORED_CITIES)) {
+      console.log(`loading the ${country} place file...`);
       const files = await loadPlaceFiles([country], localPlaceFileReader());
       const sources = await osmTripSources([country], localPlaceFileReader());
       if (!files || !sources)
@@ -184,6 +185,7 @@ async function main() {
       for (const { name } of found) {
         if (only && name !== only) continue;
         cities++;
+        const startedAt = Date.now();
         for (const days of STAYS)
           for (const interests of INTERESTS)
             await runWithTripSources(sources, () =>
@@ -193,6 +195,11 @@ async function main() {
                 ),
               ),
             );
+        // Real files take a while, so say how far along it is.
+        console.log(
+          `${country} ${cities}: ${name} ` +
+            `(${((Date.now() - startedAt) / 1000).toFixed(1)}s)`,
+        );
       }
     }
     if (cities === 0) throw new Error(`No scored city is called ${only}`);
