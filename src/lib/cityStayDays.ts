@@ -6,6 +6,7 @@ import type {
 import { osmFieldsOf } from "@/lib/placeStorage";
 import type { BudgetLevel, PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import {
+  DAY_APART_KM,
   generateThemedDayStops,
   dayStartFor,
   dayEndFor,
@@ -48,6 +49,7 @@ import {
 } from "@/lib/seasonalHighlights";
 import { cleanTitles, findFilmDay } from "@/lib/filmLocations";
 import { classicTripEvents, findClassicDayTrip } from "@/lib/classicDayTrips";
+import { findLandmarkDayTrip, landmarkTripEvents } from "@/lib/landmarkDayTrip";
 import { isIslandCity, islandNamed } from "@/lib/islandGroups";
 import { findIslandDayTrip, islandTripEvents } from "@/lib/islandDayTrips";
 import {
@@ -68,6 +70,7 @@ import {
 } from "@/lib/nightDistrictEvenings";
 import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
+import { isInClosedArea } from "@/lib/enclosedAreas";
 import { isClosedOn } from "@/lib/osm/openingHours";
 import { MUST_SEE_PER_DAY } from "@/lib/inputLimits";
 import {
@@ -354,7 +357,46 @@ export async function buildStayDays(
       );
       return { dayIndex, kind, name: boat.island.name, events, lunch };
     }
-    // A whole day goes to a classic town first (鎌倉, 箱根, 日光 from 東京,
+    // An OSM trip's whole day goes to a top sight just out of the city first
+    // (巴拿山 from 峴港, ADR-0055); the source finds none for any other trip.
+    if (kind === "day") {
+      const nearby = await findLandmarkDayTrip(
+        center,
+        placeSource,
+        new Set([...usedPlaceIds, ...ctx.usedSuburbIds]),
+        DAY_APART_KM,
+        async (place) =>
+          !isInOtherCity(
+            place,
+            await ctx.otherCityCenters(cityName, placeSource),
+          ) &&
+          isClosedOn(place.openingHours, tripDate) !== true &&
+          !isInClosedArea(place, tripDate) &&
+          (await isInSeason(place, tripDate)),
+      ).catch(() => undefined);
+      if (nearby) {
+        const events = landmarkTripEvents(
+          nearby,
+          cityName,
+          dayStart,
+          dayEndFor(preferenceIntent),
+          ctx.dayTripTravel(cityName),
+        );
+        for (const stop of events.flatMap((e) => (e.stop ? [e.stop] : []))) {
+          ctx.usedSuburbIds.add(String(stop.placeId));
+          usedPlaceIds.add(String(stop.placeId));
+        }
+        const [{ placeId, name, lat, lng }] = nearby.sights;
+        const lunch = await dayTripLunch(
+          { placeId, name, lat, lng },
+          eventMealContext,
+          name,
+          `在${name}附近吃午餐`,
+        );
+        return { dayIndex, kind, name, events, lunch };
+      }
+    }
+    // Then to a classic town (鎌倉, 箱根, 日光 from 東京,
     // classicDayTrips.ts); the nearby outdoors when none is found.
     if (kind === "day") {
       const classic = await findClassicDayTrip(

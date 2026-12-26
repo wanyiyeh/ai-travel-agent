@@ -174,6 +174,14 @@ export interface PlaceSource {
    * undefined for any other place. Only a source that can tell for free has it.
    */
   chainOf?(placeId: string): string | undefined;
+  /**
+   * The top sights a short way out of a city, for a day trip, the best known
+   * first (ADR-0055). Only a source with its own scores has it.
+   */
+  landmarksOutOf?(center: {
+    lat: number;
+    lng: number;
+  }): Promise<PlaceCandidate[]>;
 }
 
 /** A point, or an address the source looks up itself. */
