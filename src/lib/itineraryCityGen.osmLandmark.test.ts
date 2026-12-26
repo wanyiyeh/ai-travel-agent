@@ -109,6 +109,7 @@ async function plan(
     locked = [] as string[],
     ownTitleDays = new Set<number>(),
     interests = [] as string[],
+    firstDayStart = undefined as number | undefined,
   } = {},
 ) {
   const result = await generateThemedDayStops(
@@ -121,7 +122,7 @@ async function plan(
       ...NEUTRAL_PREFERENCE_INTENT,
       interestBoost: interests as never,
     },
-    undefined,
+    firstDayStart,
     LODGING,
     0,
     [],
@@ -236,6 +237,63 @@ describe("the city's best known sight on an OSM trip", () => {
     useSource("osm", [landmark(), ...TOWN, ...NEAR_SHRINE]);
     const { names } = await plan(1, { ownTitleDays: new Set([0]) });
     expect(names[0]).not.toContain("Shrine");
+  });
+});
+
+// 河內 (#632): the arrival day's only sight shut before the visit would end, so
+// the day was empty, and it was the only one a missing landmark was tried on.
+describe("a day left empty by opening hours on an OSM trip", () => {
+  const NOON_ARRIVAL = 13 * 60 + 45;
+  const museum = place("Museum", 0.1, 8, {
+    types: ["museum", "tourist_attraction"],
+    openingHours: "Mo-Su 08:00-17:00",
+  });
+
+  it("gets a best known sight the stay left out, even alone", async () => {
+    useSource("osm", [museum, place("Temple", 4, 10), ...TOWN]);
+    const { names } = await plan(1, { firstDayStart: NOON_ARRIVAL });
+    expect(names[0]).toEqual(["Temple"]);
+  });
+
+  it("gets another open sight when no landmark is missing", async () => {
+    useSource("osm", [{ ...museum, fame: 10 }, ...TOWN]);
+    const { names } = await plan(1, { firstDayStart: NOON_ARRIVAL });
+    expect(names[0]).toHaveLength(1);
+    expect(TOWN.map((p) => p.name)).toContain(names[0][0]);
+  });
+
+  it("stays empty when it's planned around something else", async () => {
+    useSource("osm", [museum, place("Temple", 4, 10), ...TOWN]);
+    const { names } = await plan(1, {
+      firstDayStart: NOON_ARRIVAL,
+      ownTitleDays: new Set([0]),
+    });
+    expect(names[0]).toEqual([]);
+  });
+});
+
+describe("a best known sight that can't go on the weakest day", () => {
+  it("goes on the next weakest", async () => {
+    useSource("osm", [
+      landmark({ openingHours: "Tu off; We-Mo 08:00-18:00" }),
+      ...TOWN,
+      ...NEAR_SHRINE,
+    ]);
+    const { names } = await plan(2); // Monday, then Tuesday, the weaker one.
+    expect(names[0]).toContain("Shrine");
+    expect(names[1]).not.toContain("Shrine");
+  });
+
+  // 胡志明紀念堂 shuts at 10:30, before a visit could end.
+  it("gives way to one just as famous that fits", async () => {
+    useSource("osm", [
+      place("Mausoleum", -8, 10, { openingHours: "Mo-Su 07:30-10:30" }),
+      landmark(),
+      ...TOWN,
+      ...NEAR_SHRINE,
+    ]);
+    const { names } = await plan(1);
+    expect(names[0]).toContain("Shrine");
   });
 });
 
