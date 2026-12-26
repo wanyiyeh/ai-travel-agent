@@ -6,6 +6,10 @@
 
 ## 現在在做什麼
 
+PLAN-015（OSM 行程的地圖，#585）：地圖已合併（PR #598，ADR-0050），日韓行程切到地圖模式就看得到。只剩任務 5（#590）的驗證；通過後把計畫改成 `status: done`，關閉 #591 與 #585。
+
+下一個是 #597：OSM 行程的午餐一律在當天景點附近找（使用者 2026-12-26 決定），現在只用在離住宿遠的天。會調整 ADR-0049 的決策 6，先寫 ADR 草稿給使用者確認再實作。
+
 #513 東大門設計廣場已完成並關閉：韓國地點檔 2026-12-24 重新打包上傳到 R2（同版本覆蓋），加入只標成建築、帶 wikidata 的地標，Claude 評到 `DISTRICT_MIN_SCORE` 才是景點（東大門設計廣場 9、崇禮門 9、光化門 8）。首爾 `osm-must-see` 從 10/14 變 9/14：9 分以上的地點變多，五天行程排不下，數字與抽樣在 #513 留言。上傳前的檔備份在 `.cache/osm/packages/kr-2026-12-24.before-landmarks.json.br`（評分快取、介紹也有 `.before-landmarks` 備份），R2 另有 2026-12-20 可退回。
 
 PLAN-014（RAG，#545）已完成。日韓行程的聊天：
@@ -37,6 +41,8 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 
 ## 卡點與待決定
 
+- **PLAN-015 的驗證（#590）**：使用者已在本機用真的東京 OSM 行程看到地圖（三餐都在住宿區、路線每天折回，是挑餐廳的方式，見 #597）。還要用 `dev:free` 看首爾與多城市行程（免費，不要切到 Google 行程的地圖），也要用真的手機與 Safari 試兩指移動。
+
 - **RAG 在 Windows**：原生 onnxruntime 要新版 Visual C++ 執行環境，舊版直接崩潰（`0xC0000005`）；Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
 
 - **OSM 本機檔案**：主目錄的 `.cache/osm/`（不再用 worktree，避免 R9）現在有 2026-12-20 的 `{jp,kr}.osm.pbf`；`probe-*`、`bbox-*` 是調查用的暫存檔，可以刪。主目錄 `.env` 有可寫的 `R2_*`。舊版備份與原本的檢查腳本找不回來。
@@ -47,7 +53,7 @@ PLAN-014（RAG，#545）已完成。日韓行程的聊天：
 - OSM 的已知限制：車站名稱有時不帶「站」（#486）、連鎖分店因為品牌的 wikidata 被當成知名地點（#487）、營業時間不知道假日（#510）。
 - 本機 npm 10.9 跑 `npm update`／`npm audit fix` 會遇到 arborist 的 `edgesOut` bug，改用 `npx npm@11 update <套件>`。
 - 每日 Google 上限 US$3 只夠約 7 次生成，低於 app 的全站每日上限（#213、#255）。
-- 開發時切到地圖模式會用真的 key 計費，連 `dev:free` 也一樣（#239）。
+- 開發時切到 Google 行程的地圖會用真的 key 計費，連 `dev:free` 也一樣（#239）；OSM 行程的地圖免費。
 - 開發前要先開 Docker Desktop 並 `npm run db:up`。Docker Desktop 卡在關閉中時：結束它、`wsl --shutdown`、再重開。
 - 手動測試 `dev:free`：PowerShell 先 `$env:TURNSTILE_SECRET_KEY=""` 略過人機驗證；訪客每人 1 次、同一 IP 每天 2 次。加 `ADMIN_EMAILS=""` 可用一般帳號身分測聊天額度與離題鎖。
 - `main` 上有些舊檔案沒照 Prettier 排版，改一行就會整個檔案重排（#416）；動 Pierce（shadcn/ui，ADR-0015）常改的 UI 檔前先看他的分支。#495 改了 `TicketsMockup.tsx` 的 `useFold` 幾行（他的 #403 也動這個檔，#403 本來就有衝突）。本機缺 OSM 地點檔時，OSM 行程的選擇器會顯示「地點資料暫時無法載入」，測編輯功能改用 Google 行程。

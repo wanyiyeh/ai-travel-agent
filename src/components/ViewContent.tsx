@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import EditableItineraryCard from "@/components/EditableItineraryCard";
 import ItineraryMap from "@/components/ItineraryMap";
+import OsmTripMap from "@/components/OsmTripMap";
 import TrashView from "@/components/TrashView";
 import GuestNotice from "@/components/GuestNotice";
 import { signIn } from "next-auth/react";
@@ -20,7 +21,6 @@ import { ExchangeRateCredit } from "@/components/DataSourceCredits";
 import MoreMenu, { type MoreMenuItem } from "@/components/MoreMenu";
 import ResponsiveDialog from "@/components/ResponsiveDialog";
 import { PlaceSourceProvider } from "@/components/PlaceSourceContext";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import ChatPanel from "@/components/chat/ChatPanel";
 import { useItineraryChat } from "@/hooks/useItineraryChat";
 import type { PickerRequest } from "@/lib/chat/proposals";
@@ -691,15 +691,9 @@ export default function ViewContent({ id }: ViewContentProps) {
                       onChatPickerDone={chatPickerDone}
                     />
                   ) : data.placeSource === "osm" ? (
-                    // No map for an OpenStreetMap trip yet: a Google map would
-                    // show OSM places on Google's tiles (PLAN-010; OpenFreeMap
-                    // is PLAN-011). Each place keeps its 在 Google 地圖開啟 link.
-                    <Alert>
-                      <AlertTitle>這份行程暫時沒有地圖</AlertTitle>
-                      <AlertDescription>
-                        請切回列表，從每個地點的「詳情」在 Google 地圖開啟。
-                      </AlertDescription>
-                    </Alert>
+                    // Google's map may not show OpenStreetMap places, nor this
+                    // one Google's (ADR-0020). OSM days keep their own names.
+                    <OsmTripMap days={data.data.days} travelMode={travelMode} />
                   ) : (
                     <ItineraryMap
                       itineraryId={data.id}

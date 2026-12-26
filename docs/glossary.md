@@ -84,6 +84,8 @@
 | 離題鎖       | `QUOTAS.chat` 的離題上限                                                        | 同一天離題訊息達上限後，當天聊天鎖住                                                                               |
 | 必去景點     | `mustSee`（`src/lib/chat/mustSee.ts`）                                          | OSM 行程從聊天加新城市時旅客指定要去的景點，在地點檔比對後當成一般景點排進新城市（ADR-0037）                       |
 | 依描述找地點 | `withRequestedPlaces`（`src/lib/chat/requestedPlaces.ts`）、`request`、`picked` | OSM 行程的聊天在確認前，依旅客描述的條件（`request`）找好的景點或餐廳（`picked`）（ADR-0048）                      |
+| 地圖標記     | `MapPlace` / `groupMapPlaces`（`src/lib/mapMarkers.ts`）                        | OSM 行程地圖上的一個標記；同一個座標的項目合成一個                                                                 |
+| 底圖樣式     | `MAP_STYLE_URL`（`src/lib/osm/mapStyle.ts`）                                    | OSM 行程地圖的底圖長相與圖磚來源，目前是 OpenFreeMap（ADR-0050）                                                   |
 | 知識段落     | `KnowledgeChunk`、`KnowledgePassage`                                            | 從 Wikivoyage 條目切出的一段文字，聊天回答旅遊知識的唯一依據（ADR-0044）                                           |
 | 知識檔       | `KnowledgeFile`（`src/lib/rag/knowledgeFile.ts`）                               | 一個國家的所有知識段落，附條目、網址、版本日期與授權，打包成一個檔放 R2（ADR-0044）                                |
 | 向量索引     | `VectorIndex`（`src/lib/rag/vectorIndex.ts`）                                   | 知識檔每一段的向量，跟知識檔同版本、一起換；檢索時在記憶體比對（ADR-0045）                                         |

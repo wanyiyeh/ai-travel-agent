@@ -260,6 +260,23 @@
   --trash: var(--palette-neutral-700);
   --trash-active: var(--palette-red-600);
   --trash-foreground: var(--palette-neutral-400);
+  /* Itinerary map (OsmItineraryMap). The base map is light in both themes, so
+     these keep one value for .dark and every palette too. Hex, because the
+     route lines hand them to MapLibre, which can't read oklch(). Each day's
+     color carries white text (4.5:1 or more). */
+  --map-day-1: #2563eb;
+  --map-day-2: #047857;
+  --map-day-3: #b45309;
+  --map-day-4: #dc2626;
+  --map-day-5: #7c3aed;
+  --map-day-6: #0e7490;
+  --map-day-7: #be185d;
+  --map-day-8: #52525b;
+  --map-day-foreground: #ffffff;
+  --map-stay: #4338ca;
+  --map-meal: #fef3c7;
+  /* Text MapLibre draws over the map: the credits */
+  --map-credit: #3f3f46;
 
   /* ── 4. Conversation domain (src/components/conversation) ──────────────────────────── */
   /* The traveller's own messages */
@@ -614,6 +631,18 @@
   --color-trash: var(--trash);
   --color-trash-active: var(--trash-active);
   --color-trash-foreground: var(--trash-foreground);
+  --color-map-day-1: var(--map-day-1);
+  --color-map-day-2: var(--map-day-2);
+  --color-map-day-3: var(--map-day-3);
+  --color-map-day-4: var(--map-day-4);
+  --color-map-day-5: var(--map-day-5);
+  --color-map-day-6: var(--map-day-6);
+  --color-map-day-7: var(--map-day-7);
+  --color-map-day-8: var(--map-day-8);
+  --color-map-day-foreground: var(--map-day-foreground);
+  --color-map-stay: var(--map-stay);
+  --color-map-meal: var(--map-meal);
+  --color-map-credit: var(--map-credit);
   --color-bubble: var(--bubble);
   --color-bubble-foreground: var(--bubble-foreground);
   --color-bubble-muted: var(--bubble-muted);

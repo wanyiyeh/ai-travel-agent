@@ -32,7 +32,7 @@
 | `DATABASE_URL`                                            | `travel` 的 pooled 字串                           | `travel_mock` 的 pooled 字串                                                                          |
 | `ANTHROPIC_API_KEY`                                       | 正式用的 key（Claude Console 另建，不用開發用的） | 不設                                                                                                  |
 | `GOOGLE_PLACES_API_KEY`                                   | 真的 key                                          | `mock-not-used`（mock 模式不會送出）                                                                  |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`                         | 瀏覽器 key                                        | 不設（preview 的地圖與地點詳情不載入，避免計費）                                                      |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`                         | 瀏覽器 key                                        | 不設（preview 的 Google 地圖與地點詳情不載入，避免計費）                                              |
 | `AUTH_SECRET`                                             | 新產生一組                                        | 另產生一組                                                                                            |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`                   | OAuth 用戶端                                      | 不設（preview 只能用訪客身分）                                                                        |
 | `ADMIN_EMAILS`                                            | 自己的 email                                      | 不設                                                                                                  |

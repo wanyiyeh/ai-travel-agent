@@ -46,17 +46,17 @@ flowchart LR
 
 ## 技術棧
 
-| 類別       | 使用                                                                    |
-| ---------- | ----------------------------------------------------------------------- |
-| 框架       | Next.js 16（App Router）、React 19、TypeScript                          |
-| UI         | Tailwind CSS、`@dnd-kit`（拖拉）、`@vis.gl/react-google-maps`（地圖）   |
-| AI         | Claude API（Anthropic），模型見 `src/lib/llm.ts`，可用 `LLM_MODEL` 切換 |
-| 地點與路線 | Google Places API (New)、Routes API、Places UI Kit                      |
-| 資料庫     | PostgreSQL + Prisma（本機 Docker、正式環境 Neon）                       |
-| 驗證與安全 | Auth.js（Google 登入）、Zod、Cloudflare Turnstile                       |
-| 測試       | Vitest（單元測試 + 真 Postgres 的整合測試）                             |
-| 部署       | Vercel（含每日清理的 Cron）、Neon                                       |
-| CI         | GitHub Actions：`npm audit`、lint、單元測試、整合測試、build            |
+| 類別       | 使用                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 框架       | Next.js 16（App Router）、React 19、TypeScript                                                                                |
+| UI         | Tailwind CSS、`@dnd-kit`（拖拉）、`@vis.gl/react-google-maps`（Google 行程的地圖）、MapLibre 加 OpenFreeMap（OSM 行程的地圖） |
+| AI         | Claude API（Anthropic），模型見 `src/lib/llm.ts`，可用 `LLM_MODEL` 切換                                                       |
+| 地點與路線 | Google Places API (New)、Routes API、Places UI Kit                                                                            |
+| 資料庫     | PostgreSQL + Prisma（本機 Docker、正式環境 Neon）                                                                             |
+| 驗證與安全 | Auth.js（Google 登入）、Zod、Cloudflare Turnstile                                                                             |
+| 測試       | Vitest（單元測試 + 真 Postgres 的整合測試）                                                                                   |
+| 部署       | Vercel（含每日清理的 Cron）、Neon                                                                                             |
+| CI         | GitHub Actions：`npm audit`、lint、單元測試、整合測試、build                                                                  |
 
 外部資料（OurAirports、Wikidata、世界銀行、Open-Meteo、ExchangeRate-API）的用途與出處見 [docs/data-sources.md](docs/data-sources.md)。
 

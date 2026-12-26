@@ -12,6 +12,7 @@ import FieldDoc from "./FieldDoc";
 import InputDoc from "./InputDoc";
 import LabelDoc from "./LabelDoc";
 import MealItemDoc from "./MealItemDoc";
+import OsmItineraryMapDoc from "./OsmItineraryMapDoc";
 import QuickRepliesDoc from "./QuickRepliesDoc";
 import SelectDoc from "./SelectDoc";
 import SeparatorDoc from "./SeparatorDoc";
@@ -54,6 +55,7 @@ export const DOCS: Record<string, ReactNode> = {
   "day-nav": <DayNavDoc />,
   "spending-card": <SpendingCardDoc />,
   "trash-drop-zone": <TrashDropZoneDoc />,
+  "osm-itinerary-map": <OsmItineraryMapDoc />,
   "chat-message": <ChatMessageDoc />,
   "quick-replies": <QuickRepliesDoc />,
   "chat-composer": <ChatComposerDoc />,
