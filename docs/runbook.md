@@ -105,7 +105,7 @@ Google 的座標最多保存 30 天（[ADR-0006](adr/0006-coordinate-expiry.md)�
 
 ## Vercel 用量：只改文件不建置
 
-Hobby 方案的 Functions Storage 依「部署次數 × 每次的函式大小」累積。`vercel.json` 的 `ignoreCommand` 執行 `scripts/vercel-ignore-build.sh`：跟這個分支上一次成功部署的 commit（`VERCEL_GIT_PREVIOUS_SHA`）比，改動全部落在 `docs/`、`*.md`、`.claude/`、`.github/` 就跳過建置，Vercel 上顯示為略過，正式站維持上一版。分支第一次部署、或判斷不了時一律建置，所以只改文件的 PR 第一次 push 仍會建一次。
+Hobby 方案的 Functions Storage 依「部署次數 × 每次的函式大小」累積。`vercel.json` 的 `ignoreCommand` 執行 `scripts/vercel-ignore-build.sh`：跟這個分支上一次成功部署的 commit（`VERCEL_GIT_PREVIOUS_SHA`）比，改動全部落在 `docs/`、`*.md`、`.claude/`、`.github/` 就跳過建置，Vercel 上顯示為略過，正式站維持上一版。同一個 commit 再部署一次（Redeploy，改環境變數後用）、分支第一次部署、或判斷不了時一律建置，所以只改文件的 PR 第一次 push 仍會建一次。
 
 - 用量仍偏高時：先看 Vercel 專案 Settings → Deployment Retention 的保留期限，再看 Usage 的 Functions Storage 是否跟部署次數一起成長。
 - 本機模擬：`VERCEL_GIT_PREVIOUS_SHA=<commit> sh scripts/vercel-ignore-build.sh`，exit 0 表示會跳過。
@@ -222,7 +222,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
 ## 開放或關掉 OSM 行程
 
-哪些國家的新行程用 OpenStreetMap，由 Vercel Production 的兩個環境變數決定（[ADR-0040](adr/0040-osm-for-everyone-by-env-country-list.md)）：`OSM_PUBLIC_COUNTRIES` 對所有人（含訪客）開啟，`OSM_PLACE_COUNTRIES` 只對 `ADMIN_EMAILS` 的帳號另外開啟。改環境變數要重新部署才生效。
+哪些國家的新行程用 OpenStreetMap，由 Vercel Production 的兩個環境變數決定（[ADR-0040](adr/0040-osm-for-everyone-by-env-country-list.md)）：`OSM_PUBLIC_COUNTRIES` 對所有人（含訪客）開啟，`OSM_PLACE_COUNTRIES` 只對 `ADMIN_EMAILS` 的帳號另外開啟。改環境變數要重新部署才生效；Redeploy 後確認部署狀態是 Ready，顯示 Canceled 表示沒有重新部署，變數還沒生效。
 
 - **開放給所有人**：Vercel → Settings → Environment Variables，Production 加 `OSM_PUBLIC_COUNTRIES`（例如 `JP,KR`），再到 Deployments 對最新的 Production 部署選 Redeploy。完成後用沒登入的瀏覽器產生一份東京行程，行程頁有「© OpenStreetMap contributors」、沒有「照片與詳情」就是 OSM。
 - **關掉**：把 `OSM_PUBLIC_COUNTRIES` 刪掉或清空，同樣 Redeploy。新的行程回到 Google；已經產生的 OSM 行程依 `Itinerary.placeSource` 繼續讀地點檔編輯，不受影響。
