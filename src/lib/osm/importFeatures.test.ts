@@ -16,7 +16,7 @@ const feature = (
   },
 ): ExportedFeature => ({ type: "Feature", geometry, properties });
 
-describe("religious land (ADR-0053)", () => {
+describe("religious land (ADR-0054)", () => {
   const temple = {
     "@type": "way",
     "@id": 1582902103,

@@ -75,7 +75,7 @@ export const BOUNDARY_DISTRICT_KIND = { boundary: "administrative" } as const;
 
 /**
  * Countries where religious land with a Wikidata entry is a place of worship
- * too (ADR-0053): Hanoi's 文廟 is mapped only as landuse=religious. Without
+ * too (ADR-0054): Hanoi's 文廟 is mapped only as landuse=religious. Without
  * the entry most of it is a parish's or a village temple's plot.
  */
 export const RELIGIOUS_LAND_COUNTRIES: readonly string[] = ["vn"];
