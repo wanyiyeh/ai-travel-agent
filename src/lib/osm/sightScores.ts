@@ -330,6 +330,51 @@ export function readSightScores(
   return withSoundRepeats(scores);
 }
 
+/**
+ * Moves each repeat link so the best covered entry stays (#608). Claude only
+ * sees names, and kept a bare second entry of 普吉大佛 over the one with a
+ * Chinese name and a description. The entry kept takes the higher score of
+ * the two and the night mark, which was asked with the first one in mind.
+ * Claude's choice stands when the better covered entry would not be a sight
+ * (a museum's building outline), or is too far from another of the repeats.
+ */
+function withBestCoveredKept(
+  scores: Map<string, SightScore>,
+  byId: ReadonlyMap<string, PackagedPlace>,
+): Map<string, SightScore> {
+  const repeatsOf = new Map<string, string[]>();
+  for (const [id, { sameAs }] of scores)
+    if (sameAs) repeatsOf.set(sameAs, [...(repeatsOf.get(sameAs) ?? []), id]);
+  const coverage = (id: string) => byId.get(id)?.sitelinks ?? 0;
+
+  for (const [keptId, repeats] of repeatsOf) {
+    const kept = scores.get(keptId)!;
+    const group = [keptId, ...repeats].map((id) => byId.get(id)!);
+    const scoreIfKept = (id: string): SightScore => ({
+      score: Math.max(kept.score, scores.get(id)!.score),
+      ...(kept.night ? { night: true } : {}),
+    });
+    const [best] = repeats
+      .filter((id) => {
+        const p = byId.get(id)!;
+        return (
+          coverage(id) > coverage(keptId) &&
+          isSight({ ...p, ...scoreIfKept(id) }) &&
+          group.every(
+            (q) => haversineKm(p.lat, p.lng, q.lat, q.lng) <= SAME_VISIT_MAX_KM,
+          )
+        );
+      })
+      .sort((a, b) => coverage(b) - coverage(a) || a.localeCompare(b));
+    if (!best) continue;
+    const bestScore = scoreIfKept(best);
+    for (const { id } of group)
+      scores.set(id, { ...scores.get(id)!, sameAs: best });
+    scores.set(best, bestScore);
+  }
+  return scores;
+}
+
 /** One city's scores, as kept between runs. */
 export interface CityScores {
   center: LatLng;
@@ -340,7 +385,8 @@ export interface CityScores {
  * Every city's scores as one map: a place on several cities' lists takes the
  * score of the city whose centre is nearest (ADR-0031). Places no longer in
  * the file are dropped, and so is a repeat further than SAME_VISIT_MAX_KM
- * from the entry it names.
+ * from the entry it names. Of the entries of one visit, the best covered one
+ * stays (withBestCoveredKept).
  */
 export function mergeCityScores(
   places: readonly PackagedPlace[],
@@ -366,7 +412,7 @@ export function mergeCityScores(
       haversineKm(p.lat, p.lng, twin.lat, twin.lng) <= SAME_VISIT_MAX_KM;
     merged.set(id, near ? score : withoutRepeat(score));
   }
-  return withSoundRepeats(merged);
+  return withBestCoveredKept(withSoundRepeats(merged), byId);
 }
 
 /**
