@@ -48,6 +48,10 @@ import {
 } from "@/lib/seasonalHighlights";
 import { cleanTitles, findFilmDay } from "@/lib/filmLocations";
 import { classicTripEvents, findClassicDayTrip } from "@/lib/classicDayTrips";
+import {
+  findLandmarkDayTrip,
+  landmarkTripEvents,
+} from "@/lib/landmarkDayTrips";
 import { isIslandCity, islandNamed } from "@/lib/islandGroups";
 import { findIslandDayTrip, islandTripEvents } from "@/lib/islandDayTrips";
 import {
@@ -354,9 +358,51 @@ export async function buildStayDays(
       );
       return { dayIndex, kind, name: boat.island.name, events, lunch };
     }
-    // A whole day goes to a classic town first (鎌倉, 箱根, 日光 from 東京,
-    // classicDayTrips.ts); the nearby outdoors when none is found.
+    // A whole day goes to a must-see sight just out of town first (金橋 from
+    // 峴港, landmarkDayTrips.ts, OSM trips only), then to a classic town
+    // (鎌倉, 箱根, 日光 from 東京, classicDayTrips.ts); the nearby outdoors
+    // when neither is found.
     if (kind === "day") {
+      const landmark = await findLandmarkDayTrip(
+        center,
+        placeSource,
+        async (place) =>
+          isClosedOn(place.openingHours, tripDate) !== true &&
+          !isInOtherCity(
+            place,
+            await ctx.otherCityCenters(cityName, placeSource),
+          ) &&
+          (await isInSeason(place, tripDate)),
+        (placeId) => {
+          if (usedPlaceIds.has(placeId) || ctx.usedSuburbIds.has(placeId))
+            return false;
+          ctx.usedSuburbIds.add(placeId);
+          usedPlaceIds.add(placeId);
+          return true;
+        },
+      );
+      if (landmark) {
+        const [sight] = landmark.sights;
+        const events = landmarkTripEvents(
+          landmark,
+          cityName,
+          dayStart,
+          dayEndFor(preferenceIntent),
+          ctx.dayTripTravel(cityName),
+        );
+        const lunch = await dayTripLunch(
+          {
+            placeId: sight.placeId,
+            name: sight.name,
+            lat: sight.lat,
+            lng: sight.lng,
+          },
+          eventMealContext,
+          sight.name,
+          `在${sight.name}附近吃午餐`,
+        );
+        return { dayIndex, kind, name: sight.name, events, lunch };
+      }
       const classic = await findClassicDayTrip(
         cityName,
         center,

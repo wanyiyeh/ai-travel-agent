@@ -174,6 +174,14 @@ export interface PlaceSource {
    * undefined for any other place. Only a source that can tell for free has it.
    */
   chainOf?(placeId: string): string | undefined;
+  /**
+   * The must-see sights just outside a city, best known first, for a day out
+   * (ADR-0055). Only a source whose sights Claude scored has them.
+   */
+  landmarksOutside?(center: {
+    lat: number;
+    lng: number;
+  }): Promise<PlaceCandidate[]>;
 }
 
 /** A point, or an address the source looks up itself. */

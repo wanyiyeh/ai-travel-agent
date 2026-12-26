@@ -27,6 +27,7 @@ import {
 
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
 import { kindLineOf } from "./kindLine";
+import { landmarksOutside } from "./nearbyLandmarks";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
   displayNameOf,
@@ -37,6 +38,7 @@ import {
 import { safeWebsite } from "./placeDetails";
 import { placeTypesOf } from "./placeTypes";
 import { createOsmRanking } from "./ranking";
+import { SCORED_CITIES, SHORTLIST_RADIUS_KM } from "./sightScores";
 
 /** Grid cell size for the spatial index; about 11 km north to south. */
 const CELL_DEGREES = 0.1;
@@ -140,6 +142,15 @@ export function createOsmPlaceSource(
     }
     return out;
   }
+
+  /** Where each country's scored cities are, looked up on first use. */
+  let scoredCenters: LatLng[] | undefined;
+  const scoredCityCenters = () =>
+    (scoredCenters ??= files.flatMap((f) =>
+      (SCORED_CITIES[f.country] ?? []).flatMap(
+        (name) => findCity(f.cities, name) ?? [],
+      ),
+    ));
 
   const types = (p: PackagedPlace) => typesOf.get(p.id) ?? [];
 
@@ -276,6 +287,17 @@ export function createOsmPlaceSource(
     chainOf(placeId) {
       const place = placeById.get(elementIdOf(placeId) ?? "");
       return place && chainOf(place);
+    },
+
+    async landmarksOutside(center) {
+      return toCandidates(
+        landmarksOutside(
+          within(center, SHORTLIST_RADIUS_KM * 1000),
+          center,
+          scoredCityCenters(),
+          rank,
+        ),
+      );
     },
   };
 }
