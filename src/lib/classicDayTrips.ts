@@ -204,6 +204,16 @@ export function travelMinutes(km: number): number {
   return Math.min(150, Math.max(45, Math.round(km)));
 }
 
+/** How many sights a day out has time for, between a ride there and back this long. */
+export function sightsThatFit(rideMinutes: number, dayMinutes: number): number {
+  const forSights =
+    dayMinutes - rideMinutes * 2 - LUNCH_MINUTES + BETWEEN_SIGHTS_MINUTES;
+  return Math.max(
+    0,
+    Math.floor(forSights / (SIGHT_MINUTES + BETWEEN_SIGHTS_MINUTES)),
+  );
+}
+
 export const hoursLabel = (minutes: number) => {
   const h = Math.round((minutes / 60) * 2) / 2;
   return `${h % 1 === 0 ? h : h.toFixed(1)} 小時`;
@@ -232,14 +242,13 @@ export function classicTripEvents(
   way?: { minutes: number; out: string; back: string },
 ): DayFixedEvents {
   const rideMinutes = way?.minutes ?? travelMinutes(trip.km);
-  const fits = (n: number) =>
-    rideMinutes * 2 +
-      n * SIGHT_MINUTES +
-      (n - 1) * BETWEEN_SIGHTS_MINUTES +
-      LUNCH_MINUTES <=
-    dayEndMinute - dayStartMinute;
-  let count = trip.sights.length;
-  while (count > MIN_SIGHTS && !fits(count)) count--;
+  const count = Math.min(
+    trip.sights.length,
+    Math.max(
+      MIN_SIGHTS,
+      sightsThatFit(rideMinutes, dayEndMinute - dayStartMinute),
+    ),
+  );
   const sights = trip.sights.slice(0, count);
 
   const by = TRAVEL_VERB[travel];

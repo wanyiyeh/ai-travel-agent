@@ -1,6 +1,23 @@
 import type { PlaceCandidate, PlaceSource } from "@/lib/placeSource";
 import { haversineKm } from "@/lib/geo";
 import { isOsmPlaceId } from "@/lib/placeStorage";
+import type { MustSeePlace } from "@/lib/restructureItinerary";
+
+/** An OpenStreetMap place as it's kept until it's planned: enough to make a stop of (ADR-0024). */
+export function keptPlaceOf(p: PlaceCandidate): MustSeePlace {
+  return {
+    placeId: p.placeId,
+    name: p.name,
+    ...(p.originalName ? { originalName: p.originalName } : {}),
+    lat: p.lat,
+    lng: p.lng,
+    address: p.address ?? "",
+    types: p.types ?? [],
+    ...(p.openingHours ? { openingHours: p.openingHours } : {}),
+    ...(p.website ? { website: p.website } : {}),
+    ...(p.placeDescription ? { placeDescription: p.placeDescription } : {}),
+  };
+}
 
 /**
  * The places an OpenStreetMap trip's place file finds by a name a traveler

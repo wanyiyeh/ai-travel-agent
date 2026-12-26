@@ -29,6 +29,7 @@ import { UNTRUSTED_INPUT_RULE } from "@/lib/untrustedInput";
 import { runMetered } from "@/lib/usageMeter";
 import { osmCountriesFor, osmTripSources } from "@/lib/osm/osmTripSources";
 import { runWithTripSources } from "@/lib/requestSourceContext";
+import { unplacedWanted } from "@/lib/wantedPlaces";
 import { getActor } from "@/lib/auth/actor";
 import {
   createGuestUser,
@@ -75,6 +76,15 @@ const TIMEOUT_EVENT = {
   code: "timeout",
   error: "生成時間過長",
   details: "這次行程排太久還沒完成，請再試一次。",
+};
+
+// A trip with places the traveler chose, or its gaps left empty, has no
+// fallback: neither Google nor the old flow knows of either (ADR-0056).
+const CHOSEN_TRIP_FAILED_EVENT = {
+  type: "error",
+  code: "chosen_trip_failed",
+  error: "行程沒有排成功",
+  details: "這次沒辦法依你想去的地方排好行程，請再試一次。",
 };
 
 function hasNonLastDayThinDay(
@@ -305,6 +315,15 @@ export async function POST(request: Request) {
             const osmSources = osmCountries
               ? await osmTripSources(osmCountries)
               : undefined;
+            const noFallback =
+              osmCountries !== undefined &&
+              (Boolean(preferences?.wantedPlaces?.length) ||
+                preferences?.leaveGaps === true);
+            if (noFallback && !osmSources) {
+              send(JSON.stringify(CHOSEN_TRIP_FAILED_EVENT));
+              close();
+              return;
+            }
             try {
               const generate = () =>
                 assembleItineraryDays(
@@ -345,10 +364,14 @@ export async function POST(request: Request) {
                     : (assembled.days as unknown as Day[]);
                 const repairedDays =
                   repairMissingAccommodation(cityRepairedDays);
+                const { wanted, ...planned } = assembled;
                 const finalItinerary: AssembledItinerary = {
-                  ...assembled,
+                  ...planned,
                   days: repairedDays,
                 };
+                const unplaced = wanted
+                  ? unplacedWanted(wanted, repairedDays)
+                  : [];
 
                 const logicResult = validateItinerary(
                   finalItinerary as unknown as Itinerary,
@@ -380,6 +403,9 @@ export async function POST(request: Request) {
                           flightInfo,
                           preferences: preferences ?? null,
                           currency: dataWithIds.currency ?? null,
+                          ...(unplaced.length > 0
+                            ? { unplacedWanted: unplaced }
+                            : {}),
                         }),
                       },
                     });
@@ -404,7 +430,7 @@ export async function POST(request: Request) {
                   return;
                 }
                 console.warn(
-                  "[Stream] Rule-engine path failed validation, falling back to LLM flow:",
+                  "[Stream] Rule-engine path failed validation:",
                   logicResult.issues,
                 );
               }
@@ -422,10 +448,12 @@ export async function POST(request: Request) {
                 close();
                 return;
               }
-              console.warn(
-                "[Stream] Rule-engine path threw, falling back to LLM flow:",
-                err,
-              );
+              console.warn("[Stream] Rule-engine path threw:", err);
+            }
+            if (noFallback) {
+              send(JSON.stringify(CHOSEN_TRIP_FAILED_EVENT));
+              close();
+              return;
             }
 
             if (clientGone) {

@@ -47,45 +47,70 @@ export async function findLandmarkDayTrip(
   apartKm: number,
   accept: (place: PlaceCandidate) => Promise<boolean>,
 ): Promise<LandmarkDayTrip | undefined> {
-  const kmBetween = (a: PlaceCandidate, b: PlaceCandidate) =>
-    haversineKm(a.lat, a.lng, b.lat, b.lng);
   for (const landmark of (await placeSource.landmarksOutOf?.(center)) ?? []) {
     if (usedPlaceIds.has(landmark.placeId) || !(await accept(landmark)))
       continue;
-    const around =
-      (await placeSource.nearby({
-        coords: { lat: landmark.lat, lng: landmark.lng },
-        types: ["tourist_attraction"],
-        radiusM: apartKm * 1000,
-        maxCount: COMPANIONS_SEARCHED,
-        detail: "basic",
-        match: "any",
-      })) ?? [];
-    const sights = [landmark];
-    for (const place of around) {
-      if (sights.length > MAX_COMPANIONS) break;
-      if (
-        (place.fame ?? 0) >= COMPANION_MIN_FAME &&
-        !usedPlaceIds.has(place.placeId) &&
-        !place.types?.includes(NIGHT_DISTRICT_TYPE) &&
-        !isNotADaytimeSight(place) &&
-        sights.every(
-          (s) =>
-            s.placeId !== place.placeId &&
-            !isSamePlace(s, place) &&
-            inSameArea(s, place) &&
-            kmBetween(s, place) <= apartKm,
-        ) &&
-        (await accept(place))
-      )
-        sights.push(place);
-    }
-    return {
-      km: haversineKm(center.lat, center.lng, landmark.lat, landmark.lng),
-      sights,
-    };
+    return dayTripAround(
+      [landmark],
+      center,
+      placeSource,
+      usedPlaceIds,
+      apartKm,
+      accept,
+    );
   }
   return undefined;
+}
+
+/**
+ * A day out to these sights, the first of them setting the way there, with
+ * companions `accept` takes until there are MAX_COMPANIONS besides the first.
+ */
+export async function dayTripAround(
+  chosen: readonly PlaceCandidate[],
+  center: { lat: number; lng: number },
+  placeSource: PlaceSource,
+  usedPlaceIds: ReadonlySet<string>,
+  apartKm: number,
+  accept: (place: PlaceCandidate) => Promise<boolean>,
+): Promise<LandmarkDayTrip> {
+  const kmBetween = (a: PlaceCandidate, b: PlaceCandidate) =>
+    haversineKm(a.lat, a.lng, b.lat, b.lng);
+  const [landmark] = chosen;
+  const sights = [...chosen];
+  const around =
+    sights.length > MAX_COMPANIONS
+      ? []
+      : ((await placeSource.nearby({
+          coords: { lat: landmark.lat, lng: landmark.lng },
+          types: ["tourist_attraction"],
+          radiusM: apartKm * 1000,
+          maxCount: COMPANIONS_SEARCHED,
+          detail: "basic",
+          match: "any",
+        })) ?? []);
+  for (const place of around) {
+    if (sights.length > MAX_COMPANIONS) break;
+    if (
+      (place.fame ?? 0) >= COMPANION_MIN_FAME &&
+      !usedPlaceIds.has(place.placeId) &&
+      !place.types?.includes(NIGHT_DISTRICT_TYPE) &&
+      !isNotADaytimeSight(place) &&
+      sights.every(
+        (s) =>
+          s.placeId !== place.placeId &&
+          !isSamePlace(s, place) &&
+          inSameArea(s, place) &&
+          kmBetween(s, place) <= apartKm,
+      ) &&
+      (await accept(place))
+    )
+      sights.push(place);
+  }
+  return {
+    km: haversineKm(center.lat, center.lng, landmark.lat, landmark.lng),
+    sights,
+  };
 }
 
 /**

@@ -48,8 +48,17 @@ import {
   seasonalDayIndex,
 } from "@/lib/seasonalHighlights";
 import { cleanTitles, findFilmDay } from "@/lib/filmLocations";
-import { classicTripEvents, findClassicDayTrip } from "@/lib/classicDayTrips";
-import { findLandmarkDayTrip, landmarkTripEvents } from "@/lib/landmarkDayTrip";
+import {
+  classicTripEvents,
+  findClassicDayTrip,
+  sightsThatFit,
+  travelMinutes,
+} from "@/lib/classicDayTrips";
+import {
+  dayTripAround,
+  findLandmarkDayTrip,
+  landmarkTripEvents,
+} from "@/lib/landmarkDayTrip";
 import { isIslandCity, islandNamed } from "@/lib/islandGroups";
 import { findIslandDayTrip, islandTripEvents } from "@/lib/islandDayTrips";
 import {
@@ -71,7 +80,16 @@ import {
 import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
 import { isInClosedArea } from "@/lib/enclosedAreas";
+import { haversineKm } from "@/lib/geo";
+import { LANDMARK_MIN_KM } from "@/lib/osm/nearbyLandmarks";
 import { isClosedOn } from "@/lib/osm/openingHours";
+import { NIGHT_DISTRICT_TYPE } from "@/lib/osm/placeTypes";
+import {
+  assignWantedPlaces,
+  type WantedLeftReason,
+} from "@/lib/scheduler/assignWantedPlaces";
+import { placeCandidatesToStopCandidates } from "@/lib/scheduler/placeCandidatesToStopCandidates";
+import { estimateStopCapacity } from "@/lib/scheduler/stopCapacity";
 import { MUST_SEE_PER_DAY } from "@/lib/inputLimits";
 import {
   addMeals,
@@ -238,6 +256,20 @@ export type StayDaysInput = {
   firstDayFixed?: DayFixedEvents;
   /** Places the traveler named in chat for a new city (ADR-0037), planned as ordinary stops. */
   mustSee?: PlaceCandidate[];
+  /**
+   * Places the traveler wants to go to around this city (ADR-0056), planned
+   * before anything the product adds; ones already on the trip are passed over.
+   */
+  wanted?: PlaceCandidate[];
+};
+
+/** A day out of the city, its places as fixed events. */
+type DayTrip = {
+  dayIndex: number;
+  kind: SuburbKind;
+  name: string;
+  events: DayFixedEvents;
+  lunch?: Record<string, unknown>;
 };
 
 /**
@@ -272,11 +304,17 @@ export function mustSeeByDay(
  * The days, in order, without day numbers, and how many of them took a theme
  * (for the next city's rotation). Never throws for a missing or failed
  * lookup: each extra (day trip, seasonal day, night market…) is just left out.
+ * With `wanted` places it does throw when the rule engine fails, rather than
+ * plan days without them; `wantedLeft` is those that found no day, and why.
  */
 export async function buildStayDays(
   input: StayDaysInput,
   ctx: StayContext,
-): Promise<{ days: Array<Record<string, unknown>>; themedDays: number }> {
+): Promise<{
+  days: Array<Record<string, unknown>>;
+  themedDays: number;
+  wantedLeft: Map<string, WantedLeftReason>;
+}> {
   const {
     cityName,
     count,
@@ -286,7 +324,14 @@ export async function buildStayDays(
     usedPlaceIds,
   } = input;
   const { preferences, preferenceIntent, model, eventMealContext } = ctx;
-  if (count <= 0) return { days: [], themedDays: 0 };
+  const wantedLeft = new Map<string, WantedLeftReason>();
+  const wanted = (input.wanted ?? []).filter(
+    (p) => !usedPlaceIds.has(p.placeId) && !ctx.usedSuburbIds.has(p.placeId),
+  );
+  if (count <= 0) {
+    for (const p of wanted) wantedLeft.set(p.placeId, "no_room");
+    return { days: [], themedDays: 0, wantedLeft };
+  }
   const lodging = locationOf(accommodation);
   const wants = (tag: string) =>
     Boolean(preferences?.interests?.includes(tag as never));
@@ -306,9 +351,45 @@ export async function buildStayDays(
   if (input.firstDayFixed?.length)
     sightseeingEvents[0].fixed.unshift(...input.firstDayFixed);
 
+  // 想去的地方 (ADR-0056): each on its day before the product adds anything.
+  const wantedByDay: PlaceCandidate[][] = sightseeingEvents.map(() => []);
+  // In town and estimated not to fit; the scheduler sees for sure.
+  let wantedSpare: ReadonlySet<string> = new Set();
+  const dayTrips = new Map<number, DayTrip>();
+  const booked = new Set(
+    sightseeingEvents.flatMap(eventStops).map((s) => s.placeId),
+  );
+  const toPlace = wanted.filter((p) => !booked.has(p.placeId));
+  // An evening-only one is this stay's evening out, below, never a day's stop.
+  const isNight = (p: PlaceCandidate) =>
+    p.types?.includes(NIGHT_DISTRICT_TYPE) === true;
+  const wantedNights = toPlace.filter(isNight);
+  if (toPlace.length > 0) {
+    const plan = await planWantedDays(
+      toPlace.filter((p) => !isNight(p)),
+      input,
+      ctx,
+      sightseeingEvents.map((e) => e.fixed),
+    );
+    for (const [placeId, reason] of plan.left) wantedLeft.set(placeId, reason);
+    wantedSpare = plan.spare;
+    plan.inTownByDay.forEach((places, i) => wantedByDay[i].push(...places));
+    for (const trip of plan.trips) {
+      dayTrips.set(trip.dayIndex, trip);
+      sightseeingEvents[trip.dayIndex].fixed.push(...trip.events);
+    }
+    // Off limits to what the product adds; the scheduler gets them back below.
+    for (const p of toPlace) usedPlaceIds.add(p.placeId);
+  }
+  // A day with a wanted place is as taken as one with a fixed event.
+  const eventCounts = () =>
+    sightseeingEvents.map((e, i) => e.fixed.length + wantedByDay[i].length);
+
   // 郊區: a day out of the city when the stay has room (suburbTrips.ts) —
   // on a day without fixed events, never a city's first.
-  const planSuburbTrip = async (eventCounts: number[]) => {
+  const planSuburbTrip = async (
+    eventCounts: number[],
+  ): Promise<DayTrip | undefined> => {
     const kind: SuburbKind | undefined = suburbKindFor(count);
     const dayIndex = suburbDayIndex(eventCounts);
     const placeSource = requestPlaceSource();
@@ -487,17 +568,19 @@ export async function buildStayDays(
         : undefined;
     return { dayIndex, kind, name: found.place.name, events: [event], lunch };
   };
-  const suburbTrip = await planSuburbTrip(
-    sightseeingEvents.map((e) => e.fixed.length),
-  );
-  if (suburbTrip)
+  // One the traveler chose already is the stay's day out.
+  const suburbTrip =
+    dayTrips.size > 0 ? undefined : await planSuburbTrip(eventCounts());
+  if (suburbTrip) {
+    dayTrips.set(suburbTrip.dayIndex, suburbTrip);
     sightseeingEvents[suburbTrip.dayIndex].fixed.push(...suburbTrip.events);
+  }
 
   // 季節限定: a day around what the city is known for this month
   // (seasonalHighlights.ts), unless the traveler turned it off.
   const planSeasonalDay = async (eventCounts: number[]) => {
     if (preferences?.seasonalHighlights === false) return undefined;
-    const dayIndex = seasonalDayIndex(eventCounts, suburbTrip?.dayIndex);
+    const dayIndex = seasonalDayIndex(eventCounts, [...dayTrips.keys()]);
     const placeSource = requestPlaceSource();
     if (dayIndex === undefined || !placeSource) return undefined;
     const center = await getCityCenter(cityName, placeSource).catch(() => null);
@@ -516,9 +599,7 @@ export async function buildStayDays(
     );
     return day ? { dayIndex, ...day } : undefined;
   };
-  const seasonalDay = await planSeasonalDay(
-    sightseeingEvents.map((e) => e.fixed.length),
-  );
+  const seasonalDay = await planSeasonalDay(eventCounts());
   // Illuminations get the evening; the rest go to the scheduler for that day only.
   const seasonalByDay = sightseeingEvents.map(
     () => undefined as PlaceCandidate[] | undefined,
@@ -542,7 +623,7 @@ export async function buildStayDays(
   const planFilmDay = async (eventCounts: number[]) => {
     if (!preferences?.interests?.includes("film")) return undefined;
     const dayIndex = seasonalDayIndex(eventCounts, [
-      suburbTrip?.dayIndex,
+      ...dayTrips.keys(),
       seasonalDay?.dayIndex,
     ]);
     const placeSource = requestPlaceSource();
@@ -563,9 +644,7 @@ export async function buildStayDays(
     );
     return day ? { dayIndex, ...day } : undefined;
   };
-  const filmDay = await planFilmDay(
-    sightseeingEvents.map((e) => e.fixed.length),
-  );
+  const filmDay = await planFilmDay(eventCounts());
   if (filmDay) {
     for (const l of filmDay.locations)
       seasonalNotes.set(l.place.placeId, l.note);
@@ -605,7 +684,7 @@ export async function buildStayDays(
         usedPlaceIds,
       );
       const free = Array.from({ length: count }, (_, i) => count - 1 - i).find(
-        (i) => !nightMarketByDay.has(i) && suburbTrip?.dayIndex !== i,
+        (i) => !nightMarketByDay.has(i) && !dayTrips.has(i),
       );
       if (soak && free !== undefined) {
         sightseeingEvents[free].fixed.push(hotSpringSoakEvent(soak));
@@ -635,16 +714,18 @@ export async function buildStayDays(
   // gets one evening after dinner, on a day whose evening is free; never with
   // children or seniors along, and never moved into the day instead.
   const nightDistrict = await (async () => {
-    if (preferenceIntent.kids || preferenceIntent.seniors) return undefined;
+    const [chosen] = wantedNights;
+    if (!chosen && (preferenceIntent.kids || preferenceIntent.seniors))
+      return undefined;
     const placeSource = requestPlaceSource();
     if (placeSource?.name !== "osm") return undefined;
     const center = await getCityCenter(cityName, placeSource).catch(() => null);
     if (!center) return undefined;
-    const place = await findNightDistrict(
-      center,
-      placeSource,
-      usedPlaceIds,
-    ).catch(() => undefined);
+    const place =
+      chosen ??
+      (await findNightDistrict(center, placeSource, usedPlaceIds).catch(
+        () => undefined,
+      ));
     if (!place) return undefined;
     const dayIndex = nightDistrictDayIndex(
       sightseeingEvents.map((e) => e.fixed),
@@ -658,6 +739,12 @@ export async function buildStayDays(
     sightseeingEvents[dayIndex].fixed.push(nightDistrictEvent(place));
     return { dayIndex, placeId: place.placeId };
   })();
+  // One evening out a stay (ADR-0035).
+  for (const p of wantedNights) {
+    if (p.placeId === nightDistrict?.placeId) continue;
+    wantedLeft.set(p.placeId, "no_room");
+    usedPlaceIds.delete(p.placeId);
+  }
 
   // A concert at 東京巨蛋 shouldn't also turn up as a sightseeing stop there.
   for (const stop of sightseeingEvents.flatMap(eventStops)) {
@@ -693,16 +780,21 @@ export async function buildStayDays(
     ? mustSeeByDay(
         input.mustSee.filter((p) => !usedPlaceIds.has(p.placeId)),
         datesByDay,
-        new Set(suburbTrip ? [suburbTrip.dayIndex] : []),
+        new Set(dayTrips.keys()),
       )
     : [];
 
   // A day trip, seasonal or film day is titled by it, so the theme rotation skips it.
   const ownTitleDays = new Set(
-    [suburbTrip?.dayIndex, seasonalDay?.dayIndex, filmDay?.dayIndex].filter(
+    [...dayTrips.keys(), seasonalDay?.dayIndex, filmDay?.dayIndex].filter(
       (i): i is number => i !== undefined,
     ),
   );
+  const inTown = wantedByDay.flat();
+  const spare = toPlace.filter((p) => wantedSpare.has(p.placeId));
+  for (const p of toPlace)
+    if (inTown.includes(p) || wantedLeft.has(p.placeId))
+      usedPlaceIds.delete(p.placeId);
   const {
     stopsByDay,
     themeByDay,
@@ -723,12 +815,18 @@ export async function buildStayDays(
     ownTitleDays,
     datesByDay,
     mustSee,
+    ...(inTown.length > 0 || spare.length > 0
+      ? [{ byDay: wantedByDay, spare }]
+      : []),
   );
   for (const dayStops of stopsByDay) {
     for (const stop of dayStops) {
       if (typeof stop.placeId === "string") usedPlaceIds.add(stop.placeId);
     }
   }
+  for (const p of [...inTown, ...spare])
+    if (usedPlaceIds.has(p.placeId)) wantedLeft.delete(p.placeId);
+    else wantedLeft.set(p.placeId, "no_room");
 
   // Lunch by the day's sights, not back by the lodging (ADR-0051). One day at
   // a time, so two days don't get the same restaurant.
@@ -739,9 +837,7 @@ export async function buildStayDays(
   const lunchOutByDay: unknown[] = [];
   for (const [i, stops] of stopsByDay.entries()) {
     const planned = { ...(mealsByDay[i] ?? {}), ...sightseeingEvents[i].meals };
-    const settled =
-      sightseeingEvents[i].meals.lunch ??
-      (suburbTrip?.dayIndex === i ? suburbTrip.lunch : undefined);
+    const settled = sightseeingEvents[i].meals.lunch ?? dayTrips.get(i)?.lunch;
     lunchOutByDay.push(
       settled
         ? planned.lunch
@@ -758,7 +854,7 @@ export async function buildStayDays(
 
   const days = stopsByDay.map((stops, i) => {
     const dayTheme = themeByDay[i];
-    const trip = suburbTrip?.dayIndex === i ? suburbTrip : undefined;
+    const trip = dayTrips.get(i);
     const seasonal = seasonalDay?.dayIndex === i ? seasonalDay : undefined;
     const film = filmDay?.dayIndex === i ? filmDay : undefined;
     const note = weatherNote(conditionsByDay[i]);
@@ -806,7 +902,136 @@ export async function buildStayDays(
           : {}),
     };
   });
-  return { days, themedDays: count - ownTitleDays.size };
+  return { days, themedDays: count - ownTitleDays.size, wantedLeft };
+}
+
+/**
+ * Which of the stay's days each wanted place is on (assignWantedPlaces): in
+ * town for the scheduler, out of town as a day trip of its own, with a sight
+ * or two around it as on the product's (ADR-0055). Booked events come first.
+ */
+async function planWantedDays(
+  places: PlaceCandidate[],
+  { cityName, count, firstDayNumber, firstDayStartMinute }: StayDaysInput,
+  ctx: StayContext,
+  fixedByDay: readonly DayFixedEvents[],
+): Promise<{
+  inTownByDay: PlaceCandidate[][];
+  trips: DayTrip[];
+  left: Map<string, WantedLeftReason>;
+  /** Of those left, the ones in town without room. */
+  spare: Set<string>;
+}> {
+  const { preferenceIntent } = ctx;
+  const placeSource = requestPlaceSource();
+  const center =
+    placeSource &&
+    (await getCityCenter(cityName, placeSource).catch(() => null));
+  if (!placeSource || !center)
+    return {
+      inTownByDay: fixedByDay.map(() => []),
+      trips: [],
+      left: new Map(places.map((p) => [p.placeId, "no_room"])),
+      spare: new Set(),
+    };
+
+  const dayStart = dayStartFor(preferenceIntent);
+  const dayEnd = dayEndFor(preferenceIntent);
+  const dates = Array.from({ length: count }, (_, i) =>
+    dateOfTripDay(ctx.departureDate, firstDayNumber + i),
+  );
+  const candidateTypes = placeCandidatesToStopCandidates(places).candidates.map(
+    (c) => c.type,
+  );
+  const kmOut = (p: PlaceCandidate) =>
+    haversineKm(center.lat, center.lng, p.lat, p.lng);
+  // By the furthest of them, so no day out is given more than it has time for.
+  const furthestKm = Math.max(0, ...places.map(kmOut));
+  const outingCapacity = Math.max(
+    1,
+    sightsThatFit(travelMinutes(furthestKm), dayEnd - dayStart),
+  );
+  const { days, left } = assignWantedPlaces(
+    places,
+    dates.map((date, i) => {
+      const start = i === 0 ? (firstDayStartMinute ?? dayStart) : dayStart;
+      return {
+        date,
+        capacity: estimateStopCapacity({
+          pace: preferenceIntent.pace ?? "moderate",
+          dayStartMinute: start,
+          dayEndMinute: dayEnd,
+          candidateTypes,
+          fixedBlocks: fixedByDay[i].map((e) => e.block),
+        }),
+        // A whole day, so not the day the traveler arrives nor one with a booking.
+        outingCapacity:
+          start <= dayStart && fixedByDay[i].length === 0 ? outingCapacity : 0,
+      };
+    }),
+    { center, outskirtsKm: LANDMARK_MIN_KM, apartKm: DAY_APART_KM },
+  );
+
+  const chosenIds = new Set(places.map((p) => p.placeId));
+  const trips: DayTrip[] = [];
+  for (const [dayIndex, day] of days.entries()) {
+    if (!day.outing) continue;
+    // The furthest out sets the way there and names the day.
+    const [main] = [...day.places].sort((a, b) => kmOut(b) - kmOut(a));
+    const chosen = [main, ...day.places.filter((p) => p !== main)];
+    const trip = await dayTripAround(
+      chosen,
+      center,
+      placeSource,
+      new Set([...chosenIds, ...ctx.usedSuburbIds]),
+      DAY_APART_KM,
+      async (place) =>
+        !isInOtherCity(
+          place,
+          await ctx.otherCityCenters(cityName, placeSource),
+        ) &&
+        isClosedOn(place.openingHours, dates[dayIndex]) !== true &&
+        !isInClosedArea(place, dates[dayIndex]) &&
+        (await isInSeason(place, dates[dayIndex])),
+    ).catch(() => ({ km: kmOut(main), sights: chosen }));
+    for (const s of trip.sights) ctx.usedSuburbIds.add(s.placeId);
+    trips.push({
+      dayIndex,
+      kind: "day",
+      name: main.name,
+      events: landmarkTripEvents(
+        trip,
+        cityName,
+        dayStart,
+        dayEnd,
+        ctx.dayTripTravel(cityName),
+      ),
+      lunch: await dayTripLunch(
+        {
+          placeId: main.placeId,
+          name: main.name,
+          lat: main.lat,
+          lng: main.lng,
+        },
+        ctx.eventMealContext,
+        main.name,
+        `在${main.name}附近吃午餐`,
+      ),
+    });
+  }
+  return {
+    inTownByDay: days.map((d) => (d.outing ? [] : d.places)),
+    trips,
+    left: new Map(left.map(({ place, reason }) => [place.placeId, reason])),
+    spare: new Set(
+      left
+        .filter(
+          ({ place, reason }) =>
+            reason === "no_room" && kmOut(place) <= LANDMARK_MIN_KM,
+        )
+        .map(({ place }) => place.placeId),
+    ),
+  };
 }
 
 /** A day's sunset, heat and rain in a city (dayConditions.ts) — for the transit and return days. */

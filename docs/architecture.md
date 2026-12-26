@@ -40,13 +40,15 @@ flowchart TD
   D3 --> E["assembleItineraryDays()<br/>組成完整 days，含移動日、回程日"]
   E --> F["validateItinerary() / validateGeography()"]
   F -->|通過| G[(存入 Itinerary)]
+  F -->|"有想去的地方或選留白，失敗"| I[回報錯誤，不存行程]
   F -->|規則引擎路徑失敗| H["舊流程：一次串流整份行程<br/>prompt 來自 itineraryGen.ts"]
   H --> G
 ```
 
 - 新路徑由 `src/lib/assembleItineraryDays.ts` 串起來，逐城市的生成在 `src/lib/itineraryCityGen.ts`（`generateDayStops`、`generateTransitDayStops`、`generateMealsAndAccommodation` 等）。
 - 規則引擎（`src/lib/scheduler/`）全是純函式：決定每天放哪些景點、順序、時段；三餐與住宿由 `src/lib/mealLodgingPicks.ts` 依規則從候選池挑選；地點文案是模板（`src/lib/skeletonCopy.ts`）。LLM 只負責偏好解析、城市順序與天數、移動日的交通，以及季節亮點、經典一日遊、影劇取景這類自己提出名稱的建議；它的輸入不放任何 Google 內容（ADR-0008）。
-- 舊流程寫在 `generate-stream/route.ts` 裡，prompt 由 `src/lib/itineraryGen.ts` 組成（步調、預算、命名規則等），加上模型沒照規則時的事後修補。模型自己提出地點名稱，之後由 `enrich-all-stops` 查 Google。它仍是新路徑失敗時的 fallback，不是死程式碼。
+- 舊流程寫在 `generate-stream/route.ts` 裡，prompt 由 `src/lib/itineraryGen.ts` 組成（步調、預算、命名規則等），加上模型沒照規則時的事後修補。模型自己提出地點名稱，之後由 `enrich-all-stops` 查 Google。它仍是新路徑失敗時的 fallback，不是死程式碼。例外：OSM 行程有想去的地方或選留白時，失敗（包括地點檔讀不到）只回報錯誤，不改用 Google 或舊流程（[ADR-0056](adr/0056-wanted-places-before-filling.md)）。
+- 想去的地方（`preferences.wantedPlaces`，只有 OSM 行程）在 `planTrip()` 之後由 `src/lib/wantedPlaces.ts` 比對名稱，`src/lib/cityStayDays.ts` 先把它們分到各天，再補景點；存檔前對照最後的行程，沒排進去的連同原因存進 `config.unplacedWanted`。
 
 ## 其他生成入口
 

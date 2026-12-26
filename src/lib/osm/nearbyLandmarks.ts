@@ -14,7 +14,8 @@ type LatLng = { lat: number; lng: number };
 
 /** Only what "nearly every first visit" includes, on Claude's 1-10 scale. */
 const LANDMARK_SCORE = 10;
-const LANDMARK_MIN_KM = 15;
+/** Also from where a place the traveler wants gets a day of its own (ADR-0056). */
+export const LANDMARK_MIN_KM = 15;
 /** Scores reach no further from a city (sightScores.ts SHORTLIST_RADIUS_KM). */
 const LANDMARK_MAX_KM = 40;
 /**

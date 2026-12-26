@@ -9,6 +9,9 @@ import {
   parseTimeString,
 } from "@/lib/itineraryCityGen";
 import { parsePreferenceIntent } from "@/lib/preferenceIntent";
+import { tripSourcesInRequest } from "@/lib/requestSourceContext";
+import type { WantedLeftReason } from "@/lib/scheduler/assignWantedPlaces";
+import { matchWantedPlaces, type WantedOutcome } from "@/lib/wantedPlaces";
 import { transitDayMeals } from "@/lib/transitDayMeals";
 import { mergePreferenceIntent } from "@/lib/mergePreferenceIntent";
 import { computeArrivalDayStartMinute } from "@/lib/scheduler/arrivalDayStart";
@@ -47,6 +50,8 @@ export type AssembledItinerary = {
   title: string;
   currency: string;
   days: Array<Record<string, unknown>>;
+  /** With places the traveler wants to go to (ADR-0056): what came of them. */
+  wanted?: WantedOutcome;
 };
 
 // Emitted as each piece of the itinerary becomes available, so a caller (the
@@ -119,6 +124,19 @@ export async function assembleItineraryDays(
     currency: plan.currency,
     cities: plan.cities,
   });
+
+  // 想去的地方 (ADR-0056): matched once the route is known, then offered to
+  // each stay in their city until one has a day for them.
+  const osmSource = tripSourcesInRequest()?.place;
+  const wantedMatches =
+    osmSource?.name === "osm" && preferences?.wantedPlaces?.length
+      ? await matchWantedPlaces(
+          preferences.wantedPlaces,
+          plan.cities.map((c) => c.name),
+          osmSource,
+        )
+      : undefined;
+  const wantedLeft = new Map<string, WantedLeftReason>();
 
   const budget = preferences?.budget as BudgetLevel | undefined;
   const domestic = isDomestic(flightInfo);
@@ -356,8 +374,24 @@ export async function assembleItineraryDays(
       stayByCity.set(city.name, accommodation);
     const lodging = locationOf(accommodation);
 
-    const { days: sightseeingDays, themedDays } = await buildStayDays(
+    const placedIds = new Set(
+      days.flatMap((d) =>
+        extractPlaceIds(d.stops as Array<Record<string, unknown>>),
+      ),
+    );
+    const wantedHere = (wantedMatches?.found ?? [])
+      .filter(
+        ({ cityName, place }) =>
+          cityName === city.name && !placedIds.has(place.placeId),
+      )
+      .map(({ place }) => place);
+    const {
+      days: sightseeingDays,
+      themedDays,
+      wantedLeft: leftHere,
+    } = await buildStayDays(
       {
+        ...(wantedHere.length > 0 ? { wanted: wantedHere } : {}),
         cityName: city.name,
         count: sightseeingCount,
         firstDayNumber: nextDayNumber,
@@ -387,6 +421,12 @@ export async function assembleItineraryDays(
       stay,
     );
     themedDaysSoFar += themedDays;
+    // Closed only if it was on every stay.
+    for (const [placeId, reason] of leftHere)
+      wantedLeft.set(
+        placeId,
+        wantedLeft.get(placeId) === "no_room" ? "no_room" : reason,
+      );
     for (const day of sightseeingDays) pushDay(day);
 
     if (isLast) {
@@ -465,5 +505,8 @@ export async function assembleItineraryDays(
     title: plan.title,
     currency: plan.currency,
     days,
+    ...(wantedMatches
+      ? { wanted: { matches: wantedMatches, left: wantedLeft } }
+      : {}),
   };
 }

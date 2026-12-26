@@ -2094,7 +2094,10 @@ async function generateDayStopsViaScheduler(
   ownTitleDays: ReadonlySet<number> = new Set(),
   datesByDay: (string | undefined)[] = [],
   mustSeeByDay: (PlaceCandidate[] | undefined)[] = [],
+  { byDay: wantedByDay, spare }: WantedStops = NO_WANTED_STOPS,
 ): Promise<ThemedDayStops | null> {
+  const allWanted = [...wantedByDay.flat(), ...spare];
+  const wantedIds = new Set(allWanted.map((p) => p.placeId));
   try {
     const placeSource = requestPlaceSourceAssumingKey();
 
@@ -2148,7 +2151,7 @@ async function generateDayStopsViaScheduler(
         return uniqueByPlaceId([...byType, ...byText.flat()]);
       }),
     ]);
-    if (places.length === 0) return null;
+    if (places.length === 0 && allWanted.length === 0) return null;
     const popularIds = new Set(places.map((p) => p.placeId));
     // 想買什麼 (購物): a shop for each, kept for the stay's first shopping day
     // like a seasonal highlight, but the day stays 購物散策.
@@ -2166,12 +2169,13 @@ async function generateDayStopsViaScheduler(
     // The traveler's must-see places (ADR-0037) are kept for their day the
     // same way, as ordinary stops: the day keeps its own title.
     const reservedByDay =
-      wanted.length || mustSeeByDay.some((m) => m?.length)
+      wanted.length || allWanted.length || mustSeeByDay.some((m) => m?.length)
         ? Array.from({ length: dayCount }, (_, i) => {
             const reserved = [
               ...(seasonalByDay[i] ?? []),
               ...(i === shoppingDay ? wanted : []),
               ...(mustSeeByDay[i] ?? []),
+              ...(wantedByDay[i] ?? []),
             ];
             return reserved.length ? uniqueByPlaceId(reserved) : undefined;
           })
@@ -2249,7 +2253,8 @@ async function generateDayStopsViaScheduler(
     const available = merged.filter(
       (p) =>
         !lockedIds.has(p.placeId) &&
-        (stayMonths.length === 0 ||
+        (wantedIds.has(p.placeId) ||
+          stayMonths.length === 0 ||
           stayMonths.some((m) => !isBloomOutOfSeason(p.name, m))),
     );
     const neededStops = capacitiesFor(available).reduce((sum, n) => sum + n, 0);
@@ -2263,7 +2268,12 @@ async function generateDayStopsViaScheduler(
       visited,
     );
 
-    const converted = placeCandidatesToStopCandidates(pool);
+    // The traveler's own come first: of two places with one name, the first stays.
+    const converted = placeCandidatesToStopCandidates(
+      allWanted.length
+        ? [...allWanted, ...pool.filter((p) => !wantedIds.has(p.placeId))]
+        : pool,
+    );
     const { candidateById } = converted;
     // Before any top-up adds to candidateById.
     const poolIds = [...candidateById.keys()];
@@ -2293,12 +2303,14 @@ async function generateDayStopsViaScheduler(
       capacities.reduce((sum, n) => sum + n, 0),
     );
     // Highlights stay even on an indoor-first trip: the traveler kept 季節限定 on.
+    // The traveler's spare places wait until every day is scheduled, below.
+    const spareIds = new Set(spare.map((p) => p.placeId));
     const dayCandidates = [
       ...sheltered,
       ...candidates.filter(
         (c) => seasonalDayOf.has(c.id) && !sheltered.includes(c),
       ),
-    ];
+    ].filter((c) => !spareIds.has(c.id));
     const counts = distributeStopsPerDay(dayCandidates.length, capacities);
     const onTheme = (theme: ThemeKey) => (c: { id: string }) => {
       const place = candidateById.get(c.id);
@@ -2462,6 +2474,66 @@ async function generateDayStopsViaScheduler(
     );
     const skeletonsByDay = dayGroups.map(scheduleDay);
 
+    // The places the traveler wants to go to (ADR-0056) come before what the
+    // product adds: a day too full for all of them gives up its other stops,
+    // the least fitting first, and one that still has no time for a place
+    // hands it to another day that does.
+    const candidateOf = new Map(candidates.map((c) => [c.id, c]));
+    const candidatesOf = (chosen: readonly PlaceCandidate[]) =>
+      chosen.flatMap((p) => candidateOf.get(p.placeId) ?? []);
+    const wantedOn = skeletonsByDay.map((_, dayIdx) =>
+      candidatesOf(wantedByDay[dayIdx] ?? []),
+    );
+    const holds = (skeleton: SkeletonStop[], stops: StopCandidate[]) =>
+      stops.filter((c) => skeleton.some((s) => s.id === c.id)).length;
+    const scheduleWanted = (stops: StopCandidate[], dayIdx: number) => {
+      const others = dayGroups[dayIdx].filter((c) => !wantedIds.has(c.id));
+      const room = Math.max(0, capacities[dayIdx] - stops.length);
+      let best: SkeletonStop[] = [];
+      for (let n = Math.min(room, others.length); n >= 0; n--) {
+        const skeleton = scheduleDay([...stops, ...others.slice(0, n)], dayIdx);
+        if (holds(skeleton, stops) === stops.length) return skeleton;
+        if (holds(skeleton, stops) > holds(best, stops)) best = skeleton;
+      }
+      return best.length > 0
+        ? best
+        : scheduleDay(others.slice(0, capacities[dayIdx]), dayIdx);
+    };
+    wantedOn.forEach((stops, dayIdx) => {
+      if (stops.length > 0)
+        skeletonsByDay[dayIdx] = scheduleWanted(stops, dayIdx);
+    });
+    const isIn = (dayIdx: number, c: StopCandidate) =>
+      holds(skeletonsByDay[dayIdx], [c]) === 1;
+    // To the first day that takes it without giving up one already there.
+    const moveIn = (stop: StopCandidate, from?: number) =>
+      wantedOn.some((others, to) => {
+        if (
+          to === from ||
+          capacities[to] === 0 ||
+          ownTitleDays.has(to) ||
+          closedOnDate(candidateById, stop, datesByDay[to])
+        )
+          return false;
+        const kept = others.filter((c) => isIn(to, c));
+        const skeleton = scheduleWanted([...kept, stop], to);
+        if (holds(skeleton, [...kept, stop]) <= kept.length) return false;
+        skeletonsByDay[to] = skeleton;
+        others.push(stop);
+        return true;
+      });
+    for (const [from, stops] of wantedOn.entries()) {
+      for (const stop of [...stops]) {
+        // Asked each time: one moving out can have let the next back in.
+        if (isIn(from, stop) || !moveIn(stop, from)) continue;
+        stops.splice(stops.indexOf(stop), 1);
+        // The day it left has room for its other stops again.
+        if (stops.length > 0)
+          skeletonsByDay[from] = scheduleWanted(stops, from);
+      }
+    }
+    for (const stop of candidatesOf(spare)) moveIn(stop);
+
     // The city's best known sight, or one just as famous, when the whole stay
     // left it out: scored by distance from the lodging, 日光東照宮 lost to the
     // small sights near the hotel. It takes over the day with the least to
@@ -2502,7 +2574,8 @@ async function generateDayStopsViaScheduler(
           ({ dayIdx }) =>
             capacities[dayIdx] > 0 &&
             !ownTitleDays.has(dayIdx) &&
-            !reservedByDay[dayIdx]?.length,
+            !reservedByDay[dayIdx]?.length &&
+            !skeletonsByDay[dayIdx].some((s) => wantedIds.has(s.id)),
         )
         .sort((a, b) => a.fame - b.fame)[0];
       if (
@@ -2512,9 +2585,10 @@ async function generateDayStopsViaScheduler(
       )
         return undefined;
       const { dayIdx } = weakest;
+      // Its group, and what the traveler's places moved there since.
       const elsewhere = new Set(
-        dayGroups.flatMap((group, i) =>
-          i === dayIdx ? [] : group.map((c) => c.id),
+        [...dayGroups.entries(), ...skeletonsByDay.entries()].flatMap(
+          ([i, stops]) => (i === dayIdx ? [] : stops.map((s) => s.id)),
         ),
       );
       const free = dayCandidates.filter((c) => !elsewhere.has(c.id));
@@ -2592,6 +2666,15 @@ async function generateDayStopsViaScheduler(
   }
 }
 
+/** The places in town the traveler wants to go to (ADR-0056). */
+export type WantedStops = {
+  /** Each day's. */
+  byDay: readonly PlaceCandidate[][];
+  /** Those estimated not to fit: on any day that turns out to have the time. */
+  spare: readonly PlaceCandidate[];
+};
+const NO_WANTED_STOPS: WantedStops = { byDay: [], spare: [] };
+
 export type ThemedDayStops = {
   stopsByDay: Array<Array<Record<string, unknown>>>;
   /** Each day's theme (plan/form-preference-wiring.md 1.4), undefined for a day without one. */
@@ -2639,6 +2722,9 @@ export async function generateThemedDayStops(
   datesByDay: (string | undefined)[] = [],
   // Each day's must-see places the traveler named in chat (ADR-0037), on that day only.
   mustSeeByDay: (PlaceCandidate[] | undefined)[] = [],
+  // The places the traveler wants to go to (ADR-0056): kept before anything
+  // else, though on another day when theirs has no time for them after all.
+  wantedStops: WantedStops = NO_WANTED_STOPS,
 ): Promise<ThemedDayStops> {
   const scheduled = await generateDayStopsViaScheduler(
     cityName,
@@ -2656,8 +2742,12 @@ export async function generateThemedDayStops(
     ownTitleDays,
     datesByDay,
     mustSeeByDay,
+    wantedStops,
   );
   if (scheduled) return scheduled;
+  // The model would plan its own days, without the traveler's places (ADR-0056).
+  if (wantedStops.byDay.flat().length > 0 || wantedStops.spare.length > 0)
+    throw new Error("the rule engine couldn't plan the traveler's places");
   const llmDays = await generateDayStopsWithLLM(cityName, stayDays, currency);
   // The fallback can't plan around them, but the booked events still show.
   const stopsByDay = llmDays.map((stops, dayIdx) => [

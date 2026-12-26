@@ -1,8 +1,10 @@
 import { haversineKm } from "@/lib/geo";
 import { isMealOrStay } from "@/lib/itineraryCityGen";
-import { findByNameNear } from "@/lib/placeByName";
+import { findByNameNear, keptPlaceOf } from "@/lib/placeByName";
 import type { PlaceCandidate, PlaceSource } from "@/lib/placeSource";
 import { getCityCenter } from "@/lib/placesTextSearch";
+import type { MustSeePlace } from "@/lib/restructureItinerary";
+import type { WantedLeftReason } from "@/lib/scheduler/assignWantedPlaces";
 
 // PLAN-017 (ADR-0056): the places a traveler named on the form, matched in
 // the trip's OpenStreetMap place file once the route is known. Unlike the
@@ -35,6 +37,49 @@ export type WantedPlaceMatches = {
   }[];
   missed: { name: string; reason: WantedPlaceMissReason }[];
 };
+
+/** What came of the wanted places, for unplacedWanted to check the finished trip by. */
+export type WantedOutcome = {
+  matches: WantedPlaceMatches;
+  /** Why a matched place found no day, by place ID. */
+  left: ReadonlyMap<string, WantedLeftReason>;
+};
+
+/** A wanted place that isn't on the trip (還沒排進去), kept in the trip's config. */
+export type UnplacedWanted = {
+  /** The name as the traveler typed it. */
+  name: string;
+  reason: WantedPlaceMissReason | WantedLeftReason;
+  /** The place, when one was found: it can still be added to a day. */
+  place?: MustSeePlace;
+};
+
+/**
+ * The wanted places the finished days don't have, whatever took them out, so
+ * every name is either on the trip or here with a reason (ADR-0056).
+ */
+export function unplacedWanted(
+  { matches, left }: WantedOutcome,
+  days: readonly Record<string, unknown>[],
+): UnplacedWanted[] {
+  const planned = new Set(
+    days.flatMap((d) =>
+      Array.isArray(d.stops)
+        ? d.stops.map((s: Record<string, unknown>) => s.placeId)
+        : [],
+    ),
+  );
+  return [
+    ...matches.found
+      .filter(({ place }) => !planned.has(place.placeId))
+      .map(({ name, place }) => ({
+        name,
+        reason: left.get(place.placeId) ?? ("no_room" as const),
+        place: keptPlaceOf(place),
+      })),
+    ...matches.missed,
+  ];
+}
 
 type RouteCity = { name: string; center: { lat: number; lng: number } };
 

@@ -6,12 +6,14 @@
 
 ## 現在在做什麼
 
-**PLAN-017（想去的地方，#622）進行中**，分支 `plan-017-wanted-places`，還沒開 PR。[ADR-0056](adr/0056-wanted-places-before-filling.md) 已確認，同名地點改成選較知名的（使用者 2026-12-26 決定）。#624、#625 的程式已完成，但**還沒接進生成流程**，表單也還沒有欄位，目前行程不受影響：
+**PLAN-017（想去的地方，#622）進行中**，分支 `plan-017-wanted-places`，還沒開 PR。[ADR-0056](adr/0056-wanted-places-before-filling.md) 已確認，同名地點改成選較知名的（使用者 2026-12-26 決定）。#624、#625、#626 的程式已完成；表單還沒有欄位，所以目前產生的行程不受影響：
 
 - 比對：`src/lib/wantedPlaces.ts` 的 `matchWantedPlaces`，回傳找到的地點與沒找到的原因。路線：`planTrip` 只在 OSM 行程帶入名稱；填的數量夠每天一個、或選留白時，來回同一城市可以不繞去附近過夜。提示詞還沒用真的 Claude 跑過。
-- 分天：`src/lib/scheduler/assignWantedPlaces.ts`。近郊那天的距離上限是硬性的；市區只是偏好，天數不夠時會把相距較遠的排在同一天，不會因此漏排。
+- 排進行程：`src/lib/cityStayDays.ts` 的 `planWantedDays` 先分天，近郊的自成一日遊（有的話就不另外找一日遊），市區的交給 `src/lib/itineraryCityGen.ts`：當天排不下就先拿掉產品補的景點，再試別天。
+- 沒排進去的名稱、原因（與找到的地點）存在 `config.unplacedWanted`，公開行程的觀看者看不到。#629 要顯示時，記得先略過已經在行程裡的（重新規劃與手動編輯不會更新這份清單）。
+- 失敗（地點檔讀不到、規則引擎失敗）回傳 `chosen_trip_failed`，不存行程、不改用 Google 或舊流程；生成額度照樣扣（跟其他失敗一樣）。
 
-下一步是 #626（接進生成流程）：PR #621 已合併，`main` 也已合併進這個分支。`apartKm` 用 `src/lib/itineraryCityGen.ts` 的 `DAY_APART_KM`，`outskirtsKm` 用 `src/lib/osm/nearbyLandmarks.ts` 的 `LANDMARK_MIN_KM`（要先匯出）。
+下一步是 #627（留白：後端已收 `leaveGaps`，目前只影響路線與失敗時的處理，還是會補滿）。#628、#629 的畫面要走 `/uiflow`。
 
 重新規劃時，兩個城市共用的頂級景點（高山與松本的上高地）會排進兩次一日遊，已修正（`src/lib/cityStayDays.ts` 的 `planSuburbTrip`）；只用假的地點檔測過。
 
