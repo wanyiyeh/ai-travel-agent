@@ -6,6 +6,7 @@ import {
   authorizeItineraryRead,
 } from "@/lib/auth/ownership";
 import { currencyOf } from "@/lib/airportIndex";
+import { savedUnplaced, stillUnplaced } from "@/lib/unplacedWanted";
 
 function inferCurrency(flightInfo: unknown): string | undefined {
   if (!flightInfo || typeof flightInfo !== "object") return undefined;
@@ -41,6 +42,18 @@ function daysToHydrate(request: Request): number[] | "all" {
     .map(Number)
     .filter((n) => Number.isInteger(n) && n > 0);
   return days.length > 0 ? days : "all";
+}
+
+/** Lists only the wanted places that are still off the trip (還沒排進去). */
+function withCurrentUnplaced(
+  config: Record<string, unknown>,
+  days: unknown,
+): Record<string, unknown> {
+  if (!Array.isArray(days) || !config.unplacedWanted) return config;
+  return {
+    ...config,
+    unplacedWanted: stillUnplaced(savedUnplaced(config), days),
+  };
 }
 
 /**
@@ -80,7 +93,9 @@ export async function GET(
         ? itinerary.config
         : {}
     ) as Record<string, unknown>;
-    const config = isOwner ? rawConfig : withoutOwnersWords(rawConfig);
+    const config = isOwner
+      ? withCurrentUnplaced(rawConfig, itinerary.days)
+      : withoutOwnersWords(rawConfig);
     return NextResponse.json({
       success: true,
       id: itinerary.id,
