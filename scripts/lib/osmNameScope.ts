@@ -43,6 +43,6 @@ export async function loadRequiredNames(
   tasks: readonly NameTask[],
 ): Promise<ReadonlySet<string> | undefined> {
   if (!SESSION_NAMED_COUNTRIES.includes(country)) return undefined;
-  const centers = (await loadPopularCities(db, country)).map((c) => c.city);
-  return new Set(tasks.filter((t) => inNameScope(t, centers)).map((t) => t.id));
+  const cities = await loadPopularCities(db, country);
+  return new Set(tasks.filter((t) => inNameScope(t, cities)).map((t) => t.id));
 }

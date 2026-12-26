@@ -224,17 +224,17 @@ async function exportBatches(country: string | undefined, cityName?: string) {
   const answered = new Set(
     mergeNames(readNames(country), [], current).map((r) => r.id),
   );
-  for (const { name, city } of cities) {
-    const near = tasks.filter((t) => inNameScope(t, [city]));
+  for (const popular of cities) {
+    const { name, city } = popular;
+    const near = tasks.filter((t) => inNameScope(t, [popular]));
     console.log(
       `${name} (${city.name}, ${city.lat},${city.lng}): ${near.length} places, ` +
         `${near.filter((t) => t.zh_hint).length} with a Chinese hint, ` +
         `${near.filter((t) => !answered.has(t.id)).length} to write`,
     );
   }
-  const centers = chosen.map((c) => c.city);
   const todo = tasks
-    .filter((t) => inNameScope(t, centers) && !answered.has(t.id))
+    .filter((t) => inNameScope(t, chosen) && !answered.has(t.id))
     .sort((a, b) => b.sitelinks - a.sitelinks || a.id.localeCompare(b.id));
   if (todo.length === 0) {
     console.log("nothing to write");

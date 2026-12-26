@@ -15,7 +15,8 @@ import {
 import type { PackagedCity } from "@/lib/osm/placeFile";
 import { displayNameOf, findCity } from "@/lib/osm/placeSearch";
 
-const BANGKOK = { lat: 13.752, lng: 100.494 };
+const BANGKOK = { name: "曼谷", city: { lat: 13.752, lng: 100.494 } };
+const CHIANG_MAI = { name: "清邁", city: { lat: 18.788, lng: 98.986 } };
 const task = (over: Partial<NameTask> = {}): NameTask => ({
   id: "w1",
   country: "th",
@@ -50,6 +51,15 @@ describe("inNameScope", () => {
     expect(inNameScope(task({ lat: 18.79, lng: 98.98 }), [BANGKOK])).toBe(
       false,
     );
+  });
+});
+
+describe("inNameScope by city", () => {
+  it("asks more of a place around Bangkok than elsewhere", () => {
+    expect(inNameScope(task({ sitelinks: 2 }), [BANGKOK])).toBe(false);
+    expect(inNameScope(task({ sitelinks: 3 }), [BANGKOK])).toBe(true);
+    const temple = task({ sitelinks: 1, lat: 18.79, lng: 98.98 });
+    expect(inNameScope(temple, [BANGKOK, CHIANG_MAI])).toBe(true);
   });
 });
 

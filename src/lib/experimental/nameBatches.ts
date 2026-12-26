@@ -22,19 +22,29 @@ export const SESSION_NAMED_COUNTRIES: readonly string[] = ["th"];
 /** Places per batch file: a reply short enough to write in one go. */
 export const NAMES_PER_BATCH = 100;
 
-type LatLng = { lat: number; lng: number };
+/**
+ * Wikipedia editions a place needs, for a city where one takes in too much:
+ * around Bangkok most places with one or two are neighbourhood temples no
+ * trip goes to (the user agreed, 2026-12-26). One everywhere else.
+ */
+const MIN_SITELINKS: Readonly<Record<string, number>> = { 曼谷: 3 };
 
-/** Well known, and within reach of a popular city: as far as sights are scored. */
+/** A popular city, by its name in SCORED_CITIES. */
+export interface NameCity {
+  name: string;
+  city: { lat: number; lng: number };
+}
+
+/** Well known for a popular city within reach: as far as sights are scored. */
 export function inNameScope(
   task: Pick<NameTask, "sitelinks" | "lat" | "lng">,
-  centers: readonly LatLng[],
+  cities: readonly NameCity[],
 ): boolean {
-  return (
-    task.sitelinks > 0 &&
-    centers.some(
-      (c) =>
-        haversineKm(task.lat, task.lng, c.lat, c.lng) <= SHORTLIST_RADIUS_KM,
-    )
+  return cities.some(
+    ({ name, city }) =>
+      task.sitelinks >= (MIN_SITELINKS[name] ?? 1) &&
+      haversineKm(task.lat, task.lng, city.lat, city.lng) <=
+        SHORTLIST_RADIUS_KM,
   );
 }
 
