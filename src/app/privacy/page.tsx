@@ -205,7 +205,7 @@ export default function PrivacyPage() {
             License（ODbL）授權；地點的中文名稱部分由機器翻譯，可能與當地慣用的譯名不同。這類行程的地點資料存在網站自己的檔案裡，查詢時不會送到
             Google。
           </p>
-          {/* The map itself shows these credits too (ADR-0049). */}
+          {/* The map itself shows these credits too (ADR-0050). */}
           <p>
             這類行程的地圖底圖由
             <a

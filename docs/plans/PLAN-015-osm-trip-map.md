@@ -11,7 +11,7 @@ created: 2026-12-26
 
 日本、韓國的新行程已經對所有人改用 OpenStreetMap（OSM）的地點（#529），但切到地圖模式只看到「這份行程暫時沒有地圖」（`src/components/ViewContent.tsx`）。這份計畫讓 OSM 行程有自己的地圖：標出每天的景點、三餐、住宿與順序，不呼叫 Google、不需要金鑰、不計費。
 
-方向在 [ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md) 已決定（MapLibre 加 OpenFreeMap，不穩時改自己放 Protomaps 檔案）。實作的選擇見 [ADR-0049 草稿](../adr/0049-maplibre-openfreemap-for-osm-trip-maps.md)。
+方向在 [ADR-0020](../adr/0020-osm-by-country-after-quality-gate.md) 已決定（MapLibre 加 OpenFreeMap，不穩時改自己放 Protomaps 檔案）。實作的選擇見 [ADR-0050 草稿](../adr/0050-maplibre-openfreemap-for-osm-trip-maps.md)。
 
 ## 非目標
 
@@ -28,7 +28,7 @@ created: 2026-12-26
 - 功能與 Google 版相同：全部天數／單日切換、每天的顏色、站序編號、住宿與三餐標記、依當天順序的連線（含拖拉過的餐點，ADR-0010）、自動縮放到看得到所有標記
 - 點標記顯示名稱、原文名稱、介紹與「在 Google 地圖開啟」（`buildItemMapsUrl`）；點連線開啟當天的 Google 地圖導航（`buildDirectionsUrl`）
 - 地圖上看得到 OpenFreeMap、OpenMapTiles、OpenStreetMap 的出處，手機上也不被遮住
-- 底圖的城市與行政區優先顯示繁體中文，沒有時依序退回其他中文、拉丁拼音加當地文字；街道與店家大多沒有中文，照退回的方式顯示（見 ADR-0049 的抽查）
+- 底圖的城市與行政區優先顯示繁體中文，沒有時依序退回其他中文、拉丁拼音加當地文字；街道與店家大多沒有中文，照退回的方式顯示（見 ADR-0050 的抽查）
 - 開 OSM 行程的地圖時，瀏覽器不向任何 Google 網域送出地圖請求，也不呼叫 `enrich` 路由（瀏覽器檢查）
 - 圖磚讀不到時顯示說明，日期按鈕與切回列表仍可用，頁面不壞掉
 - 列表模式不下載地圖程式（MapLibre 只在打開地圖時載入）
@@ -75,7 +75,7 @@ flowchart LR
 
 ## 任務拆解
 
-1. 技術驗證：在 Next.js 16（Turbopack）載入 MapLibre 與它的 worker，`npm run build` 通過；確認東京與首爾的顯示效果（含中文地名）與增加的下載量。結果補進 ADR-0049，使用者確認後才繼續（#586）
+1. 技術驗證：在 Next.js 16（Turbopack）載入 MapLibre 與它的 worker，`npm run build` 通過；確認東京與首爾的顯示效果（含中文地名）與增加的下載量。結果補進 ADR-0050，使用者確認後才繼續（#586）
 2. 抽出共用的標記資料、當天順序與日期按鈕，Google 版改用它們，行為不變，補單元測試（#587）
 3. `OsmItineraryMap`：底圖、標記、連線、自動縮放、點標記的資訊、出處；加 `/dev/design` 文件頁（假座標）（#588）
 4. 接上 `ViewContent`；錯誤與沒有座標的狀態、手機手勢、鍵盤操作、CSP（#589）
@@ -85,7 +85,7 @@ flowchart LR
 ## 完成後遷移清單
 
 - [ ] 功能頁：`docs/features/osm-trips.md`（畫面那一列）、`docs/features/mobile-layout.md`（若手勢行為不同）
-- [ ] ADR：ADR-0049 改成 Accepted
+- [ ] ADR：ADR-0050 改成 Accepted
 - [ ] `.claude/rules/google-places.md`：「地圖模式顯示『這份行程暫時沒有地圖』」那一段
 - [ ] `docs/data-sources.md`、`/privacy#data-sources`：OpenFreeMap、OpenMapTiles
 - [ ] `docs/architecture.md`、`README.md`：技術棧的地圖

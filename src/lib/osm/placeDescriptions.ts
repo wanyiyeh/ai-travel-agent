@@ -140,6 +140,18 @@ export const descriptionReplySchema = z.object({
 });
 export type DescriptionReply = z.infer<typeof descriptionReplySchema>;
 
+/** A description as it is kept: the text, and the hash of the data it was written from. */
+export interface DescriptionEntry {
+  text: string;
+  hash: string;
+}
+
+/** Why a trimmed text can't be kept, or undefined when it can. */
+function textProblem(trimmed: string): "empty" | "too long" | undefined {
+  if (!trimmed) return "empty";
+  return [...trimmed].length > DESCRIPTION_MAX_CHARS ? "too long" : undefined;
+}
+
 /**
  * The reply's descriptions for the places asked about, by id. An unknown id,
  * an empty or overlong text is left out, so that place is tried again on the
@@ -153,11 +165,95 @@ export function acceptedDescriptions(
   const out = new Map<string, string>();
   for (const { id, text } of reply.descriptions) {
     const trimmed = text.trim();
-    if (!asked.has(id) || !trimmed) continue;
-    if ([...trimmed].length > DESCRIPTION_MAX_CHARS) continue;
+    if (!asked.has(id) || textProblem(trimmed)) continue;
     out.set(id, trimmed);
   }
   return out;
+}
+
+/** What a country's descriptions need: which are kept, and which are to write. */
+export interface DescriptionPlan {
+  /** Earlier descriptions whose place hasn't changed, by id. */
+  kept: Map<string, DescriptionEntry>;
+  /** Every place that gets a description, by id, in the file's order. */
+  described: Map<string, { input: DescriptionInput; hash: string }>;
+}
+
+export function planDescriptions(
+  places: readonly PackagedPlace[],
+  previous: ReadonlyMap<string, DescriptionEntry>,
+): DescriptionPlan {
+  const plan: DescriptionPlan = { kept: new Map(), described: new Map() };
+  for (const p of places) {
+    if (!isDescribed(p)) continue;
+    const input = descriptionInput(p);
+    const hash = descriptionHash(input);
+    plan.described.set(p.id, { input, hash });
+    const old = previous.get(p.id);
+    if (old?.hash === hash) plan.kept.set(p.id, old);
+  }
+  return plan;
+}
+
+/**
+ * What an export asked for (#592), kept next to its batches: the hash each
+ * place had then, so an import can tell when a place has changed since.
+ */
+export const descriptionExportSchema = z.object({
+  country: z.string().regex(/^[a-z]{2}$/),
+  version: z.string().min(1),
+  hashes: z.record(z.string(), z.string().min(1)),
+});
+export type DescriptionExport = z.infer<typeof descriptionExportSchema>;
+
+/**
+ * One exported batch: the rules, the places and the reply's shape, for a
+ * Claude Code session to write from without calling the API.
+ */
+export function descriptionBatchText(
+  inputs: readonly DescriptionInput[],
+  replyFileName: string,
+): string {
+  return `${DESCRIPTION_SYSTEM_PROMPT}
+
+把回覆存成同一個資料夾的 ${replyFileName}，格式是：
+
+{"descriptions":[{"id":"清單裡的編號","text":"介紹"}]}
+
+${descriptionUserMessage(inputs)}
+`;
+}
+
+export type DescriptionRejection =
+  "not asked for" | "place changed" | "empty" | "too long";
+
+/**
+ * The replies to an export, checked against what was asked and the places as
+ * they are now. Merge `accepted` over the plan's kept descriptions: a place
+ * not in it keeps the one it has.
+ */
+export function importDescriptions(
+  reply: DescriptionReply,
+  asked: Readonly<DescriptionExport["hashes"]>,
+  described: DescriptionPlan["described"],
+): {
+  accepted: Map<string, DescriptionEntry>;
+  rejected: { id: string; reason: DescriptionRejection }[];
+} {
+  const accepted = new Map<string, DescriptionEntry>();
+  const rejected: { id: string; reason: DescriptionRejection }[] = [];
+  for (const { id, text } of reply.descriptions) {
+    const trimmed = text.trim();
+    const hash = Object.hasOwn(asked, id) ? asked[id] : undefined;
+    const reason = !hash
+      ? "not asked for"
+      : described.get(id)?.hash !== hash
+        ? "place changed"
+        : textProblem(trimmed);
+    if (reason) rejected.push({ id, reason });
+    else accepted.set(id, { text: trimmed, hash: hash! });
+  }
+  return { accepted, rejected };
 }
 
 /** The tile a point falls in, e.g. "142_559". */

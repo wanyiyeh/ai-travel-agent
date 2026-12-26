@@ -1,4 +1,4 @@
-# ADR-0049：OSM 行程的地圖用 MapLibre 加 OpenFreeMap，跟 Google 地圖分成兩個元件
+# ADR-0050：OSM 行程的地圖用 MapLibre 加 OpenFreeMap，跟 Google 地圖分成兩個元件
 
 日期：2026-12-26
 狀態：Accepted

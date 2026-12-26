@@ -55,6 +55,7 @@
 | 街區           | `districts` / `isDistrict` / `district`                          | OSM 有 wikidata 的地名（仁寺洞、三清洞）；地點檔的類別是 `districts`、地點種類是 `district`，Claude 評到門檻才算景點（ADR-0034）                |
 | 夜間街區       | `night` / `NIGHT_DISTRICT_TYPE` / `night_district`               | Claude 標為晚上才值得去的街區或酒吧街（新宿黃金街）；地點檔的欄位是 `night`，地點種類多一個 `night_district`，排成晚餐後的固定行程（ADR-0035）  |
 | 地標           | `landmarks` / `isLandmark`                                       | OSM 只標成建築、帶 wikidata 的知名地點（東大門設計廣場、崇禮門）；地點檔的類別是 `landmarks`，Claude 評到門檻才算景點，目前只收韓國（ADR-0043） |
+| 代表景點       | `landmark`（`itineraryCityGen.ts`）                              | 城市候選池裡知名度最高的景點；OSM 行程漏掉它時換掉最弱的一天（ADR-0049）。跟地點檔的「地標」類別無關                                            |
 | 機場查詢模組   | `airportIndex`（`lookupAirport`）                                | 依 IATA 代碼查城市、座標、國家、貨幣；人工清單 `AIRPORTS` 優先，生成資料補上（ADR-0011）                                                        |
 | 生成的機場資料 | `airports.generated.json` / `countries.generated.json`           | `npm run build-airports` 從開放資料產生的機場與國家資料                                                                                         |
 | 物價水準       | `priceLevel`                                                     | 一國物價相對美國的比例，由世界銀行的購買力平價換算係數除以匯率；用來粗估物價表沒有的貨幣                                                        |
@@ -84,7 +85,7 @@
 | 必去景點     | `mustSee`（`src/lib/chat/mustSee.ts`）                                          | OSM 行程從聊天加新城市時旅客指定要去的景點，在地點檔比對後當成一般景點排進新城市（ADR-0037）                       |
 | 依描述找地點 | `withRequestedPlaces`（`src/lib/chat/requestedPlaces.ts`）、`request`、`picked` | OSM 行程的聊天在確認前，依旅客描述的條件（`request`）找好的景點或餐廳（`picked`）（ADR-0048）                      |
 | 地圖標記     | `MapPlace` / `groupMapPlaces`（`src/lib/mapMarkers.ts`）                        | OSM 行程地圖上的一個標記；同一個座標的項目合成一個                                                                 |
-| 底圖樣式     | `MAP_STYLE_URL`（`src/lib/osm/mapStyle.ts`）                                    | OSM 行程地圖的底圖長相與圖磚來源，目前是 OpenFreeMap（ADR-0049）                                                   |
+| 底圖樣式     | `MAP_STYLE_URL`（`src/lib/osm/mapStyle.ts`）                                    | OSM 行程地圖的底圖長相與圖磚來源，目前是 OpenFreeMap（ADR-0050）                                                   |
 | 知識段落     | `KnowledgeChunk`、`KnowledgePassage`                                            | 從 Wikivoyage 條目切出的一段文字，聊天回答旅遊知識的唯一依據（ADR-0044）                                           |
 | 知識檔       | `KnowledgeFile`（`src/lib/rag/knowledgeFile.ts`）                               | 一個國家的所有知識段落，附條目、網址、版本日期與授權，打包成一個檔放 R2（ADR-0044）                                |
 | 向量索引     | `VectorIndex`（`src/lib/rag/vectorIndex.ts`）                                   | 知識檔每一段的向量，跟知識檔同版本、一起換；檢索時在記憶體比對（ADR-0045）                                         |

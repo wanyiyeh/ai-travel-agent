@@ -1,6 +1,6 @@
 // What an itinerary map draws, worked out from the trip's days: the markers
 // and each day's route. Knows nothing about the map library, so the Google
-// map and the OpenStreetMap one share it (ADR-0049).
+// map and the OpenStreetMap one share it (ADR-0050).
 
 import { MEAL_TYPES, type Day, type MealType } from "@/types/itinerary";
 import {

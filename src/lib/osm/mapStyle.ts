@@ -1,4 +1,4 @@
-// The base map of an OpenStreetMap trip's map (ADR-0049): where the tiles
+// The base map of an OpenStreetMap trip's map (ADR-0050): where the tiles
 // come from and which language its labels use. Moving to our own Protomaps
 // file means changing only this module and the CSP host.
 

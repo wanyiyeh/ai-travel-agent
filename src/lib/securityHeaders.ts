@@ -52,7 +52,7 @@ export function buildContentSecurityPolicy(isDev: boolean): string {
     "style-src": ["'self'", "'unsafe-inline'", ...GOOGLE_MAPS.style],
     "img-src": ["'self'", "data:", "blob:", ...GOOGLE_MAPS.img],
     "font-src": ["'self'", "data:", ...GOOGLE_MAPS.font],
-    // MapLibre fetches the OSM map's style, tiles, fonts and icons (ADR-0049).
+    // MapLibre fetches the OSM map's style, tiles, fonts and icons (ADR-0050).
     // Dev adds the HMR websocket.
     "connect-src": [
       "'self'",

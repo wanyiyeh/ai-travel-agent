@@ -60,7 +60,7 @@ flowchart TD
 
 聊天的旅遊知識（PLAN-014）也打包成檔案：`npm run rag-fetch-wikivoyage` 把英文 Wikivoyage 的日韓條目切段成知識檔（[ADR-0044](adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)），`rag-build` 用本機的多語模型算成向量索引，`rag-upload` 放上 R2 的 `rag/`（[ADR-0045](adr/0045-local-multilingual-embedding-and-vector-files.md)）。伺服器用 `src/lib/rag/knowledgeStore.ts` 載入、`retrieve.ts` 在記憶體找最接近的段落；聊天經由 `src/lib/chat/knowledge.ts` 使用（[行程聊天助理](features/itinerary-chat.md)）。地點沒有向量索引：聊天依描述找地點時，`src/lib/chat/requestedPlaces.ts` 直接從地點檔挑（[ADR-0048](adr/0048-claude-picks-nearby-places-for-chat-requests.md)）。
 
-行程頁的地圖依 `Itinerary.placeSource` 分成兩個元件，不混用：Google 行程是 `src/components/ItineraryMap.tsx`，OSM 行程是 `src/components/OsmTripMap.tsx`（MapLibre 加 OpenFreeMap，[ADR-0049](adr/0049-maplibre-openfreemap-for-osm-trip-maps.md)）。兩者共用 `src/lib/mapMarkers.ts` 整理標記與當天順序。
+行程頁的地圖依 `Itinerary.placeSource` 分成兩個元件，不混用：Google 行程是 `src/components/ItineraryMap.tsx`，OSM 行程是 `src/components/OsmTripMap.tsx`（MapLibre 加 OpenFreeMap，[ADR-0050](adr/0050-maplibre-openfreemap-for-osm-trip-maps.md)）。兩者共用 `src/lib/mapMarkers.ts` 整理標記與當天順序。
 
 ## 資料模型
 

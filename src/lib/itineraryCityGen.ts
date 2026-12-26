@@ -127,6 +127,7 @@ import {
 import { osmFieldsOf } from "@/lib/placeStorage";
 import { isClosedOn, isOpenAt } from "@/lib/osm/openingHours";
 import { DISTRICT_TYPE } from "@/lib/osm/placeTypes";
+import { estimateLeg } from "@/lib/estimateTravelTimeSource";
 
 /**
  * Whether the place behind a stop is closed all of `date` by its OSM
@@ -1601,6 +1602,13 @@ const SUPPLEMENT_ATTRACTION_TYPES = [
 // an intensive 東京 day with 3 of 6 (plan/attraction-candidate-pool.md).
 const DAY_APART_KM = 5;
 
+// OSM trips (ADR-0049): how much more famous than the best sight of the
+// stay's weakest day the city's best known one must be to take that day over,
+// on ranking.ts's 2-10 scale. At 3, 鹿兒島 still went without 仙巖園.
+const LANDMARK_FAME_GAP = 2;
+// Fewer stops than this and the day stays as it was without the landmark.
+const LANDMARK_DAY_MIN_STOPS = 2;
+
 // How far out of town a seasonal highlight must be for its day to be left
 // without the DAY_APART_KM limit, so it can be the suburb in the morning and
 // the city after (箕面, ~20km from 大阪). Inside town (釜山大學, 6.8km) the
@@ -2217,7 +2225,8 @@ async function generateDayStopsViaScheduler(
     // by 15:00. Longer days than estimated get trimmed at the day's end anyway.
     const blocksOf = (dayIdx: number) =>
       (fixedByDay[dayIdx] ?? []).map((e) => e.block);
-    const capacitiesFor = (pool: PlaceCandidate[]) => {
+    // `travelMinutes`: the way there and back, on a day out to a far landmark.
+    const capacitiesFor = (pool: PlaceCandidate[], travelMinutes = 0) => {
       const estimateFrom = pool.filter((p) => !themeOnlyIds.has(p.placeId));
       const candidateTypes = placeCandidatesToStopCandidates(
         estimateFrom,
@@ -2226,7 +2235,7 @@ async function generateDayStopsViaScheduler(
         estimateStopCapacity({
           pace,
           dayStartMinute: start,
-          dayEndMinute,
+          dayEndMinute: dayEndMinute - travelMinutes,
           candidateTypes,
           fixedBlocks: blocksOf(dayIdx),
         }),
@@ -2256,6 +2265,8 @@ async function generateDayStopsViaScheduler(
 
     const converted = placeCandidatesToStopCandidates(pool);
     const { candidateById } = converted;
+    // Before any top-up adds to candidateById.
+    const poolIds = [...candidateById.keys()];
     const candidates = preferenceIntent.seniors
       ? withAccessibleBoost(converted.candidates, candidateById)
       : converted.candidates;
@@ -2294,56 +2305,78 @@ async function generateDayStopsViaScheduler(
       return isOnTheme(place?.types, theme, place?.name);
     };
     const spreadKm = preferenceIntent.seniors ? SENIORS_SPREAD_KM : undefined;
-    const firstPass = partitionCandidatesWithSeeds(
-      dayCandidates,
-      counts,
-      interestWeights,
-      anchor,
-      {
-        themes: dayThemes.map((theme, dayIdx) => {
-          const highlights = reservedByDay[dayIdx];
-          if (highlights?.length) {
-            const ids = new Set(highlights.map((p) => p.placeId));
-            return {
-              onTheme: (c: { id: string }) => ids.has(c.id),
-              themeCount: Math.min(ids.size, counts[dayIdx]),
-            };
-          }
-          return theme
-            ? {
-                onTheme: onTheme(theme),
-                themeCount: counts[dayIdx] - popularSlots(counts[dayIdx]),
-              }
-            : undefined;
-        }),
-        isPopular: (c) => popularIds.has(c.id),
-        popularityRank: (c) => popularityRank.get(c.id),
-        reservedDay: (c) => seasonalDayOf.get(c.id),
-        ...(spreadKm !== undefined ? { spreadKm } : {}),
-        maxApartKm: DAY_APART_KM,
-        suburbReservedKm: SUBURB_HIGHLIGHT_KM,
-        closedOn: (c, dayIdx) =>
-          closedOnDate(candidateById, c, datesByDay[dayIdx]),
-        onePerDay: (c) => isDistrictStop(candidateById, c),
-      },
-    );
+    const reach = {
+      ...(spreadKm !== undefined ? { spreadKm } : {}),
+      maxApartKm: DAY_APART_KM,
+      // A day's seasonal highlight may be far off; the top-up keeps to the rest.
+      reservedDay: (c: StopCandidate) => seasonalDayOf.get(c.id),
+      closedOn: (c: StopCandidate, dayIdx: number) =>
+        closedOnDate(candidateById, c, datesByDay[dayIdx]),
+      onePerDay: (c: StopCandidate) => isDistrictStop(candidateById, c),
+    };
+    // Which places go on which day: `dayCounts[i]` of `from` on day i, topped
+    // up to `targets[i]`. `usedIds` are taken already. With `landmark`, its
+    // day starts from it and fills up around it.
+    const groupByDay = async (
+      from: StopCandidate[],
+      dayCounts: number[],
+      targets: number[],
+      usedIds: Set<string>,
+      landmark?: { id: string; dayIdx: number },
+    ): Promise<StopCandidate[][]> => {
+      const firstPass = partitionCandidatesWithSeeds(
+        from,
+        dayCounts,
+        interestWeights,
+        anchor,
+        {
+          themes: dayThemes.map((theme, dayIdx) => {
+            if (landmark?.dayIdx === dayIdx)
+              return {
+                onTheme: (c: { id: string }) => c.id === landmark.id,
+                themeCount: 1,
+              };
+            const highlights = reservedByDay[dayIdx];
+            if (highlights?.length) {
+              const ids = new Set(highlights.map((p) => p.placeId));
+              return {
+                onTheme: (c: { id: string }) => ids.has(c.id),
+                themeCount: Math.min(ids.size, dayCounts[dayIdx]),
+              };
+            }
+            return theme
+              ? {
+                  onTheme: onTheme(theme),
+                  themeCount:
+                    dayCounts[dayIdx] - popularSlots(dayCounts[dayIdx]),
+                }
+              : undefined;
+          }),
+          isPopular: (c) => popularIds.has(c.id),
+          popularityRank: (c) => popularityRank.get(c.id),
+          suburbReservedKm: SUBURB_HIGHLIGHT_KM,
+          ...reach,
+        },
+      );
 
-    // A day left short of its capacity, by the reach limit or a pool that ran
-    // out, looks again around its own seed and tops up from there.
-    const shortSeeds = firstPass.seeds.filter(
-      (seed, dayIdx): seed is StopCandidate =>
-        seed !== undefined &&
-        firstPass.days[dayIdx].length < capacities[dayIdx],
-    );
-    const aroundSeeds = await placesAroundSeeds(
-      shortSeeds,
-      placeSource,
-      new Set([...candidateById.keys(), ...lockedIds]),
-      [...pool, ...visited],
-      stayMonths,
-    );
-    let dayGroups = firstPass.days;
-    if (aroundSeeds.length > 0) {
+      // A day left short of its capacity, by the reach limit or a pool that ran
+      // out, looks again around its own seed and tops up from there.
+      const shortSeeds = firstPass.seeds.filter(
+        (seed, dayIdx): seed is StopCandidate =>
+          seed !== undefined && firstPass.days[dayIdx].length < targets[dayIdx],
+      );
+      const aroundSeeds = await placesAroundSeeds(
+        shortSeeds,
+        placeSource,
+        new Set([...poolIds, ...usedIds]),
+        [
+          ...pool,
+          ...visited,
+          ...[...usedIds].flatMap((id) => candidateById.get(id) ?? []),
+        ],
+        stayMonths,
+      );
+      if (aroundSeeds.length === 0) return firstPass.days;
       const extra = placeCandidatesToStopCandidates(aroundSeeds);
       for (const [id, place] of extra.candidateById)
         candidateById.set(id, place);
@@ -2351,56 +2384,159 @@ async function generateDayStopsViaScheduler(
         ? withAccessibleBoost(extra.candidates, candidateById)
         : extra.candidates;
       const shortfall = firstPass.days.reduce(
-        (sum, day, dayIdx) =>
-          sum + Math.max(0, capacities[dayIdx] - day.length),
+        (sum, day, dayIdx) => sum + Math.max(0, targets[dayIdx] - day.length),
         0,
       );
-      dayGroups = fillShortDays(
+      return fillShortDays(
         firstPass.days,
         firstPass.seeds,
-        capacities,
+        targets,
         shelter.pool(extraCandidates, shortfall),
         interestWeights,
-        {
-          ...(spreadKm !== undefined ? { spreadKm } : {}),
-          maxApartKm: DAY_APART_KM,
-          // A day's seasonal highlight may be far off; the top-up keeps to the rest.
-          reservedDay: (c) => seasonalDayOf.get(c.id),
-          closedOn: (c, dayIdx) =>
-            closedOnDate(candidateById, c, datesByDay[dayIdx]),
-          onePerDay: (c) => isDistrictStop(candidateById, c),
-        },
+        reach,
       );
-    }
+    };
 
-    const skeletonsByDay: SkeletonStop[][] = dayGroups.map((group, dayIdx) =>
-      group.length > 0
-        ? withinDayEnd(
-            buildDaySkeleton(group, {
-              count: group.length,
-              pace,
-              dayStartMinute: dayStarts[dayIdx],
-              dayEndMinute,
-              interestWeights,
+    // OSM trips only (ADR-0049): a day whose first stop is this far from the
+    // lodging starts later and ends earlier, by the way there and back.
+    const onOsm = placeSource.name === "osm";
+    const isFarOut = (stop: { lat: number; lng: number } | undefined) =>
+      onOsm &&
+      stop !== undefined &&
+      haversineKm(anchor.lat, anchor.lng, stop.lat, stop.lng) > DAY_APART_KM;
+    const minutesFromLodging = (stop: { lat: number; lng: number }) => {
+      const km = haversineKm(anchor.lat, anchor.lng, stop.lat, stop.lng);
+      const { durationSeconds } = estimateLeg(
+        anchor,
+        stop,
+        shelter.pickMode(km),
+      );
+      return Math.ceil(durationSeconds / 300) * 5;
+    };
+    const scheduleDay = (
+      group: StopCandidate[],
+      dayIdx: number,
+    ): SkeletonStop[] => {
+      if (group.length === 0) return [];
+      const between = (startMinute: number, endMinute: number) =>
+        withinDayEnd(
+          buildDaySkeleton(group, {
+            count: group.length,
+            pace,
+            dayStartMinute: startMinute,
+            dayEndMinute: endMinute,
+            interestWeights,
+            anchor,
+            origin: dayOrigin(
+              group,
+              (c) => seasonalDayOf.get(c.id) === dayIdx,
               anchor,
-              origin: dayOrigin(
-                group,
-                (c) => seasonalDayOf.get(c.id) === dayIdx,
-                anchor,
-              ),
-              // A hot month keeps outdoor places off midday too, without narrowing the pool.
-              isOutdoor:
-                shelter.isOutdoor ??
-                (conditionsByDay[dayIdx]?.hot ? outdoorOf : undefined),
-              fixedBlocks: blocksOf(dayIdx),
-              sunsetMinute: conditionsByDay[dayIdx]?.sunsetMinute,
-              isOutdoorInDark: outdoorOf,
-              closedAt: closedAtOn(candidateById, datesByDay[dayIdx]),
-            }),
-            dayEndMinute,
+            ),
+            // A hot month keeps outdoor places off midday too, without narrowing the pool.
+            isOutdoor:
+              shelter.isOutdoor ??
+              (conditionsByDay[dayIdx]?.hot ? outdoorOf : undefined),
+            fixedBlocks: blocksOf(dayIdx),
+            sunsetMinute: conditionsByDay[dayIdx]?.sunsetMinute,
+            isOutdoorInDark: outdoorOf,
+            closedAt: closedAtOn(candidateById, datesByDay[dayIdx]),
+          }),
+          endMinute,
+        );
+      const skeleton = between(dayStarts[dayIdx], dayEndMinute);
+      const [first] = skeleton;
+      const last = skeleton.at(-1);
+      return first && last && isFarOut(first)
+        ? between(
+            dayStarts[dayIdx] + minutesFromLodging(first),
+            dayEndMinute - minutesFromLodging(last),
           )
-        : [],
+        : skeleton;
+    };
+
+    const dayGroups = await groupByDay(
+      dayCandidates,
+      counts,
+      capacities,
+      lockedIds,
     );
+    const skeletonsByDay = dayGroups.map(scheduleDay);
+
+    // The city's best known sight, when the whole stay left it out: scored by
+    // distance from the lodging, 日光東照宮 lost to the small sights near the
+    // hotel. It takes over the day with the least to see, if that day is
+    // better for it (ADR-0049). The other days stay as they are.
+    const fameOf = (id: string) => candidateById.get(id)?.fame ?? 0;
+    const withLandmark = async (): Promise<
+      { dayIdx: number; skeleton: SkeletonStop[] } | undefined
+    > => {
+      if (!onOsm) return undefined;
+      const choosable = new Map(dayCandidates.map((c) => [c.id, c]));
+      // One already on the trip counts: then nothing is missing.
+      const [best] = places
+        .filter((p) => choosable.has(p.placeId) || lockedIds.has(p.placeId))
+        .sort((a, b) => (b.fame ?? 0) - (a.fame ?? 0));
+      const landmark = best && choosable.get(best.placeId);
+      if (
+        !landmark ||
+        seasonalDayOf.has(landmark.id) ||
+        skeletonsByDay.flat().some((s) => s.id === landmark.id)
+      )
+        return undefined;
+      const weakest = skeletonsByDay
+        .map((skeleton, dayIdx) => ({
+          dayIdx,
+          fame: Math.max(0, ...skeleton.map((s) => fameOf(s.id))),
+        }))
+        // A day planned around something else (a day trip, a seasonal
+        // highlight, a must-see place) keeps it.
+        .filter(
+          ({ dayIdx }) =>
+            capacities[dayIdx] > 0 &&
+            !ownTitleDays.has(dayIdx) &&
+            !reservedByDay[dayIdx]?.length,
+        )
+        .sort((a, b) => a.fame - b.fame)[0];
+      if (
+        !weakest ||
+        fameOf(landmark.id) - weakest.fame < LANDMARK_FAME_GAP ||
+        closedOnDate(candidateById, landmark, datesByDay[weakest.dayIdx])
+      )
+        return undefined;
+      const { dayIdx } = weakest;
+      const elsewhere = new Set(
+        dayGroups.flatMap((group, i) =>
+          i === dayIdx ? [] : group.map((c) => c.id),
+        ),
+      );
+      const free = dayCandidates.filter((c) => !elsewhere.has(c.id));
+      // As many stops as usual first, whatever ends too late being left out.
+      // When that is the landmark itself (last on the way), as many as fit
+      // beside the way there and back.
+      const travel = isFarOut(landmark) ? 2 * minutesFromLodging(landmark) : 0;
+      for (const travelMinutes of travel > 0 ? [0, travel] : [0]) {
+        const capacity = capacitiesFor(pool, travelMinutes)[dayIdx];
+        const onlyThatDay = capacities.map((_, i) =>
+          i === dayIdx ? capacity : 0,
+        );
+        const groups = await groupByDay(
+          free,
+          onlyThatDay,
+          onlyThatDay,
+          new Set([...lockedIds, ...elsewhere]),
+          { id: landmark.id, dayIdx },
+        );
+        const skeleton = scheduleDay(groups[dayIdx], dayIdx);
+        if (
+          skeleton.length >= LANDMARK_DAY_MIN_STOPS &&
+          skeleton.some((s) => s.id === landmark.id)
+        )
+          return { dayIdx, skeleton };
+      }
+      return undefined;
+    };
+    const landmarkDay = await withLandmark();
+    if (landmarkDay) skeletonsByDay[landmarkDay.dayIdx] = landmarkDay.skeleton;
 
     // A day only claims its theme when it actually got an on-theme stop.
     const themeByDay = skeletonsByDay.map((skeleton, dayIdx) => {
@@ -2441,6 +2577,9 @@ async function generateDayStopsViaScheduler(
           .map((c) => c.id);
       }),
       themeByDay,
+      farSightsByDay: skeletonsByDay.map((skeleton) =>
+        isFarOut(skeleton[0]) ? skeleton : undefined,
+      ),
     };
   } catch (err) {
     console.warn("[generateDayStopsViaScheduler] falling back to LLM:", err);
@@ -2458,6 +2597,11 @@ export type ThemedDayStops = {
    * is a market, which its name doesn't say.
    */
   coreIdsByDay?: string[][];
+  /**
+   * The sights, in visiting order, of a day whose first one is far from the
+   * lodging, OSM trips only: lunch is found by them (ADR-0049).
+   */
+  farSightsByDay?: ({ lat: number; lng: number }[] | undefined)[];
 };
 
 /**

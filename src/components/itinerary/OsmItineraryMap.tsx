@@ -39,7 +39,7 @@ import type { MealType } from "@/types/itinerary";
 import { MEAL_LABELS } from "./MealItem";
 
 // MapLibre looks for its worker next to its own file, where Turbopack doesn't
-// put it: without this URL the map stays blank (ADR-0049).
+// put it: without this URL the map stays blank (ADR-0050).
 const WORKER_URL = new URL(
   "maplibre-gl/dist/maplibre-gl-worker.mjs",
   import.meta.url,
