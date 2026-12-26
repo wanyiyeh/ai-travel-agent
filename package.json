@@ -32,6 +32,7 @@
     "osm-download": "tsx scripts/osm-download.ts",
     "osm-must-see": "tsx scripts/osm-must-see.ts",
     "osm-lunches": "tsx scripts/osm-lunches.ts",
+    "osm-day-trips": "tsx scripts/osm-day-trips.ts",
     "rag-fetch-wikivoyage": "tsx scripts/rag-fetch-wikivoyage.ts",
     "rag-build": "tsx scripts/rag-build.ts",
     "rag-eval": "tsx scripts/rag-eval.ts",
