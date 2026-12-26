@@ -2462,27 +2462,35 @@ async function generateDayStopsViaScheduler(
     );
     const skeletonsByDay = dayGroups.map(scheduleDay);
 
-    // The city's best known sight, when the whole stay left it out: scored by
-    // distance from the lodging, 日光東照宮 lost to the small sights near the
-    // hotel. It takes over the day with the least to see, if that day is
-    // better for it (ADR-0049). The other days stay as they are.
+    // The city's best known sight, or one just as famous, when the whole stay
+    // left it out: scored by distance from the lodging, 日光東照宮 lost to the
+    // small sights near the hotel. It takes over the day with the least to
+    // see, if that day is better for it (ADR-0049, ADR-0053). The other days
+    // stay as they are.
     const fameOf = (id: string) => candidateById.get(id)?.fame ?? 0;
     const withLandmark = async (): Promise<
       { dayIdx: number; skeleton: SkeletonStop[] } | undefined
     > => {
       if (!onOsm) return undefined;
       const choosable = new Map(dayCandidates.map((c) => [c.id, c]));
-      // One already on the trip counts: then nothing is missing.
-      const [best] = places
-        .filter((p) => choosable.has(p.placeId) || lockedIds.has(p.placeId))
-        .sort((a, b) => (b.fame ?? 0) - (a.fame ?? 0));
-      const landmark = best && choosable.get(best.placeId);
-      if (
-        !landmark ||
-        seasonalDayOf.has(landmark.id) ||
-        skeletonsByDay.flat().some((s) => s.id === landmark.id)
-      )
-        return undefined;
+      // One already on the trip still sets how famous the best are.
+      const known = places.filter(
+        (p) => choosable.has(p.placeId) || lockedIds.has(p.placeId),
+      );
+      const topFame = Math.max(0, ...known.map((p) => p.fame ?? 0));
+      const planned = new Set(skeletonsByDay.flat().map((s) => s.id));
+      // Fame is capped, so a big city has several at the top: any of them left
+      // out is missing, the first in the pool's order going first.
+      const missing = known.find(
+        (p) =>
+          (p.fame ?? 0) === topFame &&
+          choosable.has(p.placeId) &&
+          !lockedIds.has(p.placeId) &&
+          !seasonalDayOf.has(p.placeId) &&
+          !planned.has(p.placeId),
+      );
+      const landmark = missing && choosable.get(missing.placeId);
+      if (!landmark) return undefined;
       const weakest = skeletonsByDay
         .map((skeleton, dayIdx) => ({
           dayIdx,

@@ -222,8 +222,18 @@ function readPart(text: string): Rule[] | null {
   }
 }
 
+/**
+ * Whether the whole value is a bare "closed" or "off": how mappers mark a
+ * place that has shut down (#611). Beside other rules the word is left
+ * unread, since it may only mean "otherwise closed".
+ */
+export function isShutDown(openingHours: string | undefined): boolean {
+  return /^\s*(off|closed)\s*;?\s*$/i.test(openingHours ?? "");
+}
+
 /** The value's rules in order, or undefined when any part is outside the subset. */
 function parseRules(openingHours: string): Rule[] | undefined {
+  if (isShutDown(openingHours)) return [{ spans: [], additional: false }];
   // Comments and fallback rules are outside the subset, whatever they say.
   if (/["|]/.test(openingHours)) return undefined;
   const rules: Rule[] = [];

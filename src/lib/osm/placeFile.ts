@@ -15,6 +15,7 @@ import {
   type ImportedPlace,
   type PlaceCategory,
 } from "./importFeatures";
+import { toTraditional } from "./traditionalChinese";
 
 /** Bumped when a field changes meaning, so an old reader refuses a new file. */
 export const PLACE_FILE_FORMAT = 1;
@@ -199,7 +200,8 @@ const nonEmpty = (s: string | undefined | null) => s?.trim() || undefined;
 function traditionalName(names: Record<string, string>): string | undefined {
   for (const tag of TRADITIONAL_NAME_TAGS) {
     const name = nonEmpty(names[tag]);
-    if (name) return name;
+    // Mappers put Simplified names in these tags too (#609).
+    if (name) return toTraditional(name);
   }
   return undefined;
 }

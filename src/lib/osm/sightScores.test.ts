@@ -24,6 +24,7 @@ import {
   sightShortlist,
   SHORTLIST_RADIUS_KM,
   SHORTLIST_SIZE,
+  type SightScore,
 } from "./sightScores";
 
 const BUSAN = { lat: 35.1796, lng: 129.0756 };
@@ -297,6 +298,93 @@ describe("mergeCityScores", () => {
     );
     expect(merged.get("n2")).toEqual({ score: 4, sameAs: "n1" });
     expect(merged.get("n3")).toEqual({ score: 4 });
+  });
+
+  describe("which entry of a repeat stays (#608)", () => {
+    const merge = (
+      places: PackagedPlace[],
+      scores: Record<string, SightScore>,
+    ) => mergeCityScores(places, [{ center: BUSAN, scores }]);
+
+    it("keeps the better covered one, with the higher score and the night mark", () => {
+      const merged = merge(
+        [sight("n1"), sight("n2", { sitelinks: 11 }), sight("n3")],
+        {
+          n1: { score: 10, night: true },
+          n2: { score: 6, sameAs: "n1" },
+          n3: { score: 3, sameAs: "n1" },
+        },
+      );
+      expect(merged.get("n2")).toEqual({ score: 10, night: true });
+      expect(merged.get("n1")).toEqual({
+        score: 10,
+        night: true,
+        sameAs: "n2",
+      });
+      expect(merged.get("n3")).toEqual({ score: 3, sameAs: "n2" });
+    });
+
+    it("keeps Claude's choice when it has a Chinese name", () => {
+      const merged = merge(
+        [sight("n1", { zh: "出島" }), sight("n2", { sitelinks: 39 })],
+        { n1: { score: 10 }, n2: { score: 9, sameAs: "n1" } },
+      );
+      expect(merged.get("n1")).toEqual({ score: 10 });
+      expect(merged.get("n2")).toEqual({ score: 9, sameAs: "n1" });
+    });
+
+    it("moves from a named area to the sight it is named after", () => {
+      const area = sight("n1", {
+        zh: "大鞦韆區",
+        sitelinks: 4,
+        categories: ["districts"],
+        kind: { place: "quarter" },
+      });
+      const merged = merge([area, sight("w2", { sitelinks: 12 })], {
+        n1: { score: 6 },
+        w2: { score: 6, sameAs: "n1" },
+      });
+      expect(merged.get("w2")).toEqual({ score: 6 });
+      expect(merged.get("n1")?.sameAs).toBe("w2");
+    });
+
+    it("keeps Claude's choice when coverage is equal", () => {
+      const merged = merge(
+        [sight("n1", { sitelinks: 4 }), sight("n2", { sitelinks: 4 })],
+        { n1: { score: 6 }, n2: { score: 8, sameAs: "n1" } },
+      );
+      expect(merged.get("n1")).toEqual({ score: 6 });
+      expect(merged.get("n2")).toEqual({ score: 8, sameAs: "n1" });
+    });
+
+    it("never moves to an entry that would not be a sight", () => {
+      const building = sight("w2", {
+        sitelinks: 9,
+        categories: ["landmarks"],
+        kind: { building: "yes" },
+      });
+      const merged = merge([sight("n1"), building], {
+        n1: { score: 5 },
+        w2: { score: 5, sameAs: "n1" },
+      });
+      expect(merged.get("n1")).toEqual({ score: 5 });
+    });
+
+    it("never moves to an entry too far from another repeat", () => {
+      const merged = merge(
+        [
+          sight("n1"),
+          sight("n2", { sitelinks: 9, lat: BUSAN.lat + 0.015 }),
+          sight("n3", { lat: BUSAN.lat - 0.015 }),
+        ],
+        {
+          n1: { score: 5 },
+          n2: { score: 5, sameAs: "n1" },
+          n3: { score: 5, sameAs: "n1" },
+        },
+      );
+      expect(merged.get("n1")).toEqual({ score: 5 });
+    });
   });
 
   it("drops places no longer in the file", () => {

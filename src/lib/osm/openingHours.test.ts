@@ -95,6 +95,17 @@ describe("isClosedOn", () => {
   });
 });
 
+describe("a place that has shut down (#611)", () => {
+  it.each(["closed", "off", " Closed "])("reads %j as never open", (value) => {
+    expect(isClosedOn(value, MON)).toBe(true);
+    expect(isOpenAt(value, MON, at(12))).toBe(false);
+  });
+
+  it("doesn't guess what a bare closed means beside other rules", () => {
+    expect(isClosedOn("Mo-Fr 09:00-17:00; closed", MON)).toBeUndefined();
+  });
+});
+
 describe("isOpenAt", () => {
   it("checks the time against each span of the day", () => {
     const value = "Mo-Su 11:00-15:00, 17:00-22:00";

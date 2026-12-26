@@ -56,6 +56,7 @@ import {
 import { copiesRejectedLabel } from "@/lib/osm/wikidataLink";
 
 import { OSM_DB_URL } from "./lib/osmDb";
+import { loadRequiredNames } from "./lib/osmNameScope";
 import { loadNameTasks } from "./lib/osmNameTasks";
 import {
   loadSightScoreCache,
@@ -171,7 +172,11 @@ async function main() {
 
   const translations = parseCsv(readFileSync(translationFile, "utf8"));
   const tasks = await loadNameTasks(db, country);
-  const report = checkTranslations(tasks, translations);
+  const report = checkTranslations(
+    tasks,
+    translations,
+    await loadRequiredNames(db, country, tasks),
+  );
   for (const e of report.errors.slice(0, MAX_ERRORS_SHOWN))
     console.log(`- ${e}`);
   const { known, other } = report.coverage;

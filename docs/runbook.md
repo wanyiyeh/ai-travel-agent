@@ -158,11 +158,11 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 
 ## 更新 OSM 地點檔
 
-日韓的地點檔與介紹檔在本機產生，上傳到 R2 後才會被正式環境使用（[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)、[ADR-0029](adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）。各指令的參數見 README 的腳本表。
+各國的地點檔與介紹檔在本機產生，上傳到 R2 後才會被正式環境使用（[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)、[ADR-0029](adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）。各指令的參數見 README 的腳本表。
 
 1. 開 Docker Desktop，`npm run db:up`。
-2. `npm run osm-import -- jp kr`：下載 Geofabrik 的新檔，匯入本機 `travel_osm`（免費）。
-3. `npm run osm-names -- wikidata`、`npm run osm-names -- export`：抓熱門度、中文名與座標（座標用來確認 wikidata 是地點本身，ADR-0030）、匯出待翻清單；翻譯由使用者自己的程式做，`npm run osm-names -- check <檔案>` 通過才繼續。
+2. `npm run osm-import -- jp kr`：下載 Geofabrik 的新檔，匯入本機 `travel_osm`（免費）。只會動指定的國家。
+3. `npm run osm-names -- wikidata`、`npm run osm-names -- export`：抓熱門度、中文名與座標（座標用來確認 wikidata 是地點本身，ADR-0030）、匯出待翻清單；翻譯由使用者自己的程式做，`npm run osm-names -- check <檔案>` 通過才繼續。只翻熱門城市的國家（泰國）改用下面「加一個新國家」的第 4 步。
 4. `npm run osm-package -- <國家> <翻譯檔>`：打包成 `.cache/osm/packages/<國家>-<資料日期>.json.br`。輸出會列出被拒絕的 wikidata 連結與拿掉的宗教場所；照抄錯誤條目中文名的譯名先顯示原文，清單寫在 `.cache/osm/packages/<國家>-retranslate.csv`，交給翻譯程式重翻後再打包一次。重翻後仍在清單裡的，多半是跟錯誤條目同名的真地點（東福寺、豐南門）：使用者確認後用翻譯程式的 `import-review` 匯入成人工譯名（`source=human`），打包就不再擋（ADR-0032）。
 5. `npm run osm-score -- <國家>`：印要評分的城市、名單大小與估算（ADR-0031）。**付費，要先問（R1）**：`--yes` 每個還沒評過的城市呼叫 Claude 一次，分數存在 `.cache/osm/sight-scores/<國家>-<版本>.json` 並寫進地點檔。之後同版本重新打包（例如重翻譯名後）會自動套用，不用再跑。
 6. `npm run osm-describe -- <國家>`：印要寫幾則介紹與估算（只寫知名、新增或資料有改的地點，ADR-0027）。**付費，要先問（R1）**：`--submit --yes` 送 Message Batches，結束後 `--collect` 寫成介紹檔。沒有要寫的也要跑一次 `--collect`，把舊介紹沿用到新版本的資料夾。不想付 API 費用時，改用 Claude Code session 寫（見下方）。
@@ -183,6 +183,30 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 2026-12-20 的費用：日韓介紹第一次全部寫約 US$0.11（#485 的留言）。2026-12-26 替 18 個日本城市評分（含夜間判斷，共 36 次呼叫）約 US$0.09（#579）。
 
 評分清單加城市時，把評分半徑內的鄰近觀光地一起加：只評到一半的地區，有分數的小景點會排在沒分數的知名景點前面（#579 的箱根與小田原）。
+
+## 加一個新國家
+
+先只做熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫，其他地點顯示英文名或原文（[ADR-0052](adr/0052-session-names-and-describes-popular-osm-sights.md)）。泰國是照這個流程做的（#599）。除了評分與試排，全部免費；指令在 Git Bash 執行。
+
+1. **改設定**：
+   - `scripts/osm-import.ts` 的 `EXTRACTS`：Geofabrik 的檔案路徑。一個檔包含好幾國的（馬來西亞、新加坡）目前還不能切開。
+   - `src/lib/osm/sightScores.ts` 的 `SCORED_CITIES`：熱門城市，由使用者決定。評分、名稱、介紹共用這份清單。
+   - `src/lib/experimental/nameBatches.ts` 的 `SESSION_NAMED_COUNTRIES`；知名地點多半是小廟的大城市，用同檔的 `MIN_SITELINKS` 提高門檻。
+   - `src/lib/osm/placeSearch.ts` 的 `CITY_ALIASES`：OSM 沒有繁體名稱的城市。
+   - 當地文字台灣旅客看不懂的，比照泰文加進 `src/lib/osm/placeSearch.ts` 的 `displayNameOf`（改顯示英文名）與 `src/lib/experimental/osmNames.ts` 的 `FOREIGN_SCRIPT`（譯名不能殘留）。
+2. `npm run osm-import -- <國家>`，再 `npm run osm-import -- stats` 看各類別的筆數是否合理。
+3. `npm run osm-names -- wikidata`：抓知名度、現成的中文名與座標。
+4. **名稱**：
+   - `npm run osm-names -- batches <國家> --city=<城市>` 匯出一個城市，不加 `--city` 就是全部。找不到熱門城市時會停下來，回第 1 步補 `CITY_ALIASES`。
+   - 請 session 照每個 `batch-*.md` 裡的規則，把回覆存成同名的 `.json`。先做一個城市給使用者看過，再做其他城市。
+   - `npm run osm-names -- import <資料夾>` 檢查後併入 `.cache/osm/names/<國家>.csv`，印出退回的地點與原因。使用者改過的名稱在檔裡標 `source=human`，之後匯入不會覆蓋。
+5. `npm run osm-package -- <國家> .cache/osm/names/<國家>.csv`：打包。
+6. 評分與介紹：照上面「更新 OSM 地點檔」的第 5、6 步，介紹用 session 寫。評分要付費，先問（R1）。
+7. **試排**：本機 `.env` 的 `OSM_PLACE_COUNTRIES` 加上國家代碼，暫時不設 `R2_*`（否則讀的是 R2 的地點檔），用 `npm run dev:mock` 以管理者帳號產生兩個城市的行程。Claude 是真的，先問（R1）。使用者依 [ADR-0020](adr/0020-osm-by-country-after-quality-gate.md) 的三項標準（景點、餐廳、名稱）判斷。
+8. 通過後 `npm run osm-upload -- <國家> --yes`。程式合併、部署後，才在 Vercel 的 `OSM_PLACE_COUNTRIES` 加上國家給管理者試用，見「開放或關掉 OSM 行程」。
+9. 備份 `.cache/osm/names/<國家>.csv`：它不進 git，`osm-download` 也補不回來。
+
+泰國 9 個城市的評分是 17 次呼叫，約 US$0.04；曼谷、清邁各試排一份是 8 次呼叫，約 US$0.003（2026-12-26）。
 
 ## 更新旅遊知識檔
 

@@ -1,5 +1,5 @@
 /**
- * PLAN-010 (#472): import Japan's and Korea's OpenStreetMap places into the
+ * PLAN-010 (#472): import each country's OpenStreetMap places (EXTRACTS) into the
  * local working database travel_osm, the start of the packaging flow
  * (import → translate → check → package → upload).
  *
@@ -39,6 +39,7 @@ const GEOFABRIK = "https://download.geofabrik.de";
 const EXTRACTS: Record<string, string> = {
   jp: "asia/japan",
   kr: "asia/south-korea",
+  th: "asia/thailand",
 };
 const CACHE_DIR = resolve(".cache", "osm");
 const IMAGE = "ai-travel-agent-osmium";
@@ -283,7 +284,7 @@ async function stats(db: PrismaClient) {
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0)
-    throw new Error("Usage: osm-import <jp|kr>... | stats");
+    throw new Error("Usage: osm-import <jp|kr|th>... | stats");
   mkdirSync(CACHE_DIR, { recursive: true });
   const db = await ensureDatabase();
   try {

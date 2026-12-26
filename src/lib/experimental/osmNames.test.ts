@@ -4,7 +4,6 @@ import {
   checkTranslations,
   humanTranslatedIds,
   parseCsv,
-  simplifiedIn,
   toCsv,
   translatedNames,
   TRANSLATION_COLUMNS,
@@ -63,7 +62,7 @@ describe("checkTranslations", () => {
     ["a changed original", { name: "창덕궁" }, "original name differs"],
     ["simplified characters", { zh: "历史博物馆" }, "simplified characters"],
     ["Japanese forms", { zh: "国立公園" }, "simplified characters"],
-    ["hangul left in", { zh: "景福궁" }, "kana or hangul"],
+    ["hangul left in", { zh: "景福궁" }, "kana, hangul or Thai"],
     ["an unknown source", { source: "google" }, "source must be"],
     ["an unclear confidence", { confident: "maybe" }, "confident must be"],
   ])("reports %s", (_label, over, message) => {
@@ -79,12 +78,6 @@ describe("checkTranslations", () => {
     expect(checkTranslations(tasks, [{ id: "r1" }]).errors.join()).toContain(
       "missing column: zh",
     );
-  });
-
-  it("leaves Traditional names alone", () => {
-    expect(
-      simplifiedIn("國立歷史博物館、淺草寺、台北潮州街黃金骨稻赤、筑波山"),
-    ).toEqual([]);
   });
 });
 
