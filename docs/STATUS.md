@@ -6,6 +6,8 @@
 
 ## 現在在做什麼
 
+重新規劃時，兩個城市共用的頂級景點（高山與松本的上高地）會排進兩次一日遊，已修正（`src/lib/cityStayDays.ts` 的 `planSuburbTrip`）；只用假的地點檔測過。
+
 PLAN-015（OSM 行程的地圖，#585）已完成（PR #598，[ADR-0050](adr/0050-maplibre-openfreemap-for-osm-trip-maps.md)）：日韓行程切到地圖模式就看得到，東京、首爾、多城市行程與 iPhone Safari 都由使用者看過。目前沒有進行中的計畫。
 
 #597 已完成（PR #607，[ADR-0051](adr/0051-osm-lunch-by-the-days-sights.md)，取代 ADR-0049 的決策 6）：OSM 行程的午餐一律在當天景點附近找。477 份試排的午餐距離中位數從 1.46 降到 0.64 公里，換過的午餐沒有重複；大分、宮古島、美瑛等景點分散的地方仍有約 4% 的天超過 1.5 公里。
