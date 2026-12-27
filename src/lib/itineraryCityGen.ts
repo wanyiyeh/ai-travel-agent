@@ -128,6 +128,7 @@ import { osmFieldsOf } from "@/lib/placeStorage";
 import { isClosedOn, isOpenAt } from "@/lib/osm/openingHours";
 import { DISTRICT_TYPE } from "@/lib/osm/placeTypes";
 import { estimateLeg } from "@/lib/estimateTravelTimeSource";
+import { typicalStopMinutes, type Pace } from "@/lib/scheduler/assignTimeSlots";
 
 /**
  * Whether the place behind a stop is closed all of `date` by its OSM
@@ -151,6 +152,36 @@ function closedOnDate(
     date !== undefined &&
     isClosedOn(candidateById.get(c.id)?.openingHours, date) === true
   );
+}
+
+/** How finely noTimeOnDate tries the day's start times. */
+const VISIT_START_STEP_MINUTES = 15;
+
+/**
+ * Closed on `date`, or open too briefly for a whole visit in the day's hours,
+ * which buildDaySkeleton would drop: 胡志明紀念堂 shuts at 10:30 on weekdays,
+ * so a day from 09:00 never has it, and what's around it was planned there
+ * without it (#656).
+ */
+function noTimeOnDate(
+  candidateById: Map<string, PlaceCandidate>,
+  c: StopCandidate,
+  date: string | undefined,
+  pace: Pace,
+  dayStartMinute: number,
+  dayEndMinute: number,
+): boolean {
+  if (closedOnDate(candidateById, c, date)) return true;
+  const closedAt = closedAtOn(candidateById, date);
+  if (!closedAt || !candidateById.get(c.id)?.openingHours) return false;
+  const stay = typicalStopMinutes(c.type, pace);
+  for (
+    let start = dayStartMinute;
+    start + stay <= dayEndMinute;
+    start += VISIT_START_STEP_MINUTES
+  )
+    if (!closedAt(c, start) && !closedAt(c, start + stay - 1)) return false;
+  return true;
 }
 
 /**
@@ -521,13 +552,14 @@ async function generateTransitDayStopsViaScheduler(
     if (places.length === 0) return null;
 
     const lockedIds = new Set(lockedPlaceIds);
+    const visited = places.filter((p) => lockedIds.has(p.placeId));
     const pool = await withSupplementalAttractions(
       coords,
       placeSource,
       places.filter((p) => !lockedIds.has(p.placeId)),
       lockedIds,
       capacityFor([]),
-      places.filter((p) => lockedIds.has(p.placeId)),
+      visited,
     );
     const { candidates, candidateById } = placeCandidatesToStopCandidates(pool);
     if (candidates.length === 0) return null;
@@ -553,6 +585,8 @@ async function generateTransitDayStopsViaScheduler(
         maxApartKm: DAY_APART_KM,
         closedOn: (c) => closedOnDate(candidateById, c, date),
         onePerDay: (c) => isDistrictStop(candidateById, c),
+        ...nearRulesFor(placeSource),
+        elsewhere: visited,
       },
     );
     let [arrivalGroup] = firstPass.days;
@@ -562,7 +596,7 @@ async function generateTransitDayStopsViaScheduler(
         [seed],
         placeSource,
         new Set([...candidateById.keys(), ...lockedIds]),
-        [...pool, ...places.filter((p) => lockedIds.has(p.placeId))],
+        [...pool, ...visited],
         conditions ? [conditions.month] : [],
       );
       if (aroundSeed.length > 0) {
@@ -579,6 +613,8 @@ async function generateTransitDayStopsViaScheduler(
             maxApartKm: DAY_APART_KM,
             closedOn: (c) => closedOnDate(candidateById, c, date),
             onePerDay: (c) => isDistrictStop(candidateById, c),
+            ...nearRulesFor(placeSource),
+            elsewhere: visited,
           },
         );
       }
@@ -1629,6 +1665,16 @@ const SUPPLEMENT_ATTRACTION_TYPES = [
 // an intensive 東京 day with 3 of 6 (plan/attraction-candidate-pool.md).
 export const DAY_APART_KM = 5;
 
+// OSM trips only (#656): partitionCandidatesByDay's
+// sameSiteKm and nextDoorKm. 玉山祠 and its bridge are 16m apart, and the
+// sights around 胡志明紀念堂 up to 285m from it.
+const SAME_SITE_KM = 0.05;
+const NEXT_DOOR_KM = 0.3;
+const nearRulesFor = (placeSource: PlaceSource) =>
+  placeSource.name === "osm"
+    ? { sameSiteKm: SAME_SITE_KM, nextDoorKm: NEXT_DOOR_KM }
+    : {};
+
 // OSM trips (ADR-0049): how much more famous than the best sight of the
 // stay's weakest day the city's best known one must be to take that day over,
 // on ranking.ts's 2-10 scale. At 3, 鹿兒島 still went without 仙巖園.
@@ -2374,8 +2420,16 @@ async function generateDayStopsViaScheduler(
       // A day's seasonal highlight may be far off; the top-up keeps to the rest.
       reservedDay: (c: StopCandidate) => seasonalDayOf.get(c.id),
       closedOn: (c: StopCandidate, dayIdx: number) =>
-        closedOnDate(candidateById, c, datesByDay[dayIdx]),
+        noTimeOnDate(
+          candidateById,
+          c,
+          datesByDay[dayIdx],
+          pace,
+          dayStarts[dayIdx],
+          dayEndMinute,
+        ),
       onePerDay: (c: StopCandidate) => isDistrictStop(candidateById, c),
+      ...nearRulesFor(placeSource),
     };
     // Which places go on which day: `dayCounts[i]` of `from` on day i, topped
     // up to `targets[i]`. `usedIds` are taken already. With `landmark`, its
@@ -2387,6 +2441,10 @@ async function generateDayStopsViaScheduler(
       usedIds: Set<string>,
       landmark?: { id: string; dayIdx: number },
     ): Promise<StopCandidate[][]> => {
+      const elsewhere = [
+        ...visited,
+        ...[...usedIds].flatMap((id) => candidateById.get(id) ?? []),
+      ];
       const firstPass = partitionCandidatesWithSeeds(
         from,
         dayCounts,
@@ -2419,6 +2477,7 @@ async function generateDayStopsViaScheduler(
           popularityRank: (c) => popularityRank.get(c.id),
           suburbReservedKm: SUBURB_HIGHLIGHT_KM,
           ...reach,
+          elsewhere,
         },
       );
 
@@ -2434,11 +2493,7 @@ async function generateDayStopsViaScheduler(
         shortSeeds,
         placeSource,
         new Set([...poolIds, ...usedIds]),
-        [
-          ...pool,
-          ...visited,
-          ...[...usedIds].flatMap((id) => candidateById.get(id) ?? []),
-        ],
+        [...pool, ...elsewhere],
         stayMonths,
       );
       if (aroundSeeds.length === 0) return firstPass.days;
@@ -2458,7 +2513,7 @@ async function generateDayStopsViaScheduler(
         targets,
         shelter.pool(extraCandidates, shortfall),
         interestWeights,
-        reach,
+        { ...reach, elsewhere },
       );
     };
 
