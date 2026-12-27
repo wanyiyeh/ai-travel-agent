@@ -45,6 +45,13 @@ const CHAIN_PENALTY = 5;
  * it there changed where a trip stays and what each day sees.
  */
 const LOCAL_FOOD_BONUS = 2;
+/**
+ * Taken off a vegetarian-only restaurant when the search asks for them last.
+ * Vietnam's have more tags filled in than its other restaurants, and most
+ * are local food too: half of 胡志明市's meals were at one (#646). As much as
+ * the bonus, so a good one still comes up now and then.
+ */
+const VEGETARIAN_ONLY_PENALTY = 2;
 
 /** 2 (unknown) to 10 (world-famous), from the Wikipedia editions about it. */
 export function sightScore(sitelinks: number | undefined): number {
@@ -171,6 +178,8 @@ function foodDetail(p: PackagedPlace): number {
 
 export interface OsmRanking {
   rank: Ranker;
+  /** `rank`, with vegetarian-only restaurants lower. */
+  rankVegetarianLast: Ranker;
   /** A sight's fame for the engine's scoring; undefined for anything else. */
   fameOf: (p: PackagedPlace) => number | undefined;
   /** The chain a restaurant or shop is a branch of, if it is one. */
@@ -180,11 +189,16 @@ export interface OsmRanking {
 export function createOsmRanking(
   places: readonly PackagedPlace[],
   isLocal: (p: PackagedPlace) => boolean = () => false,
+  isVegetarian: (p: PackagedPlace) => boolean = () => false,
 ): OsmRanking {
   const chainKey = createChainKey(places);
   const chains = findChains(places, chainKey);
 
-  const rank: Ranker = (candidates, center) => {
+  const rankWith = (
+    candidates: PackagedPlace[],
+    center: Parameters<Ranker>[1],
+    vegetarianPenalty: number,
+  ) => {
     const km = (p: PackagedPlace) =>
       haversineKm(center.lat, center.lng, p.lat, p.lng);
     const score = (p: PackagedPlace) =>
@@ -193,6 +207,7 @@ export function createOsmRanking(
           (isLocal(p) && !isSight(p) && !p.kind.tourism
             ? LOCAL_FOOD_BONUS
             : 0) -
+          (vegetarianPenalty && isVegetarian(p) ? vegetarianPenalty : 0) -
           FOOD_POINTS_PER_KM * km(p) -
           (chains.has(chainKey(p)) ? CHAIN_PENALTY : 0)
         : // Ties only. Two entries for one sight: the better named one wins
@@ -216,7 +231,9 @@ export function createOsmRanking(
   };
 
   return {
-    rank,
+    rank: (candidates, center) => rankWith(candidates, center, 0),
+    rankVegetarianLast: (candidates, center) =>
+      rankWith(candidates, center, VEGETARIAN_ONLY_PENALTY),
     fameOf: (p) => (!isFood(p) && isSight(p) ? sightRating(p) : undefined),
     chainOf: (p) => {
       const key = isFood(p) ? chainKey(p) : undefined;

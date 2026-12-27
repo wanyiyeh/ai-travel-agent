@@ -96,6 +96,11 @@ export interface NearbyQuery {
   maxCount: number;
   detail: PlaceDetail;
   match: TypeMatch;
+  /**
+   * Rank restaurants that are vegetarian only lower (#646), for a traveler
+   * who didn't ask for one. Only an OpenStreetMap source gets it.
+   */
+  vegetarianLast?: true;
 }
 
 export interface TextQuery {

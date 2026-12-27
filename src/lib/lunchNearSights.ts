@@ -158,6 +158,9 @@ async function findLunch(
         types,
         LUNCH_RADIUS_M,
         LUNCH_MAX_COUNT,
+        "basic",
+        "any",
+        { vegetarianLast: dietTypes.length === 0 },
       );
     // Places for the traveler's diet first, as for the stay's other meals.
     const found = [

@@ -175,6 +175,24 @@ describe("withLunchNearSights", () => {
     expect((await lunchFor([])).lunch).toBe("In town");
   });
 
+  it("asks for vegetarian restaurants last, unless the diet needs its own", async () => {
+    useSource("osm", []);
+    const asked = async (dietaryRestrictions?: string[]) => {
+      nearby.mockClear();
+      await withLunchNearSights(
+        day,
+        { lunch: inTown },
+        { ...context, dietaryRestrictions },
+        [],
+      );
+      return nearby.mock.calls.map(([q]) => q.vegetarianLast);
+    };
+    expect(new Set(await asked())).toEqual(new Set([true]));
+    expect(new Set(await asked(["no_beef"]))).toEqual(new Set([true]));
+    for (const diet of ["vegetarian", "vegan", "halal"])
+      expect(new Set(await asked([diet]))).toEqual(new Set([undefined]));
+  });
+
   it("changes nothing on a Google trip and sends no search", async () => {
     useSource("google", [food("Near", 8)]);
     const { lunch, tripMeals } = await lunchFor();
