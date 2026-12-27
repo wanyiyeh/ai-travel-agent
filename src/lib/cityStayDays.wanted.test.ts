@@ -269,6 +269,72 @@ describe("buildStayDays with wanted places (ADR-0056)", () => {
   });
 });
 
+describe("buildStayDays with a wanted theme park (#651)", () => {
+  const themePark = (more: Partial<PackagedPlace> = {}) =>
+    sight("n9101", 9, 0, {
+      kind: { tourism: "theme_park" },
+      score: 5,
+      ...more,
+    });
+
+  it.each([true, false])(
+    "gives it the whole day, however near the city (leaveGaps: %s)",
+    async (leaveGaps) => {
+      const { ids, days, left, dayOf } = await stay(
+        [themePark(), sight("n9102", 9, 1)],
+        {
+          count: 3,
+          leaveGaps,
+          // Worth a stop, but no better known than most.
+          others: [sight("n9103", 9, 0.3, { score: 7 })],
+        },
+      );
+      const day = days[dayOf("n9101")];
+      expect(left).toEqual({});
+      expect(ids[dayOf("n9101")]).toEqual(["n9101"]);
+      expect(day.isLocked).toBe(true);
+      const [stop] = day.stops as Record<string, unknown>[];
+      expect(stop.description).toBe("整天待在樂園裡");
+      expect(stop.duration_minutes).toBeGreaterThan(6 * 60);
+      expect(dayOf("n9102")).toBeGreaterThanOrEqual(0);
+    },
+  );
+
+  it("keeps one beside a better known sight a stop among others", async () => {
+    const { days, left, dayOf } = await stay(
+      [themePark(), sight("n9102", 9, 1)],
+      { count: 3, others: [sight("n9103", 9, 0.5, { score: 10 })] },
+    );
+    expect(left).toEqual({});
+    expect(dayOf("n9101")).toBe(dayOf("n9102"));
+    expect(days[dayOf("n9101")].isLocked).toBeUndefined();
+  });
+
+  it("isn't made a stop by a famous sight less known than itself, or another park", async () => {
+    const { ids, dayOf } = await stay([themePark({ score: 10 })], {
+      count: 3,
+      others: [
+        sight("n9103", 9, 0.3, { score: 9 }),
+        sight("n9104", 9, 0.4, {
+          kind: { tourism: "theme_park" },
+          score: 10,
+          sitelinks: 60,
+        }),
+      ],
+    });
+    expect(ids[dayOf("n9101")]).toEqual(["n9101"]);
+  });
+
+  it("is a stop rather than left out when no whole day is free", async () => {
+    const { left, dayOf } = await stay([themePark()], {
+      count: 1,
+      firstDayStartMinute: 11 * 60,
+    });
+    expect(left).toEqual({});
+    expect(dayOf("n9101")).toBe(0);
+  });
+});
+
 describe("buildStayDays with the gaps left empty (留白, ADR-0056)", () => {
   const eager: TripPreferences = {
     interests: ["culture", "shopping", "film"],

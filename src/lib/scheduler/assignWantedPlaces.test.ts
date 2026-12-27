@@ -208,3 +208,55 @@ describe("assignWantedPlaces — any trip", () => {
     expect(assign([], [day(1)])).toEqual({ days: [[]], outings: [], left: [] });
   });
 });
+
+describe("assignWantedPlaces — a place that takes the whole day", () => {
+  const assignWith = (places: Named[], days: WantedDay[], park: Named) => {
+    const { days: byDay, left } = assignWantedPlaces(places, days, {
+      ...options,
+      wholeDay: new Set([park]),
+    });
+    return {
+      days: byDay.map((d) => d.places.map((p) => p.id)),
+      left: left.map((l) => [l.place.id, l.reason]),
+    };
+  };
+  const park = at("park", 8, 0);
+
+  it("has a day to itself, though others are right by it", () => {
+    const { days, left } = assignWith(
+      [at("a", 8, 1), park, at("b", 9, 0)],
+      [day(1), day(2)],
+      park,
+    );
+    expect(left).toEqual([]);
+    expect(days.map((d) => d.join()).sort()).toEqual(["a,b", "park"]);
+  });
+
+  it("doesn't join a day out of town near it", () => {
+    const edge = at("edge", 14, 0);
+    const { days } = assignWith(
+      [at("out", 17, 0), edge],
+      [day(1), day(2)],
+      edge,
+    );
+    expect(days.map((d) => d.join()).sort()).toEqual(["edge", "out"]);
+  });
+
+  it("gets its day even when that leaves more of the others out", () => {
+    const { days, left } = assignWith(
+      [at("a", 1, 0), at("b", 2, 0), park],
+      [day(1)],
+      park,
+    );
+    expect(days).toEqual([["park"]]);
+    expect(left).toEqual([
+      ["a", "no_room"],
+      ["b", "no_room"],
+    ]);
+  });
+
+  it("isn't on a day that can't be spent whole", () => {
+    const { left } = assignWith([park], [day(1, { outingCapacity: 0 })], park);
+    expect(left).toEqual([["park", "no_room"]]);
+  });
+});
