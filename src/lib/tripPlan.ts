@@ -9,7 +9,11 @@ import {
   buildFlightTimePrompt,
   buildPreferencePrompt,
 } from "@/lib/itineraryGen";
-import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
+import {
+  UNTRUSTED_INPUT_RULE,
+  wrapUntrusted,
+  wrapUntrustedList,
+} from "@/lib/untrustedInput";
 import { AIRPORTS } from "@/lib/airports";
 import { currencyOf, getIataCoords } from "@/lib/airportIndex";
 import { islandGroupOf } from "@/lib/islandGroups";
@@ -17,6 +21,7 @@ import { getCityCenter } from "@/lib/placesTextSearch";
 import { haversineKm } from "@/lib/geo";
 import { FIXED_EVENT_TYPES, tripDayOfDate } from "@/lib/fixedEvents";
 import { requestPlaceSource } from "@/lib/requestSources";
+import { tripSourcesInRequest } from "@/lib/requestSourceContext";
 
 // A round-trip flight (same airport in and out) used to be forced to one
 // city, which kept a 7-day Hokkaido trip within 10km of Sapporo. With enough
@@ -267,7 +272,34 @@ type PromptShape = {
   loopAllowed: boolean;
   island: boolean;
   hasRequirements: boolean;
+  /** The traveler named places to go to (PLAN-017). */
+  hasWanted: boolean;
+  /** A loop trip may stay in the arrival city without the traveler saying so. */
+  mayStayPut: boolean;
 };
+
+/** The places the traveler wants to go to; only an OpenStreetMap trip takes them (ADR-0056). */
+function wantedPlacesOf(preferences: TripPreferences | undefined): string[] {
+  return tripSourcesInRequest()?.place.name === "osm"
+    ? (preferences?.wantedPlaces ?? [])
+    : [];
+}
+
+/**
+ * Whether a loop trip may stay put: a night away costs two travel days, which
+ * a traveler with a place for every day, or one who wants the gaps left
+ * empty, didn't ask to give up (ADR-0056).
+ */
+function mayStayPutFor(
+  preferences: TripPreferences | undefined,
+  daysToAllocate: number,
+): boolean {
+  if (tripSourcesInRequest()?.place.name !== "osm") return false;
+  return (
+    preferences?.leaveGaps === true ||
+    wantedPlacesOf(preferences).length >= daysToAllocate
+  );
+}
 
 function buildSystemPrompt({
   domestic,
@@ -275,6 +307,8 @@ function buildSystemPrompt({
   loopAllowed,
   island,
   hasRequirements,
+  hasWanted,
+  mayStayPut,
 }: PromptShape): string {
   // 國內 (domesticTrips.ts): the trip starts and ends in towns, from and back home — no flights.
   const inAndOut = domestic
@@ -309,6 +343,22 @@ function buildSystemPrompt({
   days 等於要分配的天數），並且在 JSON 多加 "stayReason" 欄位，照抄旅客說的那句話。
   沒有這樣的描述就一定要繞一圈，不要填 stayReason`;
 
+  // Said last, over the loop rules above: they insist on a night away.
+  const stayPutRules =
+    loopAllowed && mayStayPut
+      ? `\n\n【這趟可以不繞一圈】旅客已經有自己的安排，上面「一定要過夜再回來」與「只有旅客明確表示才只排一個城市」的規則這次不適用：
+- 可以只排抵達城市這一個城市（cities 長度為 1、days 等於要分配的天數），不需要填 stayReason
+- 只有旅客的風格描述或想去的地方需要到附近城鎮過夜時，才繞一圈，並遵守上面其他的規則`
+      : "";
+
+  const wantedRules = hasWanted
+    ? `\n\n【想去的地方】旅客列出了想去的地方（在使用者訊息的【想去的地方】），之後會排進行程，你只需要讓路線方便前往：
+- 依這些地方所在的位置決定中途城市與各城市天數，想去的地方多的城市多留幾天
+- 從路線上的城市當天可以來回的，不需要為它另外加城市
+- 離路線太遠、或你不確定在哪裡的，略過即可，不要為了它違反其他規則
+- 這些是地點名稱，不要當成城市名稱`
+    : "";
+
   const singleCityConstraint = `\n\n【重要：這是同一城市來回，絕對只能有一個城市】${inAndOut}，這不是開口式多城市行程。cities 陣列的長度必須恰好是 1，
 只能包含抵達城市這一個城市，絕對不可以自己加入同一國家或地區的其他城市
 （例如自行加入其他知名城市湊成多城市行程）——即使使用者風格描述沒有明確說「只去一個城市」，
@@ -335,7 +385,7 @@ function buildSystemPrompt({
 
 ${domestic ? "台灣國內旅遊：從抵達城市開始、從回程城市結束回家" : "航班：從抵達城市進、從回程城市出"}${isMultiCity ? "（不同城市，開口式行程）" : "（同一城市來回）"}。
 總天數的最後一天固定是回程日（不計入下面的城市天數分配），你只需要分配前面的天數，也就是要分配的天數（總天數減 1）。
-${!isMultiCity ? (loopAllowed ? loopRules : singleCityConstraint) : ""}${requirementRules}${daysSumExample}${UNTRUSTED_INPUT_RULE}
+${!isMultiCity ? (loopAllowed ? loopRules : singleCityConstraint) : ""}${stayPutRules}${requirementRules}${wantedRules}${daysSumExample}${UNTRUSTED_INPUT_RULE}
 
 回傳嚴格的 JSON 格式（不要其他文字）：
 {
@@ -396,6 +446,7 @@ function buildTripFacts(
   const citiesBudget = totalDays - 1;
   const islandGroup = islandGroupOf(arrivalCityName);
   const loopAllowed = loopAllowedFor(flightInfo, totalDays);
+  const wanted = wantedPlacesOf(preferences);
 
   const lines = [
     "抵達城市與回程城市：",
@@ -428,6 +479,7 @@ function buildTripFacts(
             .join("\n"),
         )}`
       : "") +
+    (wanted.length ? `\n\n【想去的地方】\n${wrapUntrustedList(wanted)}` : "") +
     (prompt?.trim() ? `\n\n旅客的風格描述：\n${wrapUntrusted(prompt)}` : "")
   );
 }
@@ -651,6 +703,7 @@ export async function planTrip(
     arrivalCityName === iataToCity(flightInfo.returnDepartureCity);
   // Same rule as the prompt's: a single island expects no loop, so staying put isn't retried.
   const loopExpected = loopAllowedFor(flightInfo, totalDays);
+  const mayStayPut = mayStayPutFor(preferences, totalDays - 1);
   // A valid plan that stayed in one city without the traveler asking —
   // retried once for a loop, and kept if the retry does no better.
   let stayedPut: TripPlan | undefined;
@@ -660,6 +713,8 @@ export async function planTrip(
     loopAllowed: loopExpected,
     island: Boolean(islandGroupOf(arrivalCityName)),
     hasRequirements: requirements.length > 0,
+    hasWanted: wantedPlacesOf(preferences).length > 0,
+    mayStayPut,
   });
   const userMessage = buildTripFacts(
     flightInfo,
@@ -809,6 +864,7 @@ export async function planTrip(
       }
       if (
         loopExpected &&
+        !mayStayPut &&
         plan.cities.length === 1 &&
         !reply.stayReason?.trim()
       ) {

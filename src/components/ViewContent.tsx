@@ -6,6 +6,7 @@ import EditableItineraryCard from "@/components/EditableItineraryCard";
 import ItineraryMap from "@/components/ItineraryMap";
 import OsmTripMap from "@/components/OsmTripMap";
 import TrashView from "@/components/TrashView";
+import { UnplacedWantedCard } from "@/components/UnplacedWantedCard";
 import GuestNotice from "@/components/GuestNotice";
 import { signIn } from "next-auth/react";
 import { calculateDayTotalCost, hasAnyStopCost } from "@/lib/costCalculations";
@@ -676,6 +677,15 @@ export default function ViewContent({ id }: ViewContentProps) {
               <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start print:block">
                 {/* Main content */}
                 <div>
+                  {!isPublicView && (
+                    <UnplacedWantedCard
+                      itineraryId={id}
+                      list={data.config?.unplacedWanted ?? []}
+                      days={data.data.days}
+                      departureDate={data.config?.flightInfo?.departureDate}
+                      onChanged={chatChangedTrip}
+                    />
+                  )}
                   {view === "list" || printing ? (
                     <EditableItineraryCard
                       data={data}

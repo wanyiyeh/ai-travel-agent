@@ -1,10 +1,7 @@
-import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
-import { haversineKm } from "@/lib/geo";
 import { isMealOrStay } from "@/lib/itineraryCityGen";
+import { findByNameNear, keptPlaceOf } from "@/lib/placeByName";
 import { getCityCenter } from "@/lib/placesTextSearch";
-import { isOsmPlaceId } from "@/lib/placeStorage";
 import { tripSourcesInRequest } from "@/lib/requestSourceContext";
-import type { MustSeePlace } from "@/lib/restructureItinerary";
 import type { ProposedCity } from "@/lib/chat/restructureProposal";
 
 // The places a traveler names for a new city in chat (ADR-0037), matched in
@@ -28,21 +25,6 @@ export type CityWithMustSee = Omit<ProposedCity, "mustSee"> & {
   /** The names, separated by 「、」; empty when there are none. */
   mustSee?: string | null;
 };
-
-function mustSeePlaceOf(p: PlaceCandidate): MustSeePlace {
-  return {
-    placeId: p.placeId,
-    name: p.name,
-    ...(p.originalName ? { originalName: p.originalName } : {}),
-    lat: p.lat,
-    lng: p.lng,
-    address: p.address ?? "",
-    types: p.types ?? [],
-    ...(p.openingHours ? { openingHours: p.openingHours } : {}),
-    ...(p.website ? { website: p.website } : {}),
-    ...(p.placeDescription ? { placeDescription: p.placeDescription } : {}),
-  };
-}
 
 /**
  * The model's city steps with each new city's must-see names matched: the
@@ -92,21 +74,11 @@ export async function withMustSeePlaces(
       continue;
     }
     const found = await Promise.all(
-      names.map(async (name) => {
-        const results = await place.searchText({
-          query: name,
-          coords: center,
-          radiusM: MUST_SEE_MAX_KM * 1000,
-          detail: "basic",
-        });
-        return (results ?? []).find(
-          (p) =>
-            isOsmPlaceId(p.placeId) &&
-            !isMealOrStay(p) &&
-            haversineKm(center.lat, center.lng, p.lat, p.lng) <=
-              MUST_SEE_MAX_KM,
-        );
-      }),
+      names.map(async (name) =>
+        (await findByNameNear(place, name, center, MUST_SEE_MAX_KM)).find(
+          (p) => !isMealOrStay(p),
+        ),
+      ),
     );
     const missing = names.filter((_, i) => !found[i]);
     if (missing.length > 0)
@@ -116,7 +88,7 @@ export async function withMustSeePlaces(
       };
     const places = [
       ...new Map(
-        found.map((p) => [p!.placeId, mustSeePlaceOf(p!)] as const),
+        found.map((p) => [p!.placeId, keptPlaceOf(p!)] as const),
       ).values(),
     ];
     matched.push({ ...strip(city), mustSee: places });

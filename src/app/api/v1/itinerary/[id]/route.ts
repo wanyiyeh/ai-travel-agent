@@ -43,6 +43,25 @@ function daysToHydrate(request: Request): number[] | "all" {
   return days.length > 0 ? days : "all";
 }
 
+/**
+ * What the owner typed when generating (the style blurb, the names of the
+ * places they wanted) isn't part of the trip itself, so a public viewer
+ * doesn't get it.
+ */
+function withoutOwnersWords(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  const shown = { ...config };
+  delete shown.generatedWith;
+  delete shown.unplacedWanted;
+  if (shown.preferences && typeof shown.preferences === "object") {
+    const preferences: Record<string, unknown> = { ...shown.preferences };
+    delete preferences.wantedPlaces;
+    shown.preferences = preferences;
+  }
+  return shown;
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -61,13 +80,7 @@ export async function GET(
         ? itinerary.config
         : {}
     ) as Record<string, unknown>;
-    // The style blurb is whatever the owner typed when generating; it's not
-    // part of the trip itself, so a public viewer doesn't get it.
-    const config = isOwner
-      ? rawConfig
-      : Object.fromEntries(
-          Object.entries(rawConfig).filter(([key]) => key !== "generatedWith"),
-        );
+    const config = isOwner ? rawConfig : withoutOwnersWords(rawConfig);
     return NextResponse.json({
       success: true,
       id: itinerary.id,

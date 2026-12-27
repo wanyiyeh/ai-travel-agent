@@ -9,6 +9,9 @@ import {
   parseTimeString,
 } from "@/lib/itineraryCityGen";
 import { parsePreferenceIntent } from "@/lib/preferenceIntent";
+import { tripSourcesInRequest } from "@/lib/requestSourceContext";
+import type { WantedLeftReason } from "@/lib/scheduler/assignWantedPlaces";
+import { matchWantedPlaces, type WantedOutcome } from "@/lib/wantedPlaces";
 import { transitDayMeals } from "@/lib/transitDayMeals";
 import { mergePreferenceIntent } from "@/lib/mergePreferenceIntent";
 import { computeArrivalDayStartMinute } from "@/lib/scheduler/arrivalDayStart";
@@ -47,6 +50,8 @@ export type AssembledItinerary = {
   title: string;
   currency: string;
   days: Array<Record<string, unknown>>;
+  /** With places the traveler wants to go to (ADR-0056): what came of them. */
+  wanted?: WantedOutcome;
 };
 
 // Emitted as each piece of the itinerary becomes available, so a caller (the
@@ -119,6 +124,22 @@ export async function assembleItineraryDays(
     currency: plan.currency,
     cities: plan.cities,
   });
+
+  // 想去的地方 (ADR-0056): matched once the route is known, then offered to
+  // each stay in their city until one has a day for them.
+  const osmSource = tripSourcesInRequest()?.place;
+  const wantedMatches =
+    osmSource?.name === "osm" && preferences?.wantedPlaces?.length
+      ? await matchWantedPlaces(
+          preferences.wantedPlaces,
+          plan.cities.map((c) => c.name),
+          osmSource,
+        )
+      : undefined;
+  const wantedLeft = new Map<string, WantedLeftReason>();
+  // 留白 (ADR-0056): only the traveler's own places and events; no meals.
+  const leaveGaps =
+    osmSource?.name === "osm" && preferences?.leaveGaps === true;
 
   const budget = preferences?.budget as BudgetLevel | undefined;
   const domestic = isDomestic(flightInfo);
@@ -204,6 +225,7 @@ export async function assembleItineraryDays(
     returnDate: flightInfo.returnDate,
     routeCityNames: plan.cities.map((c) => c.name),
     tripAirports: [flightInfo.arrivalCity, flightInfo.returnDepartureCity],
+    leaveGaps,
   });
   // 固定行程 (plan/form-preference-wiring.md 1.11) by the trip day they fall on.
   const { eventsOn, eventMealContext } = stay;
@@ -272,9 +294,19 @@ export async function assembleItineraryDays(
         // The stay's meal days start today: its transit day, or day 1.
         firstDate: dateOfTripDay(flightInfo.departureDate, nextDayNumber),
       },
-    ).catch((): Awaited<ReturnType<typeof generateMealsAndAccommodation>> =>
-      emptyMealsAndAccommodation(mealDays),
-    );
+    )
+      .catch((): Awaited<ReturnType<typeof generateMealsAndAccommodation>> =>
+        emptyMealsAndAccommodation(mealDays),
+      )
+      .then((picked) =>
+        leaveGaps
+          ? {
+              ...emptyMealsAndAccommodation(mealDays),
+              accommodation: picked.accommodation,
+              extraMealsByDay: undefined,
+            }
+          : picked,
+      );
 
     if (!isFirst) {
       const prevCity = plan.cities[cityIdx - 1];
@@ -307,6 +339,7 @@ export async function assembleItineraryDays(
           visitedIn(prevCity.name),
           transitConditions,
           dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+          leaveGaps,
         ),
         mealsAndAccommodationPromise,
       ]);
@@ -356,8 +389,24 @@ export async function assembleItineraryDays(
       stayByCity.set(city.name, accommodation);
     const lodging = locationOf(accommodation);
 
-    const { days: sightseeingDays, themedDays } = await buildStayDays(
+    const placedIds = new Set(
+      days.flatMap((d) =>
+        extractPlaceIds(d.stops as Array<Record<string, unknown>>),
+      ),
+    );
+    const wantedHere = (wantedMatches?.found ?? [])
+      .filter(
+        ({ cityName, place }) =>
+          cityName === city.name && !placedIds.has(place.placeId),
+      )
+      .map(({ place }) => place);
+    const {
+      days: sightseeingDays,
+      themedDays,
+      wantedLeft: leftHere,
+    } = await buildStayDays(
       {
+        ...(wantedHere.length > 0 ? { wanted: wantedHere } : {}),
         cityName: city.name,
         count: sightseeingCount,
         firstDayNumber: nextDayNumber,
@@ -387,6 +436,12 @@ export async function assembleItineraryDays(
       stay,
     );
     themedDaysSoFar += themedDays;
+    // Closed only if it was on every stay.
+    for (const [placeId, reason] of leftHere)
+      wantedLeft.set(
+        placeId,
+        wantedLeft.get(placeId) === "no_room" ? "no_room" : reason,
+      );
     for (const day of sightseeingDays) pushDay(day);
 
     if (isLast) {
@@ -426,6 +481,7 @@ export async function assembleItineraryDays(
         outTransfer ?? 0,
         departureConditions,
         dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+        leaveGaps,
       );
       addMeals(stay.tripMeals, [departureEvents.meals]);
       const departureMeals = {
@@ -443,17 +499,18 @@ export async function assembleItineraryDays(
         // existing big-prompt rule (itineraryGen.ts buildSystemPrompt rule 7).
         accommodation: null,
         // Lunch by the day's sights too, unless it's booked (ADR-0051).
-        meals: departureEvents.meals.lunch
-          ? departureMeals
-          : await withLunchNearSights(
-              departureStops,
-              departureMeals,
-              lunchContextOf(
-                stay,
-                dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+        meals:
+          leaveGaps || departureEvents.meals.lunch
+            ? departureMeals
+            : await withLunchNearSights(
+                departureStops,
+                departureMeals,
+                lunchContextOf(
+                  stay,
+                  dateOfTripDay(flightInfo.departureDate, nextDayNumber),
+                ),
+                stay.tripMeals,
               ),
-              stay.tripMeals,
-            ),
         ...(weatherNote(departureConditions)
           ? { weatherNote: weatherNote(departureConditions) }
           : {}),
@@ -465,5 +522,8 @@ export async function assembleItineraryDays(
     title: plan.title,
     currency: plan.currency,
     days,
+    ...(wantedMatches
+      ? { wanted: { matches: wantedMatches, left: wantedLeft } }
+      : {}),
   };
 }

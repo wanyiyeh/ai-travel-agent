@@ -56,7 +56,12 @@ describe("validateItinerary — single-city, valid itinerary", () => {
         makeDay(3, { accommodation: null }), // last day: no accommodation
       ],
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
     expect(result.valid).toBe(true);
     expect(result.issues.filter((i) => i.severity === "error")).toHaveLength(0);
   });
@@ -68,8 +73,15 @@ describe("validateItinerary — day count and sequence", () => {
       title: "t",
       days: [makeDay(1), makeDay(2, { accommodation: null })], // only 2 days, expects 3
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    expect(result.issues.some((i) => i.code === "DAY_COUNT_MISMATCH")).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    expect(result.issues.some((i) => i.code === "DAY_COUNT_MISMATCH")).toBe(
+      true,
+    );
     expect(result.valid).toBe(false);
   });
 
@@ -78,21 +90,38 @@ describe("validateItinerary — day count and sequence", () => {
       title: "t",
       days: [makeDay(1), makeDay(3), makeDay(2, { accommodation: null })],
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    expect(result.issues.some((i) => i.code === "DAY_NUMBER_SEQUENCE")).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    expect(result.issues.some((i) => i.code === "DAY_NUMBER_SEQUENCE")).toBe(
+      true,
+    );
   });
 });
 
 describe("validateItinerary — transit day rules", () => {
-  const multiCityFlight = makeFlightInfo({ arrivalCity: "NRT", returnDepartureCity: "KIX" });
+  const multiCityFlight = makeFlightInfo({
+    arrivalCity: "NRT",
+    returnDepartureCity: "KIX",
+  });
 
   it("flags TRANSIT_DAY_MISSING for a multi-city trip with no transit day", () => {
     const itinerary: Itinerary = {
       title: "t",
       days: [makeDay(1), makeDay(2), makeDay(3, { accommodation: null })],
     };
-    const result = validateItinerary(itinerary, multiCityFlight, "東京", "大阪");
-    expect(result.issues.some((i) => i.code === "TRANSIT_DAY_MISSING")).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      multiCityFlight,
+      "東京",
+      "大阪",
+    );
+    expect(result.issues.some((i) => i.code === "TRANSIT_DAY_MISSING")).toBe(
+      true,
+    );
   });
 
   it("accepts a round trip that loops out and back to the arrival city", () => {
@@ -100,27 +129,53 @@ describe("validateItinerary — transit day rules", () => {
       title: "t",
       days: [
         makeDay(1, { waypointCity: "札幌" }),
-        makeDay(2, { isTransitDay: true, transitTo: "富良野", waypointCity: "札幌" }),
+        makeDay(2, {
+          isTransitDay: true,
+          transitTo: "富良野",
+          waypointCity: "札幌",
+        }),
         makeDay(3, { waypointCity: "富良野" }),
-        makeDay(4, { isTransitDay: true, transitTo: "札幌", waypointCity: "富良野" }),
+        makeDay(4, {
+          isTransitDay: true,
+          transitTo: "札幌",
+          waypointCity: "富良野",
+        }),
         makeDay(5, { accommodation: null, waypointCity: "札幌" }),
       ],
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "札幌", "札幌");
-    expect(result.issues.some((i) => i.code === "TRANSIT_DAY_UNEXPECTED")).toBe(false);
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "札幌",
+      "札幌",
+    );
+    expect(result.issues.some((i) => i.code === "TRANSIT_DAY_UNEXPECTED")).toBe(
+      false,
+    );
   });
 
   it("flags TRANSIT_DAY_UNEXPECTED for a round trip whose transit days never come back", () => {
     const itinerary: Itinerary = {
       title: "t",
       days: [
-        makeDay(1, { isTransitDay: true, transitTo: "台北", waypointCity: "台北" }),
+        makeDay(1, {
+          isTransitDay: true,
+          transitTo: "台北",
+          waypointCity: "台北",
+        }),
         makeDay(2),
         makeDay(3, { accommodation: null }),
       ],
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    expect(result.issues.some((i) => i.code === "TRANSIT_DAY_UNEXPECTED")).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    expect(result.issues.some((i) => i.code === "TRANSIT_DAY_UNEXPECTED")).toBe(
+      true,
+    );
   });
 
   it("flags TRANSIT_DAY_NO_TRANSITTO when a transit day omits transitTo", () => {
@@ -132,8 +187,15 @@ describe("validateItinerary — transit day rules", () => {
         makeDay(3, { accommodation: null, waypointCity: "大阪" }),
       ],
     };
-    const result = validateItinerary(itinerary, multiCityFlight, "東京", "大阪");
-    expect(result.issues.some((i) => i.code === "TRANSIT_DAY_NO_TRANSITTO")).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      multiCityFlight,
+      "東京",
+      "大阪",
+    );
+    expect(
+      result.issues.some((i) => i.code === "TRANSIT_DAY_NO_TRANSITTO"),
+    ).toBe(true);
   });
 
   it("flags FINAL_CITY_MISMATCH when the last day's waypointCity isn't the return city", () => {
@@ -141,12 +203,23 @@ describe("validateItinerary — transit day rules", () => {
       title: "t",
       days: [
         makeDay(1),
-        makeDay(2, { isTransitDay: true, transitTo: "大阪", waypointCity: "東京" }),
+        makeDay(2, {
+          isTransitDay: true,
+          transitTo: "大阪",
+          waypointCity: "東京",
+        }),
         makeDay(3, { accommodation: null, waypointCity: "東京" }), // wrong: should be 大阪
       ],
     };
-    const result = validateItinerary(itinerary, multiCityFlight, "東京", "大阪");
-    expect(result.issues.some((i) => i.code === "FINAL_CITY_MISMATCH")).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      multiCityFlight,
+      "東京",
+      "大阪",
+    );
+    expect(result.issues.some((i) => i.code === "FINAL_CITY_MISMATCH")).toBe(
+      true,
+    );
   });
 
   it("does not require accommodation to be null on a transit day (current behaviour)", () => {
@@ -167,8 +240,15 @@ describe("validateItinerary — transit day rules", () => {
         makeDay(3, { accommodation: null, waypointCity: "大阪" }),
       ],
     };
-    const result = validateItinerary(itinerary, multiCityFlight, "東京", "大阪");
-    expect(result.issues.some((i) => i.code === "TRANSIT_DAY_HAS_ACCOMMODATION")).toBe(false);
+    const result = validateItinerary(
+      itinerary,
+      multiCityFlight,
+      "東京",
+      "大阪",
+    );
+    expect(
+      result.issues.some((i) => i.code === "TRANSIT_DAY_HAS_ACCOMMODATION"),
+    ).toBe(false);
   });
 });
 
@@ -182,7 +262,12 @@ describe("validateItinerary — accommodation per day", () => {
         makeDay(3, { accommodation: null }),
       ],
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
     const issue = result.issues.find((i) => i.code === "ACCOMMODATION_MISSING");
     expect(issue).toBeDefined();
     expect(issue?.day).toBe(1);
@@ -192,7 +277,10 @@ describe("validateItinerary — accommodation per day", () => {
   it("flags ACCOMMODATION_MISSING on a transit day with no accommodation", () => {
     // This is the behaviour that flipped: transit days now REQUIRE
     // accommodation instead of forbidding it.
-    const multiCityFlight = makeFlightInfo({ arrivalCity: "NRT", returnDepartureCity: "KIX" });
+    const multiCityFlight = makeFlightInfo({
+      arrivalCity: "NRT",
+      returnDepartureCity: "KIX",
+    });
     const itinerary: Itinerary = {
       title: "t",
       days: [
@@ -206,7 +294,12 @@ describe("validateItinerary — accommodation per day", () => {
         makeDay(3, { accommodation: null, waypointCity: "大阪" }),
       ],
     };
-    const result = validateItinerary(itinerary, multiCityFlight, "東京", "大阪");
+    const result = validateItinerary(
+      itinerary,
+      multiCityFlight,
+      "東京",
+      "大阪",
+    );
     const issue = result.issues.find((i) => i.code === "ACCOMMODATION_MISSING");
     expect(issue).toBeDefined();
     expect(issue?.day).toBe(2);
@@ -217,8 +310,15 @@ describe("validateItinerary — accommodation per day", () => {
       title: "t",
       days: [makeDay(1), makeDay(2), makeDay(3)], // last day keeps accommodation
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    const issue = result.issues.find((i) => i.code === "LAST_DAY_HAS_ACCOMMODATION");
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    const issue = result.issues.find(
+      (i) => i.code === "LAST_DAY_HAS_ACCOMMODATION",
+    );
     expect(issue).toBeDefined();
     expect(issue?.severity).toBe("warning");
     // A warning alone shouldn't make the whole itinerary invalid.
@@ -236,17 +336,35 @@ describe("validateItinerary — per-day content", () => {
         makeDay(3, { accommodation: null }),
       ],
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    expect(result.issues.some((i) => i.code === "DAY_TOO_FEW_STOPS" && i.day === 1)).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    expect(
+      result.issues.some((i) => i.code === "DAY_TOO_FEW_STOPS" && i.day === 1),
+    ).toBe(true);
   });
 
   it("flags DAY_MISSING_MEALS when no meal is set for a day", () => {
     const itinerary: Itinerary = {
       title: "t",
-      days: [makeDay(1, { meals: {} }), makeDay(2), makeDay(3, { accommodation: null })],
+      days: [
+        makeDay(1, { meals: {} }),
+        makeDay(2),
+        makeDay(3, { accommodation: null }),
+      ],
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    expect(result.issues.some((i) => i.code === "DAY_MISSING_MEALS" && i.day === 1)).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    expect(
+      result.issues.some((i) => i.code === "DAY_MISSING_MEALS" && i.day === 1),
+    ).toBe(true);
   });
 
   it("flags STOPS_ALL_SAME_TIME when every stop shares one time_of_day", () => {
@@ -263,8 +381,17 @@ describe("validateItinerary — per-day content", () => {
         makeDay(3, { accommodation: null }),
       ],
     };
-    const result = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    expect(result.issues.some((i) => i.code === "STOPS_ALL_SAME_TIME" && i.day === 1)).toBe(true);
+    const result = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    expect(
+      result.issues.some(
+        (i) => i.code === "STOPS_ALL_SAME_TIME" && i.day === 1,
+      ),
+    ).toBe(true);
   });
 });
 
@@ -276,7 +403,9 @@ describe("validateItinerary — flight time conflicts", () => {
     };
     const flightInfo = makeFlightInfo({ arrivalTime: "18:30" });
     const result = validateItinerary(itinerary, flightInfo, "台北", "台北");
-    expect(result.issues.some((i) => i.code === "FIRST_DAY_ARRIVAL_CONFLICT")).toBe(true);
+    expect(
+      result.issues.some((i) => i.code === "FIRST_DAY_ARRIVAL_CONFLICT"),
+    ).toBe(true);
   });
 
   it("does not flag FIRST_DAY_ARRIVAL_CONFLICT for an early arrival", () => {
@@ -286,7 +415,9 @@ describe("validateItinerary — flight time conflicts", () => {
     };
     const flightInfo = makeFlightInfo({ arrivalTime: "09:00" });
     const result = validateItinerary(itinerary, flightInfo, "台北", "台北");
-    expect(result.issues.some((i) => i.code === "FIRST_DAY_ARRIVAL_CONFLICT")).toBe(false);
+    expect(
+      result.issues.some((i) => i.code === "FIRST_DAY_ARRIVAL_CONFLICT"),
+    ).toBe(false);
   });
 
   it("flags LAST_DAY_DEPARTURE_CONFLICT when departure is before 15:00 but the last day ends in the evening", () => {
@@ -306,7 +437,9 @@ describe("validateItinerary — flight time conflicts", () => {
     };
     const flightInfo = makeFlightInfo({ returnDepartureTime: "10:00" });
     const result = validateItinerary(itinerary, flightInfo, "台北", "台北");
-    expect(result.issues.some((i) => i.code === "LAST_DAY_DEPARTURE_CONFLICT")).toBe(true);
+    expect(
+      result.issues.some((i) => i.code === "LAST_DAY_DEPARTURE_CONFLICT"),
+    ).toBe(true);
   });
 
   // Story: every eval run warned DAY_TOO_FEW_STOPS or STOPS_ALL_SAME_TIME on
@@ -317,14 +450,53 @@ describe("validateItinerary — flight time conflicts", () => {
       days: [
         makeDay(1),
         makeDay(2),
-        makeDay(3, { accommodation: null, stops: [makeStop({ time_of_day: "morning" })] }),
+        makeDay(3, {
+          accommodation: null,
+          stops: [makeStop({ time_of_day: "morning" })],
+        }),
       ],
     };
-    const oneStop = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    expect(oneStop.issues.some((i) => i.code === "DAY_TOO_FEW_STOPS")).toBe(false);
+    const oneStop = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    expect(oneStop.issues.some((i) => i.code === "DAY_TOO_FEW_STOPS")).toBe(
+      false,
+    );
 
-    itinerary.days[2].stops = [makeStop({ time_of_day: "morning" }), makeStop({ time_of_day: "morning" })];
-    const allMorning = validateItinerary(itinerary, makeFlightInfo(), "台北", "台北");
-    expect(allMorning.issues.some((i) => i.code === "STOPS_ALL_SAME_TIME")).toBe(false);
+    itinerary.days[2].stops = [
+      makeStop({ time_of_day: "morning" }),
+      makeStop({ time_of_day: "morning" }),
+    ];
+    const allMorning = validateItinerary(
+      itinerary,
+      makeFlightInfo(),
+      "台北",
+      "台北",
+    );
+    expect(
+      allMorning.issues.some((i) => i.code === "STOPS_ALL_SAME_TIME"),
+    ).toBe(false);
+  });
+
+  it("does not flag days without stops or meals when the gaps are left empty", () => {
+    const itinerary: Itinerary = {
+      title: "t",
+      days: [
+        makeDay(1, { stops: [], meals: {} }),
+        makeDay(2, { stops: [], meals: {} }),
+        makeDay(3, { accommodation: null, stops: [], meals: {} }),
+      ],
+    };
+    const codes = (leaveGaps: boolean) =>
+      validateItinerary(itinerary, makeFlightInfo(), "台北", "台北", {
+        leaveGaps,
+      }).issues.map((i) => i.code);
+    expect(codes(false)).toEqual(
+      expect.arrayContaining(["DAY_TOO_FEW_STOPS", "DAY_MISSING_MEALS"]),
+    );
+    expect(codes(true)).toEqual([]);
   });
 });
