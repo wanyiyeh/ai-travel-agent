@@ -58,17 +58,17 @@ export interface NameCity {
 }
 
 /**
- * Well known, or scored high (namedByScore), for a popular city within
- * reach: as far as sights are scored.
+ * Well known, or in `always` (scored high, see namedByScore, or a hawker
+ * centre), for a popular city within reach: as far as sights are scored.
  */
 export function inNameScope(
   task: Pick<NameTask, "id" | "sitelinks" | "lat" | "lng">,
   cities: readonly NameCity[],
-  byScore: ReadonlySet<string> = new Set(),
+  always: ReadonlySet<string> = new Set(),
 ): boolean {
   return cities.some(
     ({ name, city }) =>
-      (byScore.has(task.id) || task.sitelinks >= (MIN_SITELINKS[name] ?? 1)) &&
+      (always.has(task.id) || task.sitelinks >= (MIN_SITELINKS[name] ?? 1)) &&
       haversineKm(task.lat, task.lng, city.lat, city.lng) <=
         SHORTLIST_RADIUS_KM,
   );

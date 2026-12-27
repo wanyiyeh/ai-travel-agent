@@ -2,6 +2,13 @@
 // Geofabrik extract into the rows of the local OSM working database. Pure,
 // so the import script only streams files and writes rows.
 
+import {
+  FOOD_COURT_AMENITY,
+  HAWKER_CENTRE_COUNTRIES,
+  HAWKER_CENTRE_KIND,
+  isHawkerCentre,
+} from "./hawkerCentres";
+
 /** The OSM keys whose value says what a place is. */
 export const KIND_KEYS = [
   "tourism",
@@ -81,6 +88,13 @@ export const BOUNDARY_DISTRICT_KIND = { boundary: "administrative" } as const;
 export const RELIGIOUS_LAND_COUNTRIES: readonly string[] = ["vn"];
 /** The kind such land carries, so it is read as any place of worship. */
 export const RELIGIOUS_LAND_KIND = { amenity: "place_of_worship" } as const;
+
+/**
+ * Countries where a tourism tag with several values is read by the first one
+ * CATEGORY_TAGS knows (#687): the Singapore Flyer is
+ * 「attraction;theme_park」. Others would import places they never had.
+ */
+export const TOURISM_LIST_COUNTRIES: readonly string[] = ["sg"];
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
 export const LANDMARK_COUNTRIES: readonly string[] = ["kr"];
@@ -215,6 +229,10 @@ export function osmiumFilterExpressions(country = ""): string[] {
     ...(RELIGIOUS_LAND_COUNTRIES.includes(country)
       ? ["nwr/landuse=religious"]
       : []),
+    ...(HAWKER_CENTRE_COUNTRIES.includes(country)
+      ? [`nwr/amenity=${FOOD_COURT_AMENITY}`]
+      : []),
+    ...(TOURISM_LIST_COUNTRIES.includes(country) ? ["nwr/tourism=*;*"] : []),
   ];
 }
 
@@ -224,6 +242,14 @@ export function categoriesOf(kind: Record<string, string>): PlaceCategory[] {
       (values as readonly string[]).includes(kind[key]),
     ),
   );
+}
+
+/** `kind` with a list of tourism values cut to the first one we know. */
+function withOneTourism(kind: Record<string, string>): Record<string, string> {
+  const values = kind.tourism?.split(";").map((v) => v.trim()) ?? [];
+  if (values.length < 2) return kind;
+  const known = values.find((v) => categoriesOf({ tourism: v }).length > 0);
+  return known ? { ...kind, tourism: known } : kind;
 }
 
 /** Signed area and centroid of a closed ring, by the shoelace formula. */
@@ -341,8 +367,18 @@ export function featureToRow(
   if (!type || osmId === undefined || !feature.geometry) return undefined;
   const point = representativePoint(feature.geometry);
   if (!point || !point.every(Number.isFinite)) return undefined;
-  const { names, kind: tagged, tags } = split(feature.properties);
+  const { names, kind: raw, tags } = split(feature.properties);
   if (!names.name) return undefined;
+  const single = TOURISM_LIST_COUNTRIES.includes(country)
+    ? withOneTourism(raw)
+    : raw;
+  const hawker = isHawkerCentre(
+    country,
+    single.amenity,
+    names.name,
+    tags.wikidata,
+  );
+  const tagged = hawker ? { ...single, ...HAWKER_CENTRE_KIND } : single;
   const id = `${type}${osmId}`;
   const [lng, lat] = point;
   const place = String(feature.properties.place ?? "");
@@ -362,7 +398,7 @@ export function featureToRow(
   }
   // A boundary is a district, a building a landmark and religious land a
   // place of worship only when nothing else says what it is.
-  const untyped = categoriesOf(tagged).length === 0;
+  const untyped = !hawker && categoriesOf(tagged).length === 0;
   const boundary = untyped && isBoundaryDistrict(feature, country);
   const religiousLand =
     untyped &&
@@ -386,7 +422,9 @@ export function featureToRow(
     ? ["districts"]
     : landmark
       ? ["landmarks"]
-      : categoriesOf(kind);
+      : hawker
+        ? ["restaurants", ...categoriesOf(kind)]
+        : categoriesOf(kind);
   // Japan alone has some 200,000 named quarters; without a Wikidata entry
   // none is known enough to visit. The same holds for buildings.
   const categories = found.filter(

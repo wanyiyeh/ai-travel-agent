@@ -2,6 +2,7 @@
 // in the app's own vocabulary (placeSource.ts). Moved from the quality gate's
 // osmGoogleFetch.ts (src/lib/experimental), which the gate passed with (#454).
 
+import { HAWKER_CENTRE_KIND, isHawkerCentreKind } from "./hawkerCentres";
 import { BOUNDARY_DISTRICT_KIND } from "./importFeatures";
 import type { PackagedPlace } from "./placeFile";
 
@@ -169,6 +170,8 @@ function foodTypesOf(
       kind.amenity === "fast_food" ? "fast_food_restaurant" : "restaurant",
     );
   }
+  // Main type first, so lunch and dinner aren't both at one (pickMeals).
+  if (isHawkerCentreKind(kind)) out.push("food_court", "restaurant");
   if (kind.amenity === "cafe") {
     if (listOf(tags.cuisine).includes("coffee_shop")) out.push("coffee_shop");
     out.push("cafe");
@@ -247,13 +250,14 @@ export function placeTypesOf(
   return [...new Set(out)];
 }
 
-const FOOD_AMENITIES = new Set([
+const FOOD_AMENITIES = new Set<string>([
   "restaurant",
   "fast_food",
   "cafe",
   "ice_cream",
   "bar",
   "pub",
+  HAWKER_CENTRE_KIND.amenity,
 ]);
 
 export const isFood = (p: Pick<PackagedPlace, "kind">) =>

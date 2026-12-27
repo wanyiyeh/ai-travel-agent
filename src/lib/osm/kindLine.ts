@@ -4,6 +4,7 @@
 // Claude to describe (ADR-0027), and a list where some meals have a line and
 // others none reads as broken.
 
+import { HAWKER_CENTRE_KIND } from "./hawkerCentres";
 import type { PlaceCategory } from "./importFeatures";
 import { knownCuisineLabels } from "./placeDetails";
 import type { PackagedPlace } from "./placeFile";
@@ -28,6 +29,7 @@ const KIND_LABELS: Record<string, Record<string, string>> = {
     ice_cream: "冰淇淋店",
     bar: "酒吧",
     pub: "酒館",
+    [HAWKER_CENTRE_KIND.amenity]: "熟食中心",
   },
   shop: { bakery: "麵包店" },
   tourism: { hotel: "飯店", guest_house: "民宿", hostel: "青年旅館" },
