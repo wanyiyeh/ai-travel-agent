@@ -144,6 +144,7 @@ function EmptyDayPlaceholder({
 // mounted regardless of stop count, with an EmptyDayPlaceholder standing in
 // for the (registered but non-existent) first item when there are none —
 // this is what makes an empty day accept a drop at all.
+// The day's meals still show below it, to pick or keep (PLAN-017, 留白).
 function DayStopsZone({
   dayId,
   stopIds,
@@ -162,11 +163,10 @@ function DayStopsZone({
   const items = isEmpty ? [emptyDayDropzoneId(dayId)] : itemIds;
   return (
     <SortableContext items={items} strategy={verticalListSortingStrategy}>
-      {isEmpty ? (
+      {isEmpty && (
         <EmptyDayPlaceholder id={items[0]} isTransitDay={isTransitDay} />
-      ) : (
-        children
       )}
+      {children}
     </SortableContext>
   );
 }
@@ -1767,6 +1767,9 @@ export default function EditableItineraryCard({
           const mealsDraggable =
             !readOnly &&
             !!day.id &&
+            // Without stops there is nothing to move a meal around, and only
+            // the placeholder takes a drop.
+            day.stops.length > 0 &&
             bulkEditDayId !== day.id &&
             pickingMeal?.dayId !== day.id;
           // The ride isn't a place, so it takes no number in the day's list.

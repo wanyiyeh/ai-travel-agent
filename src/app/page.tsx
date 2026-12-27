@@ -18,6 +18,9 @@ import { MAX_TRIP_DAYS, PROMPT_INPUT_MAX_LENGTH } from "@/lib/inputLimits";
 import { AIRPORTS, iataToCity } from "@/lib/airports";
 import { searchAirports, type AirportOption } from "@/lib/airportOptions";
 import { useAirportOptions } from "@/hooks/useAirportOptions";
+import { useWantedPlacesOffered } from "@/hooks/useWantedPlacesOffered";
+import { WantedPlacesField } from "@/components/WantedPlacesField";
+import { addPlaceNames } from "@/lib/wantedPlaceNames";
 
 // Descriptions say what each choice actually changes (plan/form-preference-
 // wiring.md 1.2/1.3) — pace is how long you stay, not a stop count.
@@ -689,6 +692,10 @@ export default function Home() {
   const [fixedEventDrafts, setFixedEventDrafts] = useState<FixedEventDraft[]>(
     [],
   );
+  // 想去的地方 (PLAN-017): only offered, and only sent, for an OSM trip.
+  const [wantedPlaces, setWantedPlaces] = useState<string[]>([]);
+  const [wantedDraft, setWantedDraft] = useState("");
+  const [leaveGaps, setLeaveGaps] = useState(false);
   const [interests, setInterests] = useState<
     NonNullable<TripPreferences["interests"]>
   >([]);
@@ -721,6 +728,8 @@ export default function Home() {
     "international",
   );
   const domestic = tripType === "domestic";
+  const leavesFrom = (returnCityDiffers && returnDepartureCity) || arrivalCity;
+  const wantedOffer = useWantedPlacesOffered(arrivalCity, leavesFrom);
   function switchTripType(next: "international" | "domestic") {
     if (next === tripType) return;
     setTripType(next);
@@ -815,8 +824,7 @@ export default function Home() {
     const flightInfo: FlightInfo = {
       departureCity,
       arrivalCity,
-      returnDepartureCity:
-        (returnCityDiffers && returnDepartureCity) || arrivalCity,
+      returnDepartureCity: leavesFrom,
       returnArrivalCity: (returnCityDiffers && returnArrivalCity) || undefined,
       departureDate,
       returnDate,
@@ -832,7 +840,17 @@ export default function Home() {
           }),
     };
 
+    // What was typed but not added counts too.
+    const wanted = wantedOffer.offered
+      ? addPlaceNames(wantedPlaces, wantedDraft)
+      : [];
     const preferences: TripPreferences = {
+      wantedPlaces: wanted.length ? wanted : undefined,
+      // Without a place there is no choice on the form, and nothing to leave.
+      leaveGaps:
+        wantedPlaces.length && wantedOffer.offered && leaveGaps
+          ? true
+          : undefined,
       pace,
       budget,
       interests: interests.length ? interests : undefined,
@@ -877,6 +895,8 @@ export default function Home() {
     returnDate &&
     days > 0 &&
     days <= MAX_TRIP_DAYS &&
+    // Places already typed aren't dropped by submitting before the answer.
+    !(wantedOffer.checking && (wantedPlaces.length > 0 || wantedDraft)) &&
     fixedEventDrafts.every((d) => !draftProblem(d, departureDate, returnDate));
 
   return (
@@ -1102,6 +1122,18 @@ export default function Home() {
               />
             </div>
 
+            {/* 想去的地方 — 只有 OSM 行程排得進去 */}
+            {wantedOffer.offered && (
+              <WantedPlacesField
+                places={wantedPlaces}
+                onPlacesChange={setWantedPlaces}
+                draft={wantedDraft}
+                onDraftChange={setWantedDraft}
+                leaveGaps={leaveGaps}
+                onLeaveGapsChange={setLeaveGaps}
+              />
+            )}
+
             {/* 固定行程 — 已經訂好的事，其他行程繞著它排 */}
             <div>
               <p className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
@@ -1131,7 +1163,7 @@ export default function Home() {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 maxLength={PROMPT_INPUT_MAX_LENGTH}
-                placeholder="寫上面選項表達不了的事，例：一定要去清水寺、不想排太多購物、想看夜景"
+                placeholder="寫上面選項表達不了的事，例：不想排太多購物、想看夜景"
                 className="w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-3 text-zinc-900 dark:text-zinc-50 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100"
               />
             </div>
