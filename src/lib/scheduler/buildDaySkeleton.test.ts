@@ -285,4 +285,103 @@ describe("buildDaySkeleton with opening hours", () => {
       buildDaySkeleton(day, { ...options, closedAt: () => false }),
     ).toEqual(plain);
   });
+
+  // #668: a relaxed January day in 京都, from a lodging downtown, with the
+  // coordinates and hours of the OSM place file.
+  describe("keeps the route short", () => {
+    const temple = (id: string, lat: number, lng: number): StopCandidate => ({
+      id,
+      lat,
+      lng,
+      rating: 4.5,
+      type: "temple",
+    });
+    const kiyomizu = temple("清水寺", 34.99254, 135.7845);
+    const fushimi = temple("伏見稻荷大社", 34.96698, 135.77476);
+    const kinkaku = temple("金閣寺", 35.03826, 135.72938);
+    const kyoto = {
+      count: 3,
+      pace: "relaxed" as const,
+      dayStartMinute: 9 * 60,
+      dayEndMinute: 18 * 60,
+      origin: { lat: 35.0037, lng: 135.7681 },
+    };
+    const open = (from: number, to: number) => (minute: number) =>
+      minute < from * 60 || minute >= to * 60;
+    const closed: Record<string, (minute: number) => boolean> = {
+      清水寺: open(6, 18),
+      金閣寺: open(9, 17),
+    };
+    const closedAt = (c: StopCandidate, minute: number) =>
+      closed[c.id]?.(minute) ?? false;
+
+    it("takes the shortest of the orders that fit the opening hours", () => {
+      const pool = [kiyomizu, fushimi, kinkaku];
+      expect(ids(buildDaySkeleton(pool, kyoto))).toEqual([
+        "清水寺",
+        "伏見稻荷大社",
+        "金閣寺",
+      ]);
+      expect(ids(buildDaySkeleton(pool, { ...kyoto, closedAt }))).toEqual([
+        "金閣寺",
+        "清水寺",
+        "伏見稻荷大社",
+      ]);
+    });
+
+    it("does so when the outdoor places go first before an early sunset", () => {
+      // OSM has 伏見稻荷大社 as a viewpoint, which counts as indoor.
+      const result = buildDaySkeleton([kiyomizu, fushimi, kinkaku], {
+        ...kyoto,
+        closedAt,
+        sunsetMinute: 17 * 60,
+        isOutdoorInDark: (c) => c.id !== fushimi.id,
+      });
+      expect(ids(result)).toEqual(["金閣寺", "清水寺", "伏見稻荷大社"]);
+    });
+
+    it("keeps the route when no order fits more stops", () => {
+      const shut = (c: StopCandidate) => c.id === kinkaku.id;
+      expect(
+        ids(
+          buildDaySkeleton([kiyomizu, fushimi, kinkaku], {
+            ...kyoto,
+            closedAt: shut,
+          }),
+        ),
+      ).toEqual(["清水寺", "伏見稻荷大社"]);
+    });
+
+    it("keeps the parts of one sight back to back", () => {
+      const gate = { ...temple("仁王門", 34.9951, 135.7841), groupId: "k" };
+      const hall = { ...kiyomizu, groupId: "k" };
+      const result = ids(
+        buildDaySkeleton([hall, gate, fushimi, kinkaku], {
+          ...kyoto,
+          count: 4,
+          pace: "intensive",
+          // Only the last slot of the route is too late for 金閣寺.
+          closedAt: (c, minute) => c.id === kinkaku.id && minute >= 13 * 60,
+        }),
+      );
+      expect(result).toHaveLength(4);
+      expect(
+        Math.abs(result.indexOf("仁王門") - result.indexOf("清水寺")),
+      ).toBe(1);
+    });
+
+    it("keeps an outdoor place off midday over a shorter route", () => {
+      const isOutdoor = (c: StopCandidate) => c.id === kiyomizu.id;
+      const result = buildDaySkeleton([kiyomizu, fushimi, kinkaku], {
+        ...kyoto,
+        closedAt,
+        isOutdoor,
+      });
+      expect(result).toHaveLength(3);
+      const stop = result.find((s) => s.id === kiyomizu.id)!;
+      expect(stop.endMinute <= 12 * 60 || stop.startMinute >= 15 * 60).toBe(
+        true,
+      );
+    });
+  });
 });
