@@ -1,7 +1,7 @@
 ---
-status: draft # draft | approved | in-progress | done
-branch: plan-018-chat-place-options
-issue: # 父 issue 編號，approved 後填寫
+status: in-progress # draft | approved | in-progress | done
+branch: claude/sweet-clarke-35jlp2
+issue: 660
 created: 2026-12-27
 ---
 
@@ -67,9 +67,9 @@ flowchart LR
 
 ## 任務拆解
 
-1. 找地點回傳最多三個、步驟之間不重複、存進計畫；單元測試
-2. 確認時帶選擇，伺服器驗證；整合測試涵蓋舊卡片、沒列過的地點
-3. 「其他」重新搜尋單一步驟：額度、失效、同時操作、找不到；整合測試
+1. 找地點回傳最多三個、步驟之間不重複、存進計畫；單元測試（#661）
+2. 確認時帶選擇，伺服器驗證；整合測試涵蓋舊卡片、沒列過的地點（#662）
+3. 「其他」重新搜尋單一步驟：額度、失效、同時操作、找不到；整合測試（#663）
 4. 卡片畫面：單一步驟、多個步驟、「其他」輸入、鍵盤與手機；先走 `/uiflow`
 5. `MOCK_AI` 假資料與 `eval-chat` 案例；使用者同意後實跑（R1）
 6. 文件
