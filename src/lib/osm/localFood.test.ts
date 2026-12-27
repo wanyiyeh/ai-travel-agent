@@ -59,6 +59,8 @@ describe("isLocalFood", () => {
     ["jp", "udon"],
     ["kr", "korean;barbecue"],
     ["th", "thai;seafood"],
+    ["sg", "chinese"],
+    ["sg", "indian;malay"],
   ])("in %s, %s is", (country, cuisine) => {
     expect(isLocalFood(country, cuisine)).toBe(true);
   });
@@ -70,6 +72,8 @@ describe("isLocalFood", () => {
     ["vn", "fish_and_chips"],
     ["kr", "japanese"],
     ["jp", "korean"],
+    ["jp", "chinese"],
+    ["sg", "chinese;italian"],
     ["jp", undefined],
     // A country with no list of its own has only what says it is regional.
     ["fr", "vietnamese"],

@@ -8,14 +8,21 @@
  *
  * Needs Docker Desktop and the local Postgres (npm run db:up). osmium-tool runs
  * in the image built from docker/osmium/. Downloads go to .cache/osm/ (not in
- * git) and are checked against Geofabrik's md5. Free: Geofabrik only, no
- * Google, no Claude. Importing a country replaces its rows.
+ * git) and are checked against Geofabrik's md5. A country that shares its
+ * extract with others is cut out along its border first. Free: Geofabrik only,
+ * no Google, no Claude. Importing a country replaces its rows.
  */
 
 import { execFileSync } from "child_process";
 import { createHash } from "crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync } from "fs";
-import { resolve } from "path";
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  writeFileSync,
+} from "fs";
+import { basename, resolve } from "path";
 import { createInterface } from "readline";
 import { Readable } from "stream";
 import { pipeline } from "stream/promises";
@@ -36,11 +43,18 @@ import {
 import { LOCAL_POSTGRES, OSM_DB_NAME, OSM_DB_URL } from "./lib/osmDb";
 
 const GEOFABRIK = "https://download.geofabrik.de";
-const EXTRACTS: Record<string, string> = {
-  jp: "asia/japan",
-  kr: "asia/south-korea",
-  th: "asia/thailand",
-  vn: "asia/vietnam",
+interface Extract {
+  /** Geofabrik's path, without 「-latest.osm.pbf」. */
+  path: string;
+  /** The country's border relation, when the extract has other countries too. */
+  border?: string;
+}
+const EXTRACTS: Record<string, Extract> = {
+  jp: { path: "asia/japan" },
+  kr: { path: "asia/south-korea" },
+  th: { path: "asia/thailand" },
+  vn: { path: "asia/vietnam" },
+  sg: { path: "asia/malaysia-singapore-brunei", border: "r536780" },
 };
 const CACHE_DIR = resolve(".cache", "osm");
 const IMAGE = "ai-travel-agent-osmium";
@@ -63,17 +77,22 @@ async function md5Of(file: string): Promise<string> {
   return hash.digest("hex");
 }
 
-/** The extract, downloaded again only when Geofabrik's md5 no longer matches. */
+/**
+ * The extract's file name in CACHE_DIR, downloaded again only when Geofabrik's
+ * md5 no longer matches. One several countries share is kept under its own name.
+ */
 async function download(country: string): Promise<string> {
-  const base = `${EXTRACTS[country]}-latest.osm.pbf`;
-  const file = resolve(CACHE_DIR, `${country}.osm.pbf`);
+  const { path, border } = EXTRACTS[country];
+  const base = `${path}-latest.osm.pbf`;
+  const name = `${border ? basename(path) : country}.osm.pbf`;
+  const file = resolve(CACHE_DIR, name);
   const headers = { "User-Agent": USER_AGENT };
   const md5Res = await fetch(`${GEOFABRIK}/${base}.md5`, { headers });
   if (!md5Res.ok) throw new Error(`md5 for ${country}: HTTP ${md5Res.status}`);
   const expected = (await md5Res.text()).split(/\s+/)[0];
   if (existsSync(file) && (await md5Of(file)) === expected) {
     console.log(`${country}: extract unchanged`);
-    return file;
+    return name;
   }
   console.log(`${country}: downloading ${base}`);
   const res = await fetch(`${GEOFABRIK}/${base}`, { headers });
@@ -85,7 +104,51 @@ async function download(country: string): Promise<string> {
   const actual = await md5Of(file);
   if (actual !== expected)
     throw new Error(`${base}: md5 ${actual}, expected ${expected}`);
-  return file;
+  return name;
+}
+
+/**
+ * Cuts the country out of a shared extract, along the border the extract has.
+ * Only the border's own polygon: the relation lists the country's districts
+ * too, and osmium cancels out areas that overlap, which left Singapore empty.
+ */
+function cutOut(country: string, source: string, border: string) {
+  console.log(`${country}: cutting out of ${source}`);
+  const parts = `${country}-border.osm.pbf`;
+  osmium("getid", "--overwrite", "-r", "-o", parts, source, border);
+  const polygon = osmium(
+    "export",
+    "-f",
+    "geojsonseq",
+    "--attributes",
+    "type,id",
+    "--geometry-types=polygon",
+    parts,
+  )
+    .split("\n")
+    .map((line) => line.replace(/^\x1e/, "").trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as ExportedFeature)
+    .find(
+      ({ properties }) =>
+        properties["@type"] === "relation" &&
+        `r${properties["@id"]}` === border,
+    );
+  if (!polygon)
+    throw new Error(`${country}: border ${border} is not closed in ${source}`);
+  const borderFile = `${country}-border.geojson`;
+  writeFileSync(resolve(CACHE_DIR, borderFile), JSON.stringify(polygon));
+  // 「smart」 keeps multipolygons whole, so an area on the border still closes.
+  osmium(
+    "extract",
+    "--overwrite",
+    "--strategy=smart",
+    "--polygon",
+    borderFile,
+    "-o",
+    `${country}.osm.pbf`,
+    source,
+  );
 }
 
 async function ensureDatabase() {
@@ -149,13 +212,15 @@ async function insertCities(
 
 async function importCountry(db: PrismaClient, country: string) {
   if (!EXTRACTS[country]) throw new Error(`Unknown country: ${country}`);
-  await download(country);
+  const source = await download(country);
   const timestamp = osmium(
     "fileinfo",
     "-g",
     "header.option.osmosis_replication_timestamp",
-    `${country}.osm.pbf`,
+    source,
   );
+  const { border } = EXTRACTS[country];
+  if (border) cutOut(country, source, border);
   console.log(`${country}: extract of ${timestamp}; filtering`);
   osmium(
     "tags-filter",
@@ -285,7 +350,7 @@ async function stats(db: PrismaClient) {
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0)
-    throw new Error("Usage: osm-import <jp|kr|th|vn>... | stats");
+    throw new Error("Usage: osm-import <jp|kr|th|vn|sg>... | stats");
   mkdirSync(CACHE_DIR, { recursive: true });
   const db = await ensureDatabase();
   try {

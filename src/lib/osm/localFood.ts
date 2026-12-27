@@ -10,8 +10,11 @@ const LOCAL_ANYWHERE = ["regional", "local"];
 const LOCAL_COMMON = ["seafood", "fish", "noodle", "noodles"];
 
 interface NationalFood {
-  /** The place type of the country's own cuisine (placeTypes.ts). */
-  type: string;
+  /**
+   * The place type of the country's own cuisine (placeTypes.ts). Left out
+   * where the food is several cuisines, so a day still varies between them.
+   */
+  type?: string;
   /** Cuisine values, as mappers write them, that are the country's own food. */
   cuisines: readonly string[];
 }
@@ -92,12 +95,30 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "hải_sản",
     ],
   },
+  // Chinese, Malay and Indian kitchens are what Singapore eats at home.
+  sg: {
+    cuisines: [
+      "singaporean",
+      "chinese",
+      "malay",
+      "malaysian",
+      "indian",
+      "peranakan",
+      "hainanese",
+      "cantonese",
+      "hokkien",
+      "chicken_rice",
+      "laksa",
+      "nasi_lemak",
+      "dim_sum",
+    ],
+  },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */
 const FOREIGN = new Set([
-  ...Object.values(NATIONAL_FOOD).map((n) =>
-    n.type.replace(/_restaurant$/, ""),
+  ...Object.values(NATIONAL_FOOD).flatMap((n) =>
+    n.type ? [n.type.replace(/_restaurant$/, "")] : [],
   ),
   "ramen",
   "sushi",
