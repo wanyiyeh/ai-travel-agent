@@ -1,7 +1,7 @@
 # ADR-0001：文件與任務管理採用 Issues + git + STATUS + plans
 
 日期：2026-10-19
-狀態：Accepted
+狀態：Accepted（「現在在哪、下一步」的存放處由 [ADR-0058](0058-progress-in-issues.md) 取代）
 
 ## 背景
 
@@ -20,17 +20,17 @@
 
 每種資訊只存在一個地方：
 
-| 資訊 | 存放處 |
-| --- | --- |
-| 待辦、優先序、不做 | GitHub Issues（PR 寫 `Closes #N` 自動關閉） |
-| 做了什麼、何時做的 | git commit 與 PR description |
-| 現在在哪、下一步 | `docs/STATUS.md`（覆蓋式，不累加歷史） |
-| 做之前的規格 | `docs/plans/`（完成後持久知識遷移到 features / ADR） |
-| 為什麼這樣決定 | `docs/adr/` |
-| 現在怎麼運作 | `docs/features/`（frontmatter `source` 指向程式碼） |
-| 專有名詞 | `docs/glossary.md` |
-| 參數 | 程式碼（文件只引用路徑） |
-| 規則與踩雷 | `CLAUDE.md` 第 11 節的編號規則 |
+| 資訊               | 存放處                                               |
+| ------------------ | ---------------------------------------------------- |
+| 待辦、優先序、不做 | GitHub Issues（PR 寫 `Closes #N` 自動關閉）          |
+| 做了什麼、何時做的 | git commit 與 PR description                         |
+| 現在在哪、下一步   | `docs/STATUS.md`（覆蓋式，不累加歷史）               |
+| 做之前的規格       | `docs/plans/`（完成後持久知識遷移到 features / ADR） |
+| 為什麼這樣決定     | `docs/adr/`                                          |
+| 現在怎麼運作       | `docs/features/`（frontmatter `source` 指向程式碼）  |
+| 專有名詞           | `docs/glossary.md`                                   |
+| 參數               | 程式碼（文件只引用路徑）                             |
+| 規則與踩雷         | `CLAUDE.md` 第 11 節的編號規則                       |
 
 `CLAUDE.md` 進 git、控制在 150 行內，細部規則依路徑拆到 `.claude/rules/`；`/doc-audit` 定期檢查文件與程式碼是否一致。`docs/process.md` 封存，不再新增。
 

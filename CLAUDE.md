@@ -6,8 +6,9 @@
 ## 1. 工作階段規則
 
 - 溝通用繁體中文。
-- 開始：先讀 `docs/STATUS.md`，再 `gh issue list` 看待辦，依任務讀相關文件（見第 2 節）。
-- 結束或中斷前：**覆蓋更新** `docs/STATUS.md`（現在在做什麼 / 下一步 / 卡點與待決定），只寫現況，不累加歷史。
+- 開始：先看現況（`gh issue list --label in-progress`、`gh issue list --label needs-user`、`gh pr list`），使用者指定 issue 時用 `gh issue view <編號> --comments` 讀交接留言，再依任務讀相關文件（見第 2 節）。
+- 完成一段工作、使用者說「交接」、或中斷前：在 issue 留交接留言（格式見 `.claude/rules/git.md`），不寫進 md 檔（ADR-0058）。
+- 一個對話只做一個 issue、一個分支、一個 worktree；做完一段就提醒使用者可以換新對話，不等自動壓縮（用量高）。
 - 不確定就先問，一次問完，不要臆測需求。
 - 重大取捨（資料模型、生成流程、外部 API、套件選型）：先提 ADR 草稿請使用者確認，再實作。
 - 不擅自擴大範圍：發現額外問題就開 issue，不順手改。
@@ -17,7 +18,7 @@
 
 | 文件                             | 用途                                                                                                                   |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `docs/STATUS.md`                 | 交接筆記：現在在哪、下一步、卡點                                                                                       |
+| `docs/STATUS.md`                 | 固定說明：去哪裡看現況（不寫進度）                                                                                     |
 | `docs/architecture.md`           | 系統總覽、資料流、資料模型                                                                                             |
 | `docs/glossary.md`               | 領域詞彙與對應的程式碼識別字                                                                                           |
 | `docs/features/`                 | 每個功能「現在怎麼運作」                                                                                               |
@@ -74,7 +75,7 @@
 
 ## 6. 工作流程
 
-- 工作以 GitHub Issue 追蹤。開工前 `gh issue view <編號>`，依驗收條件做。
+- 工作以 GitHub Issue 追蹤。開工前 `gh issue view <編號> --comments`，標 `in-progress`，依驗收條件做；關閉或暫停時拿掉標籤。要使用者動手的事標 `needs-user`，等使用者決定的標 `needs-decision`。
 - 分支：計畫工作用 `plan-NNN-<slug>`；其他用 `feat/`、`fix/`、`refactor/`、`chore/`、`docs/` 加 `<slug>`。一個功能一個分支，從最新的 `origin/main` 開。
 - **走 PR**：Claude commit、push 分支、開 PR、盯 CI；使用者說「合併」且 CI 通過才合併（ADR-0002，細節見 `.claude/rules/git.md`）。
 - 關聯 issue：PR description 結尾寫 `Closes #<編號>`；進行中的 commit 可寫 `Refs #<編號>`。
@@ -88,7 +89,7 @@
 | ---------------------- | ------------------------------------- |
 | 待辦、優先序、明確不做 | GitHub Issues（不得出現在任何 md 檔） |
 | 做了什麼、何時做的     | git commit 與 PR description          |
-| 現在做到哪             | `docs/STATUS.md`（覆蓋式）            |
+| 現在做到哪、下一步     | issue 的交接留言、PR（ADR-0058）      |
 | 現在怎麼運作           | `docs/features/`                      |
 | 為什麼這樣決定         | `docs/adr/`（功能頁只放連結）         |
 | 權重、門檻、參數       | 程式碼（文件引用路徑）                |
@@ -104,7 +105,7 @@
 - **找計畫**：分支名含 `plan-NNN` 就是那份；否則若只有一份 `approved`／`in-progress` 就是那份；有多份就列出來請使用者選。
 - **確認後**（`draft` → `approved`）：建立父 issue（label `plan`），任務拆成子 issue，編號寫回 frontmatter；從 `origin/main` 開 `plan-NNN-<slug>`，`status: in-progress`。
 - 逐一完成子 issue；進度只記在 issue，計畫檔不勾選。
-- **全部完成**：`status: done`，持久知識遷到 `docs/features/` 與 `docs/adr/`，關閉父 issue，更新 `docs/STATUS.md`。
+- **全部完成**：`status: done`，持久知識遷到 `docs/features/` 與 `docs/adr/`，關閉父 issue。
 
 ## 9. 完成定義與文件維護觸發表
 
@@ -120,7 +121,7 @@
 | 出現維運步驟（部署、排程、成本排查）   | `docs/runbook.md`                                                                     |
 | 新增或修改 scripts、安裝步驟、環境變數 | `README.md`；環境變數另加 `.env.example`                                              |
 | 發現新工作                             | 開 issue（不寫 TODO、不建 md 待辦）                                                   |
-| 每次對話結束                           | 覆蓋 `docs/STATUS.md`                                                                 |
+| 完成一段工作或對話結束                 | issue 的交接留言（沒有 issue 就寫 PR description）                                    |
 
 ## 10. 文件撰寫規範
 
