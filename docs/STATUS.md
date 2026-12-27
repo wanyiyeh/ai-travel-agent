@@ -6,16 +6,18 @@
 
 ## 現在在做什麼
 
-**PLAN-017（想去的地方，#622）進行中**，分支 `plan-017-wanted-places`，還沒開 PR。[ADR-0056](adr/0056-wanted-places-before-filling.md) 已確認，同名地點改成選較知名的（使用者 2026-12-26 決定）。#624～#628 的程式已完成：
+**PLAN-017（想去的地方，#622）進行中**，分支 `plan-017-wanted-places`，還沒開 PR。[ADR-0056](adr/0056-wanted-places-before-filling.md) 已確認，同名地點改成選較知名的（使用者 2026-12-26 決定）。#624～#629 的程式已完成：
 
 - 比對：`src/lib/wantedPlaces.ts` 的 `matchWantedPlaces`，回傳找到的地點與沒找到的原因。路線：`planTrip` 只在 OSM 行程帶入名稱；填的數量夠每天一個、或選留白時，來回同一城市可以不繞去附近過夜。提示詞還沒用真的 Claude 跑過。
 - 排進行程：`src/lib/cityStayDays.ts` 的 `planWantedDays` 先分天，近郊的自成一日遊（有的話就不另外找一日遊），市區的交給 `src/lib/itineraryCityGen.ts`：當天排不下就先拿掉產品補的景點、晚一點開始（例如 10 點才開的地方），再試別天。
-- 沒排進去的名稱、原因（與找到的地點）存在 `config.unplacedWanted`，公開行程的觀看者看不到。#629 要顯示時，記得先略過已經在行程裡的（重新規劃與手動編輯不會更新這份清單）。
+- 沒排進去的名稱、原因（與找到的地點）存在 `config.unplacedWanted`，公開行程的觀看者看不到。重新規劃與手動編輯不會更新這份清單，所以顯示前先用 `src/lib/unplacedWanted.ts` 的 `stillUnplaced` 略過已經在行程裡的。
 - 失敗（地點檔讀不到、規則引擎失敗）回傳 `chosen_trip_failed`，不存行程、不改用 Google 或舊流程；生成額度照樣扣（跟其他失敗一樣）。
 
 - 留白（`leaveGaps`，只有 OSM 行程）：只排想去的地方、固定行程、交通與住宿，三餐是空位（訂好位的餐廳除外），演唱會前也不自動找晚餐。沒有景點的天可以存檔、開啟、加景點與選餐廳。只在產生行程時有效：之後重新規劃新增的天仍會補滿（#637）。
 
-#628（表單）已完成：首頁的「想去的地方」（`src/components/WantedPlacesField.tsx`）只在 OSM 行程出現，由 `GET /api/v1/trip-options` 判斷；填了第一個地方才問空檔要補滿或留白（使用者要減少問題），所以從表單產生不出「留白但沒填地方」的空行程。整個 PLAN-017 做完前不要合併這個分支：一合併，正式站的首頁就會出現這個欄位。接著是 #629（行程頁「還沒排進去」），也要由使用者選版本；之後是 #630（假資料、實跑驗收、文件）。
+#628（表單）已完成：首頁的「想去的地方」（`src/components/WantedPlacesField.tsx`）只在 OSM 行程出現，由 `GET /api/v1/trip-options` 判斷；填了第一個地方才問空檔要補滿或留白（使用者要減少問題），所以從表單產生不出「留白但沒填地方」的空行程。整個 PLAN-017 做完前不要合併這個分支：一合併，正式站的首頁就會出現這個欄位。
+
+#629（行程頁「還沒排進去」）已完成：`src/components/UnplacedWantedCard.tsx` 放在行程上方，列出沒排進去的地方與原因，找到的可以加到某一天或換掉當天一站（換掉的進垃圾桶），日期先幫忙選好；`POST`／`DELETE /api/v1/itinerary/[id]/unplaced-wanted` 把行程與清單寫在同一次更新。版面是 Claude 挑的一版，使用者還沒看過。接著是 #630（假資料、實跑驗收、文件）。
 
 重新規劃時，兩個城市共用的頂級景點（高山與松本的上高地）會排進兩次一日遊，已修正（`src/lib/cityStayDays.ts` 的 `planSuburbTrip`）；只用假的地點檔測過。
 
