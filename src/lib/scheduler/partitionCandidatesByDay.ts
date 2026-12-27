@@ -295,7 +295,7 @@ export function partitionCandidatesWithSeeds(
       const around = openNextDoorTo(c).length;
       return around > 0 && 1 + around >= count;
     };
-    const usualSeed =
+    const nearSeed =
       themeSeed ??
       remaining.find(
         (c) => fitsOpen(c) && siteFits(c) && !goesBack(c) && !betterLater(c),
@@ -304,6 +304,31 @@ export function partitionCandidatesWithSeeds(
       remaining.find(fitsOpen) ??
       remaining.find(fits) ??
       remaining.find(open);
+    // No later day is left for a far better place: the distance from the
+    // lodging gave 河內's last day to a minor museum 600m away over
+    // 越南民族博物館, 6km out (#656). Not on a day planned alone, which stays
+    // near the lodging: no other day passed the place over.
+    const isLastOfSeveral =
+      days.some((d) => d.length > 0) &&
+      !perDayCounts.some((n, d) => d > dayIdx && n > 0);
+    const lastChance =
+      nextDoorKm !== undefined &&
+      !themeSeed &&
+      isLastOfSeveral &&
+      nearSeed &&
+      !worthTheTrip.has(nearSeed)
+        ? remaining.find(
+            (c) =>
+              worthTheTrip.has(c) &&
+              fitsOpen(c) &&
+              siteFits(c) &&
+              !goesBack(c) &&
+              !betterLater(c) &&
+              scoreCandidate(c, interestWeights) >=
+                scoreCandidate(nearSeed, interestWeights) + FAR_BETTER_BY,
+          )
+        : undefined;
+    const usualSeed = lastChance ?? nearSeed;
     // More far better places are left than days to start with them: starting
     // with 釜山塔 and its streets left 海東龍宮寺 without a day.
     const crowdsOut = (c: StopCandidate) => {

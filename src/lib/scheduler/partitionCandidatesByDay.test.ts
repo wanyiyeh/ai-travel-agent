@@ -832,6 +832,31 @@ describe("partitionCandidatesByDay with places next to each other", () => {
     expect(seedsWith(far)[0]).toBe("plain");
   });
 
+  it("starts a day with a better sight further out, not a minor one nearby", () => {
+    // Both museums as Hanoi's last day had them left: 6km and 600m away.
+    const ethnology = at("越南民族博物館", 21.0405, 105.7987, 6.1);
+    const treasures = at("越南女士寶物院", 21.0236, 105.8517, 3.4);
+    const { days, seeds } = partitionCandidatesWithSeeds(
+      [opera, ethnology, treasures],
+      [1, 1],
+      {},
+      lodging,
+      near,
+    );
+    expect(seeds).toEqual([opera, ethnology]);
+    expect(dayOf(days, treasures)).toBe(-1);
+
+    // A day planned alone keeps near the lodging.
+    const alone = partitionCandidatesByDay(
+      [ethnology, treasures],
+      [1],
+      {},
+      lodging,
+      near,
+    );
+    expect(alone).toEqual([[treasures]]);
+  });
+
   it("doesn't let a minor place next door take a better one's stop", () => {
     const statue = at("statue", 21.03069, 105.8524, 2);
     const days = partitionCandidatesByDay(
