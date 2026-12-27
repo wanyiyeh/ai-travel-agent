@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "隱私權說明 — AI Travel Agent"
 
 // The periods below are read from the code that enforces them, so this page
 // changes with it (#261).
-const UPDATED = "2026-12-26";
+const UPDATED = "2026-12-27";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (ms: number) => Math.round(ms / DAY_MS);
 
@@ -194,7 +194,7 @@ export default function PrivacyPage() {
           </p>
           {/* ODbL asks for this credit wherever OSM data is used (#479, ADR-0020). */}
           <p>
-            部分日本、韓國與泰國行程的景點、餐廳與住宿來自
+            部分日本、韓國、泰國與越南行程的景點、餐廳與住宿來自
             <a
               href="https://www.openstreetmap.org/copyright"
               className="underline underline-offset-4 mx-1"
