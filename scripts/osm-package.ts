@@ -19,6 +19,7 @@
  * category, and are left out when nothing else is left.
  * ADR-0031: Claude sight scores kept for this version (npm run osm-score)
  * are written in again, without calling Claude.
+ * #656: a scored sight's outline says which sights are inside it (partOf).
  * Writes .cache/osm/packages/<country>-<extract date>.json.br (not in git)
  * and reads it back to make sure it decodes.
  *
@@ -58,6 +59,7 @@ import { copiesRejectedLabel } from "@/lib/osm/wikidataLink";
 import { OSM_DB_URL } from "./lib/osmDb";
 import { loadRequiredNames } from "./lib/osmNameScope";
 import { loadNameTasks } from "./lib/osmNameTasks";
+import { NO_EXPORT_NOTE, withPartOf } from "./lib/osmPartOf";
 import {
   loadSightScoreCache,
   withCachedScores,
@@ -233,13 +235,15 @@ async function main() {
       ? `sight scores: ${scored.scored} places from ${scored.cities} cities`
       : "sight scores: none kept for this version; run osm-score",
   );
+  const inside = await withPartOf(country, scored.places);
+  console.log(inside?.summary ?? NO_EXPORT_NOTE);
   const file = {
     format: PLACE_FILE_FORMAT,
     country,
     version,
     extractTimestamp: meta.extract_timestamp,
     attribution: OSM_ATTRIBUTION,
-    places: scored.places,
+    places: inside?.places ?? scored.places,
     cities: cities
       .map(toPackagedCity)
       .filter((c): c is PackagedCity => c !== undefined),

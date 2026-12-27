@@ -79,6 +79,7 @@ import {
 } from "@/lib/nightDistrictEvenings";
 import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
+import { isWholeDayPark, wholeDayParkEvents } from "@/lib/wholeDayParks";
 import { isInClosedArea } from "@/lib/enclosedAreas";
 import { haversineKm } from "@/lib/geo";
 import { LANDMARK_MIN_KM } from "@/lib/osm/nearbyLandmarks";
@@ -925,7 +926,8 @@ export async function buildStayDays(
 /**
  * Which of the stay's days each wanted place is on (assignWantedPlaces): in
  * town for the scheduler, out of town as a day trip of its own, with a sight
- * or two around it as on the product's (ADR-0055). Booked events come first.
+ * or two around it as on the product's (ADR-0055); a theme park takes a day by
+ * itself, in town too (wholeDayParks.ts). Booked events come first.
  */
 async function planWantedDays(
   places: PlaceCandidate[],
@@ -968,26 +970,43 @@ async function planWantedDays(
     1,
     sightsThatFit(travelMinutes(furthestKm), dayEnd - dayStart),
   );
-  const { days, left } = assignWantedPlaces(
-    places,
-    dates.map((date, i) => {
-      const start = i === 0 ? (firstDayStartMinute ?? dayStart) : dayStart;
-      return {
-        date,
-        capacity: estimateStopCapacity({
-          pace: preferenceIntent.pace ?? "moderate",
-          dayStartMinute: start,
-          dayEndMinute: dayEnd,
-          candidateTypes,
-          fixedBlocks: fixedByDay[i].map((e) => e.block),
-        }),
-        // A whole day, so not the day the traveler arrives nor one with a booking.
-        outingCapacity:
-          start <= dayStart && fixedByDay[i].length === 0 ? outingCapacity : 0,
-      };
-    }),
-    { center, outskirtsKm: LANDMARK_MIN_KM, apartKm: DAY_APART_KM },
+  const stayDays = dates.map((date, i) => {
+    const start = i === 0 ? (firstDayStartMinute ?? dayStart) : dayStart;
+    return {
+      date,
+      capacity: estimateStopCapacity({
+        pace: preferenceIntent.pace ?? "moderate",
+        dayStartMinute: start,
+        dayEndMinute: dayEnd,
+        candidateTypes,
+        fixedBlocks: fixedByDay[i].map((e) => e.block),
+      }),
+      // A whole day, so not the day the traveler arrives nor one with a booking.
+      outingCapacity:
+        start <= dayStart && fixedByDay[i].length === 0 ? outingCapacity : 0,
+    };
+  });
+  const assign = (wholeDay: ReadonlySet<PlaceCandidate>) =>
+    assignWantedPlaces(places, stayDays, {
+      center,
+      outskirtsKm: LANDMARK_MIN_KM,
+      apartKm: DAY_APART_KM,
+      wholeDay,
+    });
+  const parks = new Set<PlaceCandidate>();
+  for (const p of places)
+    if (await isWholeDayPark(p, placeSource).catch(() => false)) parks.add(p);
+  let assigned = assign(parks);
+  // Without a whole day for it, a park in town is a stop like any other
+  // rather than left out.
+  const withoutDay = assigned.left.filter(
+    ({ place, reason }) => reason === "no_room" && parks.has(place),
   );
+  if (withoutDay.length > 0) {
+    for (const { place } of withoutDay) parks.delete(place);
+    assigned = assign(parks);
+  }
+  const { days, left } = assigned;
 
   const chosenIds = new Set(places.map((p) => p.placeId));
   const trips: DayTrip[] = [];
@@ -997,35 +1016,44 @@ async function planWantedDays(
     const [main] = [...day.places].sort((a, b) => kmOut(b) - kmOut(a));
     const chosen = [main, ...day.places.filter((p) => p !== main)];
     const alone = { km: kmOut(main), sights: chosen };
-    const trip = ctx.leaveGaps
-      ? alone
-      : await dayTripAround(
-          chosen,
-          center,
-          placeSource,
-          new Set([...chosenIds, ...ctx.usedSuburbIds]),
-          DAY_APART_KM,
-          async (place) =>
-            !isInOtherCity(
-              place,
-              await ctx.otherCityCenters(cityName, placeSource),
-            ) &&
-            isClosedOn(place.openingHours, dates[dayIndex]) !== true &&
-            !isInClosedArea(place, dates[dayIndex]) &&
-            (await isInSeason(place, dates[dayIndex])),
-        ).catch(() => alone);
+    const isPark = parks.has(main);
+    const trip =
+      ctx.leaveGaps || isPark
+        ? alone
+        : await dayTripAround(
+            chosen,
+            center,
+            placeSource,
+            new Set([...chosenIds, ...ctx.usedSuburbIds]),
+            DAY_APART_KM,
+            async (place) =>
+              !isInOtherCity(
+                place,
+                await ctx.otherCityCenters(cityName, placeSource),
+              ) &&
+              isClosedOn(place.openingHours, dates[dayIndex]) !== true &&
+              !isInClosedArea(place, dates[dayIndex]) &&
+              (await isInSeason(place, dates[dayIndex])),
+          ).catch(() => alone);
     for (const s of trip.sights) ctx.usedSuburbIds.add(s.placeId);
     trips.push({
       dayIndex,
       kind: "day",
       name: main.name,
-      events: landmarkTripEvents(
-        trip,
-        cityName,
-        dayStart,
-        dayEnd,
-        ctx.dayTripTravel(cityName),
-      ),
+      events: isPark
+        ? wholeDayParkEvents(
+            main,
+            dayStart,
+            dayEnd,
+            ctx.dayTripTravel(cityName),
+          )
+        : landmarkTripEvents(
+            trip,
+            cityName,
+            dayStart,
+            dayEnd,
+            ctx.dayTripTravel(cityName),
+          ),
       lunch: ctx.leaveGaps
         ? undefined
         : await dayTripLunch(

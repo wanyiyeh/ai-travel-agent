@@ -128,6 +128,7 @@ import { osmFieldsOf } from "@/lib/placeStorage";
 import { isClosedOn, isOpenAt } from "@/lib/osm/openingHours";
 import { DISTRICT_TYPE } from "@/lib/osm/placeTypes";
 import { estimateLeg } from "@/lib/estimateTravelTimeSource";
+import { typicalStopMinutes, type Pace } from "@/lib/scheduler/assignTimeSlots";
 
 /**
  * Whether the place behind a stop is closed all of `date` by its OSM
@@ -151,6 +152,36 @@ function closedOnDate(
     date !== undefined &&
     isClosedOn(candidateById.get(c.id)?.openingHours, date) === true
   );
+}
+
+/** How finely noTimeOnDate tries the day's start times. */
+const VISIT_START_STEP_MINUTES = 15;
+
+/**
+ * Closed on `date`, or open too briefly for a whole visit in the day's hours,
+ * which buildDaySkeleton would drop: 胡志明紀念堂 shuts at 10:30 on weekdays,
+ * so a day from 09:00 never has it, and what's around it was planned there
+ * without it (#656).
+ */
+function noTimeOnDate(
+  candidateById: Map<string, PlaceCandidate>,
+  c: StopCandidate,
+  date: string | undefined,
+  pace: Pace,
+  dayStartMinute: number,
+  dayEndMinute: number,
+): boolean {
+  if (closedOnDate(candidateById, c, date)) return true;
+  const closedAt = closedAtOn(candidateById, date);
+  if (!closedAt || !candidateById.get(c.id)?.openingHours) return false;
+  const stay = typicalStopMinutes(c.type, pace);
+  for (
+    let start = dayStartMinute;
+    start + stay <= dayEndMinute;
+    start += VISIT_START_STEP_MINUTES
+  )
+    if (!closedAt(c, start) && !closedAt(c, start + stay - 1)) return false;
+  return true;
 }
 
 /**
@@ -521,13 +552,14 @@ async function generateTransitDayStopsViaScheduler(
     if (places.length === 0) return null;
 
     const lockedIds = new Set(lockedPlaceIds);
+    const visited = places.filter((p) => lockedIds.has(p.placeId));
     const pool = await withSupplementalAttractions(
       coords,
       placeSource,
       places.filter((p) => !lockedIds.has(p.placeId)),
       lockedIds,
       capacityFor([]),
-      places.filter((p) => lockedIds.has(p.placeId)),
+      visited,
     );
     const { candidates, candidateById } = placeCandidatesToStopCandidates(pool);
     if (candidates.length === 0) return null;
@@ -553,6 +585,8 @@ async function generateTransitDayStopsViaScheduler(
         maxApartKm: DAY_APART_KM,
         closedOn: (c) => closedOnDate(candidateById, c, date),
         onePerDay: (c) => isDistrictStop(candidateById, c),
+        ...nearRulesFor(placeSource),
+        elsewhere: visited,
       },
     );
     let [arrivalGroup] = firstPass.days;
@@ -562,7 +596,7 @@ async function generateTransitDayStopsViaScheduler(
         [seed],
         placeSource,
         new Set([...candidateById.keys(), ...lockedIds]),
-        [...pool, ...places.filter((p) => lockedIds.has(p.placeId))],
+        [...pool, ...visited],
         conditions ? [conditions.month] : [],
       );
       if (aroundSeed.length > 0) {
@@ -579,6 +613,8 @@ async function generateTransitDayStopsViaScheduler(
             maxApartKm: DAY_APART_KM,
             closedOn: (c) => closedOnDate(candidateById, c, date),
             onePerDay: (c) => isDistrictStop(candidateById, c),
+            ...nearRulesFor(placeSource),
+            elsewhere: visited,
           },
         );
       }
@@ -1629,6 +1665,16 @@ const SUPPLEMENT_ATTRACTION_TYPES = [
 // an intensive 東京 day with 3 of 6 (plan/attraction-candidate-pool.md).
 export const DAY_APART_KM = 5;
 
+// OSM trips only (#656): partitionCandidatesByDay's
+// sameSiteKm and nextDoorKm. 玉山祠 and its bridge are 16m apart, and the
+// sights around 胡志明紀念堂 up to 285m from it.
+const SAME_SITE_KM = 0.05;
+const NEXT_DOOR_KM = 0.3;
+const nearRulesFor = (placeSource: PlaceSource) =>
+  placeSource.name === "osm"
+    ? { sameSiteKm: SAME_SITE_KM, nextDoorKm: NEXT_DOOR_KM }
+    : {};
+
 // OSM trips (ADR-0049): how much more famous than the best sight of the
 // stay's weakest day the city's best known one must be to take that day over,
 // on ranking.ts's 2-10 scale. At 3, 鹿兒島 still went without 仙巖園.
@@ -1704,11 +1750,18 @@ async function withSupplementalAttractions(
   needed: number,
   // The trip's places so far, as listed: 北海坑道搖櫓 is 北海坑道 under another id.
   visited: PlaceCandidate[] = [],
+  // Places the traveler asked for: kept even inside a sight already visited.
+  keepIds: ReadonlySet<string> = new Set(),
 ): Promise<PlaceCandidate[]> {
+  const isSeenWithin = insideAnyOf(usedIds, placeSource);
   // One sight listed twice (北海坑道 and its 搖櫓) counts once (samePlace.ts).
   const sights = withoutSamePlace(
     notVisited(
-      places.filter((p) => !isNotADaytimeSight(p)),
+      places.filter(
+        (p) =>
+          !isNotADaytimeSight(p) &&
+          (keepIds.has(p.placeId) || !isSeenWithin(p)),
+      ),
       visited,
     ),
   );
@@ -1728,11 +1781,26 @@ async function withSupplementalAttractions(
         (p) =>
           !inPool.has(p.placeId) &&
           !usedIds.has(p.placeId) &&
+          !isSeenWithin(p) &&
           !isNotADaytimeSight(p),
       ),
       visited,
     ),
   ]);
+}
+
+/**
+ * Whether a place lies inside one of `ids`, so seeing that one covers it
+ * (#656): 奎文閣 once 文廟 is on the trip, whichever day. OSM trips only: the
+ * place file lists only sights worth no stop of their own (osm/partOf.ts),
+ * while Google's containingPlaces also names parks and malls.
+ */
+function insideAnyOf(
+  ids: ReadonlySet<string>,
+  placeSource: PlaceSource,
+): (p: PlaceCandidate) => boolean {
+  if (placeSource.name !== "osm") return () => false;
+  return (p) => p.containingPlaceIds?.some((id) => ids.has(id)) ?? false;
 }
 
 /**
@@ -1827,6 +1895,7 @@ async function placesAroundSeeds(
   stayMonths: number[],
 ): Promise<PlaceCandidate[]> {
   if (seeds.length === 0) return [];
+  const isSeenWithin = insideAnyOf(knownIds, placeSource);
   const found = await Promise.all(
     seeds.map((seed) =>
       fetchNearbyPlaceCandidates(
@@ -1841,6 +1910,7 @@ async function placesAroundSeeds(
   const fresh = uniqueByPlaceId(found.flat()).filter(
     (p) =>
       !knownIds.has(p.placeId) &&
+      !isSeenWithin(p) &&
       !isNotADaytimeSight(p) &&
       !isMealOrStay(p) &&
       (stayMonths.length === 0 ||
@@ -2308,6 +2378,12 @@ async function generateDayStopsViaScheduler(
     );
     const neededStops = capacitiesFor(available).reduce((sum, n) => sum + n, 0);
     const visited = merged.filter((p) => lockedIds.has(p.placeId));
+    // What the traveler asked for, or a day is kept for, stays a stop even
+    // inside another sight (#656).
+    const keepIds: ReadonlySet<string> =
+      placeSource.name === "osm"
+        ? new Set([...wantedIds, ...seasonalDayOf.keys()])
+        : new Set();
     const pool = only
       ? available
       : await withSupplementalAttractions(
@@ -2317,6 +2393,7 @@ async function generateDayStopsViaScheduler(
           lockedIds,
           neededStops,
           visited,
+          keepIds,
         );
 
     // The traveler's own come first: of two places with one name, the first stays.
@@ -2324,6 +2401,7 @@ async function generateDayStopsViaScheduler(
       allWanted.length
         ? [...allWanted, ...pool.filter((p) => !wantedIds.has(p.placeId))]
         : pool,
+      keepIds,
     );
     const { candidateById } = converted;
     // Before any top-up adds to candidateById.
@@ -2374,8 +2452,16 @@ async function generateDayStopsViaScheduler(
       // A day's seasonal highlight may be far off; the top-up keeps to the rest.
       reservedDay: (c: StopCandidate) => seasonalDayOf.get(c.id),
       closedOn: (c: StopCandidate, dayIdx: number) =>
-        closedOnDate(candidateById, c, datesByDay[dayIdx]),
+        noTimeOnDate(
+          candidateById,
+          c,
+          datesByDay[dayIdx],
+          pace,
+          dayStarts[dayIdx],
+          dayEndMinute,
+        ),
       onePerDay: (c: StopCandidate) => isDistrictStop(candidateById, c),
+      ...nearRulesFor(placeSource),
     };
     // Which places go on which day: `dayCounts[i]` of `from` on day i, topped
     // up to `targets[i]`. `usedIds` are taken already. With `landmark`, its
@@ -2387,6 +2473,10 @@ async function generateDayStopsViaScheduler(
       usedIds: Set<string>,
       landmark?: { id: string; dayIdx: number },
     ): Promise<StopCandidate[][]> => {
+      const elsewhere = [
+        ...visited,
+        ...[...usedIds].flatMap((id) => candidateById.get(id) ?? []),
+      ];
       const firstPass = partitionCandidatesWithSeeds(
         from,
         dayCounts,
@@ -2419,6 +2509,7 @@ async function generateDayStopsViaScheduler(
           popularityRank: (c) => popularityRank.get(c.id),
           suburbReservedKm: SUBURB_HIGHLIGHT_KM,
           ...reach,
+          elsewhere,
         },
       );
 
@@ -2434,11 +2525,7 @@ async function generateDayStopsViaScheduler(
         shortSeeds,
         placeSource,
         new Set([...poolIds, ...usedIds]),
-        [
-          ...pool,
-          ...visited,
-          ...[...usedIds].flatMap((id) => candidateById.get(id) ?? []),
-        ],
+        [...pool, ...elsewhere],
         stayMonths,
       );
       if (aroundSeeds.length === 0) return firstPass.days;
@@ -2458,7 +2545,7 @@ async function generateDayStopsViaScheduler(
         targets,
         shelter.pool(extraCandidates, shortfall),
         interestWeights,
-        reach,
+        { ...reach, elsewhere },
       );
     };
 

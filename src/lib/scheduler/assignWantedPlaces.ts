@@ -4,7 +4,8 @@ import { isClosedOn } from "@/lib/osm/openingHours";
 // PLAN-017 (ADR-0056): which day each place the traveler wants to go to is
 // on, before the product fills the rest. As many as fit; of the ways to fit
 // that many, the one with the least travel; then in the order they were
-// given. The same input always gives the same days.
+// given. A place that takes a whole day gets one before the rest are counted.
+// The same input always gives the same days.
 
 type LatLng = { lat: number; lng: number };
 
@@ -22,7 +23,7 @@ export type WantedDay = {
   outingCapacity: number;
 };
 
-export type AssignWantedOptions = {
+export type AssignWantedOptions<T = unknown> = {
   /** The city's center, where each day starts from. */
   center: LatLng;
   /** Further out than this and a place gets a day of its own, out of town. */
@@ -33,6 +34,8 @@ export type AssignWantedOptions = {
    * better seen across town than left out.
    */
   apartKm: number;
+  /** Places that take a whole day by themselves, in town too (a theme park). */
+  wholeDay?: ReadonlySet<T>;
 };
 
 export type WantedLeftReason =
@@ -42,7 +45,7 @@ export type WantedLeftReason =
   | "no_room";
 
 export type WantedAssignment<T> = {
-  /** One for each day given; `outing` for a day spent out of town. */
+  /** One for each day given; `outing` for a day out of town or at a whole-day place. */
   days: { places: T[]; outing: boolean }[];
   left: { place: T; reason: WantedLeftReason }[];
 };
@@ -53,7 +56,7 @@ const EPSILON_KM = 1e-6;
 export function assignWantedPlaces<T extends WantedStop>(
   places: readonly T[],
   days: readonly WantedDay[],
-  { center, outskirtsKm, apartKm }: AssignWantedOptions,
+  { center, outskirtsKm, apartKm, wholeDay }: AssignWantedOptions<T>,
 ): WantedAssignment<T> {
   // Everything below goes by index: places in the traveler's order, days in the trip's.
   const all = places.map((_, p) => p);
@@ -69,7 +72,9 @@ export function assignWantedPlaces<T extends WantedStop>(
         date === undefined || isClosedOn(p.openingHours, date) !== true,
     ),
   );
-  const isOut = (p: number) => kmOut[p] > outskirtsKm;
+  const isWholeDay = (p: number) => wholeDay?.has(places[p]) === true;
+  /** Not for a day in town: it has a day of its own or none. */
+  const isOut = (p: number) => kmOut[p] > outskirtsKm || isWholeDay(p);
 
   const outings = planOutings();
   const outingPlaces = new Set([...outings.values()].flat());
@@ -96,7 +101,8 @@ export function assignWantedPlaces<T extends WantedStop>(
 
   /**
    * The day out around `seed` on day `d`: the other places out of town near
-   * it, then those in town, as long as each is near all the others.
+   * it, then those in town, as long as each is near all the others. Nothing
+   * joins a place that takes the whole day, nor does it join another's.
    */
   function outingAround(
     seed: number,
@@ -104,8 +110,11 @@ export function assignWantedPlaces<T extends WantedStop>(
     taken: ReadonlySet<number>,
   ): number[] {
     const group = [seed];
+    if (isWholeDay(seed)) return group;
     const others = all
-      .filter((p) => p !== seed && !taken.has(p) && open[p][d])
+      .filter(
+        (p) => p !== seed && !taken.has(p) && open[p][d] && !isWholeDay(p),
+      )
       .sort(
         (a, b) =>
           Number(isOut(b)) - Number(isOut(a)) ||
@@ -122,7 +131,8 @@ export function assignWantedPlaces<T extends WantedStop>(
   /**
    * Which days are spent out of town, and where: one more at a time, the one
    * that fits the most places over the whole stay, while that number grows.
-   * So a day out never costs as many places in town as it adds.
+   * So a day out never costs as many places in town as it adds, except for a
+   * place that takes the whole day: that one counts for more than all the rest.
    * One day at a time isn't proven the best: against every way there is, on
    * 3000 small random trips, 2 fitted a place fewer than they could.
    */
@@ -185,7 +195,12 @@ export function assignWantedPlaces<T extends WantedStop>(
   }
 
   function countPlaced(plan: ReadonlyMap<number, number[]>): number {
-    return [...plan.values()].flat().length + fitInTown(plan).flat().length;
+    const out = [...plan.values()].flat();
+    return (
+      out.length +
+      out.filter(isWholeDay).length * places.length +
+      fitInTown(plan).flat().length
+    );
   }
 
   /**

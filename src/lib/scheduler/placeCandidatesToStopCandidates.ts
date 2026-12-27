@@ -97,8 +97,23 @@ const DESTINATION_TYPES = new Set([
 ]);
 
 /**
- * Whether `part` lies within `whole` per Google's containingPlaces (和平鳥居
- * within 箱根神社, 千本鳥居 within 伏見稻荷大社) and so needs no stop of its own.
+ * Whether a visit to a place of `wholeTypes` covers one of `partTypes` inside
+ * it: not when it is a park, or the part is a destination of its own.
+ */
+export function standsInForParts(
+  wholeTypes: readonly string[] | undefined,
+  partTypes: readonly string[] | undefined,
+): boolean {
+  return (
+    !wholeTypes?.some((t) => AREA_TYPES.has(t)) &&
+    !partTypes?.some((t) => DESTINATION_TYPES.has(t))
+  );
+}
+
+/**
+ * Whether `part` lies within `whole` (和平鳥居 within 箱根神社, 千本鳥居 within
+ * 伏見稻荷大社), per Google's containingPlaces or the place file's partOf
+ * (osm/partOf.ts), and so needs no stop of its own.
  * Not when `whole` is a park or `part` a destination of its own, and not
  * for a pair isRelatedPlace already keeps back to back (淺草寺 and 雷門).
  * Replaces the copy model's partOf: no place name reaches it (ADR-0008).
@@ -109,11 +124,7 @@ export function isPartOf(part: PlaceCandidate, whole: PlaceCandidate): boolean {
     !part.containingPlaceIds?.includes(whole.placeId)
   )
     return false;
-  if (
-    whole.types?.some((t) => AREA_TYPES.has(t)) ||
-    part.types?.some((t) => DESTINATION_TYPES.has(t))
-  )
-    return false;
+  if (!standsInForParts(whole.types, part.types)) return false;
   if (haversineKm(part.lat, part.lng, whole.lat, whole.lng) > PART_OF_MAX_KM)
     return false;
   return !isRelatedPlace(part, whole);
@@ -121,6 +132,8 @@ export function isPartOf(part: PlaceCandidate, whole: PlaceCandidate): boolean {
 
 export function placeCandidatesToStopCandidates(
   places: PlaceCandidate[],
+  // Places the traveler asked for: a stop even inside another sight.
+  keepIds: ReadonlySet<string> = new Set(),
 ): PlaceCandidateToStopCandidateResult {
   const candidates: StopCandidate[] = [];
   const candidateById = new Map<string, PlaceCandidate>();
@@ -132,7 +145,11 @@ export function placeCandidatesToStopCandidates(
   // sight, rather than a second visit to the same one.
   const parts = new Set(
     places
-      .filter((p) => places.some((w) => isPartOf(p, w) && !isPartOf(w, p)))
+      .filter(
+        (p) =>
+          !keepIds.has(p.placeId) &&
+          places.some((w) => isPartOf(p, w) && !isPartOf(w, p)),
+      )
       .map((p) => p.placeId),
   );
 

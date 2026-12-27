@@ -54,6 +54,23 @@ describe("placeTypesOf", () => {
   });
 });
 
+describe("a sight inside another (#656)", () => {
+  it("names the one it is inside, by the app's place id", async () => {
+    const at = { tourism: "attraction" };
+    const inner = place({ id: "w2", name: "閣", kind: at, partOf: ["r1"] });
+    const inFile: PlaceFile = { ...file, places: [inner] };
+    const found = await createOsmPlaceSource([inFile]).nearby({
+      coords: TOKYO,
+      types: ["tourist_attraction"],
+      radiusM: 1000,
+      maxCount: 5,
+      detail: "basic",
+      match: "any",
+    });
+    expect(found?.[0].containingPlaceIds).toEqual(["osm:r1"]);
+  });
+});
+
 describe("placeSearch", () => {
   it("folds Japanese and Taiwanese spellings together", () => {
     expect(foldName("浅草寺")).toBe(foldName("淺草寺"));

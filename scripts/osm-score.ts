@@ -51,6 +51,7 @@ import {
 } from "@/lib/osm/sightScores";
 
 import { LOCAL_POSTGRES } from "./lib/osmDb";
+import { NO_EXPORT_NOTE, withPartOf } from "./lib/osmPartOf";
 import {
   loadSightScoreCache,
   saveSightScoreCache,
@@ -189,7 +190,13 @@ async function main() {
   if (Object.keys(cache.cities).length === 0) return;
   await markNightDistricts(country, file.places, found, cache, yes);
   const applied = withCachedScores(file.places, cache);
-  const data = encodePlaceFile({ ...file, places: applied.places });
+  // Which sights are part of another depends on the scores (#656).
+  const inside = await withPartOf(country, applied.places);
+  console.log(inside?.summary ?? NO_EXPORT_NOTE);
+  const data = encodePlaceFile({
+    ...file,
+    places: inside?.places ?? applied.places,
+  });
   if (decodePlaceFile(data).places.length !== file.places.length)
     throw new Error("The scored file does not read back the same");
   writeFileSync(out, data);

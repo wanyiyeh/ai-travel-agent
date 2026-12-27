@@ -160,7 +160,7 @@ const KEPT_TAGS = new Set([
   "addr:housenumber",
 ]);
 
-type Position = [number, number];
+export type Position = [number, number];
 type Geometry =
   | { type: "Point"; coordinates: Position }
   | { type: "LineString"; coordinates: Position[] }
