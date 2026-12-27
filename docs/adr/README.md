@@ -66,6 +66,7 @@
 - 0057 [OSM 行程補代表景點時多試幾天、幾個景點，空白的天另外補滿](0057-osm-try-more-landmarks-and-days.md)｜Accepted｜2026-12-27
 - 0058 [進度記在 issue 與 PR，STATUS.md 不再當交接筆記](0058-progress-in-issues.md)｜Accepted｜2026-12-27
 - 0059 [OSM 行程的午晚餐小幅優先當地菜](0059-osm-meals-prefer-local-food.md)｜Accepted｜2026-12-27
+- 0060 [沒選素食時，OSM 行程把素食專門店往後排](0060-osm-vegetarian-only-ranked-lower.md)｜Accepted｜2026-12-27
 
 ## 模板
 
