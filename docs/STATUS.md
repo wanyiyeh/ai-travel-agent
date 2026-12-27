@@ -6,7 +6,7 @@
 
 ## 現在在做什麼
 
-**PLAN-017（想去的地方，#622）進行中**，分支 `plan-017-wanted-places`，還沒開 PR。[ADR-0056](adr/0056-wanted-places-before-filling.md) 已確認，同名地點改成選較知名的（使用者 2026-12-26 決定）。#624～#629 的程式已完成：
+**PLAN-017（想去的地方，#622）進行中**，分支 `plan-017-wanted-places`，還沒開 PR。[ADR-0056](adr/0056-wanted-places-before-filling.md) 已確認，同名地點改成選較知名的（使用者 2026-12-26 決定）。#624～#629 已完成：
 
 - 比對：`src/lib/wantedPlaces.ts` 的 `matchWantedPlaces`，回傳找到的地點與沒找到的原因。路線：`planTrip` 只在 OSM 行程帶入名稱；填的數量夠每天一個、或選留白時，來回同一城市可以不繞去附近過夜。提示詞還沒用真的 Claude 跑過。
 - 排進行程：`src/lib/cityStayDays.ts` 的 `planWantedDays` 先分天，近郊的自成一日遊（有的話就不另外找一日遊），市區的交給 `src/lib/itineraryCityGen.ts`：當天排不下就先拿掉產品補的景點、晚一點開始（例如 10 點才開的地方），再試別天。
@@ -17,7 +17,9 @@
 
 #628（表單）已完成：首頁的「想去的地方」（`src/components/WantedPlacesField.tsx`）只在 OSM 行程出現，由 `GET /api/v1/trip-options` 判斷；填了第一個地方才問空檔要補滿或留白（使用者要減少問題），所以從表單產生不出「留白但沒填地方」的空行程。整個 PLAN-017 做完前不要合併這個分支：一合併，正式站的首頁就會出現這個欄位。
 
-#629（行程頁「還沒排進去」）已完成：`src/components/UnplacedWantedCard.tsx` 放在行程上方，列出沒排進去的地方與原因，找到的可以加到某一天或換掉當天一站（換掉的進垃圾桶），日期先幫忙選好；`POST`／`DELETE /api/v1/itinerary/[id]/unplaced-wanted` 把行程與清單寫在同一次更新。版面是 Claude 挑的一版，使用者還沒看過。接著是 #630（假資料、實跑驗收、文件）。
+#629（行程頁「還沒排進去」）已完成：`src/components/UnplacedWantedCard.tsx` 放在行程上方，列出沒排進去的地方與原因，找到的可以加到某一天或換掉當天一站（換掉的進垃圾桶），日期先幫忙選好；`POST`／`DELETE /api/v1/itinerary/[id]/unplaced-wanted` 把行程與清單寫在同一次更新。版面是 Claude 挑的一版，使用者還沒看過。
+
+#630（驗收與文件）做到一半：`dev:free` 用假的地點檔從表單走完補滿與留白，Google 0 次；過程中修正「沒有景點的天看不到三餐空位」，並開 #641（拖拉到空白天會落在中間那天，之前就有）。文件遷移完成（[想去的地方](features/wanted-places.md)）。**還沒做**：用真的 Claude 與真的地點檔產生約 3 份東京、京都行程給使用者看；雲端環境沒有金鑰與地點檔，要在使用者的電腦跑。看過後才把計畫改成 `done`、關 issue。
 
 重新規劃時，兩個城市共用的頂級景點（高山與松本的上高地）會排進兩次一日遊，已修正（`src/lib/cityStayDays.ts` 的 `planSuburbTrip`）；只用假的地點檔測過。
 
