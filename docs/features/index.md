@@ -13,7 +13,7 @@
 | [行程聊天助理](itinerary-chat.md)                   | stable | 2026-12-25 |
 | [設計系統](design-system.md)                        | draft  | 2026-12-26 |
 | [OpenStreetMap 行程](osm-trips.md)                  | draft  | 2026-12-27 |
-| [想去的地方](wanted-places.md)                      | draft  | 2026-12-27 |
+| [想去的地方](wanted-places.md)                      | stable | 2026-12-27 |
 
 ## 功能頁模板
 

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: stable
 updated: 2026-12-27
 source:
   - src/components/WantedPlacesField.tsx

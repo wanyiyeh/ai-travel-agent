@@ -33,12 +33,30 @@
 - 不改寫已 push 的歷史：不 `commit --amend` 已 push 的 commit，不 force push（含 `--force-with-lease`），不 rebase、squash、cherry-pick（R2）。
 - 分支落後 `main` 而產生衝突時：`git merge origin/main` 進分支解衝突，不 rebase。
 
+## 交接留言（ADR-0058）
+
+完成一段工作、使用者說「交接」、或對話要中斷時，先 commit 並 push 能提交的部分，再用 `gh issue comment <編號>` 留言；沒有 issue 就寫進 PR description：
+
+```markdown
+## 交接 YYYY-MM-DD
+
+- 分支與 worktree：
+- 做到哪：
+- 下一步：
+- 卡點、等使用者的事：
+- 已決定的事與理由：
+- 試過但不行的做法：
+```
+
+- 只寫自己這個 issue 的事。repo 是公開的：不寫未修漏洞的細節、正式站網址、秘密或個人資料。
+- 新對話說「繼續 #N」時：讀 issue 與留言，切到留言寫的分支或 worktree 接著做，不另開新的。
+
 ## 合併（使用者的決定）
 
 使用者說「合併 / merge」才執行：
 
 1. 確認該 PR 最新一次 CI 通過（未通過先依上面分級處理）。PR 有新的 migration 時，先確認 Neon 已套用（`CLAUDE.md` R10）。
-2. 最後一個 commit 已把 `docs/STATUS.md` 寫成合併後的狀態。
+2. 沒做完的事已寫進 issue；有新 ADR 時，已照 `docs/adr/README.md` 取號並加進索引。
 3. `gh pr merge <PR> --merge --delete-branch`（merge commit，不 squash、不 rebase）。分支還被 worktree 使用時不加 `--delete-branch`，見 `CLAUDE.md` R9。
 4. `git switch` 到下一個工作分支或停在原處；確認 `main` 的 CI 通過。
 
