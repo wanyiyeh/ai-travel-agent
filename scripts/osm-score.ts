@@ -41,6 +41,7 @@ import {
 } from "@/lib/osm/nightDistricts";
 import { displayNameOf } from "@/lib/osm/placeSearch";
 import {
+  ALWAYS_SCORED,
   namesByItem,
   readSightScores,
   scoredCitiesIn,
@@ -121,7 +122,7 @@ async function main() {
   let inTokens = 0;
   let outTokens = 0;
   for (const { name, city } of found) {
-    const shortlist = sightShortlist(file.places, city);
+    const shortlist = sightShortlist(file.places, city, ALWAYS_SCORED[country]);
     const prompt = sightScoresPrompt(name, shortlist, itemNames);
     const known = shortlist.filter((p) => p.sitelinks).length;
     const kept = cache.cities[name];

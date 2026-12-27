@@ -70,6 +70,21 @@ describe("sightShortlist", () => {
     });
     expect(sightShortlist([far, cafe], BUSAN)).toEqual([]);
   });
+
+  // #675: enough covered sights leave no room for one without an entry.
+  it("lists the sights named for the country besides a full list, once each", () => {
+    const covered = Array.from({ length: SHORTLIST_SIZE }, (_, i) =>
+      sight(`n${1000 + i}`, { sitelinks: 5, tags: { wikidata: `Q${i}` } }),
+    );
+    const lane = sight("n1", { name: "Haji Lane" });
+    const again = sight("w1", { name: "Haji lane" });
+    const other = sight("n2", { name: "Lotus Pond" });
+    const places = [...covered, lane, again, other];
+    const ids = sightShortlist(places, BUSAN, ["Haji Lane"]).map((p) => p.id);
+    expect(ids).toHaveLength(SHORTLIST_SIZE + 1);
+    expect(ids).toContain("n1");
+    expect(sightShortlist(places, BUSAN)).toHaveLength(SHORTLIST_SIZE);
+  });
 });
 
 describe("districts (ADR-0034)", () => {
@@ -101,6 +116,22 @@ describe("districts (ADR-0034)", () => {
   it("lists a district again after it was scored, once", () => {
     const scored = district("n1", { score: 9 });
     expect(sightShortlist([scored], BUSAN).map((p) => p.id)).toEqual(["n1"]);
+  });
+
+  // #675: Singapore maps nearly every district as a point and a boundary.
+  it("gives a district mapped twice one place on the list", () => {
+    const twice = Array.from({ length: DISTRICT_SHORTLIST_SIZE }, (_, i) =>
+      ["n", "r"].map((type) =>
+        district(`${type}${i + 1}`, {
+          name: `街區${i + 1}`,
+          tags: { wikidata: `Q${i + 1}` },
+          sitelinks: 50 - i,
+        }),
+      ),
+    ).flat();
+    const items = sightShortlist(twice, BUSAN).map((p) => p.tags?.wikidata);
+    expect(items).toHaveLength(DISTRICT_SHORTLIST_SIZE);
+    expect(new Set(items).size).toBe(DISTRICT_SHORTLIST_SIZE);
   });
 
   it("leaves out a district whose Wikidata link was rejected", () => {

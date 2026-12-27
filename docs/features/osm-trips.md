@@ -1,6 +1,6 @@
 ---
 status: draft
-updated: 2026-12-27
+updated: 2026-12-28
 source:
   - src/lib/osm/osmTripSources.ts
   - src/lib/chat/placeFacts.ts
@@ -159,7 +159,7 @@ flowchart TD
 - 代表景點換掉一天的門檻見 `src/lib/itineraryCityGen.ts` 的 `LANDMARK_FAME_GAP`、`LANDMARK_DAY_MIN_STOPS`，離住宿多遠算遠用 `DAY_APART_KM`，午餐的搜尋範圍見 `src/lib/lunchNearSights.ts` 的 `LUNCH_RADIUS_M`。
 - 緊鄰的距離見 `src/lib/itineraryCityGen.ts` 的 `SAME_SITE_KM`、`NEXT_DOOR_KM`；當天的行程時間內排不下一次完整參觀的景點，分天時當成那天沒開（`noTimeOnDate`）。
 - 打包的翻譯門檻見 `src/lib/experimental/osmNames.ts` 的 `REQUIRED_COVERAGE`（已確認）；只翻熱門城市知名地點的國家見 `src/lib/experimental/nameBatches.ts` 的 `SESSION_NAMED_COUNTRIES`、`MIN_SITELINKS`，這些國家只要求範圍內的地點都看過。
-- 評分的城市清單與名單大小見 `src/lib/osm/sightScores.ts` 的 `SCORED_CITIES`、`SHORTLIST_SIZE`、`SHORTLIST_RADIUS_KM`、`DISTRICT_SHORTLIST_SIZE`、`BOUNDARY_DISTRICT_SHORTLIST_SIZE`、`LANDMARK_SHORTLIST_SIZE`；街區算景點的門檻見 `src/lib/osm/placeTypes.ts` 的 `DISTRICT_MIN_SCORE`。夜間候選的條件見 `src/lib/osm/placeTypes.ts` 的 `isNightCandidate`；夜間街區的時間見 `src/lib/nightDistrictEvenings.ts` 的 `NIGHT_DISTRICT_START_MINUTE`、`NIGHT_DISTRICT_MINUTES`。
+- 評分的城市清單與名單大小見 `src/lib/osm/sightScores.ts` 的 `SCORED_CITIES`、`SHORTLIST_SIZE`、`SHORTLIST_RADIUS_KM`、`DISTRICT_SHORTLIST_SIZE`、`BOUNDARY_DISTRICT_SHORTLIST_SIZE`、`LANDMARK_SHORTLIST_SIZE`；不管知名度都要評分的景點見同檔的 `ALWAYS_SCORED`，同時算景點的商場見 `src/lib/osm/importFeatures.ts` 的 `SIGHT_MALLS`；街區算景點的門檻見 `src/lib/osm/placeTypes.ts` 的 `DISTRICT_MIN_SCORE`。夜間候選的條件見 `src/lib/osm/placeTypes.ts` 的 `isNightCandidate`；夜間街區的時間見 `src/lib/nightDistrictEvenings.ts` 的 `NIGHT_DISTRICT_START_MINUTE`、`NIGHT_DISTRICT_MINUTES`。
 - 介紹的提示詞版本見 `src/lib/osm/placeDescriptions.ts` 的 `DESCRIPTION_PROMPT_VERSION`。
 
 ## 成本
