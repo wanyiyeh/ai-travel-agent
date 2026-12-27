@@ -73,11 +73,16 @@ async function proposal(action: string, params: unknown, tripId = itineraryId) {
   return message.proposals[0].id;
 }
 
-const decide = (proposalId: string, decision: string, tripId = itineraryId) =>
+const decide = (
+  proposalId: string,
+  decision: string,
+  tripId = itineraryId,
+  choices?: unknown,
+) =>
   proposalRoute.POST(
     new Request("http://test", {
       method: "POST",
-      body: JSON.stringify({ decision }),
+      body: JSON.stringify({ decision, choices }),
     }),
     {
       params: Promise.resolve({ id: tripId, proposalId }),
@@ -437,6 +442,109 @@ describe("chat proposal decisions", () => {
         where: { userId: owner.id, kind: "paid_edit" },
       }),
     ).toBe(usedToday);
+  });
+
+  describe("choosing one of a step's options", () => {
+    const shop = (placeId: string) => ({ placeId, name: placeId });
+    const paidEdits = () =>
+      prisma.usageEvent.count({
+        where: { userId: owner.id, kind: "paid_edit" },
+      });
+    const dinner = async () =>
+      (await tripDays())[0].meals.dinner as { placeId?: string };
+
+    /** Step 0 removes a stop, step 1 has a dinner found for it. */
+    async function ramenPlan(options?: { placeId: string }[]) {
+      const built = buildChangePlan(startDays(), [
+        { action: "remove_stop", dayNumber: 1, stopNumber: 2 },
+        {
+          action: "replace_meal",
+          dayNumber: 1,
+          mealType: "dinner",
+          request: "拉麵",
+        },
+      ]);
+      if (!built.ok) throw new Error(built.problem);
+      const [remove, meal] = built.params.steps;
+      return proposal("change_plan", {
+        ...built.params,
+        steps: [
+          remove,
+          {
+            ...meal,
+            params: { ...meal.params, picked: shop("osm:first"), options },
+          },
+        ],
+      });
+    }
+    const threeOptions = () =>
+      ramenPlan([shop("osm:first"), shop("osm:second"), shop("osm:third")]);
+
+    it("writes the chosen place and keeps it on the card", async () => {
+      const id = await threeOptions();
+      const res = await decide(id, "confirm", itineraryId, [
+        { step: 1, placeId: "osm:second" },
+      ]);
+      expect(res.status).toBe(200);
+      expect((await dinner()).placeId).toBe("osm:second");
+      expect((await tripDays())[0].stops.map((s) => s.id)).toEqual(["s1"]);
+      expect(await paidEdits()).toBe(1);
+      const { params } = await prisma.chatProposal.findUniqueOrThrow({
+        where: { id },
+      });
+      expect(JSON.parse(params).steps[1].params.picked.placeId).toBe(
+        "osm:second",
+      );
+    });
+
+    it("takes the first place without a choice", async () => {
+      expect((await decide(await threeOptions(), "confirm")).status).toBe(200);
+      expect((await dinner()).placeId).toBe("osm:first");
+    });
+
+    it("still confirms a card stored before there were options", async () => {
+      expect((await decide(await ramenPlan(), "confirm")).status).toBe(200);
+      expect((await dinner()).placeId).toBe("osm:first");
+    });
+
+    it.each([
+      ["a place the card never listed", [{ step: 1, placeId: "osm:other" }]],
+      ["a step without options", [{ step: 0, placeId: "osm:second" }]],
+      ["a step the plan doesn't have", [{ step: 2, placeId: "osm:second" }]],
+      [
+        "two choices for one step",
+        [
+          { step: 1, placeId: "osm:second" },
+          { step: 1, placeId: "osm:third" },
+        ],
+      ],
+    ])(
+      "refuses %s, and the card can still be confirmed",
+      async (_, choices) => {
+        const id = await threeOptions();
+        const res = await decide(id, "confirm", itineraryId, choices);
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({ code: "invalid_choice" });
+        expect(await statusOf(id)).toBe("pending");
+        expect(await paidEdits()).toBe(0);
+        expect(await tripDays()).toMatchObject(startDays());
+        expect((await decide(id, "confirm")).status).toBe(200);
+      },
+    );
+
+    it("refuses a choice on an old card without options, or when cancelling", async () => {
+      const choices = [{ step: 1, placeId: "osm:first" }];
+      const old = await ramenPlan();
+      expect((await decide(old, "confirm", itineraryId, choices)).status).toBe(
+        400,
+      );
+      const id = await threeOptions();
+      expect((await decide(id, "cancel", itineraryId, choices)).status).toBe(
+        400,
+      );
+      expect(await statusOf(old)).toBe("pending");
+      expect(await statusOf(id)).toBe("pending");
+    });
   });
 
   it("won't take a pick for a change plan", async () => {

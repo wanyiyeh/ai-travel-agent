@@ -121,6 +121,37 @@ export interface ChangePlanParams {
   cityPreview?: CityPreview[];
 }
 
+/** The option the traveler chose for one step: its place in `steps` (0-based) and the place ID. */
+export interface PlaceChoice {
+  step: number;
+  placeId: string;
+}
+
+/**
+ * The plan with each chosen option as its step's `picked`; steps without a
+ * choice keep theirs. Null when a choice isn't one of its step's stored
+ * options, or a step is chosen for twice: only places the card listed count.
+ */
+export function withChoices(
+  params: ChangePlanParams,
+  choices: PlaceChoice[],
+): ChangePlanParams | null {
+  const steps = [...params.steps];
+  const chosen = new Set<number>();
+  for (const { step: index, placeId } of choices) {
+    const step = steps[index];
+    if (!step || chosen.has(index) || !("options" in step.params)) return null;
+    const picked = step.params.options?.find((o) => o.placeId === placeId);
+    if (!picked) return null;
+    chosen.add(index);
+    steps[index] = {
+      ...step,
+      params: { ...step.params, picked },
+    } as ChangePlanStep;
+  }
+  return { ...params, steps };
+}
+
 function dayAt(days: unknown, dayNumber: number): Rec | undefined {
   const day = records(days)[dayNumber - 1];
   return typeof day?.id === "string" ? day : undefined;

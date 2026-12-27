@@ -9,7 +9,9 @@ import {
   applyDirect,
   mergePlanDays,
   paidEditCount,
+  withChoices,
   type ChangePlanParams,
+  type PlaceChoice,
 } from "@/lib/chat/changePlan";
 import {
   droppedBookedDay,
@@ -45,6 +47,12 @@ import {
 
 export const ProposalDecisionSchema = z.object({
   decision: z.enum(["confirm", "cancel", "picked"]),
+  /** With "confirm" on a change plan: the options chosen instead of the first (PLAN-018). */
+  choices: z
+    .array(
+      z.object({ step: z.number().int().nonnegative(), placeId: z.string() }),
+    )
+    .optional(),
 });
 export type ProposalDecision = z.infer<
   typeof ProposalDecisionSchema
@@ -121,6 +129,12 @@ async function claim(
 const alreadyResolved = () =>
   conflict({ error: "這個提案已經處理過了", code: "proposal_resolved" });
 
+const invalidChoice = () =>
+  Response.json(
+    { error: "這個地點不在提案的選項裡", code: "invalid_choice" },
+    { status: 400 },
+  );
+
 type Trashed = {
   dayId: string;
   dayNumber: number;
@@ -166,13 +180,18 @@ class TripMovedOn extends Error {}
  * second confirm can't pick (and pay) again; the picks are charged at once,
  * all or none; then every step is applied in memory and written in one go.
  * A pick that finds nothing marks the card failed and writes nothing.
+ * The traveler's choices are kept on the card, which shows what was applied.
  */
 async function confirmChangePlan(
   itinerary: OwnedItinerary,
   proposalId: string,
-  params: ChangePlanParams,
+  stored: ChangePlanParams,
+  choices: PlaceChoice[],
   context: DecisionContext,
 ): Promise<Response> {
+  // Checked while the card is still pending, so a refused choice costs nothing.
+  const params = withChoices(stored, choices);
+  if (!params) return invalidChoice();
   if (!(await claim(proposalId, "applying"))) return alreadyResolved();
   const paid = paidEditCount(params);
   if (paid > 0) {
@@ -241,7 +260,11 @@ async function confirmChangePlan(
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.chatProposal.updateMany({
         where: { id: proposalId, status: "applying" },
-        data: { status: "applied", resolvedAt: new Date() },
+        data: {
+          status: "applied",
+          resolvedAt: new Date(),
+          ...(choices.length > 0 && { params: JSON.stringify(params) }),
+        },
       });
       if (count !== 1) throw new AlreadyResolved();
       const fresh = await tx.itinerary.findUniqueOrThrow({
@@ -309,6 +332,7 @@ export async function decideProposal(
   proposalId: string,
   decision: ProposalDecision,
   context: DecisionContext,
+  choices: PlaceChoice[] = [],
 ): Promise<Response> {
   const stored = await prisma.chatProposal.findFirst({
     where: { id: proposalId, message: { itineraryId: itinerary.id } },
@@ -320,6 +344,13 @@ export async function decideProposal(
     action: stored.action,
     params: JSON.parse(stored.params),
   } as ChatProposalDraft;
+
+  // Only confirming a change plan has options to choose from.
+  if (
+    choices.length > 0 &&
+    (decision !== "confirm" || proposal.action !== "change_plan")
+  )
+    return invalidChoice();
 
   if (decision === "cancel") {
     return (await claim(proposalId, "cancelled"))
@@ -341,7 +372,13 @@ export async function decideProposal(
       : alreadyResolved();
   }
   if (proposal.action === "change_plan") {
-    return confirmChangePlan(itinerary, proposalId, proposal.params, context);
+    return confirmChangePlan(
+      itinerary,
+      proposalId,
+      proposal.params,
+      choices,
+      context,
+    );
   }
   if (proposal.action === "restructure") {
     // Like a picker: the screen shows the preview, then sends the request to

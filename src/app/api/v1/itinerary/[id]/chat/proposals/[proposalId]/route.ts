@@ -39,6 +39,7 @@ export async function POST(
       proposalId,
       parsed.data.decision,
       { request, actor: access.actor },
+      parsed.data.choices,
     );
   } catch (error) {
     return internalErrorResponse(
