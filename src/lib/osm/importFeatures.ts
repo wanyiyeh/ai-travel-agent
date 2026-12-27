@@ -3,6 +3,13 @@
 // so the import script only streams files and writes rows.
 
 import {
+  extraFilterExpressions,
+  extraTypesOf,
+  isClosedToVisitors,
+  isRejectedExtraType,
+  type ExtraPlaceCategory,
+} from "./extraPlaceTypes";
+import {
   FOOD_COURT_AMENITY,
   HAWKER_CENTRE_COUNTRIES,
   HAWKER_CENTRE_KIND,
@@ -61,10 +68,35 @@ export const CATEGORY_TAGS = {
    * pass, and only Claude's score makes one a sight.
    */
   landmarks: {},
-} as const satisfies Record<
-  string,
-  Partial<Record<(typeof KIND_KEYS)[number], readonly string[]>>
->;
+  /**
+   * The types beyond a city trip's basics (PLAN-020). None comes from these
+   * tags: extraPlaceTypes.ts has their rules, for EXTRA_TYPE_COUNTRIES only.
+   */
+  skiAreas: {},
+  beaches: {},
+  onsen: {},
+  waterParks: {},
+  towers: {},
+  historicSites: {},
+  theatres: {},
+  shoppingStreets: {},
+  waterfalls: {},
+  lakes: {},
+  gorges: {},
+  caves: {},
+  capes: {},
+  nationalParks: {},
+  natureReserves: {},
+  breweries: {},
+  peaks: {},
+  cableCarStations: {},
+  visitorCentres: {},
+  ferryTerminals: {},
+} as const satisfies Record<ExtraPlaceCategory, object> &
+  Record<
+    string,
+    Partial<Record<(typeof KIND_KEYS)[number], readonly string[]>>
+  >;
 
 export type PlaceCategory = keyof typeof CATEGORY_TAGS;
 
@@ -97,7 +129,7 @@ export const RELIGIOUS_LAND_KIND = { amenity: "place_of_worship" } as const;
 export const TOURISM_LIST_COUNTRIES: readonly string[] = ["sg"];
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
-export const LANDMARK_COUNTRIES: readonly string[] = ["kr"];
+export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp"];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
   "school",
@@ -233,6 +265,7 @@ export function osmiumFilterExpressions(country = ""): string[] {
       ? [`nwr/amenity=${FOOD_COURT_AMENITY}`]
       : []),
     ...(TOURISM_LIST_COUNTRIES.includes(country) ? ["nwr/tourism=*;*"] : []),
+    ...extraFilterExpressions(country),
   ];
 }
 
@@ -349,7 +382,9 @@ function isLandmarkBuilding(feature: ExportedFeature, country: string) {
     !NOT_LANDMARK_BUILDINGS.has(building) &&
     !NOT_LANDMARK_AMENITIES.has(String(properties.amenity ?? "")) &&
     properties.office === undefined &&
-    properties.railway === undefined
+    properties.railway === undefined &&
+    !isClosedToVisitors(country, properties) &&
+    !isRejectedExtraType(country, properties)
   );
 }
 
@@ -398,7 +433,9 @@ export function featureToRow(
   }
   // A boundary is a district, a building a landmark and religious land a
   // place of worship only when nothing else says what it is.
-  const untyped = !hawker && categoriesOf(tagged).length === 0;
+  const extra = extraTypesOf(country, feature.properties);
+  const basic = hawker || categoriesOf(tagged).length > 0;
+  const untyped = !basic && extra.categories.length === 0;
   const boundary = untyped && isBoundaryDistrict(feature, country);
   const religiousLand =
     untyped &&
@@ -417,14 +454,17 @@ export function featureToRow(
       ? { ...tagged, building: String(feature.properties.building) }
       : religiousLand
         ? { ...tagged, ...RELIGIOUS_LAND_KIND }
-        : tagged;
+        : basic
+          ? // Unchanged: the night check reads which keys a kind has.
+            tagged
+          : { ...tagged, ...extra.kind };
   const found: PlaceCategory[] = boundary
     ? ["districts"]
     : landmark
       ? ["landmarks"]
       : hawker
         ? ["restaurants", ...categoriesOf(kind)]
-        : categoriesOf(kind);
+        : [...categoriesOf(kind), ...extra.categories];
   // Japan alone has some 200,000 named quarters; without a Wikidata entry
   // none is known enough to visit. The same holds for buildings.
   const categories = found.filter(

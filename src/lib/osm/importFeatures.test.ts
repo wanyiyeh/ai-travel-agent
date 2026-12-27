@@ -52,7 +52,7 @@ describe("religious land (ADR-0054)", () => {
   });
 
   it("changes nothing for other countries", () => {
-    for (const country of ["jp", "kr", "th"]) {
+    for (const country of ["kr", "th"]) {
       expect(featureToRow(feature(temple), country)).toBeUndefined();
       expect(osmiumFilterExpressions(country)).toEqual(
         osmiumFilterExpressions(),
@@ -316,7 +316,7 @@ describe("featureToRow", () => {
     });
 
     it("leaves out other countries, unknown ones and buildings never visited", () => {
-      expect(building({}, "jp")).toBeUndefined();
+      expect(building({}, "th")).toBeUndefined();
       expect(building({ wikidata: "" })).toBeUndefined();
       expect(building({ building: "school" })).toBeUndefined();
       expect(building({ building: "hospital" })).toBeUndefined();

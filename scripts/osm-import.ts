@@ -4,6 +4,7 @@
  * (import → translate → check → package → upload).
  *
  *   npm run osm-import -- jp kr     download (if changed), filter, import
+ *   npm run osm-import -- jp --local  import the extract already in .cache/osm/
  *   npm run osm-import -- stats     places per category, for choosing what to package
  *
  * Needs Docker Desktop and the local Postgres (npm run db:up). osmium-tool runs
@@ -11,6 +12,8 @@
  * git) and are checked against Geofabrik's md5. A country that shares its
  * extract with others is cut out along its border first. Free: Geofabrik only,
  * no Google, no Claude. Importing a country replaces its rows.
+ * --local keeps the data date, and with it the sight scores already paid for,
+ * which are kept per version.
  */
 
 import { execFileSync } from "child_process";
@@ -77,14 +80,16 @@ async function md5Of(file: string): Promise<string> {
   return hash.digest("hex");
 }
 
-/**
- * The extract's file name in CACHE_DIR, downloaded again only when Geofabrik's
- * md5 no longer matches. One several countries share is kept under its own name.
- */
-async function download(country: string): Promise<string> {
+/** The extract's file name in CACHE_DIR; one countries share has its own. */
+function extractName(country: string): string {
   const { path, border } = EXTRACTS[country];
-  const base = `${path}-latest.osm.pbf`;
-  const name = `${border ? basename(path) : country}.osm.pbf`;
+  return `${border ? basename(path) : country}.osm.pbf`;
+}
+
+/** The extract, downloaded again only when Geofabrik's md5 no longer matches. */
+async function download(country: string): Promise<string> {
+  const base = `${EXTRACTS[country].path}-latest.osm.pbf`;
+  const name = extractName(country);
   const file = resolve(CACHE_DIR, name);
   const headers = { "User-Agent": USER_AGENT };
   const md5Res = await fetch(`${GEOFABRIK}/${base}.md5`, { headers });
@@ -210,9 +215,15 @@ async function insertCities(
     ON CONFLICT (id) DO NOTHING`;
 }
 
-async function importCountry(db: PrismaClient, country: string) {
+async function importCountry(
+  db: PrismaClient,
+  country: string,
+  local: boolean,
+) {
   if (!EXTRACTS[country]) throw new Error(`Unknown country: ${country}`);
-  const source = await download(country);
+  const source = local ? extractName(country) : await download(country);
+  if (local && !existsSync(resolve(CACHE_DIR, source)))
+    throw new Error(`${country}: no ${source} in ${CACHE_DIR}`);
   const timestamp = osmium(
     "fileinfo",
     "-g",
@@ -348,14 +359,16 @@ async function stats(db: PrismaClient) {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
+  const argv = process.argv.slice(2);
+  const local = argv.includes("--local");
+  const args = argv.filter((a) => a !== "--local");
   if (args.length === 0)
-    throw new Error("Usage: osm-import <jp|kr|th|vn|sg>... | stats");
+    throw new Error("Usage: osm-import <jp|kr|th|vn|sg>... [--local] | stats");
   mkdirSync(CACHE_DIR, { recursive: true });
   const db = await ensureDatabase();
   try {
     if (args[0] === "stats") await stats(db);
-    else for (const country of args) await importCountry(db, country);
+    else for (const country of args) await importCountry(db, country, local);
   } finally {
     await db.$disconnect();
   }

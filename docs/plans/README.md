@@ -30,7 +30,7 @@
 - [PLAN-017](PLAN-017-wanted-places.md) 你選想去的地方，剩下的由產品排好｜done｜#622
 - [PLAN-018](PLAN-018-chat-place-options.md) 聊天的修改計畫讓旅客從三個地點裡選，或自己填條件｜in-progress｜#660
 - [PLAN-019](PLAN-019-seasonal-activities.md) 依季節與天氣排入當季活動｜draft
-- [PLAN-020](PLAN-020-osm-more-place-types.md) OSM 地點檔補齊行程需要的類型，先試日本｜approved｜#678
+- [PLAN-020](PLAN-020-osm-more-place-types.md) OSM 地點檔補齊行程需要的類型，先試日本｜in-progress｜#678
 
 ## 模板
 
