@@ -3,6 +3,7 @@ import {
   isReplaceableStop,
   stillUnplaced,
   suggestedDay,
+  unplacedReason,
   wantedStopOf,
 } from "@/lib/unplacedWanted";
 import type { Day, Stop } from "@/types/itinerary";
@@ -40,6 +41,16 @@ describe("stillUnplaced", () => {
     expect(stillUnplaced(list, [day(1, [])])).toHaveLength(2);
     const planned = [day(1, [stop("s", 35, { placeId: "osm:n1" })])];
     expect(stillUnplaced(list, planned).map((u) => u.name)).toEqual(["b"]);
+  });
+});
+
+describe("unplacedReason", () => {
+  it("names what was found when that isn't what was typed", () => {
+    expect(
+      unplacedReason({ reason: "off_route", matched: "Studios Ghibli shop" }),
+    ).toBe("找到的是「Studios Ghibli shop」，離這趟的城市太遠");
+    // Trips saved before the name was kept.
+    expect(unplacedReason({ reason: "off_route" })).toBe("離這趟的城市太遠");
   });
 });
 

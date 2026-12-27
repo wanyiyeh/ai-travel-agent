@@ -62,6 +62,7 @@ export function WantedPlacesField({
               add();
             }}
             enterKeyHint="done"
+            aria-describedby="wantedPlaces-hint"
             placeholder={places.length ? "再加一個" : "例：晴空塔"}
             className="h-11 sm:h-10"
           />
@@ -74,11 +75,11 @@ export function WantedPlacesField({
             加入
           </Button>
         </div>
-        {full && (
-          <FieldDescription className="text-xs">
-            最多 {MAX_WANTED_PLACES} 個
-          </FieldDescription>
-        )}
+        <FieldDescription id="wantedPlaces-hint" className="text-xs">
+          {full
+            ? `最多 ${MAX_WANTED_PLACES} 個`
+            : "請填地點名稱，例如吉卜力公園；填人名或主題會找不到"}
+        </FieldDescription>
       </Field>
       {places.length > 0 && (
         <>

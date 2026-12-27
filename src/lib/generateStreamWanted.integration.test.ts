@@ -228,7 +228,11 @@ describe("generate-stream with wanted places", () => {
     expect(unplaced).toEqual(
       expect.arrayContaining([
         { name: "存在しない寺", reason: "not_found" },
-        { name: "テストラーメン1", reason: "not_a_sight" },
+        {
+          name: "テストラーメン1",
+          reason: "not_a_sight",
+          matched: zh("テストラーメン1"),
+        },
         { name: "清水寺", reason: "off_route" },
       ]),
     );

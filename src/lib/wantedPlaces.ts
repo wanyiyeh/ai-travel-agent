@@ -35,7 +35,15 @@ export type WantedPlaceMatches = {
     cityName: string;
     km: number;
   }[];
-  missed: { name: string; reason: WantedPlaceMissReason }[];
+  missed: {
+    name: string;
+    reason: WantedPlaceMissReason;
+    /**
+     * What the name turned out to be, when that isn't what was typed: a shop
+     * labeled 「宮崎駿」 is too far away, and the reason alone doesn't say so.
+     */
+    matched?: string;
+  }[];
 };
 
 /** What came of the wanted places, for unplacedWanted to check the finished trip by. */
@@ -50,6 +58,8 @@ export type UnplacedWanted = {
   /** The name as the traveler typed it. */
   name: string;
   reason: WantedPlaceMissReason | WantedLeftReason;
+  /** See WantedPlaceMatches: what an unusable match really is. */
+  matched?: string;
   /** The place, when one was found: it can still be added to a day. */
   place?: MustSeePlace;
 };
@@ -79,6 +89,18 @@ export function unplacedWanted(
       })),
     ...matches.missed,
   ];
+}
+
+/** The best known of the places a name found, by a name that isn't the typed one. */
+function matchedOf(
+  typed: string,
+  places: readonly PlaceCandidate[],
+): { matched?: string } {
+  const [best] = [...places].sort((a, b) => (b.fame ?? 0) - (a.fame ?? 0));
+  const matched = [best?.name, best?.originalName].find(
+    (n) => n && n !== typed,
+  );
+  return matched ? { matched } : {};
 }
 
 type RouteCity = { name: string; center: { lat: number; lng: number } };
@@ -157,8 +179,13 @@ export async function matchWantedPlaces(
       .filter((p) => !p.types?.includes("train_station"));
     let best = bestSight([...exact, ...exactWithCity]);
     let reason: WantedPlaceMissReason | undefined;
-    if (!best && exact.some((p) => isMealOrStay(p) && nearestCity(p)))
+    // The places the reason is about.
+    let unusable: PlaceCandidate[] = [];
+    const mealsNearby = exact.filter((p) => isMealOrStay(p) && nearestCity(p));
+    if (!best && mealsNearby.length > 0) {
       reason = "not_a_sight";
+      unusable = mealsNearby;
+    }
     if (!best && !reason) {
       const partial: PlaceCandidate[] = [];
       for (const query of queries[i])
@@ -172,15 +199,24 @@ export async function matchWantedPlaces(
             )),
           );
       best = bestSight(partial);
-      if (!best)
-        reason = exact.some((p) => !isMealOrStay(p))
-          ? "off_route"
-          : exact.length > 0 || partial.length > 0
-            ? "not_a_sight"
-            : "not_found";
+      if (!best) {
+        const farSights = exact.filter((p) => !isMealOrStay(p));
+        unusable =
+          farSights.length > 0 ? farSights : exact.length > 0 ? exact : partial;
+        reason =
+          farSights.length > 0
+            ? "off_route"
+            : unusable.length > 0
+              ? "not_a_sight"
+              : "not_found";
+      }
     }
     if (!best) {
-      matches.missed.push({ name, reason: reason ?? "not_found" });
+      matches.missed.push({
+        name,
+        reason: reason ?? "not_found",
+        ...matchedOf(name, unusable),
+      });
     } else if (!taken.has(best.place.placeId)) {
       taken.add(best.place.placeId);
       matches.found.push({ name, ...best });

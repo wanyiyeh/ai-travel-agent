@@ -22,7 +22,7 @@ import {
   stillUnplaced,
   suggestedDay,
   takesWantedPlace,
-  UNPLACED_REASONS,
+  unplacedReason,
 } from "@/lib/unplacedWanted";
 import type { UnplacedWanted } from "@/lib/wantedPlaces";
 import type { Day } from "@/types/itinerary";
@@ -231,7 +231,8 @@ export function UnplacedWantedCard({
           </CardHeader>
           <CardContent>
             <ul className="divide-y divide-border">
-              {shown.map(({ name, reason, place }) => {
+              {shown.map((item) => {
+                const { name, place } = item;
                 const day = place && suggestedDay(place, days, departureDate);
                 const isOpen = opened?.name === name && !!place;
                 return (
@@ -241,8 +242,8 @@ export function UnplacedWantedCard({
                         <p className="text-sm font-medium break-words text-foreground">
                           {name}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {UNPLACED_REASONS[reason]}
+                        <p className="text-xs break-words text-muted-foreground">
+                          {unplacedReason(item)}
                         </p>
                       </div>
                       {!isOpen &&

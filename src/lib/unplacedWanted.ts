@@ -17,13 +17,22 @@ type FoundPlace = NonNullable<UnplacedWanted["place"]>;
 /** Days within this much of the nearest one are as good; the emptiest wins. */
 const SAME_DISTANCE_KM = 2;
 
-export const UNPLACED_REASONS: Record<UnplacedWanted["reason"], string> = {
+const UNPLACED_REASONS: Record<UnplacedWanted["reason"], string> = {
   not_found: "找不到這個地點",
   not_a_sight: "這是餐廳或住宿，不是景點",
   off_route: "離這趟的城市太遠",
   closed: "這幾天都沒開",
   no_room: "行程排滿了，放不下",
 };
+
+/** Why it isn't on the trip, naming what was found when that isn't what was typed. */
+export function unplacedReason({
+  reason,
+  matched,
+}: Pick<UnplacedWanted, "reason" | "matched">): string {
+  const text = UNPLACED_REASONS[reason];
+  return matched ? `找到的是「${matched}」，${text}` : text;
+}
 
 /**
  * The list without the places that have since got onto the trip another way:

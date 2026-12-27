@@ -86,6 +86,9 @@ const source = createOsmPlaceSource([
       },
       sight("w9019", "東京展望塔（電波塔）", at(TOKYO, 6), { sitelinks: 70 }),
       sight("w9017", "星空之丘展望台", at(TOKYO, 2)),
+      // A far shop labeled with a person's name, and a restaurant near by.
+      sight("n9020", "Studio Shop", at(KYOTO, 5), { zh: "某導演" }),
+      restaurant("n9021", "月見食堂", at(TOKYO, 1)),
     ],
   },
 ]);
@@ -196,6 +199,13 @@ describe("matchWantedPlaces", () => {
       { name: "存在しない寺", reason: "not_found" },
       { name: "名物食堂", reason: "not_a_sight" },
       { name: "遠方名所", reason: "off_route" },
+    ]);
+  });
+
+  it("names what it found when that isn't what was typed", async () => {
+    expect((await match(["某導演", "月見食"], ["東京"])).missed).toEqual([
+      { name: "某導演", reason: "off_route", matched: "Studio Shop" },
+      { name: "月見食", reason: "not_a_sight", matched: "月見食堂" },
     ]);
   });
 
