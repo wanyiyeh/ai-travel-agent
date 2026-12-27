@@ -63,6 +63,11 @@ const packagedPlaceSchema = z.object({
     .string()
     .regex(/^[nwr]\d+$/)
     .optional(),
+  /** The better known sights whose outline this one is inside (partOf.ts). */
+  partOf: z
+    .array(z.string().regex(/^[nwr]\d+$/))
+    .min(1)
+    .optional(),
 });
 
 const packagedCitySchema = z.object({

@@ -110,6 +110,7 @@ async function plan(
     ownTitleDays = new Set<number>(),
     interests = [] as string[],
     firstDayStart = undefined as number | undefined,
+    mustSee = [] as (PlaceCandidate[] | undefined)[],
   } = {},
 ) {
   const result = await generateThemedDayStops(
@@ -130,6 +131,7 @@ async function plan(
     [],
     ownTitleDays,
     Array.from({ length: days }, (_, i) => `2027-01-${18 + i}`),
+    mustSee,
   );
   return {
     ...result,
@@ -314,6 +316,49 @@ describe("a day far from the lodging", () => {
     expect(skeletonHours.mock.calls).toEqual([
       [dayStartFor(NEUTRAL_PREFERENCE_INTENT), SIGHTSEEING_DAY_END_MINUTE],
     ]);
+  });
+});
+
+// 河內 (#656): 奎文閣 is inside 文廟, and was planned on another day.
+describe("a sight inside another", () => {
+  const temple = place("Temple", 0.1, 9);
+  const pavilion = place("Pavilion", 0.15, 8, {
+    containingPlaceIds: ["osm:Temple"],
+  });
+
+  it("gets no stop of its own", async () => {
+    useSource("osm", [temple, pavilion, ...TOWN]);
+    const names = (await plan(3)).names.flat();
+    expect(names).toContain("Temple");
+    expect(names).not.toContain("Pavilion");
+  });
+
+  it("gets none either once the other is on the trip", async () => {
+    // Too few sights left to fill the days, so the pool is topped up too.
+    useSource("osm", [temple, pavilion, ...TOWN.slice(0, 2)]);
+    const names = (await plan(2, { locked: ["osm:Temple"] })).names.flat();
+    expect(names).toContain("Mill");
+    expect(names).not.toContain("Pavilion");
+  });
+
+  it("is a stop when the other isn't around", async () => {
+    useSource("osm", [pavilion, ...TOWN]);
+    expect((await plan(3)).names.flat()).toContain("Pavilion");
+  });
+
+  it("is a stop when it is a must-see place", async () => {
+    useSource("osm", [temple, pavilion, ...TOWN]);
+    const names = (await plan(2, { mustSee: [[pavilion]] })).names.flat();
+    expect(names).toContain("Pavilion");
+  });
+
+  it("stays a must-see stop when the other is on the trip already", async () => {
+    useSource("osm", [temple, pavilion, ...TOWN]);
+    const { names } = await plan(2, {
+      locked: ["osm:Temple"],
+      mustSee: [[pavilion]],
+    });
+    expect(names.flat()).toContain("Pavilion");
   });
 });
 

@@ -33,6 +33,9 @@ export function distributeStopsPerDay(
   return counts;
 }
 
+/** By how much a place's score makes it worth a day before one with more next door (nextDoorKm). */
+const FAR_BETTER_BY = 2;
+
 export type DayThemeSlots = {
   onTheme: (c: StopCandidate) => boolean;
   /** How many of the day's stops should be on theme. */
@@ -96,6 +99,23 @@ export type PartitionOptions = {
    * take a second.
    */
   onePerDay?: (c: StopCandidate) => boolean;
+  /**
+   * How close two places are when they are all but one stop: 棲旭橋 is the
+   * bridge into 玉山祠, 16m from it. Taking one takes the other too, unless
+   * it's closed that day, and neither is gone back to on another day while
+   * there is anything else. Undefined: distance alone never ties places.
+   */
+  sameSiteKm?: number;
+  /**
+   * How close a place is when a day already nearby should have it before
+   * anything further off, best first. Distance only lowers a score (it
+   * halves at spreadKm), so fame decided: 延祐寺, 138m from 胡志明紀念堂, went
+   * on another day (#656). Only for places good enough to be on the trip
+   * anyway, so a minor one next door doesn't take a better one's stop.
+   */
+  nextDoorKm?: number;
+  /** Places the trip visits on days not planned here, for sameSiteKm. */
+  elsewhere?: readonly { lat: number; lng: number }[];
 };
 
 export type PartitionResult = {
@@ -135,6 +155,10 @@ export type PartitionResult = {
  * `isPopular` ones — each step falling back to anything left when its kind
  * runs out, so a day is never short just because the theme pool is.
  * A candidate with `options.reservedDay` only ever goes on that day.
+ *
+ * With `options.sameSiteKm` and `options.nextDoorKm` (OSM trips), a place
+ * brings along what stands at its spot, and a day takes what is next door
+ * before anything further off.
  */
 export function partitionCandidatesByDay(
   candidates: StopCandidate[],
@@ -163,6 +187,12 @@ export function partitionCandidatesWithSeeds(
   const remaining = [...candidates];
   const days: StopCandidate[][] = [];
   const seeds: (StopCandidate | undefined)[] = [];
+  const { nextDoorKm } = options;
+  const worthTheTrip = bestOf(
+    candidates,
+    perDayCounts.reduce((sum, n) => sum + n, 0),
+    interestWeights,
+  );
   const groupOf = (c: StopCandidate) =>
     c.groupId ? remaining.filter((r) => r.groupId === c.groupId) : [c];
   const take = (group: StopCandidate[]) => {
@@ -193,6 +223,50 @@ export function partitionCandidatesWithSeeds(
     // Set once the day has its seed; the seed itself is never refused.
     let day: StopCandidate[] = [];
     const roomFor = (c: StopCandidate) => withinOnePerDay(day, c, options);
+    // A candidate with its group, and what is all but one stop with it.
+    const siteOf = (c: StopCandidate) => {
+      const site = groupOf(c);
+      for (const r of remaining) {
+        if (
+          !site.includes(r) &&
+          worthTheTrip.has(r) &&
+          isSameSite(c, r, options) &&
+          allowedOn(r, dayIdx) &&
+          !closedHere(r) &&
+          withinOnePerDay([...day, ...site], r, options)
+        )
+          site.push(...groupOf(r));
+      }
+      return site;
+    };
+    const goesBack = (c: StopCandidate) =>
+      isOnAnotherDay(c, days, dayIdx, options);
+    const nextDoorTo = (c: StopCandidate) =>
+      nextDoorKm === undefined
+        ? []
+        : remaining.filter(
+            (r) =>
+              r !== c &&
+              worthTheTrip.has(r) &&
+              haversineKm(c.lat, c.lng, r.lat, r.lng) <= nextDoorKm,
+          );
+    const openNextDoorTo = (c: StopCandidate) =>
+      nextDoorTo(c).filter((r) => allowedOn(r, dayIdx) && !closedHere(r));
+    // Next door to a place closed today that a later day can visit with it:
+    // 延祐寺 went on a Friday, when 胡志明紀念堂 is closed (#656).
+    const betterLater = (c: StopCandidate) =>
+      nextDoorTo(c).some(
+        (r) =>
+          closedHere(r) &&
+          perDayCounts.some(
+            (_, d) =>
+              d > dayIdx &&
+              allowedOn(r, d) &&
+              allowedOn(c, d) &&
+              !closedOn(r, d) &&
+              !closedOn(c, d),
+          ),
+      );
 
     remaining.sort(
       (a, b) =>
@@ -202,6 +276,7 @@ export function partitionCandidatesWithSeeds(
     // A group (parts of one sight) is taken whole. The seed is the best place
     // whose group fits; one that fits nowhere still goes in whole, not split.
     const fits = (c: StopCandidate) => open(c) && groupOf(c).length <= count;
+    const siteFits = (c: StopCandidate) => siteOf(c).length <= count;
     const fitsOpen = (c: StopCandidate) => fits(c) && !closedHere(c);
     const rank = (c: StopCandidate) => options.popularityRank?.(c) ?? Infinity;
     const themeSeed = theme
@@ -214,17 +289,78 @@ export function partitionCandidatesWithSeeds(
             rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1,
           )[0]
       : undefined;
-    const seed =
+    // With enough next door to fill the day, it is only seen whole on a day
+    // that starts with it: 胡志明紀念堂 and what's around it.
+    const fillsTheDay = (c: StopCandidate) => {
+      const around = openNextDoorTo(c).length;
+      return around > 0 && 1 + around >= count;
+    };
+    const nearSeed =
       themeSeed ??
+      remaining.find(
+        (c) => fitsOpen(c) && siteFits(c) && !goesBack(c) && !betterLater(c),
+      ) ??
+      remaining.find((c) => fitsOpen(c) && siteFits(c) && !goesBack(c)) ??
       remaining.find(fitsOpen) ??
       remaining.find(fits) ??
       remaining.find(open);
+    // No later day is left for a far better place: the distance from the
+    // lodging gave 河內's last day to a minor museum 600m away over
+    // 越南民族博物館, 6km out (#656). Not on a day planned alone, which stays
+    // near the lodging: no other day passed the place over.
+    const isLastOfSeveral =
+      days.some((d) => d.length > 0) &&
+      !perDayCounts.some((n, d) => d > dayIdx && n > 0);
+    const lastChance =
+      nextDoorKm !== undefined &&
+      !themeSeed &&
+      isLastOfSeveral &&
+      nearSeed &&
+      !worthTheTrip.has(nearSeed)
+        ? remaining.find(
+            (c) =>
+              worthTheTrip.has(c) &&
+              fitsOpen(c) &&
+              siteFits(c) &&
+              !goesBack(c) &&
+              !betterLater(c) &&
+              scoreCandidate(c, interestWeights) >=
+                scoreCandidate(nearSeed, interestWeights) + FAR_BETTER_BY,
+          )
+        : undefined;
+    const usualSeed = lastChance ?? nearSeed;
+    // More far better places are left than days to start with them: starting
+    // with 釜山塔 and its streets left 海東龍宮寺 without a day.
+    const crowdsOut = (c: StopCandidate) => {
+      const enough = scoreCandidate(c, interestWeights) + FAR_BETTER_BY;
+      const farBetter = remaining.filter(
+        (r) => scoreCandidate(r, interestWeights) >= enough,
+      ).length;
+      const daysLeft = perDayCounts.filter((n, d) => d > dayIdx && n > 0);
+      return farBetter > daysLeft.length;
+    };
+    // Only one as good as the usual start, too.
+    const seed =
+      themeSeed ??
+      remaining.find(
+        (c) =>
+          worthTheTrip.has(c) &&
+          fitsOpen(c) &&
+          siteFits(c) &&
+          !goesBack(c) &&
+          !betterLater(c) &&
+          fillsTheDay(c) &&
+          !crowdsOut(c) &&
+          scoreCandidate(c, interestWeights) >=
+            scoreCandidate(usualSeed ?? c, interestWeights),
+      ) ??
+      usualSeed;
     if (!seed) {
       days.push([]);
       seeds.push(undefined);
       return;
     }
-    day = take(groupOf(seed));
+    day = take(siteFits(seed) ? siteOf(seed) : groupOf(seed));
     const unlimited =
       options.reservedDay?.(seed) === dayIdx &&
       (options.suburbReservedKm === undefined ||
@@ -245,34 +381,82 @@ export function partitionCandidatesWithSeeds(
         scoreCandidate(b, interestWeights, seed, options.spreadKm) -
         scoreCandidate(a, interestWeights, seed, options.spreadKm),
     );
-    const fill = (limit: number, wanted: (c: StopCandidate) => boolean) => {
-      for (const candidate of [...remaining]) {
-        if (day.length >= limit) break;
-        if (
-          !remaining.includes(candidate) ||
-          !open(candidate) ||
-          !wanted(candidate) ||
-          !inReach(candidate) ||
-          !roomFor(candidate)
-        )
-          continue; // taken with its group, not wanted, too far, or a second of its kind
-        const group = groupOf(candidate);
-        if (day.length + group.length <= limit) day.push(...take(group));
+    const canTake = (c: StopCandidate, wanted: (c: StopCandidate) => boolean) =>
+      remaining.includes(c) && // not taken with its group
+      open(c) &&
+      wanted(c) &&
+      inReach(c) &&
+      roomFor(c);
+    const isNextDoor = (c: StopCandidate) =>
+      nextDoorKm !== undefined &&
+      day.some((d) => haversineKm(d.lat, d.lng, c.lat, c.lng) <= nextDoorKm);
+    const fillNextDoor = (
+      limit: number,
+      wanted: (c: StopCandidate) => boolean,
+    ) => {
+      if (nextDoorKm === undefined) return;
+      while (day.length < limit) {
+        // Still in score order, sorted above.
+        const next = remaining.find(
+          (c) =>
+            worthTheTrip.has(c) &&
+            canTake(c, wanted) &&
+            !closedHere(c) &&
+            isNextDoor(c) &&
+            day.length + siteOf(c).length <= limit,
+        );
+        if (!next) return;
+        day.push(...take(siteOf(next)));
       }
     };
+    const fill = (
+      limit: number,
+      wanted: (c: StopCandidate) => boolean,
+      takeWith = siteOf,
+    ) => {
+      fillNextDoor(limit, wanted);
+      for (const candidate of [...remaining]) {
+        if (day.length >= limit) break;
+        if (!canTake(candidate, wanted)) continue;
+        const group = takeWith(candidate);
+        if (day.length + group.length > limit) continue;
+        day.push(...take(group));
+        fillNextDoor(limit, wanted);
+      }
+    };
+    // Whether taking `c` now leaves a place next door to it for another day.
+    // Not one next door to the day already: that carries on what it started.
+    const leavesNextDoor = (c: StopCandidate) =>
+      !isNextDoor(c) &&
+      (betterLater(c) || day.length + 1 + openNextDoorTo(c).length > count);
     const openHere =
       (wanted: (c: StopCandidate) => boolean) => (c: StopCandidate) =>
-        wanted(c) && !closedHere(c);
+        wanted(c) && !closedHere(c) && !goesBack(c);
     if (theme) {
       fill(theme.themeCount, openHere(theme.onTheme));
       if (options.isPopular) fill(count, openHere(options.isPopular));
     }
+    // What has more next door than fits waits for a day that starts with it,
+    // as long as something as good can go here.
+    if (
+      nextDoorKm !== undefined &&
+      perDayCounts.some((n, d) => d > dayIdx && n > 0)
+    )
+      fill(
+        count,
+        openHere((c) => worthTheTrip.has(c) && !leavesNextDoor(c)),
+      );
     fill(
       count,
       openHere(() => true),
     );
-    // Places closed today that no other day could take either: rather than a short day.
+    // A spot already visited on another day, then places closed today that no
+    // other day could take either: rather than a short day.
+    fill(count, (c) => !closedHere(c));
     fill(count, () => true);
+    // One of two that are all but one stop, when no day is left for both.
+    if (!perDayCounts.some((n, d) => d > dayIdx && n > 0))
+      fill(count, () => true, groupOf);
 
     days.push(day);
     seeds.push(unlimited ? undefined : seed);
@@ -298,7 +482,13 @@ export function fillShortDays(
   interestWeights: Record<string, number> = {},
   options: Pick<
     PartitionOptions,
-    "spreadKm" | "maxApartKm" | "reservedDay" | "closedOn" | "onePerDay"
+    | "spreadKm"
+    | "maxApartKm"
+    | "reservedDay"
+    | "closedOn"
+    | "onePerDay"
+    | "sameSiteKm"
+    | "elsewhere"
   > = {},
 ): StopCandidate[][] {
   const remaining = [...extra];
@@ -317,11 +507,19 @@ export function fillShortDays(
     const closed = (c: StopCandidate) =>
       options.closedOn !== undefined &&
       groupOf(c).some((m) => options.closedOn!(m, dayIdx));
-    // Places open that day first; one closed that day only rather than a short day.
-    for (const allowClosed of [false, true]) {
+    const goesBack = (c: StopCandidate) =>
+      isOnAnotherDay(c, days, dayIdx, options);
+    // Places open that day first; one at a spot another day visits, then one
+    // closed that day, only rather than a short day.
+    for (const [allowBack, allowClosed] of [
+      [false, false],
+      [true, false],
+      [true, true],
+    ]) {
       for (const candidate of ranked) {
         if (filled.length >= target) break;
         if (!remaining.includes(candidate)) continue; // taken with its group
+        if (!allowBack && goesBack(candidate)) continue;
         if (!allowClosed && closed(candidate)) continue;
         if (!withinApart(filled, candidate, options, dayIdx, seed)) continue;
         if (!withinOnePerDay(filled, candidate, options)) continue;
@@ -333,6 +531,49 @@ export function fillShortDays(
     }
     return filled;
   });
+}
+
+/** The `count` best candidates wherever they are, by rating and interest. */
+function bestOf(
+  candidates: readonly StopCandidate[],
+  count: number,
+  interestWeights: Record<string, number>,
+): ReadonlySet<StopCandidate> {
+  return new Set(
+    [...candidates]
+      .sort(
+        (a, b) =>
+          scoreCandidate(b, interestWeights) -
+          scoreCandidate(a, interestWeights),
+      )
+      .slice(0, count),
+  );
+}
+
+/** Whether two places are all but one stop (sameSiteKm). */
+function isSameSite(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+  { sameSiteKm }: Pick<PartitionOptions, "sameSiteKm">,
+): boolean {
+  return (
+    sameSiteKm !== undefined &&
+    haversineKm(a.lat, a.lng, b.lat, b.lng) <= sameSiteKm
+  );
+}
+
+/** Whether another day of the trip is already at `c`'s spot (sameSiteKm). */
+function isOnAnotherDay(
+  c: StopCandidate,
+  days: readonly StopCandidate[][],
+  dayIdx: number,
+  options: Pick<PartitionOptions, "sameSiteKm" | "elsewhere">,
+): boolean {
+  if (options.sameSiteKm === undefined) return false;
+  return [
+    ...days.flatMap((day, d) => (d === dayIdx ? [] : day)),
+    ...(options.elsewhere ?? []),
+  ].some((p) => isSameSite(p, c, options));
 }
 
 /** Whether the day still has room for `c` under `onePerDay`. */

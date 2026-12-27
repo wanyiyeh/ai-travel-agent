@@ -722,3 +722,177 @@ describe("onePerDay (ADR-0034)", () => {
     expect(days[0].map((c) => c.id)).toEqual(["district1", "landmark1"]);
   });
 });
+
+// Hanoi's sights as the place file has them (#656).
+describe("partitionCandidatesByDay with places next to each other", () => {
+  const at = (id: string, lat: number, lng: number, rating: number) => ({
+    id,
+    lat,
+    lng,
+    rating,
+  });
+  const mausoleum = at("胡志明紀念堂", 21.0368, 105.8346, 10);
+  const pillar = at("延祐寺", 21.0358, 105.8338, 10);
+  const square = at("巴亭廣場", 21.0372, 105.8372, 8.6);
+  const palace = at("主席府", 21.0383, 105.8367, 6);
+  const temple = at("玉山祠", 21.03071, 105.85235, 7.2);
+  const bridge = at("棲旭橋", 21.03064, 105.8525, 7.2);
+  const cathedral = at("河內大教堂", 21.0287, 105.8489, 8.5);
+  const opera = at("河內大劇院", 21.0243, 105.8575, 8);
+  const prison = at("火爐監獄", 21.0253, 105.8465, 8.6);
+  const pool = [
+    mausoleum,
+    pillar,
+    square,
+    palace,
+    temple,
+    bridge,
+    cathedral,
+    opera,
+    prison,
+  ];
+  const lodging = { lat: 21.0285, lng: 105.85 };
+  const near = { maxApartKm: 5, sameSiteKm: 0.05, nextDoorKm: 0.3 };
+  const dayOf = (days: { id: string }[][], c: { id: string }) =>
+    days.findIndex((day) => day.some((x) => x.id === c.id));
+
+  it("spreads them over days without the options", () => {
+    const days = partitionCandidatesByDay(pool, [3, 3, 3], {}, lodging, {
+      maxApartKm: 5,
+    });
+    const around = [mausoleum, pillar, square].map((c) => dayOf(days, c));
+    expect(
+      dayOf(days, temple) !== dayOf(days, bridge) || new Set(around).size > 1,
+    ).toBe(true);
+  });
+
+  it("puts a sight and the bridge into it on one day", () => {
+    for (const counts of [
+      [3, 3, 3],
+      [2, 4, 3],
+      [1, 4, 4],
+    ]) {
+      const days = partitionCandidatesByDay(pool, counts, {}, lodging, near);
+      expect(dayOf(days, temple)).toBeGreaterThanOrEqual(0);
+      expect(dayOf(days, bridge)).toBe(dayOf(days, temple));
+    }
+  });
+
+  it("puts the sights around the mausoleum on its day", () => {
+    const days = partitionCandidatesByDay(pool, [4, 4], {}, lodging, near);
+    const day = dayOf(days, mausoleum);
+    expect(days[day].map((c) => c.id).sort()).toEqual(
+      [mausoleum, pillar, square, palace].map((c) => c.id).sort(),
+    );
+  });
+
+  it("leaves one closed that day for another, and keeps the rest together", () => {
+    const days = partitionCandidatesByDay(pool, [4, 4], {}, lodging, {
+      ...near,
+      closedOn: (c, d) =>
+        c.id === square.id && d === 0 ? true : c.id === mausoleum.id && d === 1,
+    });
+    expect(dayOf(days, mausoleum)).toBe(0);
+    expect(dayOf(days, pillar)).toBe(0);
+    expect(dayOf(days, square)).toBe(1);
+  });
+
+  it("waits for the day the famous one next door is open", () => {
+    const days = partitionCandidatesByDay(pool, [4, 4], {}, lodging, {
+      ...near,
+      closedOn: (c, d) => c.id === mausoleum.id && d === 0,
+    });
+    expect(dayOf(days, mausoleum)).toBe(1);
+    expect(dayOf(days, pillar)).toBe(1);
+  });
+
+  it("fills the day around the mausoleum before going further", () => {
+    const days = partitionCandidatesByDay(pool, [3, 3, 3], {}, lodging, near);
+    const around = [mausoleum, pillar, square, palace].map((c) => c.id);
+    expect(
+      days[dayOf(days, mausoleum)].every((c) => around.includes(c.id)),
+    ).toBe(true);
+  });
+
+  it("starts with a group of sights unless far better ones need the days", () => {
+    // Busan: the tower and its park, and two famous places far off.
+    const nearHotel = at("plain", 21.0285, 105.8501, 5);
+    const tower = at("tower", 21.05, 105.87, 7.4);
+    const park = at("park", 21.0505, 105.8705, 7.3);
+    const far = [at("far1", 21.15, 105.85, 10), at("far2", 20.9, 105.85, 10)];
+    const seedsWith = (others: StopCandidate[]) =>
+      partitionCandidatesWithSeeds(
+        [nearHotel, tower, park, ...others],
+        [2, 2],
+        {},
+        lodging,
+        near,
+      ).seeds.map((c) => c?.id);
+    expect(seedsWith([])[0]).toBe("tower");
+    expect(seedsWith(far)[0]).toBe("plain");
+  });
+
+  it("starts a day with a better sight further out, not a minor one nearby", () => {
+    // Both museums as Hanoi's last day had them left: 6km and 600m away.
+    const ethnology = at("越南民族博物館", 21.0405, 105.7987, 6.1);
+    const treasures = at("越南女士寶物院", 21.0236, 105.8517, 3.4);
+    const { days, seeds } = partitionCandidatesWithSeeds(
+      [opera, ethnology, treasures],
+      [1, 1],
+      {},
+      lodging,
+      near,
+    );
+    expect(seeds).toEqual([opera, ethnology]);
+    expect(dayOf(days, treasures)).toBe(-1);
+
+    // A day planned alone keeps near the lodging.
+    const alone = partitionCandidatesByDay(
+      [ethnology, treasures],
+      [1],
+      {},
+      lodging,
+      near,
+    );
+    expect(alone).toEqual([[treasures]]);
+  });
+
+  it("doesn't let a minor place next door take a better one's stop", () => {
+    const statue = at("statue", 21.03069, 105.8524, 2);
+    const days = partitionCandidatesByDay(
+      [temple, statue, opera, cathedral],
+      [3],
+      {},
+      lodging,
+      near,
+    );
+    expect(dayOf(days, statue)).toBe(-1);
+  });
+
+  it("goes back to a spot of another day only when nothing else is left", () => {
+    const options = { ...near, elsewhere: [temple] };
+    const [day] = partitionCandidatesByDay(
+      [bridge, opera],
+      [1],
+      {},
+      lodging,
+      options,
+    );
+    expect(day).toEqual([opera]);
+    expect(
+      partitionCandidatesByDay([bridge], [1], {}, lodging, options),
+    ).toEqual([[bridge]]);
+  });
+
+  it("tops a day up away from another day's spot first", () => {
+    const [day] = fillShortDays(
+      [[cathedral], [temple]],
+      [cathedral, temple],
+      [2, 1],
+      [bridge, { ...opera, rating: 3 }],
+      {},
+      near,
+    );
+    expect(day.map((c) => c.id)).toEqual([cathedral.id, opera.id]);
+  });
+});
