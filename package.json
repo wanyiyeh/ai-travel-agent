@@ -28,6 +28,7 @@
     "osm-package": "tsx scripts/osm-package.ts",
     "osm-describe": "tsx scripts/osm-describe.ts",
     "osm-score": "tsx scripts/osm-score.ts",
+    "osm-part-of": "tsx scripts/osm-part-of.ts",
     "osm-upload": "tsx scripts/osm-upload.ts",
     "osm-download": "tsx scripts/osm-download.ts",
     "osm-must-see": "tsx scripts/osm-must-see.ts",

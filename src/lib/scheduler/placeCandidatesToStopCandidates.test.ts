@@ -265,6 +265,14 @@ describe("placeCandidatesToStopCandidates parts of another sight", () => {
     expect(ids([temple, gate])).toEqual(["sensoji", "gate"]);
   });
 
+  it("keeps one the traveler asked for", () => {
+    const { candidates } = placeCandidatesToStopCandidates(
+      [shrine, torii],
+      new Set(["torii"]),
+    );
+    expect(candidates.map((c) => c.id)).toEqual(["shrine", "torii"]);
+  });
+
   it("keeps both of two places listed within each other", () => {
     const shrineWithin = { ...shrine, containingPlaceIds: ["torii"] };
     expect(ids([shrineWithin, torii])).toEqual(["shrine", "torii"]);

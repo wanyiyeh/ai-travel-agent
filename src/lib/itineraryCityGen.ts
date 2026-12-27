@@ -1750,11 +1750,18 @@ async function withSupplementalAttractions(
   needed: number,
   // The trip's places so far, as listed: 北海坑道搖櫓 is 北海坑道 under another id.
   visited: PlaceCandidate[] = [],
+  // Places the traveler asked for: kept even inside a sight already visited.
+  keepIds: ReadonlySet<string> = new Set(),
 ): Promise<PlaceCandidate[]> {
+  const isSeenWithin = insideAnyOf(usedIds, placeSource);
   // One sight listed twice (北海坑道 and its 搖櫓) counts once (samePlace.ts).
   const sights = withoutSamePlace(
     notVisited(
-      places.filter((p) => !isNotADaytimeSight(p)),
+      places.filter(
+        (p) =>
+          !isNotADaytimeSight(p) &&
+          (keepIds.has(p.placeId) || !isSeenWithin(p)),
+      ),
       visited,
     ),
   );
@@ -1774,11 +1781,26 @@ async function withSupplementalAttractions(
         (p) =>
           !inPool.has(p.placeId) &&
           !usedIds.has(p.placeId) &&
+          !isSeenWithin(p) &&
           !isNotADaytimeSight(p),
       ),
       visited,
     ),
   ]);
+}
+
+/**
+ * Whether a place lies inside one of `ids`, so seeing that one covers it
+ * (#656): 奎文閣 once 文廟 is on the trip, whichever day. OSM trips only: the
+ * place file lists only sights worth no stop of their own (osm/partOf.ts),
+ * while Google's containingPlaces also names parks and malls.
+ */
+function insideAnyOf(
+  ids: ReadonlySet<string>,
+  placeSource: PlaceSource,
+): (p: PlaceCandidate) => boolean {
+  if (placeSource.name !== "osm") return () => false;
+  return (p) => p.containingPlaceIds?.some((id) => ids.has(id)) ?? false;
 }
 
 /**
@@ -1873,6 +1895,7 @@ async function placesAroundSeeds(
   stayMonths: number[],
 ): Promise<PlaceCandidate[]> {
   if (seeds.length === 0) return [];
+  const isSeenWithin = insideAnyOf(knownIds, placeSource);
   const found = await Promise.all(
     seeds.map((seed) =>
       fetchNearbyPlaceCandidates(
@@ -1887,6 +1910,7 @@ async function placesAroundSeeds(
   const fresh = uniqueByPlaceId(found.flat()).filter(
     (p) =>
       !knownIds.has(p.placeId) &&
+      !isSeenWithin(p) &&
       !isNotADaytimeSight(p) &&
       !isMealOrStay(p) &&
       (stayMonths.length === 0 ||
@@ -2354,6 +2378,12 @@ async function generateDayStopsViaScheduler(
     );
     const neededStops = capacitiesFor(available).reduce((sum, n) => sum + n, 0);
     const visited = merged.filter((p) => lockedIds.has(p.placeId));
+    // What the traveler asked for, or a day is kept for, stays a stop even
+    // inside another sight (#656).
+    const keepIds: ReadonlySet<string> =
+      placeSource.name === "osm"
+        ? new Set([...wantedIds, ...seasonalDayOf.keys()])
+        : new Set();
     const pool = only
       ? available
       : await withSupplementalAttractions(
@@ -2363,6 +2393,7 @@ async function generateDayStopsViaScheduler(
           lockedIds,
           neededStops,
           visited,
+          keepIds,
         );
 
     // The traveler's own come first: of two places with one name, the first stays.
@@ -2370,6 +2401,7 @@ async function generateDayStopsViaScheduler(
       allWanted.length
         ? [...allWanted, ...pool.filter((p) => !wantedIds.has(p.placeId))]
         : pool,
+      keepIds,
     );
     const { candidateById } = converted;
     // Before any top-up adds to candidateById.

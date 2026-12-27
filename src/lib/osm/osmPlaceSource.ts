@@ -187,6 +187,7 @@ export function createOsmPlaceSource(
       types: types(p),
       ...nationalCuisine(p),
       ...(fame !== undefined ? { fame } : {}),
+      ...(p.partOf ? { containingPlaceIds: p.partOf.map(toOsmPlaceId) } : {}),
       ...detailsOf(p),
       ...(description ? { placeDescription: description } : {}),
     };
