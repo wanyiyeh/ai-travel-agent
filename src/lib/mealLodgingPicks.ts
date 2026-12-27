@@ -201,10 +201,15 @@ function pickForSlot(
   ];
 }
 
-/** A place's own kind of food (ramen_restaurant), or undefined when Google only says "restaurant". */
+/**
+ * A place's own kind of food (ramen_restaurant), or undefined when it only
+ * says "restaurant", or on an OSM trip only the country's own cuisine: after
+ * a Vietnamese lunch in Vietnam, dinner was pizza or a curry (#633).
+ */
 export function specificFoodType(
-  place: Pick<PlaceCandidate, "types"> | undefined,
+  place: Pick<PlaceCandidate, "types" | "nationalCuisine"> | undefined,
 ): string | undefined {
+  if (place?.nationalCuisine) return undefined;
   const primary = place?.types?.[0];
   return primary && !GENERIC_FOOD_TYPES.has(primary) ? primary : undefined;
 }

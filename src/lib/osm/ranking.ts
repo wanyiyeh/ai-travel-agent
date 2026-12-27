@@ -37,6 +37,14 @@ const CHAIN_MIN_BRANCHES = 4;
 /** One extra kilometre costs a meal place as much as one missing detail. */
 const FOOD_POINTS_PER_KM = 1;
 const CHAIN_PENALTY = 5;
+/**
+ * The country's own food counts as much as one more known detail: foreign
+ * restaurants have more of theirs filled in, and came up more than their share
+ * (#633). Small, so a well-known foreign one still comes up. Not for one
+ * that is also a sight or lodging: it is ranked among those too, and moving
+ * it there changed where a trip stays and what each day sees.
+ */
+const LOCAL_FOOD_BONUS = 2;
 
 /** 2 (unknown) to 10 (world-famous), from the Wikipedia editions about it. */
 export function sightScore(sitelinks: number | undefined): number {
@@ -169,7 +177,10 @@ export interface OsmRanking {
   chainOf: (p: PackagedPlace) => string | undefined;
 }
 
-export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
+export function createOsmRanking(
+  places: readonly PackagedPlace[],
+  isLocal: (p: PackagedPlace) => boolean = () => false,
+): OsmRanking {
   const chainKey = createChainKey(places);
   const chains = findChains(places, chainKey);
 
@@ -178,7 +189,10 @@ export function createOsmRanking(places: readonly PackagedPlace[]): OsmRanking {
       haversineKm(center.lat, center.lng, p.lat, p.lng);
     const score = (p: PackagedPlace) =>
       isFood(p)
-        ? foodDetail(p) -
+        ? foodDetail(p) +
+          (isLocal(p) && !isSight(p) && !p.kind.tourism
+            ? LOCAL_FOOD_BONUS
+            : 0) -
           FOOD_POINTS_PER_KM * km(p) -
           (chains.has(chainKey(p)) ? CHAIN_PENALTY : 0)
         : // Ties only. Two entries for one sight: the better named one wins
