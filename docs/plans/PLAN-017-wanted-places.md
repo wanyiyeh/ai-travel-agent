@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-017-wanted-places
 issue: 622
 created: 2026-12-26
@@ -106,6 +106,6 @@ flowchart LR
 
 ## 完成後遷移清單
 
-- [ ] 功能頁：新增 `docs/features/wanted-places.md`，更新 `docs/features/osm-trips.md`
-- [ ] ADR：ADR-0056
-- [ ] glossary 新詞：想去的地方（`wantedPlaces`）、留白（`leaveGaps`）、還沒排進去
+- [x] 功能頁：新增 `docs/features/wanted-places.md`，更新 `docs/features/osm-trips.md`
+- [x] ADR：ADR-0056
+- [x] glossary 新詞：想去的地方（`wantedPlaces`）、留白（`leaveGaps`）、還沒排進去
