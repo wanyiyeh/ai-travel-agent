@@ -1,7 +1,7 @@
-# OSM 行程的午晚餐小幅優先當地菜
+# ADR-0059：OSM 行程的午晚餐小幅優先當地菜
 
 日期：2026-12-27
-狀態：Draft（通過後，[ADR-0051](0051-osm-lunch-by-the-days-sights.md) 的決策 5 加上「當地國家的菜不算同種類」的例外）
+狀態：Accepted（取代 [ADR-0051](0051-osm-lunch-by-the-days-sights.md) 決策 5 的一部分：當地國家的菜不算同種類）
 
 ## 背景
 

@@ -1,7 +1,7 @@
 # ADR-0051：OSM 行程每天的午餐都在當天景點附近找
 
 日期：2026-12-26
-狀態：Accepted（取代 ADR-0049 的決策 6）
+狀態：Accepted（取代 ADR-0049 的決策 6；決策 5 部分被 [ADR-0059](0059-osm-meals-prefer-local-food.md) 取代）
 
 ## 背景
 
