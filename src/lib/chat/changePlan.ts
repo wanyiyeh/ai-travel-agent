@@ -408,6 +408,20 @@ function dayShape(day: Rec): string {
   });
 }
 
+/** Why a stored plan no longer fits the trip: a day it touches is gone or has changed. */
+export function baselineProblem(
+  days: unknown,
+  baseline: ChangePlanParams["baseline"],
+): string | null {
+  const now = records(days);
+  for (const [dayId, shape] of Object.entries(baseline)) {
+    const day = now.find((d) => d.id === dayId);
+    if (!day) return "這一天已經不在行程裡";
+    if (dayShape(day) !== shape) return "行程在提案之後改過了";
+  }
+  return null;
+}
+
 function baselineOf(
   days: Days,
   steps: ChangePlanStep[],
@@ -539,11 +553,8 @@ export async function applyChangePlan(
     problem,
     stale: true,
   });
-  for (const [dayId, shape] of Object.entries(params.baseline)) {
-    const day = current.find((d) => d.id === dayId);
-    if (!day) return stale("這一天已經不在行程裡");
-    if (dayShape(day) !== shape) return stale("行程在提案之後改過了");
-  }
+  const changed = baselineProblem(current, params.baseline);
+  if (changed) return stale(changed);
   const trashed: NonNullable<Applied["trashed"]>[] = [];
   const recalculate = new Set<string>();
   let then: Applied["then"];

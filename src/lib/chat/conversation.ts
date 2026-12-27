@@ -146,7 +146,8 @@ async function recentHistory(itineraryId: string) {
   }));
 }
 
-function departureDateOf(config: unknown): string {
+/** Day 1's date (YYYY-MM-DD), or "" when the trip has none. */
+export function departureDateOf(config: unknown): string {
   const flightInfo = (
     config as { flightInfo?: { departureDate?: unknown } } | null
   )?.flightInfo;
