@@ -7,9 +7,12 @@ import { planRestructure } from "@/lib/chat/restructureProposal";
 import {
   applyChangePlan,
   applyDirect,
+  baselineProblem,
   mergePlanDays,
   paidEditCount,
+  withChoices,
   type ChangePlanParams,
+  type PlaceChoice,
 } from "@/lib/chat/changePlan";
 import {
   droppedBookedDay,
@@ -20,7 +23,19 @@ import {
 } from "@/lib/restructureItinerary";
 import { retitleForDayCount } from "@/lib/tripTitle";
 import { autoPicker } from "@/lib/chat/autoPick";
-import { chargePaidEdits } from "@/lib/quota";
+import {
+  canSearchAgain,
+  withStepSearchedAgain,
+} from "@/lib/chat/requestedPlaces";
+import { departureDateOf } from "@/lib/chat/conversation";
+import { internalErrorResponse } from "@/lib/apiError";
+import {
+  chargePaidEdits,
+  chatAllowance,
+  quotaExceededResponse,
+  recordUsage,
+} from "@/lib/quota";
+import { requestFingerprint } from "@/lib/requestFingerprint";
 import type { Actor } from "@/lib/auth/actor";
 import type { ChatProposalDraft } from "@/lib/chat/assistant";
 import type { MealType } from "@/types/itinerary";
@@ -41,14 +56,36 @@ import {
 // ("picked"), and the picker's or restructure's own route charges its quota.
 //
 // A proposal leaves "pending" only through a conditional update, so two
-// confirms of the same card apply the change once.
+// confirms of the same card apply the change once. A pending change plan can
+// also have one step's places searched again (PLAN-018); that write, and the
+// confirm, only go through while the card is still as it was read.
 
 export const ProposalDecisionSchema = z.object({
   decision: z.enum(["confirm", "cancel", "picked"]),
+  /** With "confirm" on a change plan: the options chosen instead of the first (PLAN-018). */
+  choices: z
+    .array(
+      z.object({ step: z.number().int().nonnegative(), placeId: z.string() }),
+    )
+    .optional(),
 });
 export type ProposalDecision = z.infer<
   typeof ProposalDecisionSchema
 >["decision"];
+
+/** 「其他」: find one step's places again for the traveler's own words (PLAN-018). */
+export const ProposalSearchSchema = z.object({
+  decision: z.literal("search"),
+  /** The step's place in the plan's `steps`, from 0. */
+  step: z.number().int().nonnegative(),
+  request: z.string().trim().min(1).max(PICKER_REQUEST_MAX_LENGTH),
+});
+export type ProposalSearch = z.infer<typeof ProposalSearchSchema>;
+
+export const ProposalRequestSchema = z.discriminatedUnion("decision", [
+  ProposalDecisionSchema,
+  ProposalSearchSchema,
+]);
 
 type Rec = Record<string, unknown>;
 type Days = Rec[];
@@ -101,14 +138,18 @@ function conflict(body: Rec) {
   return Response.json(body, { status: 409 });
 }
 
-/** Moves a pending proposal to `status`; false when it had already left "pending". */
+/**
+ * Moves a pending proposal to `status`; false when it had already left
+ * "pending", or when its stored params are no longer `asRead`.
+ */
 async function claim(
   proposalId: string,
   status: "pending" | "applied" | "cancelled" | "stale" | "failed" | "applying",
   from: "pending" | "applying" = "pending",
+  asRead?: string,
 ): Promise<boolean> {
   const { count } = await prisma.chatProposal.updateMany({
-    where: { id: proposalId, status: from },
+    where: { id: proposalId, status: from, params: asRead },
     data: {
       status,
       resolvedAt:
@@ -120,6 +161,26 @@ async function claim(
 
 const alreadyResolved = () =>
   conflict({ error: "這個提案已經處理過了", code: "proposal_resolved" });
+
+/** The response when a card isn't as it was read: resolved, or its options searched again. */
+async function cardMovedOn(proposalId: string): Promise<Response> {
+  const now = await prisma.chatProposal.findUnique({
+    where: { id: proposalId },
+    select: { status: true },
+  });
+  return now?.status === "pending"
+    ? conflict({
+        error: "這個提案的選項剛剛更新過，請重新整理後再試一次。",
+        code: "proposal_changed",
+      })
+    : alreadyResolved();
+}
+
+const invalidChoice = () =>
+  Response.json(
+    { error: "這個地點不在提案的選項裡", code: "invalid_choice" },
+    { status: 400 },
+  );
 
 type Trashed = {
   dayId: string;
@@ -166,14 +227,24 @@ class TripMovedOn extends Error {}
  * second confirm can't pick (and pay) again; the picks are charged at once,
  * all or none; then every step is applied in memory and written in one go.
  * A pick that finds nothing marks the card failed and writes nothing.
+ * The traveler's choices are kept on the card, which shows what was applied.
  */
 async function confirmChangePlan(
   itinerary: OwnedItinerary,
   proposalId: string,
-  params: ChangePlanParams,
+  storedParams: string,
+  choices: PlaceChoice[],
   context: DecisionContext,
 ): Promise<Response> {
-  if (!(await claim(proposalId, "applying"))) return alreadyResolved();
+  // Checked while the card is still pending, so a refused choice costs nothing.
+  const params = withChoices(
+    JSON.parse(storedParams) as ChangePlanParams,
+    choices,
+  );
+  if (!params) return invalidChoice();
+  // Only the plan as read: a search may have changed its places meanwhile.
+  if (!(await claim(proposalId, "applying", "pending", storedParams)))
+    return cardMovedOn(proposalId);
   const paid = paidEditCount(params);
   if (paid > 0) {
     const charged = await chargePaidEdits(
@@ -241,7 +312,11 @@ async function confirmChangePlan(
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.chatProposal.updateMany({
         where: { id: proposalId, status: "applying" },
-        data: { status: "applied", resolvedAt: new Date() },
+        data: {
+          status: "applied",
+          resolvedAt: new Date(),
+          ...(choices.length > 0 && { params: JSON.stringify(params) }),
+        },
       });
       if (count !== 1) throw new AlreadyResolved();
       const fresh = await tx.itinerary.findUniqueOrThrow({
@@ -298,10 +373,101 @@ async function confirmChangePlan(
   });
 }
 
-/** Who is confirming, for the paid edits a change plan's picks charge. */
+/** Who is asking, for the quota a decision or a search charges. */
 export interface DecisionContext {
   request: Request;
   actor: Actor;
+}
+
+const NO_MATCH_HINT = "可以換個條件；要做別的修改，請在下方輸入。";
+
+/**
+ * Finds one step's places again and puts them on the card (PLAN-018); the
+ * plan's other steps stay. Finding some counts as one chat message; finding
+ * none, or a failed model call, changes and charges nothing.
+ */
+export async function searchProposalStep(
+  itinerary: OwnedItinerary,
+  proposalId: string,
+  { step, request: wanted }: ProposalSearch,
+  { request, actor }: DecisionContext,
+): Promise<Response> {
+  const stored = await prisma.chatProposal.findFirst({
+    where: { id: proposalId, message: { itineraryId: itinerary.id } },
+  });
+  if (!stored)
+    return Response.json({ error: "Proposal not found" }, { status: 404 });
+  if (stored.status !== "pending") return alreadyResolved();
+  const params =
+    stored.action === "change_plan"
+      ? (JSON.parse(stored.params) as ChangePlanParams)
+      : null;
+  if (!params || !canSearchAgain(params.steps[step]))
+    return Response.json(
+      { error: "這個步驟不能重新找地點", code: "invalid_step" },
+      { status: 400 },
+    );
+
+  const fingerprint = requestFingerprint(request);
+  const { blocked } = await chatAllowance(actor, fingerprint);
+  if (blocked) return quotaExceededResponse(blocked);
+
+  const problem = baselineProblem(itinerary.days, params.baseline);
+  if (problem) {
+    if (!(await claim(proposalId, "stale"))) return alreadyResolved();
+    return conflict({
+      status: "stale",
+      error: `${problem}，請重新問一次。`,
+      code: "proposal_stale",
+    });
+  }
+
+  let found: Awaited<ReturnType<typeof withStepSearchedAgain>>;
+  try {
+    found = await withStepSearchedAgain(
+      itinerary.days,
+      params.steps,
+      step,
+      wanted,
+      {
+        config: itinerary.config,
+        departureDate: departureDateOf(itinerary.config),
+        signal: request.signal,
+      },
+    );
+  } catch (error) {
+    return internalErrorResponse(
+      "Chat proposal search",
+      error,
+      "暫時無法重新找地點，請稍後再試。",
+      502,
+    );
+  }
+  if (!found.ok)
+    return Response.json(
+      { error: `${found.problem}。${NO_MATCH_HINT}`, code: "no_match" },
+      { status: 422 },
+    );
+
+  const next: ChangePlanParams = { ...params, steps: found.steps };
+  const { count } = await prisma.chatProposal.updateMany({
+    where: { id: proposalId, status: "pending", params: stored.params },
+    data: { params: JSON.stringify(next) },
+  });
+  if (count !== 1) return cardMovedOn(proposalId);
+  if (!actor.isAdmin)
+    await recordUsage(
+      "chat",
+      { userId: actor.userId, isGuest: actor.kind === "guest" },
+      fingerprint,
+      itinerary.id,
+    );
+  return Response.json({
+    status: "pending",
+    params: next,
+    ...(found.notes.length > 0 && { notes: found.notes }),
+    allowance: await chatAllowance(actor, fingerprint),
+  });
 }
 
 export async function decideProposal(
@@ -309,6 +475,7 @@ export async function decideProposal(
   proposalId: string,
   decision: ProposalDecision,
   context: DecisionContext,
+  choices: PlaceChoice[] = [],
 ): Promise<Response> {
   const stored = await prisma.chatProposal.findFirst({
     where: { id: proposalId, message: { itineraryId: itinerary.id } },
@@ -320,6 +487,13 @@ export async function decideProposal(
     action: stored.action,
     params: JSON.parse(stored.params),
   } as ChatProposalDraft;
+
+  // Only confirming a change plan has options to choose from.
+  if (
+    choices.length > 0 &&
+    (decision !== "confirm" || proposal.action !== "change_plan")
+  )
+    return invalidChoice();
 
   if (decision === "cancel") {
     return (await claim(proposalId, "cancelled"))
@@ -341,7 +515,13 @@ export async function decideProposal(
       : alreadyResolved();
   }
   if (proposal.action === "change_plan") {
-    return confirmChangePlan(itinerary, proposalId, proposal.params, context);
+    return confirmChangePlan(
+      itinerary,
+      proposalId,
+      stored.params,
+      choices,
+      context,
+    );
   }
   if (proposal.action === "restructure") {
     // Like a picker: the screen shows the preview, then sends the request to

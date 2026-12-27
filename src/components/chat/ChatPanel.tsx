@@ -28,6 +28,7 @@ import {
   stepSentHistory,
   stopLabel,
   transportCard,
+  withPickedPlaces,
   withStopNames,
 } from "@/lib/chat/display";
 import {
@@ -36,6 +37,8 @@ import {
   WIKIVOYAGE_LICENSE_URL,
 } from "@/lib/rag/wikivoyage";
 import type { useItineraryChat } from "@/hooks/useItineraryChat";
+import { usePlanPlaces } from "@/hooks/usePlanPlaces";
+import { PlanSteps } from "@/components/chat/PlanSteps";
 import { PlaceDetailsButton } from "@/components/PlaceDetailsButton";
 import { PlaceTitleLink } from "@/components/PlaceTitleLink";
 import PlaceAttribution from "@/components/PlaceAttribution";
@@ -52,6 +55,8 @@ interface ChatPanelProps {
   chat: Chat;
   /** The trip as the page shows it, names included. */
   days: Day[];
+  /** Day 1's date (YYYY-MM-DD), to tell which places are closed that day. */
+  departureDate?: string;
   onClose: () => void;
   /** A confirmed change that needs a pick: open that picker on the page. */
   /** proposalId is null when the change is already applied and the pick is a follow-up. */
@@ -214,6 +219,7 @@ function PlanPreview({ rows }: { rows: PlanRow[] }) {
 function ProposalCard({
   proposal,
   days,
+  departureDate,
   itineraryId,
   chat,
   onOpenPicker,
@@ -221,6 +227,7 @@ function ProposalCard({
 }: {
   proposal: ChatProposalView;
   days: Day[];
+  departureDate?: string;
   itineraryId: string;
   chat: Chat;
   onOpenPicker: ChatPanelProps["onOpenPicker"];
@@ -234,6 +241,9 @@ function ProposalCard({
     preview: CityPreview[];
   } | null>(null);
   const isPlan = proposal.action === "change_plan";
+  const pending = proposal.status === "pending";
+  const places = usePlanPlaces(proposal, days, departureDate, chat);
+  const choosing = pending && !chat.readOnly && places.choices.size > 0;
 
   const confirm = async () => {
     setBusy(true);
@@ -242,10 +252,12 @@ function ProposalCard({
     chat.rememberLabel(
       proposal.id,
       isPlan
-        ? JSON.stringify(planRows(proposal, days))
+        ? JSON.stringify(
+            planRows(withPickedPlaces(proposal, places.chosen), days),
+          )
         : describeProposal(proposal, days),
     );
-    const result = await chat.decide(proposal.id, "confirm");
+    const result = await chat.decide(proposal.id, "confirm", places.chosen);
     // Applied here: stay busy until the trip on the page shows the change.
     if (result.status === "applied") {
       // A change plan may touch several days: each one's transport is
@@ -258,7 +270,11 @@ function ProposalCard({
       setNotes(result.notes ?? []);
     }
     setBusy(false);
-    if (result.error) return setError(result.error);
+    if (result.error) {
+      // Not applied from here: another tab may have confirmed other places.
+      if (isPlan) chat.forgetLabel(proposal.id);
+      return setError(result.error);
+    }
     // A restored meal comes back as an empty slot: its picker follows, with
     // nothing left to report to the card.
     if (result.picker)
@@ -276,14 +292,23 @@ function ProposalCard({
     if (result.error) setError(result.error);
   };
 
-  const pending = proposal.status === "pending";
   const remembered = !pending ? chat.confirmedLabels[proposal.id] : undefined;
   return (
     <div className="mt-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-2.5">
       <p className="text-sm text-zinc-800 dark:text-zinc-100">
         {(!isPlan && remembered) || describeProposal(proposal, days)}
       </p>
-      {isPlan && (
+      {isPlan && choosing && (
+        <PlanSteps
+          rows={planRows(proposal, days)}
+          // The route change, when there is one, is the row before step 0.
+          firstStep={planRows(proposal, days).length - places.stepCount}
+          places={places}
+          disabled={busy}
+          blocked={chat.allowance?.blocked?.message}
+        />
+      )}
+      {isPlan && !choosing && (
         <PlanPreview
           rows={
             remembered
@@ -336,13 +361,33 @@ function ProposalCard({
       ) : (
         pending &&
         (isPlan ? (
-          <div className="mt-2 flex gap-2">
-            <Button size="sm" onClick={confirm} disabled={busy}>
-              {busy ? "套用中…" : "全部確認"}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={cancel} disabled={busy}>
-              取消
-            </Button>
+          <div className="mt-2 space-y-1.5">
+            {choosing && places.unsearched && !places.searching && (
+              <p role="status" className="text-xs text-warning">
+                剛填的條件還沒重找：先按「重找」，或清空再確認。
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                onClick={confirm}
+                disabled={
+                  busy || (choosing && (places.searching || places.unsearched))
+                }
+                className={choosing ? "h-11 sm:h-8" : undefined}
+              >
+                {busy ? "套用中…" : "全部確認"}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={cancel}
+                disabled={busy || (choosing && places.searching)}
+                className={choosing ? "h-11 sm:h-8" : undefined}
+              >
+                取消
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="mt-2 flex gap-2">
@@ -472,6 +517,7 @@ export default function ChatPanel({
   itineraryId,
   chat,
   days,
+  departureDate,
   onClose,
   onOpenPicker,
   onTripChanged,
@@ -559,7 +605,14 @@ export default function ChatPanel({
     setDraft(step.text);
   };
 
-  const cardProps = { days, itineraryId, chat, onOpenPicker, onTripChanged };
+  const cardProps = {
+    days,
+    departureDate,
+    itineraryId,
+    chat,
+    onOpenPicker,
+    onTripChanged,
+  };
   const lastAssistantId = messages.findLast((m) => m.role === "assistant")?.id;
   const showSuggestions =
     !sending &&

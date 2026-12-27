@@ -51,7 +51,11 @@ export type DirectStep =
 /**
  * A step picked on confirm, from the same candidates the picker shows
  * (ADR-0016). On an OpenStreetMap trip, one with a request already has its
- * place as `picked`, found when the plan was made (ADR-0048).
+ * place as `picked`, found when the plan was made (ADR-0048), and up to
+ * PLACE_OPTIONS_MAX places to choose from as `options`, `picked` first
+ * (PLAN-018). Plans stored before that have no `options`. `chosen` once the
+ * traveler took another option or searched again: the place is their own
+ * choice, so it isn't marked autoPicked.
  */
 export type PickStep =
   | {
@@ -62,11 +66,19 @@ export type PickStep =
         at?: string;
         request?: string;
         picked?: Rec;
+        options?: Rec[];
+        chosen?: true;
       };
     }
   | {
       action: "suggest_stops";
-      params: { dayId: string; request: string | null; picked?: Rec };
+      params: {
+        dayId: string;
+        request: string | null;
+        picked?: Rec;
+        options?: Rec[];
+        chosen?: true;
+      };
     }
   | {
       action: "replace_meal";
@@ -75,6 +87,8 @@ export type PickStep =
         mealType: MealType;
         request: string | null;
         picked?: Rec;
+        options?: Rec[];
+        chosen?: true;
       };
     }
   | { action: "replace_accommodation"; params: { dayId: string } };
@@ -110,6 +124,39 @@ export interface ChangePlanParams {
   cities?: ProposedCity[];
   /** What the route change does to each city, for the preview. */
   cityPreview?: CityPreview[];
+}
+
+/** The option the traveler chose for one step: its place in `steps` (0-based) and the place ID. */
+export interface PlaceChoice {
+  step: number;
+  placeId: string;
+}
+
+/**
+ * The plan with each chosen option as its step's `picked`; steps without a
+ * choice keep theirs. Null when a choice isn't one of its step's stored
+ * options, or a step is chosen for twice: only places the card listed count.
+ */
+export function withChoices(
+  params: ChangePlanParams,
+  choices: PlaceChoice[],
+): ChangePlanParams | null {
+  const steps = [...params.steps];
+  const chosen = new Set<number>();
+  for (const { step: index, placeId } of choices) {
+    const step = steps[index];
+    if (!step || chosen.has(index) || !("options" in step.params)) return null;
+    const picked = step.params.options?.find((o) => o.placeId === placeId);
+    if (!picked) return null;
+    chosen.add(index);
+    // Confirming the first option as it came is still our pick.
+    const changed = placeId !== step.params.options?.[0]?.placeId;
+    steps[index] = {
+      ...step,
+      params: { ...step.params, picked, ...(changed && { chosen: true }) },
+    } as ChangePlanStep;
+  }
+  return { ...params, steps };
 }
 
 function dayAt(days: unknown, dayNumber: number): Rec | undefined {
@@ -276,7 +323,8 @@ function placeFields(item: Rec): Rec {
 /**
  * Writes a picked candidate the way the picker's own save does (PATCH
  * /stops/[stopId], POST /days/[dayId]/stops, the meal and lodging select
- * routes), marked autoPicked so the page can say it may be swapped.
+ * routes), marked autoPicked so the page can say it may be swapped, unless
+ * the traveler chose it on the card.
  */
 export function applyPick(
   days: Days,
@@ -287,6 +335,8 @@ export function applyPick(
   const dayIndex = next.findIndex((d) => d.id === step.params.dayId);
   const day = next[dayIndex];
   if (!day) return null;
+  const mark =
+    "chosen" in step.params && step.params.chosen ? {} : { autoPicked: true };
   switch (step.action) {
     case "replace_stop": {
       const stops = day.stops as Rec[];
@@ -304,8 +354,10 @@ export function applyPick(
         rating: item.rating ?? null,
         photoName: item.photoName ?? null,
         ...osmFieldsOf(item),
-        autoPicked: true,
       };
+      // The old place's mark goes with it.
+      delete swapped.autoPicked;
+      Object.assign(swapped, mark);
       // The picker clears a hand-entered cost and the old place's flags.
       delete swapped.estimated_cost;
       delete swapped.suspicious;
@@ -327,7 +379,7 @@ export function applyPick(
         address: item.address,
         rating: item.rating ?? null,
         ...osmFieldsOf(item),
-        autoPicked: true,
+        ...mark,
       });
       day.stops = stops;
       return { days: next, recalculateDayId: step.params.dayId };
@@ -335,7 +387,7 @@ export function applyPick(
     case "replace_meal": {
       const meals = {
         ...(day.meals as Rec | undefined),
-        [step.params.mealType]: { ...placeFields(item), autoPicked: true },
+        [step.params.mealType]: { ...placeFields(item), ...mark },
       };
       // Picking a place for a meal the traveler had deleted brings it back (ADR-0010).
       next[dayIndex] = unskipMeal({ ...day, meals }, step.params.mealType);
@@ -344,7 +396,7 @@ export function applyPick(
     case "replace_accommodation":
       next[dayIndex] = {
         ...day,
-        accommodation: { ...placeFields(item), autoPicked: true },
+        accommodation: { ...placeFields(item), ...mark },
       };
       return { days: next };
   }
@@ -366,6 +418,20 @@ function dayShape(day: Rec): string {
       : [],
     locked: day.isLocked === true,
   });
+}
+
+/** Why a stored plan no longer fits the trip: a day it touches is gone or has changed. */
+export function baselineProblem(
+  days: unknown,
+  baseline: ChangePlanParams["baseline"],
+): string | null {
+  const now = records(days);
+  for (const [dayId, shape] of Object.entries(baseline)) {
+    const day = now.find((d) => d.id === dayId);
+    if (!day) return "這一天已經不在行程裡";
+    if (dayShape(day) !== shape) return "行程在提案之後改過了";
+  }
+  return null;
 }
 
 function baselineOf(
@@ -499,11 +565,8 @@ export async function applyChangePlan(
     problem,
     stale: true,
   });
-  for (const [dayId, shape] of Object.entries(params.baseline)) {
-    const day = current.find((d) => d.id === dayId);
-    if (!day) return stale("這一天已經不在行程裡");
-    if (dayShape(day) !== shape) return stale("行程在提案之後改過了");
-  }
+  const changed = baselineProblem(current, params.baseline);
+  if (changed) return stale(changed);
   const trashed: NonNullable<Applied["trashed"]>[] = [];
   const recalculate = new Set<string>();
   let then: Applied["then"];

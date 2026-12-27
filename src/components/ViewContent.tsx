@@ -786,6 +786,7 @@ export default function ViewContent({ id }: ViewContentProps) {
                 itineraryId={id}
                 chat={chat}
                 days={withPlaceNames(data.data.days, placeNames)}
+                departureDate={data.config?.flightInfo?.departureDate}
                 onClose={() => setChatOpen(false)}
                 onOpenPicker={openChatPicker}
                 onTripChanged={chatChangedTrip}

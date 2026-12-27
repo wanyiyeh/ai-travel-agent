@@ -1,6 +1,8 @@
 import { MEAL_LABELS } from "@/lib/mealRepeats";
 import { MEAL_TYPES, type Day, type MealType } from "@/types/itinerary";
 import type { ShownName } from "@/lib/chat/context";
+import { dateOfTripDay } from "@/lib/fixedEvents";
+import { isClosedOn } from "@/lib/osm/openingHours";
 
 // How the chat panel words what the assistant points at. The model only says
 // 「第N天第K站」 (ADR-0013); the names come from what the page already shows
@@ -239,6 +241,93 @@ export function describePlanStep(
     default:
       return { before: describeProposal(step, days), after: "" };
   }
+}
+
+/** A place a plan step can take, as the card lists it. */
+export interface PlanOption {
+  placeId: string;
+  name: string;
+  facts: { text: string; warn?: boolean }[];
+}
+
+/** A step the traveler chooses a place for, on the card (PLAN-018). */
+export interface PlanChoice {
+  before: string;
+  /** What happens with the chosen place: 換成 or 加. */
+  verb: string;
+  kind: "meal" | "sight";
+  options: PlanOption[];
+}
+
+type StoredOption = {
+  placeId?: string;
+  name?: string;
+  description?: string;
+  openingHours?: string;
+  plannedElsewhere?: string;
+};
+
+/**
+ * The places stored for a step with what our place data says of them, or
+ * null for a step with nothing to choose. `departureDate` is day 1's date;
+ * leave it out when the plan moves days, and no opening is claimed. Hours
+ * we can't read say nothing: unknown is not open.
+ */
+export function planStepChoice(
+  step: ProposalLike,
+  days: Day[],
+  departureDate?: string,
+): PlanChoice | null {
+  const p = (step.params ?? {}) as Params & { options?: StoredOption[] };
+  const stored = (p.options ?? []).filter((o) => o.placeId);
+  if (stored.length === 0) return null;
+  const dayIndex = dayIndexOf(days, p.dayId);
+  const date =
+    dayIndex >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(departureDate ?? "")
+      ? dateOfTripDay(departureDate!, dayIndex + 1)
+      : null;
+  const options = stored.map((o) => {
+    const closed = date ? isClosedOn(o.openingHours, date) : undefined;
+    return {
+      placeId: o.placeId!,
+      name: o.name ?? "",
+      facts: [
+        ...(o.description ? [{ text: o.description }] : []),
+        ...(closed === undefined
+          ? []
+          : [
+              closed
+                ? { text: "那天公休", warn: true }
+                : { text: "那天有營業" },
+            ]),
+        ...(o.plannedElsewhere
+          ? [{ text: `已排在${o.plannedElsewhere}`, warn: true }]
+          : []),
+      ],
+    };
+  });
+  return {
+    before: describePlanStep(step, days).before,
+    verb: step.action === "suggest_stops" ? "加" : "換成",
+    kind: step.action === "replace_meal" ? "meal" : "sight",
+    options,
+  };
+}
+
+/** The plan with the chosen places as each step's `picked`, to preview what confirming writes. */
+export function withPickedPlaces<T extends ProposalLike>(
+  proposal: T,
+  choices: { step: number; placeId: string }[],
+): T {
+  const params = proposal.params as { steps?: ProposalLike[] } | null;
+  if (!params?.steps) return proposal;
+  const steps = params.steps.map((step, i) => {
+    const choice = choices.find((c) => c.step === i);
+    const p = step.params as { options?: StoredOption[] };
+    const picked = p.options?.find((o) => o.placeId === choice?.placeId);
+    return choice && picked ? { ...step, params: { ...p, picked } } : step;
+  });
+  return { ...proposal, params: { ...params, steps } };
 }
 
 /** A transport card: from which stop to which, and the stored line (a Routes time, never the model's). */

@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { authorizeItinerary } from "@/lib/auth/ownership";
 import { internalErrorResponse } from "@/lib/apiError";
-import { decideProposal, ProposalDecisionSchema } from "@/lib/chat/proposals";
+import {
+  decideProposal,
+  ProposalRequestSchema,
+  searchProposalStep,
+} from "@/lib/chat/proposals";
 import { loadItinerarySources } from "@/lib/osm/itinerarySources";
 import { enterTripSources } from "@/lib/requestSourceContext";
 
-// Confirm, cancel, or report the pick for one chat proposal (PLAN-004).
+// Confirm, cancel, or report the pick for one chat proposal (PLAN-004), or
+// search one step's places again (PLAN-018).
 // Logic lives in src/lib/chat/proposals.ts.
 export async function POST(
   request: Request,
@@ -13,7 +18,7 @@ export async function POST(
 ) {
   try {
     const { id, proposalId } = await params;
-    const parsed = ProposalDecisionSchema.safeParse(
+    const parsed = ProposalRequestSchema.safeParse(
       await request.json().catch(() => null),
     );
     if (!parsed.success) {
@@ -34,11 +39,20 @@ export async function POST(
     const sources = await loadItinerarySources(access.itinerary);
     if (sources instanceof NextResponse) return sources;
     if (sources) enterTripSources(sources);
+    const context = { request, actor: access.actor };
+    if (parsed.data.decision === "search")
+      return await searchProposalStep(
+        access.itinerary,
+        proposalId,
+        parsed.data,
+        context,
+      );
     return await decideProposal(
       access.itinerary,
       proposalId,
       parsed.data.decision,
-      { request, actor: access.actor },
+      context,
+      parsed.data.choices,
     );
   } catch (error) {
     return internalErrorResponse(

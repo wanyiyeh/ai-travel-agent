@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import type { ChatMessageView } from "@/lib/chat/conversation";
 import type { ChatAllowance } from "@/lib/quota";
 import type { ShownName } from "@/lib/chat/context";
+import type { PlaceChoice } from "@/lib/chat/changePlan";
 import type { PickerRequest } from "@/lib/chat/proposals";
 import type {
   CityPreview,
@@ -15,6 +16,10 @@ import type {
 
 export type ProposalStatus =
   "pending" | "applying" | "applied" | "cancelled" | "stale" | "failed";
+
+/** What a new search for one step's places came to. */
+export type SearchResult =
+  { ok: true; notes: string[] } | { ok: false; error: string };
 
 export interface DecisionResult {
   status?: ProposalStatus;
@@ -34,6 +39,13 @@ export interface DecisionResult {
 // The server streams a reply as one JSON object per line (#408); see
 // ChatStreamEvent in src/lib/chat/conversation.ts.
 const STREAM_TYPE = "application/x-ndjson";
+const TOO_FAST = "操作太頻繁了，請稍等一下再試。";
+/** The card on screen isn't the stored one any more: reload, and say so. */
+const OUT_OF_DATE: Record<string, string> = {
+  proposal_resolved: "這個提案已經處理過了，已更新成最新的狀態。",
+  proposal_changed: "選項剛剛在別處更新過，已換成最新的，請看過再確認。",
+  invalid_choice: "選項剛剛在別處更新過，已換成最新的，請看過再確認。",
+};
 const UNAVAILABLE = "助理暫時無法回覆，請稍後再試。";
 
 type SendResult = { messages: ChatMessageView[]; allowance: ChatAllowance };
@@ -90,6 +102,14 @@ export function useItineraryChat(itineraryId: string) {
   >({});
   const rememberLabel = useCallback((proposalId: string, label: string) => {
     setConfirmedLabels((prev) => ({ ...prev, [proposalId]: label }));
+  }, []);
+
+  const forgetLabel = useCallback((proposalId: string) => {
+    setConfirmedLabels((prev) => {
+      const next = { ...prev };
+      delete next[proposalId];
+      return next;
+    });
   }, []);
 
   const load = useCallback(async () => {
@@ -152,13 +172,13 @@ export function useItineraryChat(itineraryId: string) {
     [itineraryId, load],
   );
 
-  const setProposalStatus = useCallback(
-    (proposalId: string, status: ProposalStatus) => {
+  const updateProposal = useCallback(
+    (proposalId: string, patch: { status?: string; params?: unknown }) => {
       setMessages((prev) =>
         prev.map((m) => ({
           ...m,
           proposals: m.proposals.map((p) =>
-            p.id === proposalId ? { ...p, status } : p,
+            p.id === proposalId ? { ...p, ...patch } : p,
           ),
         })),
       );
@@ -166,35 +186,81 @@ export function useItineraryChat(itineraryId: string) {
     [],
   );
 
+  const postProposal = useCallback(
+    async <T extends object>(proposalId: string, payload: object) => {
+      const res = await fetch(
+        `/api/v1/itinerary/${itineraryId}/chat/proposals/${proposalId}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+      const body = (await res.json().catch(() => ({}))) as Partial<T> & {
+        status?: ProposalStatus;
+        code?: string;
+        error?: string;
+      };
+      if (body.status && body.status !== "pending")
+        updateProposal(proposalId, { status: body.status });
+      if (body.code && OUT_OF_DATE[body.code]) {
+        body.error = OUT_OF_DATE[body.code];
+        await load();
+      }
+      // The rate limit answers in English, before the route and without a code.
+      if (res.status === 429 && !body.code) body.error = TOO_FAST;
+      return { ok: res.ok, body };
+    },
+    [itineraryId, load, updateProposal],
+  );
+
   const decide = useCallback(
     async (
       proposalId: string,
       decision: "confirm" | "cancel" | "picked",
+      choices?: PlaceChoice[],
     ): Promise<DecisionResult> => {
       try {
-        const res = await fetch(
-          `/api/v1/itinerary/${itineraryId}/chat/proposals/${proposalId}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ decision }),
-          },
-        );
-        const body = (await res.json().catch(() => ({}))) as DecisionResult & {
-          code?: string;
-        };
-        if (body.status && body.status !== "pending")
-          setProposalStatus(proposalId, body.status);
-        // Already handled elsewhere (another tab, a double click): reload to show where it stands.
-        if (body.code === "proposal_resolved") void load();
-        return res.ok
+        const { ok, body } = await postProposal<DecisionResult>(proposalId, {
+          decision,
+          ...(choices?.length && { choices }),
+        });
+        return ok
           ? body
           : { ...body, error: body.error ?? "沒辦法處理這個提案" };
       } catch {
         return { error: "沒辦法處理這個提案，請稍後再試" };
       }
     },
-    [itineraryId, load, setProposalStatus],
+    [postProposal],
+  );
+
+  /** 「其他」: finds one step's places again and puts them on its card (PLAN-018). */
+  const searchPlaces = useCallback(
+    async (
+      proposalId: string,
+      step: number,
+      request: string,
+    ): Promise<SearchResult> => {
+      const failed = "暫時無法重新找地點，請稍後再試。";
+      try {
+        const { ok, body } = await postProposal<{
+          params: unknown;
+          notes: string[];
+          allowance: ChatAllowance;
+        }>(proposalId, { decision: "search", step, request });
+        // Shows today's limit on every card, not only this one.
+        if (body.code === "quota_exceeded") void load();
+        if (!ok || !body.params)
+          return { ok: false, error: body.error ?? failed };
+        updateProposal(proposalId, { params: body.params });
+        if (body.allowance) setAllowance(body.allowance);
+        return { ok: true, notes: body.notes ?? [] };
+      } catch {
+        return { ok: false, error: failed };
+      }
+    },
+    [postProposal, load, updateProposal],
   );
 
   return {
@@ -208,9 +274,11 @@ export function useItineraryChat(itineraryId: string) {
     readOnly,
     confirmedLabels,
     rememberLabel,
+    forgetLabel,
     load,
     send,
     decide,
+    searchPlaces,
     setError,
   };
 }

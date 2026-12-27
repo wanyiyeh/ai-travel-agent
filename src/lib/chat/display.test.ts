@@ -4,6 +4,8 @@ import {
   describePlanCities,
   describePlanStep,
   describeProposal,
+  planStepChoice,
+  withPickedPlaces,
   hasZhuyin,
   isInputMethodKey,
   placeIdOf,
@@ -115,6 +117,73 @@ describe("chat display", () => {
     expect(after("suggest_stops", { request: "帶小孩" })).toBe(
       "加一個附近的景點，找「帶小孩」（確認後挑選）",
     );
+  });
+
+  describe("the places a step can take (PLAN-018)", () => {
+    // d1 is Monday 2026-12-28, d2 Tuesday.
+    const options = [
+      {
+        placeId: "osm:a",
+        name: "麵屋",
+        description: "餐廳・拉麵",
+        openingHours: "Mo-Su 11:00-21:00",
+      },
+      {
+        placeId: "osm:b",
+        name: "週二休",
+        openingHours: "Tu off; Mo 11:00-21:00",
+      },
+      { placeId: "osm:c", name: "看不懂", openingHours: "sunrise-sunset" },
+      { placeId: "osm:d", name: "沒寫", plannedElsewhere: "第3天午餐" },
+    ];
+    const step = {
+      action: "replace_meal",
+      params: { dayId: "d2", mealType: "dinner", picked: options[0], options },
+    };
+    const factsOf = (departureDate?: string) =>
+      planStepChoice(step, days, departureDate)!.options.map((o) =>
+        o.facts.map((f) => f.text),
+      );
+
+    it("lists what we know of each, and never calls unknown hours open", () => {
+      expect(factsOf("2026-12-28")).toEqual([
+        ["餐廳・拉麵", "那天有營業"],
+        ["那天公休"],
+        [],
+        ["已排在第3天午餐"],
+      ]);
+    });
+
+    it("says nothing about opening without a usable date", () => {
+      for (const date of [undefined, "", "soon"])
+        expect(factsOf(date)).toEqual([
+          ["餐廳・拉麵"],
+          [],
+          [],
+          ["已排在第3天午餐"],
+        ]);
+    });
+
+    it("has nothing to choose on steps without stored options", () => {
+      const old = { ...step.params, options: undefined };
+      expect(planStepChoice({ ...step, params: old }, days)).toBeNull();
+      expect(
+        planStepChoice(
+          { action: "remove_stop", params: { dayId: "d1", stopId: "s1" } },
+          days,
+        ),
+      ).toBeNull();
+    });
+
+    it("previews the chosen place, leaving a choice off the card out", () => {
+      const plan = { action: "change_plan", params: { steps: [step] } };
+      const after = (placeId: string) => {
+        const { steps } = withPickedPlaces(plan, [{ step: 0, placeId }]).params;
+        return describePlanStep(steps[0], days).after;
+      };
+      expect(after("osm:b")).toBe("換成「週二休」");
+      expect(after("osm:gone")).toBe("換成「麵屋」（餐廳・拉麵）");
+    });
   });
 
   it("adds names after the positions a reply mentions", () => {

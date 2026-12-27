@@ -93,6 +93,33 @@ export const rounds: Round[] = [
       },
     ],
   },
+  {
+    topic: "chat-place-options",
+    round: "card",
+    archived: true,
+    title: "聊天的計畫卡：選地點與「其他」",
+    question: "旅客怎麼在窄窄的聊天卡片裡比較、改選或重找地點？（#674）",
+    variants: [
+      {
+        id: "list",
+        label: "清單",
+        hypothesis:
+          "一個框、一列一個，每列都看得到種類與營業；「其他」是最後一列。適合逐項比較。",
+      },
+      {
+        id: "focus",
+        label: "選中的展開",
+        hypothesis:
+          "選中的那個多顯示介紹，其他維持精簡；沒有外框，畫面較輕，但要點了才看得到介紹。",
+      },
+      {
+        id: "chips",
+        label: "名稱標籤",
+        hypothesis:
+          "只排名稱，細節共用下面一行；最省高度，但要一個一個點才能比較。",
+      },
+    ],
+  },
 ];
 
 export function findRound(topic: string, round: string) {
