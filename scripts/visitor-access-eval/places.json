@@ -1,0 +1,315 @@
+{
+  "note": "PLAN-020 #679. Never send evidence or expected to Claude. Sources were read as search excerpts on 2026-12-27, not as full pages.",
+  "places": [
+    {
+      "names": ["華厳滝"],
+      "kind": "瀑布",
+      "area": "栃木縣",
+      "expected": "reachable",
+      "evidence": "有電梯到觀瀑台，全年營業",
+      "sources": ["https://www.tochinavi.net/spot/home/index.shtml?id=9721"]
+    },
+    {
+      "names": ["那智滝", "那智の滝"],
+      "kind": "瀑布",
+      "area": "和歌山縣",
+      "expected": "reachable",
+      "evidence": "「那智の滝前」公車站下車步行 5 分鐘",
+      "sources": ["https://rurubu.jp/andmore/spot/80032485"]
+    },
+    {
+      "names": ["袋田の滝"],
+      "kind": "瀑布",
+      "area": "茨城縣",
+      "expected": "reachable",
+      "evidence": "有觀瀑隧道，全年無休",
+      "sources": [
+        "https://www.ana.co.jp/ja/jp/japan-travel-planner/ibaraki/0000004.html"
+      ]
+    },
+    {
+      "names": ["箕面滝", "箕面大滝"],
+      "kind": "瀑布",
+      "area": "大阪府",
+      "expected": "reachable",
+      "evidence": "箕面站沿滝道步行約 40 分鐘；2025-11 火災後的部分封閉預定 2026-08-08 解除",
+      "sources": [
+        "https://www.city.minoh.lg.jp/brandsenryaku/kankou/takmichi_tsukodome.html",
+        "https://watabi.org/articles/minoo-falls-guide"
+      ]
+    },
+    {
+      "names": ["養老の滝"],
+      "kind": "瀑布",
+      "area": "岐阜縣",
+      "expected": "reachable",
+      "evidence": "養老站步行約 50 分鐘，或停車場步行",
+      "sources": [
+        "https://www.kankou-gifu.jp/spot/detail_903.html",
+        "https://rurubu.jp/andmore/spot/80021432"
+      ]
+    },
+    {
+      "names": ["河口湖"],
+      "kind": "湖泊",
+      "area": "山梨縣",
+      "expected": "reachable",
+      "evidence": "河口湖站步行 10 分鐘到遊船碼頭",
+      "sources": ["https://tabi-mag.jp/yn0073/"]
+    },
+    {
+      "names": ["芦ノ湖"],
+      "kind": "湖泊",
+      "area": "神奈川縣",
+      "expected": "reachable",
+      "evidence": "箱根湯本站有公車到元箱根港，遊船沒有固定休息日",
+      "sources": ["https://www.hakonenavi.jp/hakone-kankosen/"]
+    },
+    {
+      "names": ["田沢湖"],
+      "kind": "湖泊",
+      "area": "秋田縣",
+      "expected": "reachable",
+      "evidence": "田澤湖站有公車到湖畔",
+      "sources": ["https://www.tohokukanko.jp/attractions/detail_1007355.html"]
+    },
+    {
+      "names": ["摩周湖"],
+      "kind": "湖泊",
+      "area": "北海道",
+      "expected": "reachable",
+      "evidence": "第一展望台（摩周湖カムイテラス）全年營業",
+      "sources": [
+        "https://www.visit-hokkaido.jp/spot/detail_10484.html",
+        "https://www.walkerplus.com/spot/ar0101s585262/data.html"
+      ]
+    },
+    {
+      "names": ["秋芳洞"],
+      "kind": "洞穴",
+      "area": "山口縣",
+      "expected": "reachable",
+      "evidence": "觀光鐘乳洞，全年無休",
+      "sources": ["https://yamaguchi-tourism.jp/spot/detail_14475.html"]
+    },
+    {
+      "names": ["玉泉洞"],
+      "kind": "洞穴",
+      "area": "沖繩縣",
+      "expected": "reachable",
+      "evidence": "在おきなわワールド園內，全年無休，公車站旁",
+      "sources": ["https://rurubu.jp/andmore/spot/80043077"]
+    },
+    {
+      "names": ["高千穂峡"],
+      "kind": "峽谷",
+      "area": "宮崎縣",
+      "expected": "reachable",
+      "evidence": "有步道與出租小船，公車總站開車 7 分鐘",
+      "sources": ["https://www.gltjp.com/ja/directory/item/14732/"]
+    },
+    {
+      "names": ["奥入瀬渓流"],
+      "kind": "峽谷",
+      "area": "青森縣",
+      "expected": "reachable",
+      "evidence": "公路與步道沿著溪流，冬季也有公車",
+      "sources": [
+        "https://travel.willer.co.jp/maas/autonomousdriving-oirase/towada/access/"
+      ]
+    },
+    {
+      "names": ["足摺岬"],
+      "kind": "海岬",
+      "area": "高知縣",
+      "expected": "reachable",
+      "evidence": "公車站旁，有展望台與步道",
+      "sources": ["https://rurubu.jp/andmore/spot/80037309"]
+    },
+    {
+      "names": ["襟裳岬"],
+      "kind": "海岬",
+      "area": "北海道",
+      "expected": "reachable",
+      "evidence": "公車站旁；風の館 12 到 2 月休館，海岬本身不關",
+      "sources": [
+        "https://rurubu.jp/andmore/spot/80001754",
+        "https://www.visit-hokkaido.jp/spot/detail_10440.html"
+      ]
+    },
+    {
+      "names": ["剱大滝"],
+      "kind": "瀑布",
+      "area": "富山縣",
+      "expected": "unreachable",
+      "evidence": "沒有一般路線，要溯溪與攀岩",
+      "sources": [
+        "https://ja.wikipedia.org/wiki/%E5%89%B1%E5%A4%A7%E6%BB%9D",
+        "https://suzukitasuku.com/sawanobori_tsurugisawa/"
+      ]
+    },
+    {
+      "names": ["赤木沢"],
+      "kind": "峽谷",
+      "area": "富山縣",
+      "expected": "unreachable",
+      "evidence": "溪谷裡沒有明顯的路，要溯溪裝備",
+      "sources": ["https://yamap.com/activities/18649797"]
+    },
+    {
+      "names": ["梅花皮大滝", "梅花皮滝"],
+      "kind": "瀑布",
+      "area": "山形縣",
+      "expected": "unreachable",
+      "evidence": "沒有登山道到瀑布；最近的觀瀑處要陡上約 3 小時，縣的觀光網站寫登山裝備必須",
+      "sources": ["https://yamagatakanko.com/attractions/detail_11450.html"]
+    },
+    {
+      "names": ["下ノ廊下"],
+      "kind": "峽谷",
+      "area": "富山縣",
+      "expected": "unreachable",
+      "evidence": "上級者路線，斷崖步道，通常要過夜",
+      "sources": [
+        "https://police.pref.toyama.jp/documents/1929/r3simonoroukatirasi.pdf",
+        "https://www.travel.co.jp/guide/article/2007/"
+      ]
+    },
+    {
+      "names": ["大杉谷"],
+      "kind": "峽谷",
+      "area": "三重縣",
+      "expected": "unreachable",
+      "evidence": "全長 14.1 公里、高低差 1415 公尺的登山道，發生過滑落事故",
+      "sources": [
+        "https://www.rinya.maff.go.jp/kinki/mie/attach/pdf/oosugitegami-21.pdf"
+      ]
+    },
+    {
+      "names": ["知床岬"],
+      "kind": "海岬",
+      "area": "北海道",
+      "expected": "unreachable",
+      "evidence": "沒有步道與車道，不允許觀光目的搭動力船上岸",
+      "sources": [
+        "https://hokkaido.env.go.jp/kushiro/content/900144462.pdf",
+        "https://shiretokodata-center.env.go.jp/data/management/rules/sentan_rules_2013.pdf"
+      ]
+    },
+    {
+      "names": ["高天原温泉"],
+      "kind": "溫泉",
+      "area": "富山縣",
+      "expected": "unreachable",
+      "evidence": "單程步行約 13 小時，要登山裝備",
+      "sources": ["https://www.travel.co.jp/guide/article/5637/"]
+    },
+    {
+      "names": ["双六池"],
+      "kind": "湖泊",
+      "area": "岐阜縣",
+      "expected": "unreachable",
+      "evidence": "在双六小屋旁，新穗高溫泉登山約 8 小時",
+      "sources": [
+        "https://www.yamakei-online.com/yamanavi/yama.php?yama_id=513"
+      ]
+    },
+    {
+      "names": ["鷲羽池"],
+      "kind": "湖泊",
+      "area": "富山縣",
+      "expected": "unreachable",
+      "evidence": "在鷲羽岳，一般是 2 泊 3 日的登山行程",
+      "sources": [
+        "https://yamahack.com/2395",
+        "https://yamap.com/activities/42617731"
+      ]
+    },
+    {
+      "names": ["七ツ沼"],
+      "kind": "湖泊",
+      "area": "北海道",
+      "expected": "unreachable",
+      "evidence": "在幌尻岳的冰斗，要登山與涉溪",
+      "sources": [
+        "https://yamachizu.jp/article/18615",
+        "https://www.hokkaido-np.co.jp/movies/detail/6169551775001/"
+      ]
+    },
+    {
+      "names": ["南硫黄島"],
+      "kind": "保護區",
+      "area": "東京都",
+      "expected": "unreachable",
+      "evidence": "全島是立入制限地區",
+      "sources": [
+        "https://www.env.go.jp/nature/hozen/minamiioutou/notice_minamiioutou.pdf"
+      ]
+    },
+    {
+      "names": ["遠音別岳原生自然環境保全地域"],
+      "kind": "保護區",
+      "area": "北海道",
+      "expected": "unreachable",
+      "evidence": "沒有整備的登山道，夏天要撥開藪叢前進",
+      "sources": [
+        "https://ja.wikipedia.org/wiki/%E9%81%A0%E9%9F%B3%E5%88%A5%E5%B2%B3",
+        "https://yamap.com/mountains/4836"
+      ]
+    },
+    {
+      "names": ["天狗池"],
+      "kind": "湖泊",
+      "area": "長野縣",
+      "expected": "unreachable",
+      "evidence": "上高地走到附近的岔路約 5.5 小時，一般在山屋過夜",
+      "sources": [
+        "https://www.yamakei-online.com/cl_record/detail.php?id=142627"
+      ]
+    },
+    {
+      "names": ["知床沼"],
+      "kind": "湖泊",
+      "area": "北海道",
+      "expected": "unreachable",
+      "evidence": "在往知床岳的山中，沒有登山口，路跡不明顯",
+      "sources": [
+        "https://www.env.go.jp/park/shiretoko/guide/sirecoco/mountainous/index.html"
+      ]
+    },
+    {
+      "names": ["屋久島原生自然環境保全地域"],
+      "kind": "保護區",
+      "area": "鹿兒島縣",
+      "expected": "unreachable",
+      "evidence": "花山一帶；這區的登山路線是環境省最高難度，以過夜為前提",
+      "sources": [
+        "https://www.pref.kagoshima.jp/ad04/kurashi-kankyo/kankyo/hozentiiki/kennai/yakushima-hozentiiki.html",
+        "https://www.env.go.jp/park/yakushima/ywhcc/route/5-2.html"
+      ]
+    },
+    {
+      "names": ["大正池"],
+      "kind": "湖泊",
+      "area": "長野縣",
+      "expected": "reachable",
+      "closedMonths": [1, 2, 3],
+      "openMonths": [5, 6, 7, 8, 9, 10],
+      "evidence": "上高地 2026 年開山期間是 4/17 到 11/15，其餘時間是冬山登山",
+      "sources": ["https://chubu.env.go.jp/shinetsu/content/000386720.pdf"]
+    },
+    {
+      "names": ["みくりが池"],
+      "kind": "湖泊",
+      "area": "富山縣",
+      "expected": "reachable",
+      "closedMonths": [1, 2, 3],
+      "openMonths": [5, 6, 7, 8, 9, 10],
+      "evidence": "在室堂；立山黑部阿爾卑斯路線 4/15 到 11/30 營業",
+      "sources": [
+        "https://www.jtb.co.jp/med/feature/domestic/alpenroute/",
+        "https://alpen-route.com/enjoy_navi/seasons_highlight/spring/"
+      ]
+    }
+  ]
+}

@@ -247,6 +247,17 @@ export function mockNightDistrictsReply(count: number) {
   };
 }
 
+/** eval-visitor-access (PLAN-020): nothing is known to be reachable. */
+export function mockVisitorAccessReply(count: number) {
+  return {
+    places: Array.from({ length: count }, (_, i) => ({
+      n: i + 1,
+      access: "unsure",
+      closedMonths: [],
+    })),
+  };
+}
+
 /** askMealsAndLodging: invented names, as for a city with no candidates. */
 export function mockMealsAndLodgingReply(cityName: string, stayDays: number) {
   const meal = (label: string) => ({

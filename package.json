@@ -19,6 +19,7 @@
     "batch-test-rule-engine": "tsx scripts/batch-test-rule-engine.ts",
     "eval-form-fidelity": "tsx scripts/eval-form-fidelity.ts",
     "eval-chat": "tsx scripts/eval-chat.ts",
+    "eval-visitor-access": "tsx scripts/eval-visitor-access.ts",
     "eval-place-sources": "tsx scripts/eval-place-sources.ts",
     "osm-quality-gate": "tsx scripts/osm-quality-gate.ts",
     "osm-sight-scores": "tsx scripts/osm-sight-scores.ts",
