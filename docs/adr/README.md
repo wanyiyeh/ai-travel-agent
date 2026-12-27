@@ -63,11 +63,12 @@
 - 0053 [OSM 行程漏掉任何一個最高分的代表景點時都補排，不只看第一個](0053-osm-tied-landmarks.md)｜Accepted｜2026-12-26
 - 0054 [越南有 Wikidata 條目的宗教用地算宗教場所](0054-religious-land-with-wikidata-as-worship-in-vietnam.md)｜Accepted｜2026-12-26
 - 0055 [OSM 行程的一日遊先看 15～40 公里內的頂級景點](0055-osm-nearby-landmark-day-trip.md)｜Accepted｜2026-12-26
-- 0056 [旅客想去的地方先排，空檔再由產品補；排不下的列出原因，失敗時不改用其他流程](0056-wanted-places-before-filling.md)｜Accepted｜2026-12-26
+- 0056 [旅客想去的地方先排，空檔再由產品補；排不下的列出原因，失敗時不改用其他流程](0056-wanted-places-before-filling.md)｜Accepted（部分被 0061 取代）｜2026-12-26
 - 0057 [OSM 行程補代表景點時多試幾天、幾個景點，空白的天另外補滿](0057-osm-try-more-landmarks-and-days.md)｜Accepted｜2026-12-27
 - 0058 [進度記在 issue 與 PR，STATUS.md 不再當交接筆記](0058-progress-in-issues.md)｜Accepted｜2026-12-27
 - 0059 [OSM 行程的午晚餐小幅優先當地菜](0059-osm-meals-prefer-local-food.md)｜Accepted｜2026-12-27
 - 0060 [沒選素食時，OSM 行程把素食專門店往後排](0060-osm-vegetarian-only-ranked-lower.md)｜Accepted｜2026-12-27
+- 0061 [旅客想去的主題樂園排一整天，旁邊有更知名景點的除外](0061-wanted-theme-park-whole-day.md)｜Accepted｜2026-12-27
 
 ## 模板
 

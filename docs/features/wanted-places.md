@@ -15,7 +15,7 @@ source:
   - src/app/api/v1/trip-options/route.ts
   - src/app/api/v1/generate-stream/route.ts
   - src/app/api/v1/itinerary/[id]/unplaced-wanted/route.ts
-adr: [56]
+adr: [56, 61]
 plan: PLAN-017
 ---
 
@@ -91,4 +91,4 @@ flowchart TD
 
 ## 相關連結
 
-[ADR-0056](../adr/0056-wanted-places-before-filling.md)、[主題樂園排一整天（草稿）](../adr/draft-wanted-theme-park-whole-day.md)、[PLAN-017](../plans/PLAN-017-wanted-places.md)（#622）、聊天加新城市的必去景點見[行程聊天助理](itinerary-chat.md)
+[ADR-0056](../adr/0056-wanted-places-before-filling.md)、[ADR-0061](../adr/0061-wanted-theme-park-whole-day.md)、[PLAN-017](../plans/PLAN-017-wanted-places.md)（#622）、聊天加新城市的必去景點見[行程聊天助理](itinerary-chat.md)
