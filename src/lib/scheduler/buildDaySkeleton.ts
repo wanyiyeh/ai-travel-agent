@@ -8,10 +8,13 @@ import {
   type Pace,
   type ScheduledStop,
 } from "@/lib/scheduler/assignTimeSlots";
+import { haversineKm } from "@/lib/geo";
 import {
   keepOutdoorBeforeSunset,
   keepOutdoorOffMidday,
+  MIDDAY_SUN,
 } from "@/lib/indoorOutdoor";
+import { MAX_STOPS_PER_DAY } from "@/lib/scheduler/stopCapacity";
 
 export type BuildDaySkeletonOptions = {
   /** How many candidates to pick for this day. */
@@ -39,9 +42,10 @@ export type BuildDaySkeletonOptions = {
   /**
    * Whether a stop's place is closed at a minute of the day (an OSM place's
    * opening_hours, ADR-0033); omit, or say false, when that isn't known. A
-   * stop whose time slot isn't wholly inside its opening hours swaps places
-   * with another stop when that helps, and is dropped when nothing does:
-   * places close on time, so a visit running past closing isn't a visit.
+   * stop whose time slot isn't wholly inside its opening hours has the day
+   * reordered when that helps, by the shortest route that does, and is
+   * dropped when nothing does: places close on time, so a visit running past
+   * closing isn't a visit.
    */
   closedAt?: (candidate: StopCandidate, minute: number) => boolean;
 };
@@ -92,7 +96,12 @@ export function buildDaySkeleton(
     sunsetMinute !== undefined &&
     isOutdoorInDark !== undefined &&
     sunsetMinute < (dayEndMinute ?? Number.POSITIVE_INFINITY);
-  if (darkEarly) ordered = keepOutdoorBeforeSunset(ordered, isOutdoorInDark);
+  let movedForSunset = false;
+  if (darkEarly) {
+    const lightFirst = keepOutdoorBeforeSunset(ordered, isOutdoorInDark);
+    movedForSunset = lightFirst.some((c, i) => c !== ordered[i]);
+    ordered = lightFirst;
+  }
 
   const schedule = (stops: StopCandidate[]) =>
     assignTimeSlots(
@@ -111,13 +120,33 @@ export function buildDaySkeleton(
     (closedAt(c, slot.startMinute) || closedAt(c, slot.endMinute - 1));
 
   let scheduled = schedule(ordered);
-  if (closedAt) {
-    ordered = swapIntoOpenHours(
-      ordered,
-      scheduled,
+  const isBad = (c: StopCandidate, slot: ScheduledStop) =>
+    whileClosed(c, slot) || inDark(c, slot);
+  if (
+    movedForSunset ||
+    (closedAt && ordered.some((c, i) => isBad(c, scheduled[i])))
+  ) {
+    ordered = shortestFittingOrder(ordered, {
       schedule,
-      (c, slot) => whileClosed(c, slot) || inDark(c, slot),
-    );
+      isBad,
+      // The sunset rule overrides the midday one, as it does above.
+      misplaced: (stops, slots) =>
+        darkEarly
+          ? stops.filter(
+              (c, i) =>
+                isOutdoorInDark(c) &&
+                stops.slice(0, i).some((before) => !isOutdoorInDark(before)),
+            ).length
+          : stops.filter(
+              (c, i) =>
+                isOutdoor?.(c) &&
+                slots[i].startMinute < MIDDAY_SUN.endMinute &&
+                slots[i].endMinute > MIDDAY_SUN.startMinute,
+            ).length,
+      origin,
+      dayEndMinute,
+      alreadyMoved: movedForSunset,
+    });
     scheduled = schedule(ordered);
   }
   // An outdoor stop that would still run after dark is dropped; the rest move up.
@@ -147,34 +176,104 @@ export function buildDaySkeleton(
   }));
 }
 
+type FittingOrderOptions = {
+  schedule: (stops: StopCandidate[]) => ScheduledStop[];
+  /** Slotted while closed, or outdoors after dark. */
+  isBad: (c: StopCandidate, slot: ScheduledStop) => boolean;
+  /** How many stops break the day's sunset or midday-sun order. */
+  misplaced: (stops: StopCandidate[], slots: ScheduledStop[]) => number;
+  origin?: { lat: number; lng: number };
+  dayEndMinute?: number;
+  /** The given order already left the route, so a shorter one that fits as well replaces it. */
+  alreadyMoved: boolean;
+};
+
 /**
- * Swaps stops around while that leaves fewer of them slotted badly (closed,
- * or out after dark), keeping the route order otherwise. Each pass takes the
- * swap that helps most; a day has few enough stops to try every pair.
+ * The order with the fewest badly slotted stops, then the fewest misplaced
+ * ones, then the shortest route: 清水寺 → 金閣寺 → 伏見稻荷 crossed 京都 twice
+ * when starting at 金閣寺 fits as well (#668). Tries every order, a day having
+ * at most MAX_STOPS_PER_DAY stops. Stops of one sight that are back to back
+ * stay so.
  */
-function swapIntoOpenHours(
+function shortestFittingOrder(
   stops: StopCandidate[],
-  slots: ScheduledStop[],
-  schedule: (stops: StopCandidate[]) => ScheduledStop[],
-  isBad: (c: StopCandidate, slot: ScheduledStop) => boolean,
+  options: FittingOrderOptions,
 ): StopCandidate[] {
+  if (stops.length > MAX_STOPS_PER_DAY) return stops;
+  const { schedule, isBad, misplaced, origin, dayEndMinute, alreadyMoved } =
+    options;
+  const slots = schedule(stops);
+  // The caller trims stops that run past the day's end, so an order that
+  // ends later than both that and the given one would lose a stop.
+  const latestEnd = Math.max(
+    dayEndMinute ?? Number.POSITIVE_INFINITY,
+    ...slots.map((s) => s.endMinute),
+  );
   const badCount = (order: StopCandidate[], times: ScheduledStop[]) =>
-    order.filter((c, i) => isBad(c, times[i])).length;
+    order.filter((c, i) => isBad(c, times[i]) || times[i].endMinute > latestEnd)
+      .length;
+
+  const byDistance = ordersKeepingGroups(stops)
+    .map((order) => ({ order, km: routeKm(order, origin) }))
+    .sort((a, b) => a.km - b.km);
   let best = stops;
   let bestBad = badCount(stops, slots);
-  while (bestBad > 0) {
-    let improved: { order: StopCandidate[]; bad: number } | undefined;
-    for (let i = 0; i < best.length; i++) {
-      for (let j = i + 1; j < best.length; j++) {
-        const order = [...best];
-        [order[i], order[j]] = [order[j], order[i]];
-        const bad = badCount(order, schedule(order));
-        if (bad < (improved?.bad ?? bestBad)) improved = { order, bad };
-      }
-    }
-    if (!improved) break;
-    best = improved.order;
-    bestBad = improved.bad;
+  // Without a move to make up for, only fewer bad stops justify leaving the route.
+  let bestMisplaced = alreadyMoved ? Number.POSITIVE_INFINITY : -1;
+  // Shortest first, so the first order to reach a score is the one to keep.
+  for (const { order } of byDistance) {
+    const times = schedule(order);
+    const bad = badCount(order, times);
+    if (bad > bestBad) continue;
+    const wrong = misplaced(order, times);
+    if (bad === bestBad && wrong >= bestMisplaced) continue;
+    best = order;
+    bestBad = bad;
+    bestMisplaced = wrong;
+    if (bad === 0 && wrong === 0) break;
   }
   return best;
+}
+
+function routeKm(
+  stops: StopCandidate[],
+  origin: { lat: number; lng: number } | undefined,
+): number {
+  let km = 0;
+  let from = origin;
+  for (const stop of stops) {
+    if (from) km += haversineKm(from.lat, from.lng, stop.lat, stop.lng);
+    from = stop;
+  }
+  return km;
+}
+
+/** Every order of the stops in which neighbors sharing a groupId stay together. */
+function ordersKeepingGroups(stops: StopCandidate[]): StopCandidate[][] {
+  const runs: StopCandidate[][] = [];
+  for (const stop of stops) {
+    const run = runs.at(-1);
+    if (run && stop.groupId !== undefined && run[0].groupId === stop.groupId)
+      run.push(stop);
+    else runs.push([stop]);
+  }
+  return permutations(runs).flatMap((order) =>
+    order.reduce<StopCandidate[][]>(
+      (heads, run) =>
+        heads.flatMap((head) =>
+          permutations(run).map((tail) => [...head, ...tail]),
+        ),
+      [[]],
+    ),
+  );
+}
+
+function permutations<T>(items: T[]): T[][] {
+  if (items.length <= 1) return [items];
+  return items.flatMap((item, i) =>
+    permutations(items.filter((_, k) => k !== i)).map((rest) => [
+      item,
+      ...rest,
+    ]),
+  );
 }
