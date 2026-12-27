@@ -102,8 +102,10 @@ async function queriesFor(name: string, place: PlaceSource): Promise<string[]> {
 
 /**
  * Finds each name near the route's cities. A sight that goes by exactly the
- * name comes before one whose name only contains it; among several (two
- * cities each with a 清水寺) the best known, then the nearest to its city.
+ * name, with or without a route city's before it (「迪士尼樂園」 is
+ * 東京迪士尼樂園, not a hall in it that goes by the short name), comes before
+ * one whose name only contains it; among several (two cities each with a
+ * 清水寺) the best known, then the nearest to its city.
  */
 export async function matchWantedPlaces(
   names: readonly string[],
@@ -139,14 +141,21 @@ export async function matchWantedPlaces(
       )[0];
 
   const queries = await Promise.all(typed.map((n) => queriesFor(n, place)));
+  const withCity = (query: string) => cities.map((c) => c.name + query);
   const named =
-    (await place.placesNamed?.([...new Set(queries.flat())])) ??
-    new Map<string, PlaceCandidate[]>();
+    (await place.placesNamed?.([
+      ...new Set(queries.flat().flatMap((q) => [q, ...withCity(q)])),
+    ])) ?? new Map<string, PlaceCandidate[]>();
 
   const taken = new Set<string>();
   for (const [i, name] of typed.entries()) {
     const exact = queries[i].flatMap((q) => named.get(q) ?? []);
-    let best = bestSight(exact);
+    // Not a station: 「晴空塔」 is the tower, not 東京晴空塔 the station by it.
+    const exactWithCity = queries[i]
+      .flatMap(withCity)
+      .flatMap((q) => named.get(q) ?? [])
+      .filter((p) => !p.types?.includes("train_station"));
+    let best = bestSight([...exact, ...exactWithCity]);
     let reason: WantedPlaceMissReason | undefined;
     if (!best && exact.some((p) => isMealOrStay(p) && nearestCity(p)))
       reason = "not_a_sight";

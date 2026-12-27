@@ -67,6 +67,25 @@ const source = createOsmPlaceSource([
       restaurant("n9010", "名物食堂", at(TOKYO, 1)),
       // A sight's name that a restaurant took too.
       restaurant("n9011", "北野天満宮", at(KYOTO, 1)),
+      // Something in the park goes by the park's name without the city.
+      sight("n9012", "夢幻樂園", at(TOKYO, 10)),
+      sight("w9013", "東京夢幻樂園", at(TOKYO, 10), { sitelinks: 40 }),
+      // The other way around: the one with the city is the lesser known.
+      sight("w9014", "中央塔", at(TOKYO, 3), { sitelinks: 40 }),
+      sight("w9015", "東京中央塔", at(TOKYO, 3)),
+      // Only a restaurant goes by the city and the name.
+      restaurant("n9016", "東京星空之丘", at(TOKYO, 1)),
+      // The station by the tower goes by the city and the name.
+      {
+        id: "n9018",
+        name: "東京展望塔",
+        ...at(TOKYO, 6),
+        categories: ["stations"],
+        kind: { railway: "station" },
+        sitelinks: 12,
+      },
+      sight("w9019", "東京展望塔（電波塔）", at(TOKYO, 6), { sitelinks: 70 }),
+      sight("w9017", "星空之丘展望台", at(TOKYO, 2)),
     ],
   },
 ]);
@@ -108,6 +127,33 @@ describe("matchWantedPlaces", () => {
   it("takes the exact name before a better known place that contains it", async () => {
     const { found } = await match(["八坂塔"]);
     expect(found[0].place.placeId).toBe("osm:w9005");
+  });
+
+  it("takes the best known when only the city's name sets them apart", async () => {
+    const { found } = await match(["夢幻樂園", "中央塔"]);
+    expect(found.map((f) => f.place.placeId)).toEqual([
+      "osm:w9013",
+      "osm:w9014",
+    ]);
+  });
+
+  it("only puts the route's cities before the name", async () => {
+    const { found } = await match(["夢幻樂園"], ["京都", "東京"]);
+    expect(found[0].place.placeId).toBe("osm:w9013");
+    expect((await match(["夢幻樂園"], ["京都"])).missed).toEqual([
+      { name: "夢幻樂園", reason: "off_route" },
+    ]);
+  });
+
+  it("doesn't take a station for the sight it's named after", async () => {
+    const { found } = await match(["展望塔"]);
+    expect(found[0].place.placeId).toBe("osm:w9019");
+  });
+
+  it("isn't stopped by a restaurant that goes by the city and the name", async () => {
+    const { found, missed } = await match(["星空之丘"]);
+    expect(missed).toEqual([]);
+    expect(found[0].place.placeId).toBe("osm:w9017");
   });
 
   it("takes a place that contains the name when none goes by it", async () => {
