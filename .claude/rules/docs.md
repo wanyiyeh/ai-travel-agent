@@ -15,4 +15,5 @@ paths:
 - 流程與狀態圖用 Mermaid；規則、因子、狀態用表格。
 - 每份文件控制在一到兩頁；超過就拆分，不要寫成流水帳。
 - 新增文件後，更新對應索引（`features/index.md`、`adr/README.md`、`plans/README.md`）與 `docs/index.md` 的導覽。
-- `docs/STATUS.md` 是覆蓋式交接筆記，只有三段：現在在做什麼 / 下一步 / 卡點與待決定。
+- `docs/STATUS.md` 只放查現況的固定說明，不寫進度；進度寫在 issue 的交接留言（ADR-0058）。
+- `adr/README.md` 與 `plans/README.md` 的索引是一行一筆的清單，不改回表格（表格會因對齊欄寬改到每一列）。

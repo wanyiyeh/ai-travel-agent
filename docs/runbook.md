@@ -240,3 +240,31 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
 2. 服務正常但地圖空白：看瀏覽器 Console。有 CSP 錯誤時，比對 `src/lib/securityHeaders.ts` 的 `connect-src` 與錯誤裡的主機；worker 載入失敗時，檢查 `OsmItineraryMap.tsx` 的 `WORKER_URL`（升級 `maplibre-gl` 後檔名可能改變）。
 3. 服務停止或常常讀不到：開 issue，照 ADR-0050 改成自己在 R2 放 Protomaps 的檔案。圖磚位址只在 `src/lib/osm/mapStyle.ts`，CSP 也從那裡讀。
+
+## 本機開發的已知狀況
+
+**啟動與測試**
+
+- 先開 Docker Desktop，再 `npm run db:up`。Docker Desktop 卡在關閉中時：結束它、`wsl --shutdown`、再重開。
+- 手動測試 `dev:free`：PowerShell 先 `$env:TURNSTILE_SECRET_KEY=""` 略過人機驗證；加 `$env:ADMIN_EMAILS=""` 可用一般帳號身分測聊天額度與離題鎖。
+- `MOCK_AI` 的假回覆會把聊天新增的城市排在第一個。
+- 切到 Google 行程的地圖會用真的 key 計費，連 `dev:free` 也一樣（#239）；OSM 行程的地圖免費。
+- 本機 `npm run build` 會被 Next.js 版本的安全檢查擋下，以 CI 的 build 為準。
+- 本機 npm 10.9 跑 `npm update`、`npm audit fix` 會遇到 arborist 的 `edgesOut` 錯誤，改用 `npx npm@11 update <套件>`。
+- 有些舊檔案沒照 Prettier 排版，改一行會整個檔案重排（#416）。改 Pierce 常動的 UI 檔（shadcn/ui，[ADR-0015](adr/0015-shadcn-ui-as-component-standard.md)）前，先看有沒有他開著的 PR。
+
+**OSM 行程**
+
+- `.env` 設 `OSM_PLACE_COUNTRIES` 後重開 dev server，用 `ADMIN_EMAILS` 的帳號產生的該國行程就是 OSM。來源在產生時決定，舊的 Google 行程不會變。
+- `.env` 有 `R2_*` 就讀 R2，否則讀本機 `.cache/osm/packages/`。缺地點檔時選擇器顯示「地點資料暫時無法載入」。
+- `.cache/osm/` 不進 git，正本放主目錄；在 worktree 產生的資料要複製回主目錄（`CLAUDE.md` R9）。同版本重新打包前的備份檔名帶 `.before-<issue 或主題>`。
+- `npm run osm-must-see` 需要臨時資料庫 `travel_osm_gate_app`（建立方式見腳本開頭），只讀本機的地點檔。
+- 日韓譯名的原檔在使用者自己的 repo `osm-translate`：它讀自己的 `input/todo-{jp,kr}.csv`，`osm-names -- export` 之後要複製過去；打包用 `output/{jp,kr}.csv`。不要用從快取重建的 `output/rebuilt-*.csv` 取代，內容不同。
+- 日韓下次重新打包時，有 5 個名稱會從簡體字改成繁體（使用者已同意，清單在 PR #606）。
+- 聊天認不得的島名要逐一加進 `src/lib/osm/placeSearch.ts` 的 `CITY_ALIASES`，不能一律去掉「島」：會配到別縣的同名城鎮（#575）。
+
+**RAG 在 Windows**
+
+- 原生 onnxruntime 要新版 Visual C++ 執行環境，舊版會直接崩潰（`0xC0000005`）。Node 版沒有 wasm，`RAG_LOCAL_DEVICE` 只有 `cpu`、`dml`、`webgpu`。
+- PowerShell 5.1 的 `npm run x -- 參數` 會吃掉參數，改在 Git Bash 執行，或直接用 `npx tsx scripts/rag-eval.ts ... "--candidates=..."`。
+- 模型預設下載到 `node_modules` 底下，`npm ci` 之後會重新下載；要保留就設 `RAG_MODEL_CACHE_DIR`。
