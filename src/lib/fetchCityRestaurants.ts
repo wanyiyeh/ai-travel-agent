@@ -1,28 +1,40 @@
 import { haversineKm } from "@/lib/distanceMatrix";
-import { isBudgetLodging, isLuxuryLodging, rankLodgingByBudget } from "@/lib/lodgingTiers";
+import {
+  isBudgetLodging,
+  isLuxuryLodging,
+  rankLodgingByBudget,
+} from "@/lib/lodgingTiers";
 import { onSearchIsland } from "@/lib/islandGroups";
 import { CAFE_MEAL_TYPES } from "@/lib/cafeMealSlots";
 import { NIGHTCAP_TYPES } from "@/lib/drinkPlaces";
 import type { MealType } from "@/types/itinerary";
 import { memoizeSuccessInRequest, peekRequestMemo } from "@/lib/requestMemo";
-import type { PlaceCandidate, PlaceDetail, PlaceSource, TypeMatch } from "@/lib/placeSource";
+import type {
+  PlaceCandidate,
+  PlaceDetail,
+  PlaceSource,
+  TypeMatch,
+} from "@/lib/placeSource";
 
 // The candidate types live with the source interface (placeSource.ts); kept
 // importable from here, where most callers already get them.
-export type { PlaceCandidate, PlaceDetail, PriceRange, TypeMatch } from "@/lib/placeSource";
+export type {
+  PlaceCandidate,
+  PlaceDetail,
+  PriceRange,
+  TypeMatch,
+} from "@/lib/placeSource";
 export { cleanPlaceName, PRICE_LEVEL_MAP } from "@/lib/googlePlaceSource";
 
-
 export type BudgetLevel = "budget" | "moderate" | "luxury";
-
 
 // Lunch/dinner still centre on `restaurant`, widened per budget so a
 // "budget" trip also surfaces fast_food_restaurant and a "luxury" trip
 // surfaces fine_dining_restaurant.
 const MAIN_MEAL_TYPES_BY_BUDGET: Record<BudgetLevel, string[]> = {
-  budget:   ["restaurant", "fast_food_restaurant"],
+  budget: ["restaurant", "fast_food_restaurant"],
   moderate: ["restaurant"],
-  luxury:   ["restaurant", "fine_dining_restaurant"],
+  luxury: ["restaurant", "fine_dining_restaurant"],
 };
 
 function getMainMealTypes(budget?: BudgetLevel): string[] {
@@ -34,7 +46,10 @@ function getMainMealTypes(budget?: BudgetLevel): string[] {
  * café search (CAFE_MEAL_TYPES, split locally by cafeMealSlots.ts), lunch/
  * dinner use the budget-aware main-meal types.
  */
-export function getMealPlaceTypes(mealType: MealType, budget?: BudgetLevel): string[] {
+export function getMealPlaceTypes(
+  mealType: MealType,
+  budget?: BudgetLevel,
+): string[] {
   if (mealType === "breakfast" || mealType === "snack") return CAFE_MEAL_TYPES;
   if (mealType === "nightcap") return NIGHTCAP_TYPES;
   return getMainMealTypes(budget);
@@ -49,17 +64,22 @@ export function getMealPlaceTypes(mealType: MealType, budget?: BudgetLevel): str
 const LODGING_TYPES_BY_BUDGET: Record<BudgetLevel, string[]> = {
   // No generic "lodging": ranked by popularity, it filled all 20 Asakusa
   // results with chain hotels and left no hostel or guest house in the pool.
-  budget:   ["hostel", "guest_house", "bed_and_breakfast", "budget_japanese_inn", "motel"],
+  budget: [
+    "hostel",
+    "guest_house",
+    "bed_and_breakfast",
+    "budget_japanese_inn",
+    "motel",
+  ],
   moderate: ["bed_and_breakfast", "guest_house", "hotel", "lodging"],
-  luxury:   ["resort_hotel", "hotel", "lodging"],
+  luxury: ["resort_hotel", "hotel", "lodging"],
 };
 
 export function getLodgingTypes(budget?: BudgetLevel): string[] {
-  return budget ? LODGING_TYPES_BY_BUDGET[budget] : ["hotel", "resort_hotel", "guest_house", "lodging"];
+  return budget
+    ? LODGING_TYPES_BY_BUDGET[budget]
+    : ["hotel", "resort_hotel", "guest_house", "lodging"];
 }
-
-
-
 
 // ~11m precision — coarse enough that a stop's stored lat/lng always rounds
 // the same way across requests, without collapsing genuinely distinct anchors.
@@ -81,10 +101,16 @@ function buildCandidatesCacheKey(
 ): string {
   const sortedTypes = [...types].sort().join(",");
   const base = `${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${maxCount}:${sortedTypes}:`;
-  const tiered = detail === "basic" ? `${base}:pro` : detail === "kids" ? `${base}:kids` : detail === "pets" ? `${base}:pets` : base;
+  const tiered =
+    detail === "basic"
+      ? `${base}:pro`
+      : detail === "kids"
+        ? `${base}:kids`
+        : detail === "pets"
+          ? `${base}:pets`
+          : base;
   return match === "primary" ? `${tiered}:primary` : tiered;
 }
-
 
 // Nearby Search bills per request, not per result, so every call fetches
 // Google's max and slices locally. Callers asking for different counts
@@ -92,8 +118,6 @@ function buildCandidatesCacheKey(
 // then share one cached pool per coords/types/radius instead of each
 // paying for its own.
 const NEARBY_FETCH_COUNT = 20;
-
-
 
 /**
  * Nearby place search that keeps real geo data (placeId/lat/lng/address).
@@ -110,29 +134,43 @@ export async function fetchNearbyPlaceCandidates(
   maxCount = 8,
   detail: PlaceDetail = "basic",
   match: TypeMatch = "any",
+  options: { vegetarianLast?: boolean } = {},
 ): Promise<PlaceCandidate[]> {
+  // Google ranks by itself, so there a pool is shared whoever asks.
+  const vegetarianLast =
+    options.vegetarianLast === true && placeSource.name === "osm";
+  const keyOf = (d: PlaceDetail) =>
+    `nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, d, match)}${vegetarianLast ? ":veglast" : ""}`;
   // Repeats within the request share one pool (requestMemo.ts); nothing is
   // kept past it (ADR-0004).
-  const key = `nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, detail, match)}`;
+  const key = keyOf(detail);
   // A "price" pool has every basic field too, so a basic caller can reuse
   // one this request already paid for.
   const pricePool =
     detail === "basic"
-      ? peekRequestMemo<PlaceCandidate[]>(`nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, "price", match)}`)
+      ? peekRequestMemo<PlaceCandidate[]>(keyOf("price"))
       : undefined;
   // A failed "price" call rejects its memo entry; fall back to a basic search.
-  const fromPricePool = pricePool ? await pricePool.catch(() => undefined) : undefined;
+  const fromPricePool = pricePool
+    ? await pricePool.catch(() => undefined)
+    : undefined;
   const candidates =
     fromPricePool ??
     (await memoizeSuccessInRequest(key, () =>
-      placeSource.nearby({ coords, types, radiusM: radius, maxCount: NEARBY_FETCH_COUNT, detail, match }),
+      placeSource.nearby({
+        coords,
+        types,
+        radiusM: radius,
+        maxCount: NEARBY_FETCH_COUNT,
+        detail,
+        match,
+        ...(vegetarianLast ? { vegetarianLast } : {}),
+      }),
     )) ??
     [];
   // On 馬祖 or 澎湖, only the island the search is on (islandGroups.ts).
   return onSearchIsland(coords, candidates).slice(0, maxCount);
 }
-
-
 
 /**
  * Text Search returning a whole candidate list — placesTextSearch.ts only
@@ -148,18 +186,29 @@ export async function searchTextCandidates(
   placeSource: PlaceSource,
   radius: number,
   includedType?: string,
-  { detail = "basic", priceLevels, minRating }: { detail?: PlaceDetail; priceLevels?: number[]; minRating?: number } = {},
+  {
+    detail = "basic",
+    priceLevels,
+    minRating,
+  }: { detail?: PlaceDetail; priceLevels?: number[]; minRating?: number } = {},
 ): Promise<PlaceCandidate[]> {
   const priceKey = priceLevels ? [...priceLevels].sort().join(",") : "";
   const ratingKey = minRating !== undefined ? `:r${minRating}` : "";
   const memoKey = `text:${query}@${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${includedType ?? ""}:${priceKey}:${detail}${ratingKey}`;
   const candidates =
     (await memoizeSuccessInRequest(memoKey, () =>
-      placeSource.searchText({ query, coords, radiusM: radius, type: includedType, detail, priceLevels, minRating }),
+      placeSource.searchText({
+        query,
+        coords,
+        radiusM: radius,
+        type: includedType,
+        detail,
+        priceLevels,
+        minRating,
+      }),
     )) ?? [];
   return onSearchIsland(coords, candidates);
 }
-
 
 // Below this many budget-tier places, a budget search also brings in regular lodging.
 const MIN_BUDGET_LODGING = 3;
@@ -186,16 +235,32 @@ export async function fetchLuxuryRestaurants(
   // its fine dining, so a search for that comes first — in Chinese at home.
   // Sparser, so a little wider than the meal searches.
   const [fineDining, pricey] = await Promise.all([
-    searchTextCandidates(currency === "TWD" ? "高級餐廳" : "fine dining", coords, placeSource, Math.max(radius, FINE_DINING_RADIUS_M), "restaurant", {
-      detail: "price",
-    }),
-    searchTextCandidates("restaurant", coords, placeSource, radius, "restaurant", {
-      detail: "price",
-      priceLevels: LUXURY_PRICE_LEVELS,
-    }),
+    searchTextCandidates(
+      currency === "TWD" ? "高級餐廳" : "fine dining",
+      coords,
+      placeSource,
+      Math.max(radius, FINE_DINING_RADIUS_M),
+      "restaurant",
+      {
+        detail: "price",
+      },
+    ),
+    searchTextCandidates(
+      "restaurant",
+      coords,
+      placeSource,
+      radius,
+      "restaurant",
+      {
+        detail: "price",
+        priceLevels: LUXURY_PRICE_LEVELS,
+      },
+    ),
   ]);
   const seen = new Set<string>();
-  return [...fineDining, ...pricey].filter((p) => !seen.has(p.placeId) && seen.add(p.placeId));
+  return [...fineDining, ...pricey].filter(
+    (p) => !seen.has(p.placeId) && seen.add(p.placeId),
+  );
 }
 
 const FINE_DINING_RADIUS_M = 5000;
@@ -214,16 +279,37 @@ export async function fetchLodgingCandidates(
   radius: number,
   maxCount: number,
 ): Promise<PlaceCandidate[]> {
-  let pool = await fetchNearbyPlaceCandidates(coords, placeSource, getLodgingTypes(budget), radius, NEARBY_FETCH_COUNT);
+  let pool = await fetchNearbyPlaceCandidates(
+    coords,
+    placeSource,
+    getLodgingTypes(budget),
+    radius,
+    NEARBY_FETCH_COUNT,
+  );
   // A small town may have too few budget places to choose from — then add
   // regular lodging after them rather than offering almost nothing.
-  if (budget === "budget" && pool.filter(isBudgetLodging).length < MIN_BUDGET_LODGING) {
-    const extra = await fetchNearbyPlaceCandidates(coords, placeSource, ["lodging"], radius, NEARBY_FETCH_COUNT);
+  if (
+    budget === "budget" &&
+    pool.filter(isBudgetLodging).length < MIN_BUDGET_LODGING
+  ) {
+    const extra = await fetchNearbyPlaceCandidates(
+      coords,
+      placeSource,
+      ["lodging"],
+      radius,
+      NEARBY_FETCH_COUNT,
+    );
     const seen = new Set(pool.map((p) => p.placeId));
     pool = [...pool, ...extra.filter((p) => !seen.has(p.placeId))];
   }
   if (budget === "luxury" && !pool.some(isLuxuryLodging)) {
-    const extra = await searchTextCandidates("luxury hotel", coords, placeSource, radius, "lodging");
+    const extra = await searchTextCandidates(
+      "luxury hotel",
+      coords,
+      placeSource,
+      radius,
+      "lodging",
+    );
     const seen = new Set(pool.map((p) => p.placeId));
     pool = [...extra.filter((p) => !seen.has(p.placeId)), ...pool];
   }
@@ -250,8 +336,9 @@ export async function findNearestStation(
   placeSource: PlaceSource,
 ): Promise<NearestStation | null> {
   // A station's name is Google content, so nothing is kept past the request.
-  const station = await memoizeSuccessInRequest(`station:${roundCoord(coords.lat)},${roundCoord(coords.lng)}`, () =>
-    findNearestStationUncached(coords, placeSource),
+  const station = await memoizeSuccessInRequest(
+    `station:${roundCoord(coords.lat)},${roundCoord(coords.lng)}`,
+    () => findNearestStationUncached(coords, placeSource),
   );
   return station ?? null;
 }
@@ -260,10 +347,15 @@ async function findNearestStationUncached(
   coords: { lat: number; lng: number },
   source: PlaceSource,
 ): Promise<NearestStation | null | undefined> {
-  const station = await source.nearestStation(coords, STATION_SEARCH_RADIUS_METERS);
+  const station = await source.nearestStation(
+    coords,
+    STATION_SEARCH_RADIUS_METERS,
+  );
   if (!station) return station;
   return {
     name: station.name,
-    distanceMeters: Math.round(haversineKm(coords.lat, coords.lng, station.lat, station.lng) * 1000),
+    distanceMeters: Math.round(
+      haversineKm(coords.lat, coords.lng, station.lat, station.lng) * 1000,
+    ),
   };
 }

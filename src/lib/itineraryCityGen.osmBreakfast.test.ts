@@ -21,7 +21,8 @@ vi.mock("@/lib/requestSources", async (importOriginal) => ({
   requestPlaceSource: () => source,
 }));
 
-const { generateMealsAndAccommodation } = await import("./itineraryCityGen");
+const { fetchMealLodgingPools, generateMealsAndAccommodation } =
+  await import("./itineraryCityGen");
 
 const MONDAY = "2027-01-18";
 
@@ -163,5 +164,26 @@ describe("breakfast on a Google trip", () => {
       .filter((q) => q.types.includes("cafe"));
     expect(cafeSearches).toHaveLength(1);
     expect(cafeSearches[0]).toMatchObject({ maxCount: 20, detail: "basic" });
+  });
+});
+
+// #646: only a traveler with no diet of its own kind of restaurant.
+describe("an OSM stay's restaurant searches", () => {
+  const asked = async (dietaryRestrictions?: string[]) => {
+    nearby.mockClear();
+    await fetchMealLodgingPools("京都", "moderate", "JPY", 2, {
+      dietaryRestrictions,
+    });
+    return nearby.mock.calls
+      .filter(([q]) => q.types.includes("restaurant"))
+      .map(([q]) => q.vegetarianLast);
+  };
+
+  it("ask for vegetarian ones last, unless the diet needs its own", async () => {
+    useSource("osm", []);
+    const plain = await asked();
+    expect(plain.length).toBeGreaterThan(0);
+    expect(new Set(plain)).toEqual(new Set([true]));
+    expect(new Set(await asked(["vegetarian"]))).toEqual(new Set([undefined]));
   });
 });

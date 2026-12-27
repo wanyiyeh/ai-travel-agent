@@ -20,7 +20,7 @@ import type { FixedEvent } from "@/lib/schemas";
 import { haversineKm } from "@/lib/geo";
 import { isFoodPlace } from "@/lib/foodPlace";
 import { fitsMainMeal } from "@/lib/cafeMealSlots";
-import { excludeByDiet } from "@/lib/dietaryFilter";
+import { dietRequiredTypes, excludeByDiet } from "@/lib/dietaryFilter";
 import { estimateSlotCost } from "@/lib/priceLevelCost";
 import { isGlobalChain } from "@/lib/drinkPlaces";
 import { requestPlaceSource } from "@/lib/requestSources";
@@ -101,6 +101,11 @@ export async function restaurantNear(
     radiusM,
     20,
     "basic",
+    "any",
+    {
+      vegetarianLast:
+        dietRequiredTypes(context.dietaryRestrictions ?? []).length === 0,
+    },
   );
   // The search takes a place with a restaurant type anywhere in its list, so
   // near 東京巨蛋 the most popular "restaurants" were hotels with a dining
