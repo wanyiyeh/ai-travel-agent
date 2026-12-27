@@ -3,6 +3,7 @@ import { join } from "path";
 import type { PrismaClient } from "@prisma/client";
 
 import type { NameTask } from "@/lib/experimental/osmNames";
+import { HAWKER_CENTRE_KIND } from "@/lib/osm/hawkerCentres";
 import type { ImportedCity } from "@/lib/osm/importFeatures";
 import {
   inNameScope,
@@ -40,22 +41,32 @@ export async function loadPopularCities(
   return found;
 }
 
-/** The places whose kept score asks for a name; none before osm-score ran. */
-export async function loadNamedByScore(
+/**
+ * The places that get a name whatever their coverage: those whose kept score
+ * asks for one (none before osm-score ran), and hawker centres, where most
+ * days eat and few have a Wikidata entry (#687).
+ */
+export async function loadAlwaysNamed(
   db: PrismaClient,
   country: string,
 ): Promise<ReadonlySet<string>> {
   const [meta] = await db.$queryRaw<{ extract_timestamp: string }[]>`
     SELECT extract_timestamp FROM osm_import WHERE country = ${country}`;
   if (!meta) return new Set();
+  const hawkers = await db.$queryRaw<{ id: string }[]>`
+    SELECT id FROM osm_place WHERE country = ${country}
+      AND kind->>'amenity' = ${HAWKER_CENTRE_KIND.amenity}`;
   const cache = loadSightScoreCache(
     country,
     placeFileVersion(meta.extract_timestamp),
   );
-  return namedByScore(
-    country,
-    Object.values(cache.cities).map((c) => c.scores),
-  );
+  return new Set([
+    ...namedByScore(
+      country,
+      Object.values(cache.cities).map((c) => c.scores),
+    ),
+    ...hawkers.map(({ id }) => id),
+  ]);
 }
 
 /**
@@ -69,8 +80,8 @@ export async function loadRequiredNames(
 ): Promise<ReadonlySet<string> | undefined> {
   if (!SESSION_NAMED_COUNTRIES.includes(country)) return undefined;
   const cities = await loadPopularCities(db, country);
-  const byScore = await loadNamedByScore(db, country);
+  const always = await loadAlwaysNamed(db, country);
   return new Set(
-    tasks.filter((t) => inNameScope(t, cities, byScore)).map((t) => t.id),
+    tasks.filter((t) => inNameScope(t, cities, always)).map((t) => t.id),
   );
 }

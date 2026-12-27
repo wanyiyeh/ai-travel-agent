@@ -27,6 +27,7 @@ import {
 
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
 import { kindLineOf } from "./kindLine";
+import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
 import { createNearbyLandmarks } from "./nearbyLandmarks";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
@@ -115,7 +116,10 @@ export function createOsmPlaceSource(
   const cityById = new Map(cities.map((c) => [c.id, c]));
   const { rank, rankVegetarianLast, fameOf, chainOf } = createOsmRanking(
     places,
-    (p) => isLocalFood(countryOf.get(p.id), p.tags?.cuisine),
+    // A hawker centre is the country's own food, and rarely tagged with any.
+    (p) =>
+      isHawkerCentreKind(p.kind) ||
+      isLocalFood(countryOf.get(p.id), p.tags?.cuisine),
     (p) => isVegetarianOnly(countryOf.get(p.id), p),
   );
   const landmarksOutOf = createNearbyLandmarks(files);
