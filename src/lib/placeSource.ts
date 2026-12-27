@@ -57,6 +57,12 @@ export interface PlaceCandidate {
    * category for duration estimates (mapPlaceTypeToCategory).
    */
   types?: string[];
+  /**
+   * Its main type is only the cuisine of the country it is in
+   * (vietnamese_restaurant in Vietnam), which says no more than "restaurant"
+   * (#633). Only OpenStreetMap places carry it.
+   */
+  nationalCuisine?: true;
   /** Only with detail "kids"; absent when the source doesn't say. */
   goodForChildren?: boolean;
   menuForChildren?: boolean;
@@ -110,6 +116,8 @@ export interface ResolvedPlace {
   lat: number;
   lng: number;
   types: string[];
+  /** See PlaceCandidate. */
+  nationalCuisine?: true;
   address: string | null;
 }
 

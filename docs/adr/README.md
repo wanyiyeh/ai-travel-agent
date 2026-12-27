@@ -58,7 +58,7 @@
 - 0048 [聊天依描述找地點時，由 Claude 從附近的候選挑，不建地點的向量索引](0048-claude-picks-nearby-places-for-chat-requests.md)｜Accepted｜2026-12-25
 - 0049 [OSM 行程漏掉代表景點時，讓它當其中一天的主景點，當天扣掉往返交通](0049-osm-landmark-anchors-a-day.md)｜Accepted｜2026-12-26
 - 0050 [OSM 行程的地圖用 MapLibre 加 OpenFreeMap，跟 Google 地圖分成兩個元件](0050-maplibre-openfreemap-for-osm-trip-maps.md)｜Accepted｜2026-12-26
-- 0051 [OSM 行程每天的午餐都在當天景點附近找](0051-osm-lunch-by-the-days-sights.md)｜Accepted｜2026-12-26
+- 0051 [OSM 行程每天的午餐都在當天景點附近找](0051-osm-lunch-by-the-days-sights.md)｜Accepted（部分被 0059 取代）｜2026-12-26
 - 0052 [新國家的 OSM 只替熱門城市的知名地點寫中文名稱與介紹，由 Claude Code session 寫](0052-session-names-and-describes-popular-osm-sights.md)｜Accepted｜2026-12-26
 - 0053 [OSM 行程漏掉任何一個最高分的代表景點時都補排，不只看第一個](0053-osm-tied-landmarks.md)｜Accepted｜2026-12-26
 - 0054 [越南有 Wikidata 條目的宗教用地算宗教場所](0054-religious-land-with-wikidata-as-worship-in-vietnam.md)｜Accepted｜2026-12-26
@@ -66,6 +66,7 @@
 - 0056 [旅客想去的地方先排，空檔再由產品補；排不下的列出原因，失敗時不改用其他流程](0056-wanted-places-before-filling.md)｜Accepted｜2026-12-26
 - 0057 [OSM 行程補代表景點時多試幾天、幾個景點，空白的天另外補滿](0057-osm-try-more-landmarks-and-days.md)｜Accepted｜2026-12-27
 - 0058 [進度記在 issue 與 PR，STATUS.md 不再當交接筆記](0058-progress-in-issues.md)｜Accepted｜2026-12-27
+- 0059 [OSM 行程的午晚餐小幅優先當地菜](0059-osm-meals-prefer-local-food.md)｜Accepted｜2026-12-27
 
 ## 模板
 

@@ -27,6 +27,7 @@ import {
 
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
 import { kindLineOf } from "./kindLine";
+import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
 import { createNearbyLandmarks } from "./nearbyLandmarks";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
@@ -103,10 +104,17 @@ export function createOsmPlaceSource(
 ): PlaceSource {
   const places = files.flatMap((f) => f.places);
   const cities = files.flatMap((f) => f.cities);
-  const typesOf = new Map(places.map((p) => [p.id, placeTypesOf(p)]));
+  const countryOf = new Map(
+    files.flatMap((f) => f.places.map((p) => [p.id, f.country] as const)),
+  );
+  const typesOf = new Map(
+    places.map((p) => [p.id, mealTypesOf(p, placeTypesOf(p))]),
+  );
   const placeById = new Map(places.map((p) => [p.id, p]));
   const cityById = new Map(cities.map((c) => [c.id, c]));
-  const { rank, fameOf, chainOf } = createOsmRanking(places);
+  const { rank, fameOf, chainOf } = createOsmRanking(places, (p) =>
+    isLocalFood(countryOf.get(p.id), p.tags?.cuisine),
+  );
   const landmarksOutOf = createNearbyLandmarks(files);
 
   const grid = new Map<string, PackagedPlace[]>();
@@ -146,6 +154,10 @@ export function createOsmPlaceSource(
   }
 
   const types = (p: PackagedPlace) => typesOf.get(p.id) ?? [];
+  const nationalCuisine = (p: PackagedPlace) =>
+    isNationalCuisine(countryOf.get(p.id), types(p))
+      ? { nationalCuisine: true as const }
+      : {};
 
   /** Candidates for these places, with the descriptions written for them. */
   async function toCandidates(
@@ -170,6 +182,7 @@ export function createOsmPlaceSource(
       lng: p.lng,
       address: addressOf(p),
       types: types(p),
+      ...nationalCuisine(p),
       ...(fame !== undefined ? { fame } : {}),
       ...detailsOf(p),
       ...(description ? { placeDescription: description } : {}),
@@ -188,6 +201,7 @@ export function createOsmPlaceSource(
     lat: p.lat,
     lng: p.lng,
     types: types(p),
+    ...nationalCuisine(p),
     address: addressOf(p) || null,
   });
 
