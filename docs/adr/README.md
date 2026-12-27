@@ -72,6 +72,7 @@
 - 0062 [OSM 景點「在裡面的」併入主要景點，「緊鄰的」優先排同一天](0062-osm-same-site-days.md)｜Accepted｜2026-12-27
 - 0063 [聊天的地點選項放在同一份修改計畫的步驟裡，「其他」只重找那一步](0063-chat-options-inside-one-plan.md)｜Accepted｜2026-12-27
 - 0064 [新加坡的熟食中心依名稱匯入，當成當地餐廳](0064-singapore-hawker-centres-by-name.md)｜Accepted｜2026-12-27
+- 0065 [OSM 自然景點有證據顯示旅客到得了，才自動排進行程](0065-visitor-access-evidence-for-natural-sights.md)｜Accepted｜2026-12-28
 
 ## 模板
 
