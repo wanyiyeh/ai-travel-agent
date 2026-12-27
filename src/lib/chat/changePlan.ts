@@ -51,7 +51,9 @@ export type DirectStep =
 /**
  * A step picked on confirm, from the same candidates the picker shows
  * (ADR-0016). On an OpenStreetMap trip, one with a request already has its
- * place as `picked`, found when the plan was made (ADR-0048).
+ * place as `picked`, found when the plan was made (ADR-0048), and up to
+ * PLACE_OPTIONS_MAX places to choose from as `options`, `picked` first
+ * (PLAN-018). Plans stored before that have no `options`.
  */
 export type PickStep =
   | {
@@ -62,11 +64,17 @@ export type PickStep =
         at?: string;
         request?: string;
         picked?: Rec;
+        options?: Rec[];
       };
     }
   | {
       action: "suggest_stops";
-      params: { dayId: string; request: string | null; picked?: Rec };
+      params: {
+        dayId: string;
+        request: string | null;
+        picked?: Rec;
+        options?: Rec[];
+      };
     }
   | {
       action: "replace_meal";
@@ -75,6 +83,7 @@ export type PickStep =
         mealType: MealType;
         request: string | null;
         picked?: Rec;
+        options?: Rec[];
       };
     }
   | { action: "replace_accommodation"; params: { dayId: string } };

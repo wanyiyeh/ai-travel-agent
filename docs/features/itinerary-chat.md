@@ -1,6 +1,6 @@
 ---
 status: stable
-updated: 2026-12-25
+updated: 2026-12-27
 source:
   - src/lib/chat/autoPick.ts
   - src/lib/mealCandidates.ts
@@ -117,7 +117,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 **改城市的修改計畫**（#407）：計畫可以帶一個城市步驟（`ChangePlanParams` 的 `cities`），預覽卡第一列是路線前後，下面註明會重新產生幾天、哪幾天進垃圾桶。同一份計畫的其他步驟沿用現在的天數，只能改重新規劃會原樣保留的天（`planRestructure` 的 `keptAsIsDayIds`：保留下來、不是移動日、不是最後一個城市換了時的最後一天），其他天整份不提供。這時 baseline 涵蓋每一天。確認時先在記憶體套用其他步驟，再用 `src/lib/restructureItinerary.ts` 的 `restructureItinerary` 重新規劃（跟 restructure 端點同一段程式），最後把新的天、`config` 與進垃圾桶的天與站一次寫入；總天數變了時，行程標題裡寫的天數（例如「首爾 5 天」「京阪五日遊」「5天4夜」）跟著改寫，標題沒寫天數就不動（`src/lib/tripTitle.ts` 的 `retitleForDayCount`，restructure 端點也一樣，#378）；重新規劃失敗標成失敗、什麼都不寫。舊的 `restructure` 提案卡仍照原本的方式確認。
 
-**依描述找地點**（`src/lib/chat/requestedPlaces.ts` 的 `withRequestedPlaces`，[ADR-0048](../adr/0048-claude-picks-nearby-places-for-chat-requests.md)）：只有 OSM 行程。旅客換景點、加景點、換餐廳時描述了條件，產生計畫時就找好地點、存進步驟的 `picked`，預覽卡列出名稱與介紹，確認時直接用它。
+**依描述找地點**（`src/lib/chat/requestedPlaces.ts` 的 `withRequestedPlaces`，[ADR-0048](../adr/0048-claude-picks-nearby-places-for-chat-requests.md)）：只有 OSM 行程。旅客換景點、加景點、換餐廳時描述了條件，產生計畫時就找好地點、存進步驟的 `picked`，預覽卡列出名稱與介紹，確認時直接用它。其他也符合的地點跟 `picked` 一起存在步驟的 `options`（`picked` 排第一，數量上限 `PLACE_OPTIONS_MAX`），不同步驟的備選不重複；預覽卡目前還不顯示備選。
 
 | 找什麼       | 怎麼找                                                                                                                                                                                 |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

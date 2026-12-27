@@ -40,6 +40,8 @@ const SIGHT_POOL_SIZE = 3000;
 /** Claude's packaging score from which a sight without a description is known enough. */
 const KNOWN_SIGHT_SCORE = 5;
 const MAX_PICKS = 5;
+/** Most places a step offers to choose from, the picked one included (PLAN-018). */
+export const PLACE_OPTIONS_MAX = 3;
 const PICK_MAX_TOKENS = 4000;
 const SIGHT_TYPE = "tourist_attraction";
 
@@ -82,8 +84,10 @@ export type RequestedPlaces =
     }
   | { ok: false; problem: string };
 
+/** Every place that fits a step, the one to take first. */
 type Found =
-  { ok: true; item: Rec; unmet: string[] } | { ok: false; problem: string };
+  | { ok: true; matches: [Rec, ...Rec[]]; unmet: string[] }
+  | { ok: false; problem: string };
 
 const stopsOf = (day: Rec): Rec[] =>
   Array.isArray(day.stops) ? (day.stops as Rec[]) : [];
@@ -192,13 +196,11 @@ async function findSight(
       return { ok: false, problem: `${where}的景點沒有挑選成功` };
     throw error;
   }
-  const best = picks.find((p) => p.fits && sights[p.n - 1]);
+  const [best, ...others] = picks
+    .filter((p) => p.fits && sights[p.n - 1])
+    .map((p) => stopCandidateOf(sights[p.n - 1]) as unknown as Rec);
   return best
-    ? {
-        ok: true,
-        item: stopCandidateOf(sights[best.n - 1]) as unknown as Rec,
-        unmet: noDataWordsIn(request),
-      }
+    ? { ok: true, matches: [best, ...others], unmet: noDataWordsIn(request) }
     : notFound;
 }
 
@@ -220,11 +222,10 @@ async function findMeal(
   });
   if (!found.ok) return { ok: false, problem: `${where}：${found.error}` };
   const open = isOpenMealRequest(request);
-  const item = firstNew(
-    found.candidates.filter(
-      (c) => open || c.unmetRequest !== undefined,
-    ) as unknown as Rec[],
-  );
+  const fitting = found.candidates.filter(
+    (c) => !c.isCurrent && (open || c.unmetRequest !== undefined),
+  ) as unknown as Rec[];
+  const item = firstNew(fitting);
   if (!item)
     return {
       ok: false,
@@ -232,16 +233,44 @@ async function findMeal(
     };
   return {
     ok: true,
-    item,
+    matches: [item, ...fitting.filter((c) => c !== item)],
     unmet:
       (item.unmetRequest as string[] | undefined) ?? noDataWordsIn(request),
   };
 }
 
 /**
+ * Adds each found step's options: its picked place, then its other matches.
+ * Shared out only once every step has its pick, so an alternative never
+ * takes a place another step needs, and no two steps list the same one.
+ */
+function withOptions(
+  steps: ChangePlanStep[],
+  matchesByStep: Map<number, [Rec, ...Rec[]]>,
+): ChangePlanStep[] {
+  const listed = new Set(
+    [...matchesByStep.values()].map(([picked]) => picked.placeId),
+  );
+  return steps.map((step, index) => {
+    const matches = matchesByStep.get(index);
+    if (!matches) return step;
+    const [picked, ...others] = matches;
+    const options = [picked];
+    for (const other of others) {
+      if (options.length >= PLACE_OPTIONS_MAX) break;
+      if (listed.has(other.placeId)) continue;
+      listed.add(other.placeId);
+      options.push(other);
+    }
+    return { ...step, params: { ...step.params, options } } as typeof step;
+  });
+}
+
+/**
  * The plan's steps with a place put in for each described stop or meal,
  * found against the trip as the steps before it left it, so two steps never
- * find the same place. One that finds nothing fails the plan with its
+ * find the same place, and with the other places that fit as options
+ * (PLAN-018). One that finds nothing fails the plan with its
  * reason. Steps without a description, and Google trips, are left to be
  * picked on confirm.
  */
@@ -255,6 +284,7 @@ export async function withRequestedPlaces(
 
   let current = (Array.isArray(days) ? days : []) as Rec[];
   const out: ChangePlanStep[] = [];
+  const matchesByStep = new Map<number, [Rec, ...Rec[]]>();
   const unmet = new Set<string>();
   let searched = false;
   for (const step of steps) {
@@ -273,17 +303,19 @@ export async function withRequestedPlaces(
         : await findSight(current, step.params, request, place, context);
     if (!found.ok) return found;
     for (const word of found.unmet) unmet.add(word);
+    const [item] = found.matches;
     const picked = {
       ...step,
-      params: { ...step.params, picked: found.item },
+      params: { ...step.params, picked: item },
     } as typeof step;
+    matchesByStep.set(out.length, found.matches);
     out.push(picked);
-    current = applyPick(current, picked, found.item)?.days ?? current;
+    current = applyPick(current, picked, item)?.days ?? current;
   }
   const words = [...unmet].map((w) => `「${w}」`).join("、");
   return {
     ok: true,
-    steps: out,
+    steps: withOptions(out, matchesByStep),
     notes: words ? [`地點資料沒辦法確認${words}，先照其他條件挑`] : [],
   };
 }
