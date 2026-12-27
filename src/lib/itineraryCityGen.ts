@@ -1011,6 +1011,11 @@ export async function fetchMealLodgingPools(
     : await getCityCenter(cityName, placeSource);
   if (!coords) return null;
 
+  // A vegetarian/vegan/halal traveler gets one extra search for restaurants
+  // of exactly that type, put first — a real filter, not just a prompt hint.
+  // Anyone else gets vegetarian-only restaurants lower on an OSM trip (#646).
+  const dietTypes = dietRequiredTypes(dietaryRestrictions);
+
   // Only lunch/dinner needs Enterprise fields (its budget ranking reads
   // priceRange, plan/form-preference-wiring.md 1c-2); breakfast/snack have no
   // budget cap and lodging tiers by type and brand (fetchLodgingCandidates),
@@ -1030,12 +1035,9 @@ export async function fetchMealLodgingPools(
         MEAL_LODGING_MAX_COUNT,
         tier,
         match,
+        { vegetarianLast: dietTypes.length === 0 },
       )
     ).filter(keep);
-
-  // A vegetarian/vegan/halal traveler gets one extra search for restaurants
-  // of exactly that type, put first — a real filter, not just a prompt hint.
-  const dietTypes = dietRequiredTypes(dietaryRestrictions);
 
   // One Text Search per chosen drink (Pro fields; minRating is applied by Google).
   const searchDrink = async (drink: DrinkKey) => {

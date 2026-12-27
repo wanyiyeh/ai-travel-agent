@@ -39,6 +39,7 @@ import {
 import { safeWebsite } from "./placeDetails";
 import { placeTypesOf } from "./placeTypes";
 import { createOsmRanking } from "./ranking";
+import { isVegetarianOnly } from "./vegetarianOnly";
 
 /** Grid cell size for the spatial index; about 11 km north to south. */
 const CELL_DEGREES = 0.1;
@@ -110,8 +111,10 @@ export function createOsmPlaceSource(
   );
   const placeById = new Map(places.map((p) => [p.id, p]));
   const cityById = new Map(cities.map((c) => [c.id, c]));
-  const { rank, fameOf, chainOf } = createOsmRanking(places, (p) =>
-    isLocalFood(countryOf.get(p.id), p.tags?.cuisine),
+  const { rank, rankVegetarianLast, fameOf, chainOf } = createOsmRanking(
+    places,
+    (p) => isLocalFood(countryOf.get(p.id), p.tags?.cuisine),
+    (p) => isVegetarianOnly(countryOf.get(p.id), p),
   );
   const landmarksOutOf = createNearbyLandmarks(files);
 
@@ -212,7 +215,8 @@ export function createOsmPlaceSource(
           ? q.types.includes(types(p)[0])
           : types(p).some((t) => q.types.includes(t)),
       );
-      return toCandidates(rank(matched, q.coords).slice(0, q.maxCount));
+      const order = q.vegetarianLast ? rankVegetarianLast : rank;
+      return toCandidates(order(matched, q.coords).slice(0, q.maxCount));
     },
 
     async searchText(q: TextQuery) {
