@@ -28,6 +28,7 @@ const { SightScoresReplySchema } =
 const { SightScoresReplySchema: OsmSightScoresReplySchema } =
   await import("@/lib/osm/sightScores");
 const { NightDistrictsReplySchema } = await import("@/lib/osm/nightDistricts");
+const { VisitorAccessReplySchema } = await import("@/lib/osm/visitorAccess");
 
 // Every schema handed to generateObject must become a JSON schema the API
 // accepts: a transform, a recursive type or an open object would fail every
@@ -51,6 +52,7 @@ const REPLY_SCHEMAS: Record<string, z.ZodType> = {
   SightScoresReplySchema,
   OsmSightScoresReplySchema,
   NightDistrictsReplySchema,
+  VisitorAccessReplySchema,
   GetPlaceInput,
 };
 
