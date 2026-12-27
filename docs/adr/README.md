@@ -70,6 +70,7 @@
 - 0060 [沒選素食時，OSM 行程把素食專門店往後排](0060-osm-vegetarian-only-ranked-lower.md)｜Accepted｜2026-12-27
 - 0061 [旅客想去的主題樂園排一整天，旁邊有更知名景點的除外](0061-wanted-theme-park-whole-day.md)｜Accepted｜2026-12-27
 - 0062 [OSM 景點「在裡面的」併入主要景點，「緊鄰的」優先排同一天](0062-osm-same-site-days.md)｜Accepted｜2026-12-27
+- 0063 [聊天的地點選項放在同一份修改計畫的步驟裡，「其他」只重找那一步](0063-chat-options-inside-one-plan.md)｜Accepted｜2026-12-27
 
 ## 模板
 
