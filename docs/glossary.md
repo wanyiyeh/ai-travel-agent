@@ -83,6 +83,7 @@
 | 修改計畫     | `change_plan`（`ChangePlanParams`，`src/lib/chat/changePlan.ts`）               | 一則回覆的所有修改，有順序、可跨天，整份預覽、確認一次、一次寫入（ADR-0016）                                                             |
 | 自動挑選     | `autoPicker`（`src/lib/chat/autoPick.ts`）、`autoPicked` 欄位                   | 修改計畫確認後，伺服器從候選清單替換景點、加景點、換餐廳、換住宿挑一個，並標記可以再換（ADR-0016）                                       |
 | 計畫預覽卡   | `PlanPreview`                                                                   | 提案卡裡逐項列出修改計畫「現在 → 確認後」的清單                                                                                          |
+| 地點選項     | `options`、`PlaceOptions`、`chosen`                                             | 預覽卡上一個步驟可以選的地點與「其他」；改選或重找過的標 `chosen`，不標 `autoPicked`（PLAN-018）                                         |
 | 工具迴圈     | `generateObjectWithTools`                                                       | 助理回答前先呼叫唯讀工具（`get_day`、`compare_days`；OSM 行程另有 `get_place`）查行程，每一輪都計入上限與用量                            |
 | 已失效       | `stale`                                                                         | 確認時行程已經變了，提案對不上，請旅客重問                                                                                               |
 | 離題鎖       | `QUOTAS.chat` 的離題上限                                                        | 同一天離題訊息達上限後，當天聊天鎖住                                                                                                     |

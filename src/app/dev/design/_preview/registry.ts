@@ -121,6 +121,14 @@ export const COMPONENTS: ComponentEntry[] = [
     summary: "單選下拉選單",
   },
   {
+    slug: "radio-group",
+    name: "RadioGroup",
+    group: "forms",
+    file: "ui/radio-group.tsx",
+    exports: ["RadioGroup", "RadioGroupItem"],
+    summary: "一列一個的單選，選項可以有兩行文字",
+  },
+  {
     slug: "alert",
     name: "Alert",
     group: "feedback",
@@ -265,6 +273,14 @@ export const COMPONENTS: ComponentEntry[] = [
     file: "conversation/QuickReplies.tsx",
     exports: ["QuickReplies", "type QuickReply"],
     summary: "助理訊息下方的建議回答",
+  },
+  {
+    slug: "place-options",
+    name: "PlaceOptions",
+    group: "chat",
+    file: "conversation/PlaceOptions.tsx",
+    exports: ["PlaceOptions", "PlaceFacts"],
+    summary: "修改計畫裡選一個地點，或填條件重找",
   },
   {
     slug: "chat-composer",

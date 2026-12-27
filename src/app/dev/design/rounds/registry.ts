@@ -96,6 +96,7 @@ export const rounds: Round[] = [
   {
     topic: "chat-place-options",
     round: "card",
+    archived: true,
     title: "聊天的計畫卡：選地點與「其他」",
     question: "旅客怎麼在窄窄的聊天卡片裡比較、改選或重找地點？（#674）",
     variants: [

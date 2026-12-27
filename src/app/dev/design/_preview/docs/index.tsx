@@ -13,7 +13,9 @@ import InputDoc from "./InputDoc";
 import LabelDoc from "./LabelDoc";
 import MealItemDoc from "./MealItemDoc";
 import OsmItineraryMapDoc from "./OsmItineraryMapDoc";
+import PlaceOptionsDoc from "./PlaceOptionsDoc";
 import QuickRepliesDoc from "./QuickRepliesDoc";
+import RadioGroupDoc from "./RadioGroupDoc";
 import SelectDoc from "./SelectDoc";
 import SeparatorDoc from "./SeparatorDoc";
 import SpendingCardDoc from "./SpendingCardDoc";
@@ -39,6 +41,7 @@ export const DOCS: Record<string, ReactNode> = {
   input: <InputDoc />,
   textarea: <TextareaDoc />,
   select: <SelectDoc />,
+  "radio-group": <RadioGroupDoc />,
   alert: <AlertDoc />,
   badge: <BadgeDoc />,
   spinner: <SpinnerDoc />,
@@ -58,5 +61,6 @@ export const DOCS: Record<string, ReactNode> = {
   "osm-itinerary-map": <OsmItineraryMapDoc />,
   "chat-message": <ChatMessageDoc />,
   "quick-replies": <QuickRepliesDoc />,
+  "place-options": <PlaceOptionsDoc />,
   "chat-composer": <ChatComposerDoc />,
 };
