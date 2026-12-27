@@ -487,6 +487,8 @@ describe("chat proposal decisions", () => {
       ]);
       expect(res.status).toBe(200);
       expect((await dinner()).placeId).toBe("osm:second");
+      // Their own choice, so the page doesn't offer to swap our pick.
+      expect(await dinner()).not.toHaveProperty("autoPicked");
       expect((await tripDays())[0].stops.map((s) => s.id)).toEqual(["s1"]);
       expect(await paidEdits()).toBe(1);
       const { params } = await prisma.chatProposal.findUniqueOrThrow({

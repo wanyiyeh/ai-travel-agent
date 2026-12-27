@@ -53,7 +53,9 @@ export type DirectStep =
  * (ADR-0016). On an OpenStreetMap trip, one with a request already has its
  * place as `picked`, found when the plan was made (ADR-0048), and up to
  * PLACE_OPTIONS_MAX places to choose from as `options`, `picked` first
- * (PLAN-018). Plans stored before that have no `options`.
+ * (PLAN-018). Plans stored before that have no `options`. `chosen` once the
+ * traveler took another option or searched again: the place is their own
+ * choice, so it isn't marked autoPicked.
  */
 export type PickStep =
   | {
@@ -65,6 +67,7 @@ export type PickStep =
         request?: string;
         picked?: Rec;
         options?: Rec[];
+        chosen?: true;
       };
     }
   | {
@@ -74,6 +77,7 @@ export type PickStep =
         request: string | null;
         picked?: Rec;
         options?: Rec[];
+        chosen?: true;
       };
     }
   | {
@@ -84,6 +88,7 @@ export type PickStep =
         request: string | null;
         picked?: Rec;
         options?: Rec[];
+        chosen?: true;
       };
     }
   | { action: "replace_accommodation"; params: { dayId: string } };
@@ -144,9 +149,11 @@ export function withChoices(
     const picked = step.params.options?.find((o) => o.placeId === placeId);
     if (!picked) return null;
     chosen.add(index);
+    // Confirming the first option as it came is still our pick.
+    const changed = placeId !== step.params.options?.[0]?.placeId;
     steps[index] = {
       ...step,
-      params: { ...step.params, picked },
+      params: { ...step.params, picked, ...(changed && { chosen: true }) },
     } as ChangePlanStep;
   }
   return { ...params, steps };
@@ -316,7 +323,8 @@ function placeFields(item: Rec): Rec {
 /**
  * Writes a picked candidate the way the picker's own save does (PATCH
  * /stops/[stopId], POST /days/[dayId]/stops, the meal and lodging select
- * routes), marked autoPicked so the page can say it may be swapped.
+ * routes), marked autoPicked so the page can say it may be swapped, unless
+ * the traveler chose it on the card.
  */
 export function applyPick(
   days: Days,
@@ -327,6 +335,8 @@ export function applyPick(
   const dayIndex = next.findIndex((d) => d.id === step.params.dayId);
   const day = next[dayIndex];
   if (!day) return null;
+  const mark =
+    "chosen" in step.params && step.params.chosen ? {} : { autoPicked: true };
   switch (step.action) {
     case "replace_stop": {
       const stops = day.stops as Rec[];
@@ -344,8 +354,10 @@ export function applyPick(
         rating: item.rating ?? null,
         photoName: item.photoName ?? null,
         ...osmFieldsOf(item),
-        autoPicked: true,
       };
+      // The old place's mark goes with it.
+      delete swapped.autoPicked;
+      Object.assign(swapped, mark);
       // The picker clears a hand-entered cost and the old place's flags.
       delete swapped.estimated_cost;
       delete swapped.suspicious;
@@ -367,7 +379,7 @@ export function applyPick(
         address: item.address,
         rating: item.rating ?? null,
         ...osmFieldsOf(item),
-        autoPicked: true,
+        ...mark,
       });
       day.stops = stops;
       return { days: next, recalculateDayId: step.params.dayId };
@@ -375,7 +387,7 @@ export function applyPick(
     case "replace_meal": {
       const meals = {
         ...(day.meals as Rec | undefined),
-        [step.params.mealType]: { ...placeFields(item), autoPicked: true },
+        [step.params.mealType]: { ...placeFields(item), ...mark },
       };
       // Picking a place for a meal the traveler had deleted brings it back (ADR-0010).
       next[dayIndex] = unskipMeal({ ...day, meals }, step.params.mealType);
@@ -384,7 +396,7 @@ export function applyPick(
     case "replace_accommodation":
       next[dayIndex] = {
         ...day,
-        accommodation: { ...placeFields(item), autoPicked: true },
+        accommodation: { ...placeFields(item), ...mark },
       };
       return { days: next };
   }

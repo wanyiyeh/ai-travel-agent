@@ -405,7 +405,12 @@ export async function withStepSearchedAgain(
   if (!found.ok) return found;
   const searched = {
     ...step,
-    params: { ...step.params, request, picked: found.matches[0] },
+    params: {
+      ...step.params,
+      request,
+      picked: found.matches[0],
+      chosen: true,
+    },
   } as DescribedStep;
   const [withNewOptions] = withOptions(
     [searched],
