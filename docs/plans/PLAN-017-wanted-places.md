@@ -1,5 +1,5 @@
 ---
-status: done # draft | approved | in-progress | done
+status: in-progress # draft | approved | in-progress | done
 branch: plan-017-wanted-places
 issue: 622
 created: 2026-12-26
