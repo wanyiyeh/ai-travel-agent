@@ -13,6 +13,7 @@ import { kindLineOf } from "./kindLine";
 import { createOsmPlaceSource } from "./osmPlaceSource";
 import { OSM_ATTRIBUTION, PLACE_FILE_FORMAT } from "./placeFile";
 import { isFood, placeTypesOf } from "./placeTypes";
+import { createOsmRanking } from "./ranking";
 
 const feature = (properties: Record<string, string>): ExportedFeature => ({
   type: "Feature",
@@ -108,6 +109,30 @@ describe("hawker centres", () => {
       match: "any",
     });
     expect(found?.map((p) => p.name)).toEqual(["B", "A"]);
+  });
+
+  it("comes before a restaurant with more tags filled in (#675)", () => {
+    const at = {
+      lat: TOKYO.lat,
+      lng: TOKYO.lng,
+      categories: ["restaurants" as const],
+    };
+    const tagged = {
+      ...at,
+      id: "n1",
+      name: "A",
+      kind: { amenity: "restaurant" },
+      tags: { cuisine: "italian", opening_hours: "24/7" },
+    };
+    const hawker = {
+      ...at,
+      id: "n2",
+      name: "B",
+      kind: { amenity: "hawker_centre" },
+    };
+    const all = [tagged, hawker];
+    const { rank } = createOsmRanking(all, (p) => p === hawker);
+    expect(rank(all, TOKYO).map((p) => p.name)).toEqual(["B", "A"]);
   });
 });
 

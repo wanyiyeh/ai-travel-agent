@@ -7,6 +7,7 @@
 
 import { haversineKm } from "@/lib/geo";
 
+import { isHawkerCentreKind } from "./hawkerCentres";
 import type { PackagedPlace } from "./placeFile";
 import { displayNameOf, foldName, namesOf, type Ranker } from "./placeSearch";
 import { isFood, isSight } from "./placeTypes";
@@ -45,6 +46,13 @@ const CHAIN_PENALTY = 5;
  * it there changed where a trip stays and what each day sees.
  */
 const LOCAL_FOOD_BONUS = 2;
+/**
+ * On top of LOCAL_FOOD_BONUS, for a hawker centre (Singapore only). Few have
+ * a cuisine, hours or website tagged, so they came up for about one lunch or
+ * dinner in seven, though it is where travelers there eat (#675). About one a
+ * day with this: the day's other meal avoids a second one.
+ */
+const HAWKER_CENTRE_BONUS = 4;
 /**
  * Taken off a vegetarian-only restaurant when the search asks for them last.
  * Vietnam's have more tags filled in than its other restaurants, and most
@@ -206,7 +214,8 @@ export function createOsmRanking(
         ? foodDetail(p) +
           (isLocal(p) && !isSight(p) && !p.kind.tourism
             ? LOCAL_FOOD_BONUS
-            : 0) -
+            : 0) +
+          (isHawkerCentreKind(p.kind) ? HAWKER_CENTRE_BONUS : 0) -
           (vegetarianPenalty && isVegetarian(p) ? vegetarianPenalty : 0) -
           FOOD_POINTS_PER_KM * km(p) -
           (chains.has(chainKey(p)) ? CHAIN_PENALTY : 0)
