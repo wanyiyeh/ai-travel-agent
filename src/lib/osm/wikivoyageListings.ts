@@ -3,7 +3,7 @@
 // (src/lib/rag/wikitext.ts), so they are read from the page here. Pure.
 
 import { haversineKm } from "@/lib/geo";
-import { wikitextToPlain } from "@/lib/rag/wikitext";
+import { wikitextToPlain, withoutComments } from "@/lib/rag/wikitext";
 
 import type { PackagedPlace } from "./placeFile";
 import { foldName, namesOf } from "./placeSearch";
@@ -82,7 +82,7 @@ export function wikivoyageListings(
   article: string,
   wikitext: string,
 ): WikivoyageListing[] {
-  const text = wikitext.replace(/<!--[\s\S]*?-->/g, "");
+  const text = withoutComments(wikitext);
   const out: WikivoyageListing[] = [];
   for (const match of text.matchAll(LISTING_START)) {
     const fields = fieldsFrom(text, match.index + match[0].length);
