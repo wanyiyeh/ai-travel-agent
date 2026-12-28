@@ -403,3 +403,28 @@ describe("featureToRow", () => {
     ).toBe(undefined);
   });
 });
+
+describe("malls that are a sight (#675)", () => {
+  const mall = (name: string) =>
+    feature({ "@type": "way", "@id": 744520551, name, shop: "mall" });
+
+  it("imports 星耀樟宜 as a sight and a mall", () => {
+    const row = featureToRow(mall("Jewel Changi Airport"), "sg");
+    expect(row).toMatchObject({
+      row: {
+        kind: { shop: "mall", tourism: "attraction" },
+        categories: ["sights", "shopping"],
+      },
+    });
+  });
+
+  it("leaves other malls and other countries as they were", () => {
+    for (const row of [
+      featureToRow(mall("VivoCity"), "sg"),
+      featureToRow(mall("Jewel Changi Airport"), "jp"),
+    ])
+      expect(row).toMatchObject({
+        row: { kind: { shop: "mall" }, categories: ["shopping"] },
+      });
+  });
+});

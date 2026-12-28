@@ -96,6 +96,15 @@ export const RELIGIOUS_LAND_KIND = { amenity: "place_of_worship" } as const;
  */
 export const TOURISM_LIST_COUNTRIES: readonly string[] = ["sg"];
 
+/**
+ * Malls that are a sight too, by country and OSM name (#675): 星耀樟宜 is
+ * tagged only shop=mall, but its indoor waterfall is what travelers go for.
+ * No other mall is read this way.
+ */
+export const SIGHT_MALLS: Readonly<Record<string, readonly string[]>> = {
+  sg: ["Jewel Changi Airport"],
+};
+
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
 export const LANDMARK_COUNTRIES: readonly string[] = ["kr"];
 /** Building values never worth a visit, left out of landmarks. */
@@ -252,6 +261,19 @@ function withOneTourism(kind: Record<string, string>): Record<string, string> {
   return known ? { ...kind, tourism: known } : kind;
 }
 
+/** `kind` with a sight's tag added for a mall of SIGHT_MALLS. */
+function withMallSight(
+  kind: Record<string, string>,
+  country: string,
+  name: string,
+): Record<string, string> {
+  return kind.shop === "mall" &&
+    !kind.tourism &&
+    SIGHT_MALLS[country]?.includes(name)
+    ? { ...kind, tourism: "attraction" }
+    : kind;
+}
+
 /** Signed area and centroid of a closed ring, by the shoelace formula. */
 function ringCentroid(ring: Position[]): { area: number; at: Position } {
   let area = 0;
@@ -369,9 +391,11 @@ export function featureToRow(
   if (!point || !point.every(Number.isFinite)) return undefined;
   const { names, kind: raw, tags } = split(feature.properties);
   if (!names.name) return undefined;
-  const single = TOURISM_LIST_COUNTRIES.includes(country)
-    ? withOneTourism(raw)
-    : raw;
+  const single = withMallSight(
+    TOURISM_LIST_COUNTRIES.includes(country) ? withOneTourism(raw) : raw,
+    country,
+    names.name,
+  );
   const hawker = isHawkerCentre(
     country,
     single.amenity,

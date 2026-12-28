@@ -13,7 +13,7 @@ import { haversineKm } from "@/lib/geo";
 import { UNTRUSTED_INPUT_RULE, wrapUntrusted } from "@/lib/untrustedInput";
 
 import type { PackagedCity, PackagedPlace } from "./placeFile";
-import { displayNameOf, findCity, namesOf } from "./placeSearch";
+import { displayNameOf, findCity, foldName, namesOf } from "./placeSearch";
 import {
   isBoundaryDistrict,
   isDistrict,
@@ -124,9 +124,29 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
 /**
  * Claude's score from which a sight is named and described whatever Wikipedia
  * says, by country (#612): most of Vietnam's best sights have no Wikidata
- * entry in OSM, 下龍灣 and all of 沙壩's among them.
+ * entry in OSM, 下龍灣 and all of 沙壩's among them. In Singapore it is for
+ * ALWAYS_SCORED.
  */
-export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = { vn: 7 };
+export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
+  vn: 7,
+  sg: 7,
+};
+
+/**
+ * Sights scored whatever is known about them, by country and OSM name, on
+ * top of SHORTLIST_SIZE (#675): none has a Wikidata entry, and in a city with
+ * enough covered sights to fill the list no such place gets on it. Singapore
+ * has over a thousand, mostly corners of its zoos and gardens, so these are
+ * named one by one.
+ */
+export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
+  sg: [
+    "ArtScience Museum",
+    "Haji Lane",
+    "SkyPark Observation Deck",
+    "Chinatown Heritage Centre",
+  ],
+};
 
 /** Enough to reach markets and shopping streets with few Wikipedia pages. */
 export const SHORTLIST_SIZE = 200;
@@ -197,12 +217,15 @@ const detailOf = (p: PackagedPlace) =>
  * places marked down (ADR-0031). The best covered districts come on top
  * (DISTRICT_SHORTLIST_SIZE, ADR-0034), and the best covered boundary ones
  * apart from them (BOUNDARY_DISTRICT_SHORTLIST_SIZE, ADR-0042): only a score
- * makes one a sight.
+ * makes one a sight. A district mapped as both a point and a boundary takes
+ * one place on the list, not two: in Singapore nearly all are, and the
+ * repeats pushed 克拉碼頭 out (#675). `always` are the names of ALWAYS_SCORED.
  * Returned in an order that gives nothing away.
  */
 export function sightShortlist(
   places: readonly PackagedPlace[],
   center: LatLng,
+  always: readonly string[] = [],
 ): PackagedPlace[] {
   const inReach = places.filter(
     (p) =>
@@ -222,22 +245,27 @@ export function sightShortlist(
     near.filter((p) => p.sitelinks),
   );
   const unknown = by(detailOf)(near.filter((p) => !p.sitelinks));
-  const sights = withoutDuplicates([...known, ...unknown]).slice(
-    0,
-    SHORTLIST_SIZE,
-  );
+  const alwaysNames = new Set(always.map(foldName));
+  const isAlways = (p: PackagedPlace) => alwaysNames.has(foldName(p.name));
+  const candidates = withoutDuplicates([...known, ...unknown]);
+  const sights = [
+    ...candidates.filter((p) => !isAlways(p)).slice(0, SHORTLIST_SIZE),
+    ...candidates.filter(isAlways),
+  ];
   // A district's wikidata tag is gone when it named something else
   // (ADR-0030); its sitelinks went with it.
   const covered = by((p) => p.sitelinks ?? 0)(
     inReach.filter((p) => isDistrict(p) && p.tags?.wikidata && p.sitelinks),
   );
   const districts = [
-    ...covered
-      .filter((p) => !isBoundaryDistrict(p))
-      .slice(0, DISTRICT_SHORTLIST_SIZE),
-    ...covered
-      .filter(isBoundaryDistrict)
-      .slice(0, BOUNDARY_DISTRICT_SHORTLIST_SIZE),
+    ...withoutDuplicates(covered.filter((p) => !isBoundaryDistrict(p))).slice(
+      0,
+      DISTRICT_SHORTLIST_SIZE,
+    ),
+    ...withoutDuplicates(covered.filter(isBoundaryDistrict)).slice(
+      0,
+      BOUNDARY_DISTRICT_SHORTLIST_SIZE,
+    ),
   ];
   const landmarks = by((p) => p.sitelinks ?? 0)(
     inReach.filter((p) => isLandmark(p) && p.tags?.wikidata && p.sitelinks),
