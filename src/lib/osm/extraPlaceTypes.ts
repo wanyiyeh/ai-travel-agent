@@ -121,6 +121,64 @@ export const EXTRA_TYPE_RULES = {
 
 export type ExtraPlaceCategory = keyof typeof EXTRA_TYPE_RULES;
 
+/**
+ * How sure a trip must be before it uses a place nobody asked for (ADR-0065):
+ * - general: the import rules are enough
+ * - high: visitors may not get there, so it needs evidence that they can
+ * - reference: never a stop
+ * - arrival: only where visitors arrive at a sight nearby
+ */
+export type PlaceRisk = "general" | "high" | "reference" | "arrival";
+
+export const RISK_OF_CATEGORY: Readonly<Record<ExtraPlaceCategory, PlaceRisk>> =
+  {
+    skiAreas: "general",
+    beaches: "general",
+    onsen: "general",
+    waterParks: "general",
+    towers: "general",
+    historicSites: "general",
+    theatres: "general",
+    shoppingStreets: "general",
+    waterfalls: "high",
+    lakes: "high",
+    gorges: "high",
+    caves: "high",
+    capes: "high",
+    nationalParks: "high",
+    natureReserves: "high",
+    breweries: "high",
+    peaks: "reference",
+    cableCarStations: "arrival",
+    visitorCentres: "arrival",
+    ferryTerminals: "arrival",
+  };
+/** Of a place in several categories, the first of these it has counts. */
+const RISK_ORDER: readonly PlaceRisk[] = [
+  "reference",
+  "high",
+  "general",
+  "arrival",
+];
+
+export const isExtraCategory = (c: string): c is ExtraPlaceCategory =>
+  Object.hasOwn(EXTRA_TYPE_RULES, c);
+
+/** The risk of a place's extra categories; undefined when it has none. */
+export function riskOf(categories: readonly string[]): PlaceRisk | undefined {
+  const risks = categories
+    .filter(isExtraCategory)
+    .map((c) => RISK_OF_CATEGORY[c]);
+  return RISK_ORDER.find((risk) => risks.includes(risk));
+}
+
+/**
+ * Whether a place is in the file only for its extra categories. One that was
+ * there before (a waterfall tagged as an attraction) stays the sight it was.
+ */
+export const isExtraOnly = (p: { categories?: readonly string[] }) =>
+  !!p.categories?.length && p.categories.every(isExtraCategory);
+
 const RULES = Object.entries(EXTRA_TYPE_RULES) as [
   ExtraPlaceCategory,
   ExtraTypeRule,

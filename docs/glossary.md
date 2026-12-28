@@ -58,6 +58,8 @@
 | 街區           | `districts` / `isDistrict` / `district`                          | OSM 有 wikidata 的地名（仁寺洞、三清洞）；地點檔的類別是 `districts`、地點種類是 `district`，Claude 評到門檻才算景點（ADR-0034）                              |
 | 夜間街區       | `night` / `NIGHT_DISTRICT_TYPE` / `night_district`               | Claude 標為晚上才值得去的街區或酒吧街（新宿黃金街）；地點檔的欄位是 `night`，地點種類多一個 `night_district`，排成晚餐後的固定行程（ADR-0035）                |
 | 地標           | `landmarks` / `isLandmark`                                       | OSM 只標成建築、帶 wikidata 的知名地點（東大門設計廣場、崇禮門）；地點檔的類別是 `landmarks`，Claude 評到門檻才算景點，目前收韓國與日本（ADR-0043、ADR-0066） |
+| 抵達位置       | `arrival` / `needsArrival`                                       | 旅客到得了湖泊、國家公園等範圍型地點的那一點（碼頭、纜車站、遊客中心、展望台）；地點檔的欄位是 `arrival`，存那個地點的 id，座標也改用它的（ADR-0065）         |
+| 風險分類       | `PlaceRisk` / `riskOf`                                           | 補收類型能不能自動排：`general` 可以、`high` 要有到得了的證據、`reference`（山頂、火山）不排、`arrival` 只當抵達位置（ADR-0065）                              |
 | 熟食中心       | `hawker_centre` / `isHawkerCentre`                               | 新加坡有多家攤位的平價用餐地點；OSM 標成 `food_court`，匯入時依名稱跟商場美食街分開，當成餐廳（ADR-0064）                                                     |
 | 代表景點       | `landmark`（`itineraryCityGen.ts`）                              | 城市候選池裡知名度最高的景點，同分的都算；OSM 行程漏掉任何一個時換掉最弱的一天（ADR-0049、ADR-0053）。跟地點檔的「地標」類別無關                              |
 | 熱門城市       | `SCORED_CITIES`（`src/lib/osm/sightScores.ts`）                  | 一個國家由 Claude 評分的城市；新國家只替這些城市範圍內的知名地點寫中文名稱與介紹（ADR-0052）                                                                  |

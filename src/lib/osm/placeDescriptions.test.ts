@@ -107,6 +107,14 @@ describe("descriptionInput", () => {
 
   it("leaves stations out", () => {
     expect(isDescribed("jp", place({ categories: ["stations"] }))).toBe(false);
+    // Nor an extra type (PLAN-020), alone or on a station.
+    expect(isDescribed("jp", place({ categories: ["peaks"] }))).toBe(false);
+    expect(
+      isDescribed(
+        "jp",
+        place({ categories: ["stations", "cableCarStations"] }),
+      ),
+    ).toBe(false);
     expect(
       isDescribed("jp", place({ categories: ["stations", "sights"] })),
     ).toBe(true);

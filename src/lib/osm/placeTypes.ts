@@ -2,6 +2,7 @@
 // in the app's own vocabulary (placeSource.ts). Moved from the quality gate's
 // osmGoogleFetch.ts (src/lib/experimental), which the gate passed with (#454).
 
+import { isExtraOnly, type ExtraPlaceCategory } from "./extraPlaceTypes";
 import { HAWKER_CENTRE_KIND, isHawkerCentreKind } from "./hawkerCentres";
 import { BOUNDARY_DISTRICT_KIND } from "./importFeatures";
 import type { PackagedPlace } from "./placeFile";
@@ -146,6 +147,44 @@ const TOURISM_TYPES: Record<string, readonly string[]> = {
   hostel: ["hostel", "lodging"],
 };
 
+/**
+ * The type of each extra category (PLAN-020): Google's name where the app
+ * already reads one (climate.ts asks a ski_resort for snow), else our own.
+ */
+const EXTRA_CATEGORY_TYPES: Readonly<Record<ExtraPlaceCategory, string>> = {
+  skiAreas: "ski_resort",
+  beaches: "beach",
+  onsen: "public_bath",
+  waterParks: "water_park",
+  towers: "tower",
+  historicSites: "historical_landmark",
+  theatres: "performing_arts_theater",
+  shoppingStreets: "shopping_street",
+  waterfalls: "waterfall",
+  lakes: "lake",
+  gorges: "gorge",
+  caves: "cave",
+  capes: "cape",
+  nationalParks: "national_park",
+  natureReserves: "nature_reserve",
+  breweries: "brewery",
+  peaks: "mountain_peak",
+  cableCarStations: "cable_car_station",
+  visitorCentres: "visitor_center",
+  ferryTerminals: "ferry_terminal",
+};
+
+/** The type of one extra category, by its tags where they say more. */
+function extraTypeOf(
+  category: ExtraPlaceCategory,
+  kind: PackagedPlace["kind"],
+): string {
+  if (category === "breweries" && kind.craft === "winery") return "winery";
+  if (category === "theatres" && kind.amenity === "planetarium")
+    return "planetarium";
+  return EXTRA_CATEGORY_TYPES[category];
+}
+
 const listOf = (value: string | undefined) =>
   (value ?? "")
     .split(";")
@@ -198,12 +237,18 @@ function foodTypesOf(
  * (DISTRICT_MIN_SCORE, MONUMENT_MIN_SCORE). A district's type
  * is our own "district", not Google's "neighborhood", so the stay a district
  * gets never changes what a Google place's types map to.
+ * A place here only for an extra category (PLAN-020) has that type alone and
+ * is never a tourist_attraction: only a search for the type finds it.
  */
 export function placeTypesOf(
   place: Pick<PackagedPlace, "kind" | "tags" | "score" | "night"> &
-    Partial<Pick<PackagedPlace, "name">>,
+    Partial<Pick<PackagedPlace, "name" | "categories">>,
 ): string[] {
   const { kind } = place;
+  if (isExtraOnly(place))
+    return (place.categories as ExtraPlaceCategory[]).map((c) =>
+      extraTypeOf(c, kind),
+    );
   const tags = place.tags ?? {};
   const out: string[] = [];
   const notable = !!tags.wikidata;
@@ -264,8 +309,10 @@ export const isFood = (p: Pick<PackagedPlace, "kind">) =>
   FOOD_AMENITIES.has(p.kind.amenity ?? "") || p.kind.shop === "bakery";
 
 export const isSight = (
-  p: Pick<PackagedPlace, "kind" | "tags" | "score" | "night">,
+  p: Pick<PackagedPlace, "kind" | "tags" | "score" | "night"> &
+    Partial<Pick<PackagedPlace, "categories">>,
 ) =>
-  placeTypesOf(p).includes("tourist_attraction") ||
-  !!p.kind.leisure ||
-  !!p.kind.historic;
+  !isExtraOnly(p) &&
+  (placeTypesOf(p).includes("tourist_attraction") ||
+    !!p.kind.leisure ||
+    !!p.kind.historic);

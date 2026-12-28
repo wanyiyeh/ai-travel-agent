@@ -20,6 +20,7 @@
  * ADR-0031: Claude sight scores kept for this version (npm run osm-score)
  * are written in again, without calling Claude.
  * #656: a scored sight's outline says which sights are inside it (partOf).
+ * #682: a lake or national park takes the position visitors arrive at.
  * Writes .cache/osm/packages/<country>-<extract date>.json.br (not in git)
  * and reads it back to make sure it decodes.
  *
@@ -56,6 +57,7 @@ import {
 } from "@/lib/osm/placeFile";
 import { copiesRejectedLabel } from "@/lib/osm/wikidataLink";
 
+import { withArrivals } from "./lib/osmArrivals";
 import { OSM_DB_URL } from "./lib/osmDb";
 import { loadRequiredNames } from "./lib/osmNameScope";
 import { loadNameTasks } from "./lib/osmNameTasks";
@@ -235,7 +237,16 @@ async function main() {
       ? `sight scores: ${scored.scored} places from ${scored.cities} cities`
       : "sight scores: none kept for this version; run osm-score",
   );
-  const inside = await withPartOf(country, scored.places);
+  const packagedCities = cities
+    .map(toPackagedCity)
+    .filter((c): c is PackagedCity => c !== undefined);
+  const arrived = await withArrivals(country, scored.places, packagedCities);
+  for (const line of arrived?.arrivals ?? []) console.log(`- ${line}`);
+  console.log(
+    arrived?.summary ?? "arrivals: no osm-import export here, so none",
+  );
+  const placed = arrived?.places ?? scored.places;
+  const inside = await withPartOf(country, placed);
   console.log(inside?.summary ?? NO_EXPORT_NOTE);
   const file = {
     format: PLACE_FILE_FORMAT,
@@ -243,10 +254,8 @@ async function main() {
     version,
     extractTimestamp: meta.extract_timestamp,
     attribution: OSM_ATTRIBUTION,
-    places: inside?.places ?? scored.places,
-    cities: cities
-      .map(toPackagedCity)
-      .filter((c): c is PackagedCity => c !== undefined),
+    places: inside?.places ?? placed,
+    cities: packagedCities,
   } as const;
 
   const data = encodePlaceFile(file);

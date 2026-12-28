@@ -26,6 +26,7 @@ import {
 } from "@/lib/placeStorage";
 
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
+import { isExtraOnly } from "./extraPlaceTypes";
 import { kindLineOf } from "./kindLine";
 import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
@@ -217,10 +218,14 @@ export function createOsmPlaceSource(
     name: "osm",
 
     async nearby(q: NearbyQuery) {
-      const matched = within(q.coords, q.radiusM).filter((p) =>
-        q.match === "primary"
-          ? q.types.includes(types(p)[0])
-          : types(p).some((t) => q.types.includes(t)),
+      // Trips don't use the extra types yet; #685 lets in the ones
+      // mayPlanUnasked allows (arrivalPoints.ts).
+      const matched = within(q.coords, q.radiusM).filter(
+        (p) =>
+          !isExtraOnly(p) &&
+          (q.match === "primary"
+            ? q.types.includes(types(p)[0])
+            : types(p).some((t) => q.types.includes(t))),
       );
       const order = q.vegetarianLast ? rankVegetarianLast : rank;
       return toCandidates(order(matched, q.coords).slice(0, q.maxCount));

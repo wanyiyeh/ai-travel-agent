@@ -7,6 +7,7 @@ import { brotliCompressSync, brotliDecompressSync, constants } from "zlib";
 
 import { z } from "zod";
 
+import { isExtraOnly } from "./extraPlaceTypes";
 import {
   BOUNDARY_DISTRICT_KIND,
   CATEGORY_TAGS,
@@ -67,6 +68,14 @@ const packagedPlaceSchema = z.object({
   partOf: z
     .array(z.string().regex(/^[nwr]\d+$/))
     .min(1)
+    .optional(),
+  /**
+   * The place visitors arrive at, whose position this one carries instead of
+   * its own middle (arrivalPoints.ts, ADR-0065).
+   */
+  arrival: z
+    .string()
+    .regex(/^[nwr]\d+$/)
     .optional(),
 });
 
@@ -260,7 +269,10 @@ function chainKey(place: PackagedPlace): string {
       ? "lodging"
       : has("stations")
         ? "station"
-        : "food";
+        : // Apart from food, whose Chinese names they must not change.
+          isExtraOnly(place)
+          ? "extra"
+          : "food";
   return `${group}\u0000${place.name}`;
 }
 
