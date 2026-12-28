@@ -81,11 +81,15 @@ export const hasVisitorPosition = (p: PackagedPlace) =>
 
 /**
  * Whether a trip may use the place without the traveler asking for it. A
- * high-risk one never yet: Claude's answer on whether visitors can get there
- * comes with #683, on top of hasVisitorPosition.
+ * high-risk one needs Claude's clear yes that visitors can get there and a
+ * position they arrive at (ADR-0065); never asked, no and unsure all keep it
+ * out. Its `closedMonths` are for whoever knows the trip's dates to check.
  */
 export function mayPlanUnasked(p: PackagedPlace): boolean {
-  return !isExtraOnly(p) || riskOf(p.categories) === "general";
+  if (!isExtraOnly(p)) return true;
+  const risk = riskOf(p.categories);
+  if (risk === "high") return p.access === "yes" && hasVisitorPosition(p);
+  return risk === "general";
 }
 
 const isFirstChoice = (p: PackagedPlace) =>

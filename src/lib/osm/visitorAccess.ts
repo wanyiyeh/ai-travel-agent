@@ -3,8 +3,9 @@
 // records what is there, rarely whether visitors can reach it, so these
 // kinds need that evidence before a trip may use them on its own. One
 // numbered list, one answer per number, like nightDistricts.ts.
-// Only scripts/eval-visitor-access.ts asks so far; no trip reads this yet.
-// Pure: the script makes the request.
+// scripts/osm-access.ts asks about the scored cities (visitorAccessList.ts);
+// scripts/eval-visitor-access.ts tests the prompt, and must pass again when
+// the prompt or the model changes (ADR-0065). Pure: the scripts ask.
 
 import { z } from "zod";
 

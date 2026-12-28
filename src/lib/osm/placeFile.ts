@@ -77,6 +77,13 @@ const packagedPlaceSchema = z.object({
     .string()
     .regex(/^[nwr]\d+$/)
     .optional(),
+  /**
+   * Whether an ordinary traveler can get to a high-risk place, as Claude
+   * answered (ADR-0065); absent when it was never asked.
+   */
+  access: z.enum(["yes", "no", "unsure"]).optional(),
+  /** Months it is usually closed, ascending; only with access "yes". */
+  closedMonths: z.array(z.number().int().min(1).max(12)).min(1).optional(),
 });
 
 const packagedCitySchema = z.object({

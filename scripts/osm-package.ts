@@ -21,6 +21,8 @@
  * are written in again, without calling Claude.
  * #656: a scored sight's outline says which sights are inside it (partOf).
  * #682: a lake or national park takes the position visitors arrive at.
+ * #683: Claude's visitor access answers kept for this version (npm run
+ * osm-access) are written in again, without calling Claude.
  * Writes .cache/osm/packages/<country>-<extract date>.json.br (not in git)
  * and reads it back to make sure it decodes.
  *
@@ -55,6 +57,7 @@ import {
   withoutRedundantBoundaries,
   type PackagedCity,
 } from "@/lib/osm/placeFile";
+import { applyVisitorAccess } from "@/lib/osm/visitorAccessList";
 import { copiesRejectedLabel } from "@/lib/osm/wikidataLink";
 
 import { withArrivals } from "./lib/osmArrivals";
@@ -66,6 +69,7 @@ import {
   loadSightScoreCache,
   withCachedScores,
 } from "./lib/osmSightScoreCache";
+import { answersOf, loadVisitorAccessCache } from "./lib/osmVisitorAccessCache";
 import {
   loadWikidataItems,
   wikidataLinkOf,
@@ -248,13 +252,21 @@ async function main() {
   const placed = arrived?.places ?? scored.places;
   const inside = await withPartOf(country, placed);
   console.log(inside?.summary ?? NO_EXPORT_NOTE);
+  const withAccess = applyVisitorAccess(
+    inside?.places ?? placed,
+    answersOf(loadVisitorAccessCache(country, version)),
+  );
+  console.log(
+    `visitor access: ${withAccess.filter((p) => p.access).length} places have ` +
+      `an answer (npm run osm-access asks for them)`,
+  );
   const file = {
     format: PLACE_FILE_FORMAT,
     country,
     version,
     extractTimestamp: meta.extract_timestamp,
     attribution: OSM_ATTRIBUTION,
-    places: inside?.places ?? placed,
+    places: withAccess,
     cities: packagedCities,
   } as const;
 

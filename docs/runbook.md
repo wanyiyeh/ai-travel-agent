@@ -169,6 +169,8 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 
    第 4 步也用同一份範圍替日本的湖泊、國家公園找抵達位置（#682），並列出每一筆用了哪裡。輸出說找不到匯出檔時，這些地點都沒有抵達位置，要有匯出檔再重新打包。
 
+   日本另外跑 `npm run osm-access -- jp`：印要判斷的高風險地點數與估算（[ADR-0065](adr/0065-visitor-access-evidence-for-natural-sights.md)）。**付費，要先問（R1）**：`--yes` 每個城市呼叫 Claude 一次，答案存在 `.cache/osm/visitor-access/<國家>-<版本>.json` 並寫進地點檔，同版本重新打包會自動套用。同一個資料夾的 `-review.csv` 是抽查名單，「不一致」（`mismatch`）是 Wikivoyage 有列、Claude 卻沒答「到得了」的地點，排在最前面。譯名還沒完成時加 `--draft`，用草稿檔先判斷。
+
 6. `npm run osm-describe -- <國家>`：印要寫幾則介紹與估算（只寫知名、新增或資料有改的地點，ADR-0027）。**付費，要先問（R1）**：`--submit --yes` 送 Message Batches，結束後 `--collect` 寫成介紹檔。沒有要寫的也要跑一次 `--collect`，把舊介紹沿用到新版本的資料夾。不想付 API 費用時，改用 Claude Code session 寫（見下方）。
 7. `npm run osm-upload -- <國家>` 看版本變化，`--yes` 上傳；最後才換 `current.json`，換完新的函式實例就讀新版，已經載入舊版的實例用到結束。
 8. 用管理者帳號在正式環境產生一份該國行程確認。舊版的檔案留在 R2，不會被刪除。
