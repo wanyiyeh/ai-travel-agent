@@ -6,7 +6,7 @@ import {
   estimateLodgingCostRange,
 } from "@/lib/priceLevelCost";
 import { estimateFromPriceRange, isPriceFloor } from "@/lib/mealBudget";
-import { osmFieldsOf } from "@/lib/placeStorage";
+import { isOsmPlaceId, osmFieldsOf } from "@/lib/placeStorage";
 import { isOpenAt, isShutDown } from "@/lib/osm/openingHours";
 import { dateOfTripDay } from "@/lib/fixedEvents";
 
@@ -215,6 +215,17 @@ export function specificFoodType(
 }
 
 /**
+ * An OSM trip's hawker centre. Dinner doesn't avoid lunch being one: that
+ * lunch is only provisional, and the one by the day's sights that replaces it
+ * avoids dinner's kind (lunchNearSights.ts). Avoiding it here as well left
+ * days with neither at one (#675).
+ */
+const isHawkerCentre = (place: PlaceCandidate | undefined) =>
+  place !== undefined &&
+  isOsmPlaceId(place.placeId) &&
+  place.types?.[0] === "food_court";
+
+/**
  * Meals for `days` days starting at day `dayOffset` of the stay, every slot
  * a real candidate (pickForSlot). The day's drink comes from its rotation
  * list first; dinner avoids lunch's kind of food (two ramen shops in one day)
@@ -240,7 +251,9 @@ export function pickMeals(
     MEAL_KEYS.forEach((mealKey, slotIndex) => {
       const rotation = mealKey === "snack" ? pools.snackRotation : undefined;
       const lunchType =
-        mealKey === "dinner" ? specificFoodType(lunchPlace) : undefined;
+        mealKey === "dinner" && !isHawkerCentre(lunchPlace)
+          ? specificFoodType(lunchPlace)
+          : undefined;
       const minute =
         mealKey === "breakfast" ? breakfastMinute : MEAL_MINUTE[mealKey];
       const closedThen = (c: PlaceCandidate) =>

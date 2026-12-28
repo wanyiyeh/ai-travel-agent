@@ -168,6 +168,27 @@ describe("pickMeals", () => {
     const [plainDay] = pickMeals(plain, 1, "JPY") as Day[];
     expect([plainDay.lunch.name, plainDay.dinner.name]).toEqual(["A", "B"]);
   });
+
+  // Story (#675): the lunch picked here is replaced by one near the day's
+  // sights, which avoids dinner's kind; dinner had avoided the hawker centre
+  // nobody ended up at, and the day had none.
+  it("lets dinner be a hawker centre after a hawker centre lunch, on OSM trips only", () => {
+    const poolsOf = (prefix: string): MealLodgingPools => ({
+      ...pools,
+      main: [
+        ["Lau Pa Sat", "food_court"],
+        ["Newton", "food_court"],
+        ["Pizza", "italian_restaurant"],
+      ].map(([name, type], i) => ({
+        ...place(name, 2, [type, "restaurant"]),
+        placeId: `${prefix}n${i + 1}`,
+      })),
+    });
+    const [osm] = pickMeals(poolsOf("osm:"), 1, "SGD") as Day[];
+    expect([osm.lunch.name, osm.dinner.name]).toEqual(["Lau Pa Sat", "Newton"]);
+    const [google] = pickMeals(poolsOf(""), 1, "SGD") as Day[];
+    expect(google.dinner.name).toBe("Pizza");
+  });
 });
 
 // Story: a traveler who picked both 咖啡 and 抹茶／茶 should get them on
