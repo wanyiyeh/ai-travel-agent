@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { TOKYO } from "@tests/fixtures/osmPlaceFile";
-import { fitsMainMeal } from "@/lib/cafeMealSlots";
+import { fitsMainMeal, fitsMealSlot } from "@/lib/cafeMealSlots";
 import { pickMeals, specificFoodType } from "@/lib/mealLodgingPicks";
 
-import { isLocalFood, sweetsOrDrinksType } from "./localFood";
+import { isLocalFood, mealTypesOf, sweetsOrDrinksType } from "./localFood";
 import { createOsmPlaceSource } from "./osmPlaceSource";
 import {
   OSM_ATTRIBUTION,
@@ -107,6 +107,60 @@ describe("sweetsOrDrinksType", () => {
   });
 });
 
+// #657: Hanoi lunches at coffee shops that are mapped as restaurants.
+describe("mealTypesOf", () => {
+  const typesOf = (country: string, name: string, cuisine?: string) =>
+    mealTypesOf(country, { ...eatery("n1", cuisine), name }, ["restaurant"]);
+
+  it.each([
+    ["RueDuCamp Quán cà phê", "vietnamese"],
+    ["Cà Phê Milestone", "vietnamese"],
+    ["Cafe 43", "coffee_shop;vietnamese"],
+    ["HighLand coffee", undefined],
+    ["Công Ca Phê", undefined],
+    // The same letters with the accents as separate characters.
+    ["Quán cà phê".normalize("NFD"), "vietnamese"],
+    // Tagged as breakfast and coffee, whatever the name says.
+    ["Nhà hàng Nam Long", "breakfast;coffee_shop;local"],
+  ])("in Vietnam, %s (%s) is a coffee shop", (name, cuisine) => {
+    expect(typesOf("vn", name, cuisine)).toEqual(["coffee_shop"]);
+  });
+
+  it.each([
+    ["Phở & Coffee", "vietnamese"],
+    ["Nhà Hàng Cà Phê Hồ Chí Minh", undefined],
+    ["Roselle restaurant and coffee", "vietnamese"],
+    ["Bánh Mì & Coffee", undefined],
+    ["Kala Cà Phê & Món Chay", "vietnamese"],
+    ["Omar's Tandoori cafe", undefined],
+    // The cuisine names the dishes.
+    ["Cafe des amis", "seafood"],
+    ["Kimbap Cafe", "korean"],
+    ["Nhà hàng Nam Long", "breakfast;local"],
+    ["The Running Bean", "vietnamese"],
+    ["The Lagoon Cafeterià", undefined],
+  ])("in Vietnam, %s (%s) may be a meal", (name, cuisine) => {
+    expect(typesOf("vn", name, cuisine)).toEqual(["restaurant"]);
+  });
+
+  it.each([
+    ["jp", "Cafe 43", "japanese"],
+    ["kr", "Cafe 43", undefined],
+    ["th", "Rosemary", "breakfast;coffee_shop"],
+    ["sg", "Cafe 43", undefined],
+  ])("leaves %s as it was: %s (%s)", (country, name, cuisine) => {
+    expect(typesOf(country, name, cuisine)).toEqual(["restaurant"]);
+  });
+
+  it("leaves a real café alone, for breakfast and snacks", () => {
+    const cafe = { ...eatery("n1", undefined), name: "Cà Phê Milestone" };
+    const types = mealTypesOf("vn", cafe, ["cafe"]);
+    expect(types).toEqual(["cafe"]);
+    expect(fitsMealSlot({ types }, "breakfast")).toBe(true);
+    expect(fitsMealSlot({ types }, "snack")).toBe(true);
+  });
+});
+
 describe("the OSM source's restaurants", () => {
   it("puts local food before foreign food known in as much detail", async () => {
     const found = await restaurants("vn", [
@@ -158,6 +212,17 @@ describe("the OSM source's restaurants", () => {
     expect(found.map((p) => p.placeId)).toEqual(["osm:n2"]);
     const coffee = await sourceOf("vn", places).lookup("osm:n1");
     expect(coffee?.types).toEqual(["coffee_shop"]);
+    expect(fitsMainMeal(coffee!)).toBe(false);
+  });
+
+  it("doesn't offer a restaurant whose name says coffee for a meal", async () => {
+    const places = [
+      { ...eatery("n1", "vietnamese"), name: "RueDuCamp Quán cà phê" },
+      eatery("n2", "vietnamese"),
+    ];
+    const found = await restaurants("vn", places);
+    expect(found.map((p) => p.placeId)).toEqual(["osm:n2"]);
+    const coffee = await sourceOf("vn", places).lookup("osm:n1");
     expect(fitsMainMeal(coffee!)).toBe(false);
   });
 

@@ -110,7 +110,10 @@ export function createOsmPlaceSource(
     files.flatMap((f) => f.places.map((p) => [p.id, f.country] as const)),
   );
   const typesOf = new Map(
-    places.map((p) => [p.id, mealTypesOf(p, placeTypesOf(p))]),
+    places.map((p) => [
+      p.id,
+      mealTypesOf(countryOf.get(p.id), p, placeTypesOf(p)),
+    ]),
   );
   const placeById = new Map(places.map((p) => [p.id, p]));
   const cityById = new Map(cities.map((c) => [c.id, c]));
