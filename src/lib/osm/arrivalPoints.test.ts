@@ -165,6 +165,23 @@ describe("applyArrivals", () => {
     expect(hasVisitorPosition(fall)).toBe(true);
     expect(hasVisitorPosition(known)).toBe(true);
   });
+
+  it("keeps a brewery's own position, still only on a clear yes", () => {
+    const brewery = place("w2", ["breweries"], { tags: { wikidata: "Q2" } });
+    const [kept] = applyArrivals(
+      [brewery, pier, museum],
+      new Map([["w2", shape]]),
+      [city],
+    );
+    expect(kept).toEqual(brewery);
+    expect(mayPlanUnasked(kept)).toBe(false);
+    expect(mayPlanUnasked({ ...kept, access: "yes" })).toBe(true);
+  });
+
+  it("still needs an arrival for a brewery that is also a reserve", () => {
+    const both = place("w3", ["breweries", "natureReserves"]);
+    expect(hasVisitorPosition(both)).toBe(false);
+  });
 });
 
 describe("the extra categories in a place file", () => {

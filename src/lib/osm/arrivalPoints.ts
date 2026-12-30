@@ -69,11 +69,19 @@ export function kmToShape(point: LatLng, shape: Shape): number {
 }
 
 /**
+ * High-risk categories drawn as a building or its grounds: the middle is
+ * already where visitors go, and a pier or sight nearby is another place.
+ */
+const ARRIVED_AT_DIRECTLY: ReadonlySet<string> = new Set(["breweries"]);
+
+/**
  * Whether the place needs somewhere to arrive at: a high-risk one drawn as
  * more than a point. One that was a sight before PLAN-020 keeps its position.
  */
 export const needsArrival = (p: PackagedPlace) =>
-  isExtraOnly(p) && riskOf(p.categories) === "high" && !p.id.startsWith("n");
+  isExtraOnly(p) &&
+  riskOf(p.categories.filter((c) => !ARRIVED_AT_DIRECTLY.has(c))) === "high" &&
+  !p.id.startsWith("n");
 
 /** Whether the place's position is one visitors get to, as far as we know. */
 export const hasVisitorPosition = (p: PackagedPlace) =>
