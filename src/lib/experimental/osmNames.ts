@@ -4,6 +4,8 @@
 // original name, so refreshing the data doesn't lose them and a changed
 // name shows up as out of date.
 
+import { isExtraCategory } from "@/lib/osm/extraPlaceTypes";
+import type { PlaceCategory } from "@/lib/osm/importFeatures";
 import { simplifiedIn } from "@/lib/osm/traditionalChinese";
 
 export interface NameTask {
@@ -19,6 +21,31 @@ export interface NameTask {
   hint_source: string;
   lat: number;
   lng: number;
+}
+
+const FOOD_CATEGORIES = [
+  "restaurants",
+  "fastFood",
+  "cafes",
+  "bars",
+] as const satisfies readonly PlaceCategory[];
+
+/**
+ * How the translator names a place: a restaurant keeps its own brand, a sight
+ * gets a Chinese name. A type added to a place that already had a category
+ * (PLAN-020) doesn't change its group, so its kept translation still counts.
+ */
+export function nameGroupOf(
+  categories: readonly string[],
+): "sight" | "lodging" | "station" | "restaurant" {
+  const basic = categories.filter((c) => !isExtraCategory(c));
+  if (basic.length === 0) return "sight";
+  const isFood = (c: string) =>
+    (FOOD_CATEGORIES as readonly string[]).includes(c);
+  if (basic.some((c) => c !== "lodging" && c !== "stations" && !isFood(c)))
+    return "sight";
+  if (basic.includes("lodging")) return "lodging";
+  return basic.includes("stations") ? "station" : "restaurant";
 }
 
 /** A list's columns, in order; the translation program reads them by name. */
