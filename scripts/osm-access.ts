@@ -13,7 +13,8 @@
  * REAL Claude with --yes: confirm before running (CLAUDE.md R1); the free run
  * prints the estimate to confirm. Answers are kept by Wikidata item in
  * .cache/osm/visitor-access/<country>-<version>.json (not in git); an item
- * already there is not asked again (delete it from the file to redo it).
+ * already there is not asked again (delete it from the file to redo it), nor is
+ * one the user corrected (src/lib/osm/visitorAccessOverrides.ts).
  * Every run with kept answers also writes <country>-<version>-review.csv
  * beside it for the user to check, set beside English Wikivoyage's listings:
  * those only point out answers that look wrong (free: the Wikimedia API,
@@ -151,11 +152,12 @@ async function main() {
   const { found, missing } = scoredCitiesIn(country, file.cities);
   for (const name of missing) console.log(`- ${name}: city not found; skipped`);
   const byCity = accessTasksByCity(file.places, found);
+  const answered = answersOf(cache);
   const todo = [];
   let inTokens = 0;
   let outTokens = 0;
   for (const [name, all] of byCity) {
-    const tasks = all.filter(({ item }) => !cache.items[item]);
+    const tasks = all.filter(({ item }) => !answered.has(item));
     console.log(`${name}: ${all.length} places, ${tasks.length} to ask about`);
     if (tasks.length === 0) continue;
     const prompt = visitorAccessPrompt(
