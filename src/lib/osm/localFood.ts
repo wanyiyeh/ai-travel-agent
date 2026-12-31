@@ -161,6 +161,70 @@ const SWEETS_AND_DRINKS: Record<string, string> = {
   pastry: "dessert_shop",
 };
 
+/** How one country's coffee shops are told from its restaurants (#657). */
+interface CoffeeShopSigns {
+  /** In a name, whole words that say coffee. */
+  coffeeWords: readonly string[];
+  /** In a name, whole words that say there is a meal too. */
+  mealWords: readonly string[];
+  /** Cuisine values that don't say what is cooked. */
+  vagueCuisines: readonly string[];
+}
+
+/**
+ * Only for countries that map many coffee shops as restaurants. A coffee word
+ * alone is not enough: Vietnam has as many 「Restaurant & Coffee」.
+ */
+const COFFEE_SHOP_SIGNS: Record<string, CoffeeShopSigns> = {
+  vn: {
+    coffeeWords: [
+      "cà phê",
+      "ca phê",
+      "cà phe",
+      "ca phe",
+      "cafe",
+      "café",
+      "coffee",
+    ],
+    mealWords: [
+      "nhà hàng",
+      "nhà hang",
+      "ẩm thực",
+      "thức ăn",
+      "quán ăn",
+      "món",
+      "cơm",
+      "phở",
+      "pho",
+      "bún",
+      "bánh",
+      "lẩu",
+      "chay",
+      "restaurant",
+      "bistro",
+      "kitchen",
+      "food",
+      "foods",
+      "fastfood",
+      "grill",
+      "grills",
+      "bbq",
+      "burger",
+      "sandwich",
+      "sushi",
+      "pasta",
+      "rolls",
+      "tandoori",
+      "cuisine",
+      "banh mi",
+      "vegan",
+      "vegetarian",
+      "veggies",
+    ],
+    vagueCuisines: ["vietnamese", "asian", "international", "breakfast"],
+  },
+};
+
 const listOf = (cuisine: string | undefined) =>
   (cuisine ?? "")
     .split(/[;,]/)
@@ -208,19 +272,61 @@ export const isNationalCuisine = (
   types: readonly string[],
 ) => types[0] !== undefined && types[0] === NATIONAL_FOOD[country ?? ""]?.type;
 
+/** A name as its words, one space between and around them. */
+const spacedWords = (name: string) =>
+  ` ${name
+    .normalize("NFC")
+    .toLowerCase()
+    .split(/[^\p{L}\p{M}]+/u)
+    .filter(Boolean)
+    .join(" ")} `;
+
+/**
+ * Whether a place mapped as a restaurant is a coffee shop by the signs of its
+ * country: tagged as breakfast next to drinks or sweets only, or named one
+ * with no meal in its name or its cuisines. Goes by the local name, as an
+ * English one often adds 「Cafe」 to a restaurant.
+ */
+function isCoffeeShop(
+  country: string | undefined,
+  place: Pick<PackagedPlace, "name" | "tags">,
+): boolean {
+  const signs = COFFEE_SHOP_SIGNS[country ?? ""];
+  if (!signs) return false;
+  const cuisines = listOf(place.tags?.cuisine);
+  const rest = cuisines.filter((c) => c !== "breakfast");
+  if (rest.length < cuisines.length && sweetsOrDrinksType(rest.join(";")))
+    return true;
+  const name = spacedWords(place.name);
+  const says = (word: string) => name.includes(` ${word} `);
+  return (
+    signs.coffeeWords.some(says) &&
+    !signs.mealWords.some(says) &&
+    cuisines.every(
+      (c) =>
+        c in SWEETS_AND_DRINKS ||
+        LOCAL_ANYWHERE.includes(c) ||
+        signs.vagueCuisines.includes(c),
+    )
+  );
+}
+
 /**
  * A place's types with a restaurant that only serves drinks or sweets as
  * that kind of shop. Applied when the source answers rather than in
  * placeTypesOf, which the stored descriptions are keyed by.
  */
 export function mealTypesOf(
-  p: Pick<PackagedPlace, "tags">,
+  country: string | undefined,
+  p: Pick<PackagedPlace, "name" | "tags">,
   types: string[],
 ): string[] {
   const eateryTypes = ["restaurant", "fast_food_restaurant"];
   if (!types.some((t) => eateryTypes.includes(t))) return types;
-  const shop = sweetsOrDrinksType(p.tags?.cuisine);
+  const shop =
+    sweetsOrDrinksType(p.tags?.cuisine) ??
+    (isCoffeeShop(country, p) ? "coffee_shop" : undefined);
   return shop
-    ? [shop, ...types.filter((t) => !eateryTypes.includes(t))]
+    ? [shop, ...types.filter((t) => t !== shop && !eateryTypes.includes(t))]
     : types;
 }
