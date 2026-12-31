@@ -7,6 +7,7 @@ import { brotliCompressSync, brotliDecompressSync, constants } from "zlib";
 
 import { z } from "zod";
 
+import { isExtraOnly } from "./extraPlaceTypes";
 import {
   BOUNDARY_DISTRICT_KIND,
   CATEGORY_TAGS,
@@ -68,6 +69,21 @@ const packagedPlaceSchema = z.object({
     .array(z.string().regex(/^[nwr]\d+$/))
     .min(1)
     .optional(),
+  /**
+   * The place visitors arrive at, whose position this one carries instead of
+   * its own middle (arrivalPoints.ts, ADR-0065).
+   */
+  arrival: z
+    .string()
+    .regex(/^[nwr]\d+$/)
+    .optional(),
+  /**
+   * Whether an ordinary traveler can get to a high-risk place, as Claude
+   * answered (ADR-0065); absent when it was never asked.
+   */
+  access: z.enum(["yes", "no", "unsure"]).optional(),
+  /** Months it is usually closed, ascending; only with access "yes". */
+  closedMonths: z.array(z.number().int().min(1).max(12)).min(1).optional(),
 });
 
 const packagedCitySchema = z.object({
@@ -260,7 +276,10 @@ function chainKey(place: PackagedPlace): string {
       ? "lodging"
       : has("stations")
         ? "station"
-        : "food";
+        : // Apart from food, whose Chinese names they must not change.
+          isExtraOnly(place)
+          ? "extra"
+          : "food";
   return `${group}\u0000${place.name}`;
 }
 

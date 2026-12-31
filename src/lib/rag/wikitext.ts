@@ -65,9 +65,12 @@ function replaceUntilStable(text: string, pattern: RegExp, by: string): string {
   return text;
 }
 
+export const withoutComments = (src: string) =>
+  replaceUntilStable(src, /<!--[\s\S]*?-->/g, "");
+
 /** Comments, references and tables: never prose, and they span lines. */
 function stripBlocks(src: string): string {
-  return replaceUntilStable(src, /<!--[\s\S]*?-->/g, "")
+  return withoutComments(src)
     .replace(/<ref[^>/]*\/>/gi, "")
     .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "")
     .replace(/<gallery[^>]*>[\s\S]*?<\/gallery>/gi, "")

@@ -51,6 +51,11 @@ import {
   sightShortlist,
 } from "@/lib/osm/sightScores";
 
+import {
+  estimateTokens,
+  THINKING_TOKENS_GUESS,
+  usd,
+} from "./lib/osmClaudeCost";
 import { LOCAL_POSTGRES } from "./lib/osmDb";
 import { NO_EXPORT_NOTE, withPartOf } from "./lib/osmPartOf";
 import {
@@ -74,32 +79,16 @@ process.env.SHARED_STATE = "memory";
 delete process.env.MOCK_AI;
 
 const PACKAGE_DIR = join(".cache", "osm", "packages");
-// claude-haiku-5-5 list prices per million tokens (claude-api reference,
-// 2026-11).
-const INPUT_USD_PER_MTOK = 0.1;
-const OUTPUT_USD_PER_MTOK = 0.5;
-// A Chinese, Japanese or Korean character is about a token, other text about
-// three and a half characters a token; an answer is about 16 tokens a place.
-const ASCII_CHARS_PER_TOKEN = 3.5;
+/** An answer is about this long: a number, a score and a repeat. */
 const OUTPUT_TOKENS_PER_PLACE = 16;
 /** The night step's answer is shorter: a number and a boolean. */
 const OUTPUT_TOKENS_PER_DISTRICT = 10;
-/** A guess at the thinking a request adds, for the estimate's upper end. */
-const THINKING_TOKENS_GUESS = 4000;
 const TOP_SHOWN = 15;
 
 function arg(name: string): string | undefined {
   const prefix = `--${name}=`;
   return process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length);
 }
-
-function estimateTokens(text: string): number {
-  const cjk = (text.match(/[　-鿿가-힯]/g) ?? []).length;
-  return Math.round(cjk + (text.length - cjk) / ASCII_CHARS_PER_TOKEN);
-}
-
-const usd = (input: number, output: number) =>
-  (input * INPUT_USD_PER_MTOK + output * OUTPUT_USD_PER_MTOK) / 1e6;
 
 async function main() {
   const country = process.argv.slice(2).find((a) => !a.startsWith("--"));

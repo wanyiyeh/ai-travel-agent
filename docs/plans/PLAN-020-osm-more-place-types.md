@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | in-progress | done
+status: in-progress # draft | approved | in-progress | done
 branch: plan-020-osm-more-place-types
 issue: 678
 created: 2026-12-27
@@ -23,17 +23,18 @@ created: 2026-12-27
 
 ## 要收的類型
 
-| 風險 | 類型（OSM 標籤）                                                                                                                                                               | 自動排進行程的條件                       |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| 一般 | 滑雪場 `landuse=winter_sports`、海灘 `natural=beach`、溫泉 `natural=hot_spring` 與 `amenity=public_bath` 加 `bath:type=onsen`、水上樂園 `leisure=water_park`                   | 有名稱                                   |
-| 一般 | 廣場 `place=square`、塔與燈塔與橋 `man_made`、遺跡 `historic`、劇場與天文館 `amenity`、知名建築（#561）                                                                        | 有 Wikidata，景點評分達標                |
-| 高   | 瀑布 `waterway=waterfall`、湖泊 `water=lake`（#584）、峽谷、洞穴、海岬、海灣 `natural`、國家公園 `boundary=national_park`、保護區 `leisure=nature_reserve`、酒莊與酒廠 `craft` | 有 Wikidata，**而且**通過「可到訪」判斷  |
-| 參考 | 山頂、火山 `natural=peak`、`volcano`                                                                                                                                           | 不排                                     |
-| 輔助 | 纜車站 `aerialway=station`、遊客中心 `information=visitor_centre`、遊船碼頭 `amenity=ferry_terminal`                                                                           | 不單獨當景點，當作附近自然景點的抵達位置 |
+| 風險 | 類型（類別名稱見 `src/lib/osm/extraPlaceTypes.ts`）                                                        | 匯入條件                                                                                                                  | 自動排進行程的條件                                                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 一般 | 滑雪場、海灘                                                                                               | 有名稱                                                                                                                    | 有名稱                                                                                                                          |
+| 一般 | 溫泉                                                                                                       | 標明是溫泉的浴場；沒標種類的要名稱有「温泉」且有 Wikidata；`natural=hot_spring` 要有 Wikidata。不含足湯、旅館附設、限住客 | 有名稱                                                                                                                          |
+| 一般 | 水上樂園                                                                                                   | 有名稱，不含市民、兒童泳池                                                                                                | 有名稱                                                                                                                          |
+| 一般 | 塔與燈塔（不含電波塔）、遺跡、劇場與天文館、步行街（不含天橋）、知名建築（#561）                           | 有 Wikidata                                                                                                               | 有 Wikidata，景點評分達標                                                                                                       |
+| 高   | 瀑布、湖與潟湖（#584）、峽谷與山谷、洞穴、海岬、國家公園、保護區 `leisure=nature_reserve`、酒莊與酒廠      | 有 Wikidata                                                                                                               | 有 Wikidata，**而且**通過「可到訪」判斷                                                                                         |
+| 參考 | 山頂、火山                                                                                                 | 有 Wikidata                                                                                                               | 不排                                                                                                                            |
+| 輔助 | 第一順位：纜車站、遊客中心、遊船碼頭；都沒有時改用展望台或有 Wikidata 的景點（不含山頂、瀑布等高風險類型） | 新類型有名稱；展望台與景點原本就會匯入                                                                                    | 新類型不單獨當景點；兩種都用來當附近自然景點的抵達位置（[ADR-0065](../adr/0065-visitor-access-evidence-for-natural-sights.md)） |
 
 - 標示私人或禁止進入（`access=private`、`no`）的一律不收。
-- 電器、書店、藥妝、暢貨中心、步行街：這次只統計筆數，由使用者決定要不要收。
-- 標籤依對 OSM 的了解整理，任務 2 用日本的實際資料確認後定案。
+- 2026-12-28 依日本的統計（#680）定案不收（[ADR-0066](../adr/0066-japan-extra-place-types.md)）：橋、廣場、海灣、`boundary=protected_area`、水庫、池塘、沒標種類的水域；電器、書店、藥妝、化妝品店。
 
 ## 驗收條件
 

@@ -161,11 +161,16 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 各國的地點檔與介紹檔在本機產生，上傳到 R2 後才會被正式環境使用（[ADR-0021](adr/0021-osm-places-as-country-files-on-r2.md)、[ADR-0029](adr/0029-r2-reads-with-aws4fetch-and-a-current-manifest.md)）。各指令的參數見 README 的腳本表。
 
 1. 開 Docker Desktop，`npm run db:up`。
-2. `npm run osm-import -- jp kr`：下載 Geofabrik 的新檔，匯入本機 `travel_osm`（免費）。只會動指定的國家。
+2. `npm run osm-import -- jp kr`：下載 Geofabrik 的新檔，匯入本機 `travel_osm`（免費）。只會動指定的國家。只改了匯入規則、不想換資料日期時加 `--local`，用已下載的檔案：景點分數以版本保存，換日期就要重新評分。
 3. `npm run osm-names -- wikidata`、`npm run osm-names -- export`：抓熱門度、中文名與座標（座標用來確認 wikidata 是地點本身，ADR-0030）、匯出待翻清單；翻譯由使用者自己的程式做，`npm run osm-names -- check <檔案>` 通過才繼續。只翻熱門城市的國家（泰國）改用下面「加一個新國家」的第 4 步。
 4. `npm run osm-package -- <國家> <翻譯檔>`：打包成 `.cache/osm/packages/<國家>-<資料日期>.json.br`。輸出會列出被拒絕的 wikidata 連結與拿掉的宗教場所；照抄錯誤條目中文名的譯名先顯示原文，清單寫在 `.cache/osm/packages/<國家>-retranslate.csv`，交給翻譯程式重翻後再打包一次。重翻後仍在清單裡的，多半是跟錯誤條目同名的真地點（東福寺、豐南門）：使用者確認後用翻譯程式的 `import-review` 匯入成人工譯名（`source=human`），打包就不再擋（ADR-0032）。
 5. `npm run osm-score -- <國家>`：印要評分的城市、名單大小與估算（ADR-0031）。**付費，要先問（R1）**：`--yes` 每個還沒評過的城市呼叫 Claude 一次，分數存在 `.cache/osm/sight-scores/<國家>-<版本>.json` 並寫進地點檔。之後同版本重新打包（例如重翻譯名後）會自動套用，不用再跑。
    第 4、5 步也會用匯入時的範圍（`.cache/osm/<國家>.geojsonseq`）標出「在另一個景點裡面」的景點（#656）。輸出說找不到匯出檔時，上傳前用 `npm run osm-part-of -- <國家> --export-dir=<資料夾> --write` 補上，要用打包時的同一份匯出檔。
+
+   第 4 步也用同一份範圍替日本的湖泊、國家公園找抵達位置（#682），並列出每一筆用了哪裡。輸出說找不到匯出檔時，這些地點都沒有抵達位置，要有匯出檔再重新打包。
+
+   日本另外跑 `npm run osm-access -- jp`：印要判斷的高風險地點數與估算（[ADR-0065](adr/0065-visitor-access-evidence-for-natural-sights.md)）。**付費，要先問（R1）**：`--yes` 每個城市呼叫 Claude 一次，答案存在 `.cache/osm/visitor-access/<國家>-<版本>.json` 並寫進地點檔，同版本重新打包會自動套用。同一個資料夾的 `-review.csv` 是抽查名單，「不一致」（`mismatch`）是 Wikivoyage 有列、Claude 卻沒答「到得了」的地點，排在最前面。譯名還沒完成時加 `--draft`，用草稿檔先判斷。
+
 6. `npm run osm-describe -- <國家>`：印要寫幾則介紹與估算（只寫知名、新增或資料有改的地點，ADR-0027）。**付費，要先問（R1）**：`--submit --yes` 送 Message Batches，結束後 `--collect` 寫成介紹檔。沒有要寫的也要跑一次 `--collect`，把舊介紹沿用到新版本的資料夾。不想付 API 費用時，改用 Claude Code session 寫（見下方）。
 7. `npm run osm-upload -- <國家>` 看版本變化，`--yes` 上傳；最後才換 `current.json`，換完新的函式實例就讀新版，已經載入舊版的實例用到結束。
 8. 用管理者帳號在正式環境產生一份該國行程確認。舊版的檔案留在 R2，不會被刪除。

@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { wrapUntrusted } from "@/lib/untrustedInput";
 
+import { isExtraCategory } from "./extraPlaceTypes";
 import { cuisineLabel, openingHoursLines } from "./placeDetails";
 import type { PackagedPlace } from "./placeFile";
 import { isDistrict, isLandmark, isSight, placeTypesOf } from "./placeTypes";
@@ -61,7 +62,8 @@ export interface DescriptionInput {
  * or lodging, not a station. A district or a landmark only once its score
  * made it a sight (ADR-0034, ADR-0043): thousands of residential quarters and
  * office buildings have a Wikipedia page. In a country of
- * WELL_KNOWN_MIN_SCORE a sight scored that high is known enough too.
+ * WELL_KNOWN_MIN_SCORE a sight scored that high is known enough too. The
+ * extra types get none yet (PLAN-020): most are peaks, never a stop.
  */
 export function isDescribed(
   country: string,
@@ -75,7 +77,7 @@ export function isDescribed(
     minScore !== undefined && (p.score ?? 0) >= minScore && isSight(p);
   return (
     ((p.sitelinks ?? 0) >= KNOWN_MIN_SITELINKS || scoredHigh) &&
-    p.categories.some((c) => c !== "stations") &&
+    p.categories.some((c) => c !== "stations" && !isExtraCategory(c)) &&
     ((!isDistrict(p) && !isLandmark(p)) || isSight(p))
   );
 }

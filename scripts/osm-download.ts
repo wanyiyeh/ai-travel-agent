@@ -1,7 +1,8 @@
 /**
  * #497: download the OSM place files and descriptions R2 serves now back
  * into .cache/osm, and rebuild the sight score cache from the place file's
- * scores, so a lost local copy can be repackaged without asking Claude
+ * scores (and the visitor access answers from its own), so a lost local
+ * copy can be repackaged without asking Claude
  * again. The reverse of `npm run osm-upload`.
  *
  *   npm run osm-download                    every country in current.json
@@ -35,9 +36,16 @@ import {
   type R2Store,
 } from "@/lib/osm/r2";
 import { scoredCitiesIn } from "@/lib/osm/sightScores";
+import { accessFromPlaces } from "@/lib/osm/visitorAccessList";
 
 import {
+  loadVisitorAccessCache,
+  saveVisitorAccessCache,
+  visitorAccessCachePath,
+} from "./lib/osmVisitorAccessCache";
+import {
   cacheFromPlaceFile,
+  RESTORED_MODEL,
   saveSightScoreCache,
   sightScoreCachePath,
   withCachedScores,
@@ -80,6 +88,27 @@ function save(path: string, data: Buffer, force: boolean): boolean {
 
 const scoreKey = (p: PackagedPlace) =>
   `${p.score ?? "-"}|${p.night ? "night" : "-"}|${p.sameAs ?? "-"}`;
+
+/** The visitor access answers the place file holds, as a cache again (#683). */
+function restoreVisitorAccess(
+  country: string,
+  version: string,
+  places: readonly PackagedPlace[],
+  force: boolean,
+): void {
+  const answers = accessFromPlaces(places);
+  if (answers.size === 0) return;
+  const path = visitorAccessCachePath(country, version);
+  if (existsSync(path) && !force) {
+    console.log(`${path}: kept the local file`);
+    return;
+  }
+  const cache = loadVisitorAccessCache(country, version);
+  for (const [item, answer] of answers)
+    cache.items[item] = { ...answer, model: RESTORED_MODEL };
+  saveVisitorAccessCache(cache);
+  console.log(`${path}: ${answers.size} visitor access answers`);
+}
 
 async function downloadCountry(
   r2: R2Store,
@@ -126,6 +155,7 @@ async function downloadCountry(
       `${written} written`,
   );
 
+  restoreVisitorAccess(country, version, file.places, force);
   const { found: cities, missing } = scoredCitiesIn(country, file.cities);
   for (const name of missing) console.log(`- ${name}: city not found`);
   const cache = cacheFromPlaceFile(country, version, file.places, cities);

@@ -25,10 +25,11 @@ const TYPE_PREFIX: Record<string, string> = { way: "w", relation: "r" };
 const TYPE_PATTERN = /"@type":"(way|relation)"/;
 const ID_PATTERN = /"@id":(\d+)/;
 
-async function readOutlines(
+/** Calls `onFeature` for each way and relation of `wanted` in an export. */
+export async function readFeatures(
   file: string,
   wanted: ReadonlySet<string>,
-  outlines: Map<string, Outline>,
+  onFeature: (id: string, feature: ExportedFeature) => void,
 ): Promise<void> {
   const lines = createInterface({
     input: createReadStream(file),
@@ -39,14 +40,21 @@ async function readOutlines(
     const osmId = ID_PATTERN.exec(raw)?.[1];
     if (!type || !osmId) continue;
     const id = `${TYPE_PREFIX[type]}${osmId}`;
-    if (!wanted.has(id) || outlines.has(id)) continue;
+    if (!wanted.has(id)) continue;
     // GeoJSON text sequences start each record with an RS character.
-    const outline = outlineOf(
-      JSON.parse(raw.replace(/^\x1e/, "")) as ExportedFeature,
-    );
-    if (outline) outlines.set(id, outline);
+    onFeature(id, JSON.parse(raw.replace(/^\x1e/, "")) as ExportedFeature);
   }
 }
+
+const readOutlines = (
+  file: string,
+  wanted: ReadonlySet<string>,
+  outlines: Map<string, Outline>,
+) =>
+  readFeatures(file, wanted, (id, feature) => {
+    const outline = outlines.has(id) ? undefined : outlineOf(feature);
+    if (outline) outlines.set(id, outline);
+  });
 
 /**
  * The places with `partOf` written in, and a line on what was found.
