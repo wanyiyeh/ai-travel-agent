@@ -136,7 +136,9 @@ export type StayContext = {
    */
   leaveGaps: boolean;
   suburbGroups: ReturnType<typeof suburbGroupsFor>;
-  /** The outdoor activities the traveler ticked that the trip has none of yet. */
+  /** The outdoor activities the traveler ticked. */
+  activityGroups: readonly ActivityGroup[];
+  /** Those the trip has none of yet. */
   activitiesLeft: Set<ActivityGroup>;
   selfDrive: boolean;
   /** How a day trip out of a city goes: by car, train or, where there are no trains, bus. */
@@ -189,6 +191,11 @@ export function stayContextOf(input: {
   const { preferences, preferenceIntent, departureDate, returnDate } = input;
   const fixedEvents = input.fixedEvents ?? preferences?.fixedEvents ?? [];
   const routeCityNames = [...new Set(input.routeCityNames)];
+  const activityGroups = activityGroupsFor(
+    preferenceIntent.interestBoost,
+    Boolean(preferenceIntent.kids),
+    Boolean(preferenceIntent.seniors),
+  );
   return {
     preferences,
     preferenceIntent,
@@ -214,15 +221,8 @@ export function stayContextOf(input: {
       Boolean(preferenceIntent.kids),
       Boolean(preferenceIntent.seniors),
     ),
-    activitiesLeft: new Set(
-      input.leaveGaps
-        ? []
-        : activityGroupsFor(
-            preferenceIntent.interestBoost,
-            Boolean(preferenceIntent.kids),
-            Boolean(preferenceIntent.seniors),
-          ),
-    ),
+    activityGroups,
+    activitiesLeft: new Set(input.leaveGaps ? [] : activityGroups),
     selfDrive: Boolean(preferenceIntent.selfDrive),
     dayTripTravel: (cityName) =>
       dayTripTravelFor(
@@ -260,7 +260,10 @@ async function activitiesAmong(
   if (ctx.activitiesLeft.size === 0 || placeSource?.name !== "osm")
     return found;
   for (const placeId of placeIds) {
-    const types = (await placeSource.lookup(placeId))?.types ?? [];
+    const types = [
+      ...((await placeSource.lookup(placeId))?.types ?? []),
+      ...(placeSource.categoryTypesOf?.(placeId) ?? []),
+    ];
     for (const group of ctx.activitiesLeft)
       if (isOfGroup(types, group)) found.add(group);
   }
@@ -631,6 +634,7 @@ export async function buildStayDays(
           (await isInSeason(place, tripDate))
         );
       },
+      ctx.activityGroups,
     );
     if (!found) return undefined;
     ctx.usedSuburbIds.add(found.place.placeId);

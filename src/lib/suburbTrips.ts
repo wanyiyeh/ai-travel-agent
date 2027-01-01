@@ -112,6 +112,8 @@ export const MAX_SUBURB_KM = 50;
  * across the sea (ADR-0073); a Google one stays as it was. `accept` turns a place down for the next
  * one in the same order — out of season (climate.ts), or in a town the
  * route already stays in; it's only asked about the places actually reached.
+ * `ticked` are the groups the traveler asked for, not the outdoors a trip
+ * goes for by default: only those also find sights by category (#769).
  */
 export async function findSuburbPlace(
   center: { lat: number; lng: number },
@@ -120,6 +122,7 @@ export async function findSuburbPlace(
   maxKm: number,
   usedPlaceIds: Set<string>,
   accept: (place: PlaceCandidate) => Promise<boolean> = async () => true,
+  ticked: readonly SuburbGroup[] = [],
 ): Promise<{ place: PlaceCandidate; group: SuburbGroup } | undefined> {
   const isOsm = placeSource.name === "osm";
   const pools = await Promise.all(
@@ -132,7 +135,7 @@ export async function findSuburbPlace(
         20,
         "basic",
         "any",
-        { extraTypes: true },
+        { extraTypes: true, activities: ticked.includes(group) },
       ).catch(() => [] as PlaceCandidate[]);
       return places
         .filter((p) => !usedPlaceIds.has(p.placeId))
@@ -175,7 +178,7 @@ export async function findNearbyActivities(
     20,
     "basic",
     "any",
-    { extraTypes: true },
+    { extraTypes: true, activities: true },
   ).catch(() => [] as PlaceCandidate[]);
   return places.filter(
     (p) => !crossesSea(center, p) && !goesRoundBay(center, p),
