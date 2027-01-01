@@ -250,7 +250,11 @@ export function createOsmPlaceSource(
             q.coords,
           )
         : findByName(
-            within(q.coords, NAME_SEARCH_MAX_KM * 1000),
+            // Before matching, so the next best match is found instead: the
+            // viewpoint on 藻岩山 rather than its peak (#686).
+            within(q.coords, NAME_SEARCH_MAX_KM * 1000).filter(
+              (p) => q.asked === true || mayPlanUnasked(p),
+            ),
             cities,
             q.query,
             q.coords,

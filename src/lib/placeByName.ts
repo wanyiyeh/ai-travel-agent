@@ -35,6 +35,7 @@ export async function findByNameNear(
     coords: center,
     radiusM: maxKm * 1000,
     detail: "basic",
+    asked: true,
   });
   return (results ?? []).filter(
     (p) =>

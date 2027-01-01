@@ -460,7 +460,11 @@ export async function buildStayDays(
         await ctx.otherCityCenters(cityName, placeSource),
       ) &&
       isClosedOn(place.openingHours, tripDate) !== true &&
-      !isInClosedArea(place, tripDate) &&
+      !isClosedForSeason(
+        place,
+        tripDate,
+        placeSource.accessOf?.(place.placeId)?.closedMonths,
+      ) &&
       (await isInSeason(place, tripDate));
     // An OSM trip's whole day goes to a top sight just out of the city first
     // (巴拿山 from 峴港, ADR-0055); the source finds none for any other trip.
