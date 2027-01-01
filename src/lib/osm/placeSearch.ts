@@ -154,6 +154,19 @@ const CITY_ALIASES: Record<
   金馬崙高原: { city: "Tanah Rata" },
   金馬崙: { city: "Tanah Rata" },
   金馬侖高原: { city: "Tanah Rata" },
+  // Italy (#738): cities with no Traditional name in OSM, and other names in
+  // use (airports.ts has 那不勒斯). 五漁村 is five villages; Manarola is the
+  // middle one travelers go to.
+  佛羅倫斯: { city: "Firenze" },
+  翡冷翠: { city: "Firenze" },
+  拿坡里: { city: "Napoli" },
+  那不勒斯: { city: "Napoli" },
+  波西塔諾: { city: "Positano" },
+  西恩納: { city: "Siena" },
+  錫耶納: { city: "Siena" },
+  五漁村: { city: "Manarola" },
+  維洛納: { city: "Verona" },
+  維羅納: { city: "Verona" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),

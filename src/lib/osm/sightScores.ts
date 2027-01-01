@@ -135,6 +135,19 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
   // #723, chosen by the user 2027-01-01: each is one city.
   hk: ["香港"],
   mo: ["澳門"],
+  // #738, chosen by the user 2027-01-01.
+  it: [
+    "羅馬",
+    "佛羅倫斯",
+    "威尼斯",
+    "米蘭",
+    "拿坡里",
+    "波西塔諾",
+    "比薩",
+    "西恩納",
+    "五漁村",
+    "維洛納",
+  ],
 };
 
 /**
