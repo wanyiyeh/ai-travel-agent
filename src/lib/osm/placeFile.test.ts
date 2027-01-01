@@ -411,3 +411,19 @@ describe("withAllowedWorship", () => {
     expect(withAllowedWorship(p)).toBe(p);
   });
 });
+
+// Story: a trip in Taiwan shows the name on the sign (#773).
+describe("toPackagedPlace in Taiwan", () => {
+  const names = { name: "芳珍蔬食", "name:zh-TW": "八方雲集" };
+  const nameOf = (translated: Map<string, string>, country: string) =>
+    toPackagedPlace({ ...place(), names }, translated, country).zh;
+
+  it("puts the local name before the Chinese tags, there only", () => {
+    expect(nameOf(new Map(), "tw")).toBe("芳珍蔬食");
+    expect(nameOf(new Map(), "hk")).toBe("八方雲集");
+  });
+
+  it("lets a corrected name win", () => {
+    expect(nameOf(new Map([[place().id, "芳珍素食"]]), "tw")).toBe("芳珍素食");
+  });
+});

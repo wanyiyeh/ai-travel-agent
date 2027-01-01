@@ -172,6 +172,15 @@ export const NAMED_SIGHTS: Readonly<
     w306982652: { tourism: "attraction" }, // 戀愛巷
     w229205167: { tourism: "attraction" }, // 黑沙海灘
   },
+  // #773: 西門町 and 伊達邵 are mapped as villages, the rest as land, a
+  // building without a tag we read, and a cable car.
+  tw: {
+    n2774537348: { tourism: "attraction" }, // 西門町
+    n3605015505: { tourism: "attraction" }, // 伊達邵
+    n2347623249: { tourism: "attraction" }, // 華山1914
+    w367812148: { tourism: "attraction" }, // 基隆的廟口夜市
+    w65630200: { tourism: "attraction" }, // 日月潭纜車
+  },
 };
 
 /**
@@ -540,7 +549,7 @@ export function featureToRow(
   const tagged = hawker ? { ...single, ...HAWKER_CENTRE_KIND } : single;
   const [lng, lat] = point;
   const place = String(feature.properties.place ?? "");
-  if ((CITY_PLACE_VALUES as readonly string[]).includes(place)) {
+  if (!named && (CITY_PLACE_VALUES as readonly string[]).includes(place)) {
     const population = feature.properties.population;
     return {
       table: "city",

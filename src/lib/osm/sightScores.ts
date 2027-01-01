@@ -135,6 +135,33 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
   // #723, chosen by the user 2027-01-01: each is one city.
   hk: ["香港"],
   mo: ["澳門"],
+  // #773, chosen by the user 2027-01-02: every place the form offers for a
+  // trip within Taiwan (airports.ts).
+  tw: [
+    "台北",
+    "九份",
+    "淡水",
+    "基隆",
+    "桃園",
+    "新竹",
+    "台中",
+    "日月潭",
+    "清境",
+    "嘉義",
+    "阿里山",
+    "台南",
+    "高雄",
+    "墾丁",
+    "宜蘭",
+    "花蓮",
+    "台東",
+    "澎湖",
+    "金門",
+    "馬祖",
+    "綠島",
+    "蘭嶼",
+    "小琉球",
+  ],
   // #737, chosen by the user 2027-01-01.
   cz: ["布拉格", "庫倫洛夫", "卡羅維瓦利", "布爾諾"],
   // #738, chosen by the user 2027-01-01.
