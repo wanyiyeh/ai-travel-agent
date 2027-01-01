@@ -119,6 +119,18 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
   ],
   // #675: the whole country is one city.
   sg: ["新加坡"],
+  // #676, chosen by the user 2026-12-27.
+  my: [
+    "吉隆坡",
+    "檳城",
+    "馬六甲",
+    "蘭卡威",
+    "亞庇",
+    "怡保",
+    "新山",
+    "古晉",
+    "金馬崙高原",
+  ],
 };
 
 /**

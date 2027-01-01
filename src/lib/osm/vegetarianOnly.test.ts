@@ -35,6 +35,8 @@ describe("isVegetarianOnly", () => {
     ["vn", "Quán Chay An Bình", {}],
     ["vn", "Chay vỉa hè", { "diet:vegan": "yes" }],
     ["th", "So Vegan", {}],
+    ["my", "Restoran Sayur-Sayuran Merryland", {}],
+    ["my", "Happy Vege", { "diet:vegetarian": "yes" }],
   ])("in %s, %s is", (country, name, tags) => {
     expect(isVegetarianOnly(country, eatery("n1", name, tags))).toBe(true);
   });

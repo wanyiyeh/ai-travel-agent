@@ -8,7 +8,11 @@ const RESTAURANT_AMENITIES = ["restaurant", "fast_food"];
 /** Whole words in a name that say the kitchen is vegetarian. */
 const VEGETARIAN_WORDS = ["vegetarian", "vegan", "veggie"];
 /** The same in one country's language; in Thailand 「Chay」 is a name. */
-const LOCAL_WORDS: Record<string, readonly string[]> = { vn: ["chay"] };
+const LOCAL_WORDS: Record<string, readonly string[]> = {
+  vn: ["chay"],
+  // 「Restoran Sayur-Sayuran」, and the short form signs use (#676).
+  my: ["sayuran", "vege"],
+};
 /** 「with vegetarian options」, 「Non Vegetarian」: a kitchen for everyone. */
 const NOT_ONLY = /\bnon[- ]?veg|\boptions?\b/i;
 

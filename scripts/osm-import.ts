@@ -23,6 +23,8 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  readFileSync,
+  rmSync,
   writeFileSync,
 } from "fs";
 import { basename, resolve } from "path";
@@ -32,6 +34,7 @@ import { pipeline } from "stream/promises";
 
 import { PrismaClient } from "@prisma/client";
 
+import { withoutMissingMembers } from "@/lib/osm/borderMembers";
 import {
   CATEGORY_TAGS,
   featureToRow,
@@ -58,6 +61,7 @@ const EXTRACTS: Record<string, Extract> = {
   th: { path: "asia/thailand" },
   vn: { path: "asia/vietnam" },
   sg: { path: "asia/malaysia-singapore-brunei", border: "r536780" },
+  my: { path: "asia/malaysia-singapore-brunei", border: "r2108121" },
 };
 const CACHE_DIR = resolve(".cache", "osm");
 const IMAGE = "ai-travel-agent-osmium";
@@ -119,8 +123,26 @@ async function download(country: string): Promise<string> {
  */
 function cutOut(country: string, source: string, border: string) {
   console.log(`${country}: cutting out of ${source}`);
-  const parts = `${country}-border.osm.pbf`;
-  osmium("getid", "--overwrite", "-r", "-o", parts, source, border);
+  const parts = `${country}-border.osm.opl`;
+  const partsFile = resolve(CACHE_DIR, parts);
+  rmSync(partsFile, { force: true });
+  try {
+    osmium("getid", "-r", "-o", parts, source, border);
+  } catch (err) {
+    // 1 says some of the border's members are not in the extract.
+    if ((err as { status?: number }).status !== 1 || !existsSync(partsFile))
+      throw err;
+  }
+  const { opl, dropped } = withoutMissingMembers(
+    readFileSync(partsFile, "utf8"),
+    border,
+  );
+  if (dropped > 0) {
+    console.log(
+      `${country}: ${dropped} border members are outside ${source}, left out`,
+    );
+    writeFileSync(partsFile, opl);
+  }
   const polygon = osmium(
     "export",
     "-f",
@@ -363,7 +385,9 @@ async function main() {
   const local = argv.includes("--local");
   const args = argv.filter((a) => a !== "--local");
   if (args.length === 0)
-    throw new Error("Usage: osm-import <jp|kr|th|vn|sg>... [--local] | stats");
+    throw new Error(
+      "Usage: osm-import <jp|kr|th|vn|sg|my>... [--local] | stats",
+    );
   mkdirSync(CACHE_DIR, { recursive: true });
   const db = await ensureDatabase();
   try {
