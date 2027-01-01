@@ -154,7 +154,10 @@ const CITY_ALIASES: Record<
   金馬崙高原: { city: "Tanah Rata" },
   金馬崙: { city: "Tanah Rata" },
   金馬侖高原: { city: "Tanah Rata" },
-  // Czechia (#737): no Chinese name in OSM, or only a Simplified one.
+  // Czechia (#737): no Chinese name in OSM, or only one that does not say
+  // whether it is Traditional.
+  布拉格: { city: "Praha" },
+  布爾諾: { city: "Brno" },
   庫倫洛夫: { city: "Český Krumlov" },
   CK小鎮: { city: "Český Krumlov" },
   克魯姆洛夫: { city: "Český Krumlov" },

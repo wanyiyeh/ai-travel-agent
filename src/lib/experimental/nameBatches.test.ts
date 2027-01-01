@@ -304,10 +304,10 @@ describe("Czech cities (#737)", () => {
     lng: 0,
   });
   const cities = [
-    city("n1", "Praha", "布拉格"),
+    city("n1", "Praha"),
     city("n2", "Český Krumlov"),
     city("n3", "Karlovy Vary"),
-    city("n4", "Brno", "布爾諾"),
+    city("n4", "Brno"),
   ];
 
   it.each([
