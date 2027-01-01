@@ -205,7 +205,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
    - `src/lib/osm/placeSearch.ts` 的 `CITY_ALIASES`：OSM 沒有繁體名稱的城市。
    - 當地文字台灣旅客看不懂的，比照泰文加進 `src/lib/osm/placeSearch.ts` 的 `displayNameOf`（改顯示英文名）與 `src/lib/experimental/osmNames.ts` 的 `FOREIGN_SCRIPT`（譯名不能殘留）。
 2. `npm run osm-import -- <國家>`，再 `npm run osm-import -- stats` 看各類別的筆數是否合理。
-3. `npm run osm-names -- wikidata`：抓知名度、現成的中文名與座標。
+3. `npm run osm-names -- wikidata <國家>`：抓知名度、現成的中文名與座標。不加國家會抓所有已匯入國家缺的編號。同時間只跑一個（Wikimedia 要求一次一個請求）。
 4. **名稱**：
    - `npm run osm-names -- batches <國家> --city=<城市>` 匯出一個城市，不加 `--city` 就是全部。找不到熱門城市時會停下來，回第 1 步補 `CITY_ALIASES`。
    - 請 session 照每個 `batch-*.md` 裡的規則，把回覆存成同名的 `.json`。先做一個城市給使用者看過，再做其他城市。
