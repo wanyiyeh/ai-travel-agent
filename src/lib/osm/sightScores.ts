@@ -137,6 +137,19 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
   mo: ["澳門"],
   // #737, chosen by the user 2027-01-01.
   cz: ["布拉格", "庫倫洛夫", "卡羅維瓦利", "布爾諾"],
+  // #738, chosen by the user 2027-01-01.
+  it: [
+    "羅馬",
+    "佛羅倫斯",
+    "威尼斯",
+    "米蘭",
+    "拿坡里",
+    "波西塔諾",
+    "比薩",
+    "西恩納",
+    "五漁村",
+    "維洛納",
+  ],
   // #744, chosen by the user 2027-01-01.
   gb: ["倫敦", "愛丁堡", "約克", "巴斯", "牛津", "劍橋", "曼徹斯特", "利物浦"],
 };

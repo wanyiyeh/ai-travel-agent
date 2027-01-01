@@ -75,6 +75,23 @@ describe("inNameScope by city", () => {
     expect(inNameScope(chapel, [prague])).toBe(false);
     expect(inNameScope({ ...chapel, sitelinks: 3 }, [prague])).toBe(true);
   });
+
+  it.each([
+    ["羅馬", 8],
+    ["佛羅倫斯", 8],
+    ["威尼斯", 8],
+    ["米蘭", 8],
+    ["拿坡里", 8],
+    ["波西塔諾", 8],
+    ["比薩", 5],
+    ["西恩納", 5],
+    ["維洛納", 5],
+    ["五漁村", 3],
+  ])("asks %s's places for %i Wikipedia editions", (name, min) => {
+    const city = { name, city: BANGKOK.city };
+    expect(inNameScope(task({ sitelinks: min - 1 }), [city])).toBe(false);
+    expect(inNameScope(task({ sitelinks: min }), [city])).toBe(true);
+  });
 });
 
 describe("namedByScore", () => {
@@ -300,6 +317,45 @@ describe("Czech cities (#737)", () => {
     ["捷克克魯姆洛夫", "n2"],
     ["卡羅維瓦利", "n3"],
     ["布爾諾", "n4"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
+  });
+});
+
+// Story: a trip to any of the ten cities finds its city in OSM (#738).
+describe("Italian cities (#738)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Roma", "羅馬"),
+    city("n2", "Firenze"),
+    city("n3", "Venezia", "威尼斯"),
+    city("n4", "Milano", "米蘭"),
+    city("n5", "Napoli", "拿坡里"),
+    city("n6", "Positano"),
+    city("n7", "Pisa", "比薩"),
+    city("n8", "Siena"),
+    city("n9", "Manarola"),
+    city("n10", "Verona"),
+  ];
+
+  it("finds every scored city", () => {
+    expect(SCORED_CITIES.it.map((name) => findCity(cities, name)?.id)).toEqual(
+      cities.map((c) => c.id),
+    );
+  });
+
+  it.each([
+    ["翡冷翠", "n2"],
+    ["那不勒斯", "n5"],
+    ["錫耶納", "n8"],
+    ["維羅納", "n10"],
   ])("finds %s", (name, id) => {
     expect(findCity(cities, name)?.id).toBe(id);
   });

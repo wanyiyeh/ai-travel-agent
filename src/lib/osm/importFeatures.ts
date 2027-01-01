@@ -138,6 +138,44 @@ export const SIGHT_MALLS: Readonly<Record<string, readonly string[]>> = {
   sg: ["Jewel Changi Airport"],
 };
 
+/**
+ * Countries where an archaeological site with a Wikidata entry and no other
+ * tag we read is a sight (#738): 赫庫蘭尼姆 is mapped this way. Most are
+ * single houses and nuraghi, so only Claude's score makes one a stop
+ * (placeTypes.ts).
+ */
+export const ARCHAEOLOGICAL_SITE_COUNTRIES: readonly string[] = ["it"];
+const ARCHAEOLOGICAL_SITE = "archaeological_site";
+
+/**
+ * Sights whose tags are on a relation osmium builds no shape from
+ * (type=building), by country and the id of the outline that is exported
+ * (#738): the tags that outline is read with.
+ */
+export const OUTLINE_SIGHTS: Readonly<
+  Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>
+> = {
+  it: {
+    w1287188470: {
+      name: "Ponte di Rialto",
+      "name:en": "Rialto Bridge",
+      tourism: "attraction",
+      wikidata: "Q52505",
+    },
+  },
+};
+
+/**
+ * Wikidata entries read instead of the one a place has in OSM, by country and
+ * OSM id, where OSM names a little covered double of a famous entry (#738):
+ * 龐貝's has 2 Wikipedia editions, too few for a name, and the city's 122.
+ */
+export const WIKIDATA_CORRECTIONS: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  it: { w26707240: "Q43332" },
+};
+
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
 export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "cz", "gb"];
 /** Building values never worth a visit, left out of landmarks. */
@@ -275,6 +313,9 @@ export function osmiumFilterExpressions(country = ""): string[] {
       ? [`nwr/amenity=${FOOD_COURT_AMENITY}`]
       : []),
     ...(TOURISM_LIST_COUNTRIES.includes(country) ? ["nwr/tourism=*;*"] : []),
+    ...(ARCHAEOLOGICAL_SITE_COUNTRIES.includes(country)
+      ? [`nwr/historic=${ARCHAEOLOGICAL_SITE}`]
+      : []),
     ...extraFilterExpressions(country),
   ];
 }
@@ -425,7 +466,17 @@ export function featureToRow(
   if (!type || osmId === undefined || !feature.geometry) return undefined;
   const point = representativePoint(feature.geometry);
   if (!point || !point.every(Number.isFinite)) return undefined;
-  const { names, kind: raw, tags } = split(feature.properties);
+  const id = `${type}${osmId}`;
+  const correctedItem = WIKIDATA_CORRECTIONS[country]?.[id];
+  const {
+    names,
+    kind: raw,
+    tags,
+  } = split({
+    ...feature.properties,
+    ...OUTLINE_SIGHTS[country]?.[id],
+    ...(correctedItem ? { wikidata: correctedItem } : {}),
+  });
   if (!names.name) return undefined;
   const single = withMallSight(
     TOURISM_LIST_COUNTRIES.includes(country) ? withOneTourism(raw) : raw,
@@ -439,7 +490,6 @@ export function featureToRow(
     tags.wikidata,
   );
   const tagged = hawker ? { ...single, ...HAWKER_CENTRE_KIND } : single;
-  const id = `${type}${osmId}`;
   const [lng, lat] = point;
   const place = String(feature.properties.place ?? "");
   if ((CITY_PLACE_VALUES as readonly string[]).includes(place)) {
@@ -468,8 +518,16 @@ export function featureToRow(
     RELIGIOUS_LAND_COUNTRIES.includes(country) &&
     feature.properties.landuse === "religious" &&
     !!tags.wikidata;
+  const archaeologicalSite =
+    untyped &&
+    !boundary &&
+    !religiousLand &&
+    ARCHAEOLOGICAL_SITE_COUNTRIES.includes(country) &&
+    tagged.historic === ARCHAEOLOGICAL_SITE &&
+    !!tags.wikidata;
   const landmark =
     untyped &&
+    !archaeologicalSite &&
     !boundary &&
     !religiousLand &&
     isLandmarkBuilding(feature, country);
@@ -487,9 +545,11 @@ export function featureToRow(
     ? ["districts"]
     : landmark
       ? ["landmarks"]
-      : hawker
-        ? ["restaurants", ...categoriesOf(kind)]
-        : [...categoriesOf(kind), ...extra.categories];
+      : archaeologicalSite
+        ? ["sights"]
+        : hawker
+          ? ["restaurants", ...categoriesOf(kind)]
+          : [...categoriesOf(kind), ...extra.categories];
   // Japan alone has some 200,000 named quarters; without a Wikidata entry
   // none is known enough to visit. The same holds for buildings.
   const categories = found.filter(

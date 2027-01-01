@@ -160,6 +160,19 @@ const CITY_ALIASES: Record<
   克魯姆洛夫: { city: "Český Krumlov" },
   捷克克魯姆洛夫: { city: "Český Krumlov" },
   卡羅維瓦利: { city: "Karlovy Vary" },
+  // Italy (#738): cities with no Traditional name in OSM, and other names in
+  // use (airports.ts has 那不勒斯). 五漁村 is five villages; Manarola is the
+  // middle one travelers go to.
+  佛羅倫斯: { city: "Firenze" },
+  翡冷翠: { city: "Firenze" },
+  拿坡里: { city: "Napoli" },
+  那不勒斯: { city: "Napoli" },
+  波西塔諾: { city: "Positano" },
+  西恩納: { city: "Siena" },
+  錫耶納: { city: "Siena" },
+  五漁村: { city: "Manarola" },
+  維洛納: { city: "Verona" },
+  維羅納: { city: "Verona" },
   // United Kingdom (#744): by English name, whatever Chinese one OSM has.
   倫敦: { city: "London" },
   愛丁堡: { city: "Edinburgh" },
