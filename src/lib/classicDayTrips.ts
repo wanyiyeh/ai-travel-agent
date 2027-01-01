@@ -205,10 +205,10 @@ export async function findClassicDayTrip(
   return oneSight;
 }
 
-const SIGHT_MINUTES = 90;
+export const SIGHT_MINUTES = 90;
 /** At the only sight of the day, lunch included, as long as the rides leave it. */
 const ONLY_SIGHT_MINUTES = 300;
-const BETWEEN_SIGHTS_MINUTES = 20;
+export const BETWEEN_SIGHTS_MINUTES = 20;
 const LUNCH_MINUTES = 60;
 
 /** One-way travel time, roughly: a train ride with transfers, or the drive, is about a minute a km. */
@@ -243,6 +243,9 @@ const TRAVEL_VERB: Record<DayTripTravel, string> = {
  * block, lunch after it, the way back in the last. Sights that don't fit
  * (a long ride out) are dropped, keeping at least two. A town's only sight
  * gets the time between the rides.
+ *
+ * With `way.stays` the caller has fitted the day: every sight stays, for that
+ * many minutes each, and lunch is within them.
  */
 export function classicTripEvents(
   trip: ClassicDayTrip,
@@ -252,7 +255,12 @@ export function classicTripEvents(
   travel: DayTripTravel,
   // Another way there than by road or rail — a boat to a neighbouring island
   // (islandDayTrips.ts): how long, and what the first and last sights say.
-  way?: { minutes: number; out: string; back: string },
+  way?: {
+    minutes: number;
+    out: string;
+    back: string;
+    stays?: readonly number[];
+  },
 ): DayFixedEvents {
   const rideMinutes = way?.minutes ?? travelMinutes(trip.km);
   const count = Math.min(
@@ -262,9 +270,10 @@ export function classicTripEvents(
       sightsThatFit(rideMinutes, dayEndMinute - dayStartMinute),
     ),
   );
-  const sights = trip.sights.slice(0, count);
+  const stays = way?.stays;
+  const sights = stays ? trip.sights : trip.sights.slice(0, count);
 
-  const sightMinutes =
+  const usualMinutes =
     sights.length === 1 && !way
       ? Math.max(
           SIGHT_MINUTES,
@@ -280,12 +289,13 @@ export function classicTripEvents(
   return sights.map((place, i) => {
     const first = i === 0;
     const last = i === sights.length - 1;
+    const sightMinutes = stays?.[i] ?? usualMinutes;
     const begin = start;
     // What comes before the sight inside its block: the way out, or lunch
     // and a short hop. No gaps between blocks, or a city stop would slip in.
     const lead = first
       ? rideMinutes
-      : (i === 1 ? LUNCH_MINUTES : 0) + BETWEEN_SIGHTS_MINUTES;
+      : (i === 1 && !stays ? LUNCH_MINUTES : 0) + BETWEEN_SIGHTS_MINUTES;
     const end = last
       ? Math.max(dayEndMinute, begin + lead + sightMinutes)
       : begin + lead + sightMinutes;

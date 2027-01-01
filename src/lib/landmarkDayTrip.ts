@@ -1,6 +1,8 @@
 import {
+  BETWEEN_SIGHTS_MINUTES,
   classicTripEvents,
   hoursLabel,
+  SIGHT_MINUTES,
   travelMinutes,
 } from "@/lib/classicDayTrips";
 import { inSameArea } from "@/lib/enclosedAreas";
@@ -10,6 +12,7 @@ import { haversineKm } from "@/lib/geo";
 import { isNotADaytimeSight } from "@/lib/indoorOutdoor";
 import { NIGHT_DISTRICT_TYPE } from "@/lib/osm/placeTypes";
 import { claudeSightScore } from "@/lib/osm/ranking";
+import { parkStayMinutes } from "@/lib/parkStay";
 import type { DayTripTravel } from "@/lib/passengerRail";
 import type { PlaceSource } from "@/lib/placeSource";
 import { isSamePlace } from "@/lib/samePlace";
@@ -33,6 +36,8 @@ export type LandmarkDayTrip = {
   km: number;
   /** The landmark first, then its companions, the best known first. */
   sights: PlaceCandidate[];
+  /** How many of them, from the first, are the day's own: never left out for a park. */
+  chosen?: number;
 };
 
 /**
@@ -110,13 +115,51 @@ export async function dayTripAround(
   return {
     km: haversineKm(center.lat, center.lng, landmark.lat, landmark.lng),
     sights,
+    chosen: chosen.length,
+  };
+}
+
+/**
+ * The day when a well-known theme park is among its sights (#708): the park's
+ * long stay (parkStay.ts), lunch in it, and at most one sight more. That is
+ * the landmark when the park is a companion (金橋 by 巴拿山), else the companion
+ * nearest the park and not inside it, if the full stay still fits. Undefined
+ * without a park, or when the day is too short for a longer stay than usual.
+ */
+function parkDay(
+  { sights, chosen = 1 }: LandmarkDayTrip,
+  minutesThere: number,
+): { sights: PlaceCandidate[]; stays: number[] } | undefined {
+  const park = sights.find((s) => parkStayMinutes(s, sights));
+  const fullStay = park && parkStayMinutes(park, sights);
+  if (!park || !fullStay) return undefined;
+  const timeLeft = (others: number) =>
+    minutesThere - others * (SIGHT_MINUTES + BETWEEN_SIGHTS_MINUTES);
+
+  const kept = sights.filter((s, i) => i < chosen || s === park);
+  if (kept.length === 1 && timeLeft(1) >= fullStay) {
+    const kmToPark = (s: PlaceCandidate) =>
+      haversineKm(park.lat, park.lng, s.lat, s.lng);
+    const [beside] = sights
+      .filter(
+        (s) => s !== park && !s.containingPlaceIds?.includes(park.placeId),
+      )
+      .sort((a, b) => kmToPark(a) - kmToPark(b));
+    if (beside) kept.push(beside);
+  }
+  const parkMinutes = Math.min(fullStay, timeLeft(kept.length - 1));
+  if (parkMinutes <= SIGHT_MINUTES) return undefined;
+  return {
+    sights: kept,
+    stays: kept.map((s) => (s === park ? parkMinutes : SIGHT_MINUTES)),
   };
 }
 
 /**
  * The day's blocks: the sights in turn as on a classic day trip, or the whole
  * day at the landmark when nothing is around it. 「搭車」 without a car: these
- * are sights, not towns with a station (no train goes up 巴拿山).
+ * are sights, not towns with a station (no train goes up 巴拿山). A theme park
+ * among them gets its long stay (parkDay).
  */
 export function landmarkTripEvents(
   trip: LandmarkDayTrip,
@@ -126,7 +169,9 @@ export function landmarkTripEvents(
   travel: DayTripTravel,
 ): DayFixedEvents {
   const [landmark] = trip.sights;
-  if (trip.sights.length === 1)
+  const minutes = travelMinutes(trip.km);
+  const park = parkDay(trip, dayEndMinute - dayStartMinute - minutes * 2);
+  if (trip.sights.length === 1 && !park)
     return [
       suburbTripEvent(
         landmark,
@@ -137,10 +182,9 @@ export function landmarkTripEvents(
         travel,
       ),
     ];
-  const minutes = travelMinutes(trip.km);
   const by = travel === "drive" ? "開車" : "搭車";
   return classicTripEvents(
-    { town: landmark.name, km: trip.km, sights: trip.sights },
+    { town: landmark.name, km: trip.km, sights: park?.sights ?? trip.sights },
     city,
     dayStartMinute,
     dayEndMinute,
@@ -149,6 +193,7 @@ export function landmarkTripEvents(
       minutes,
       out: `一日遊：從${city}${by}約 ${hoursLabel(minutes)}到${landmark.name}`,
       back: `傍晚${by}回${city}，約 ${hoursLabel(minutes)}`,
+      ...(park ? { stays: park.stays } : {}),
     },
   );
 }
