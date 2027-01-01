@@ -265,6 +265,32 @@ describe("findSeasonalDay", () => {
     expect(day?.highlights.map((h) => h.place.placeId)).not.toContain("東福寺");
   });
 
+  it("drops a place whose opening hours say it is closed that day (#735)", async () => {
+    aiReturns(fall);
+    textSearchMock.mockImplementation(async (name: string) => [
+      name === "東福寺"
+        ? { ...byName[name], openingHours: "Mo-Su 09:00-17:00; Nov 20 off" }
+        : byName[name],
+    ]);
+    const osm = {
+      ...placeSource,
+      name: "osm" as const,
+      accessOf: () => ({}),
+    };
+
+    const day = await findSeasonalDay(
+      "京都",
+      kyoto,
+      osm,
+      "2026-11-20",
+      "m",
+      new Set(),
+    );
+
+    expect(day?.highlights.length).toBeGreaterThan(0);
+    expect(day?.highlights.map((h) => h.place.placeId)).not.toContain("東福寺");
+  });
+
   it("drops a snow sight without last year's snow", async () => {
     aiReturns({
       label: "雪景",
