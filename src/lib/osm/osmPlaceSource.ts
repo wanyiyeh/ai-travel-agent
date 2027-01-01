@@ -33,6 +33,7 @@ import { isExtraOnly, riskOf } from "./extraPlaceTypes";
 import { kindLineOf } from "./kindLine";
 import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
+import { withoutFalseLodging } from "./lodgingExclusions";
 import { createNearbyLandmarks } from "./nearbyLandmarks";
 import { OPENING_HOURS_OVERRIDES } from "./openingHoursOverrides";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
@@ -111,7 +112,7 @@ export function createOsmPlaceSource(
   files: readonly PlaceFile[],
   describe: DescriptionLookup = noDescriptions,
 ): PlaceSource {
-  const places = files.flatMap((f) => f.places);
+  const places = files.flatMap((f) => f.places.map(withoutFalseLodging));
   const cities = files.flatMap((f) => f.cities);
   const countryOf = new Map(
     files.flatMap((f) => f.places.map((p) => [p.id, f.country] as const)),
