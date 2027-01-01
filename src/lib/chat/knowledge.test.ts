@@ -151,8 +151,11 @@ describe("knowledgeCountries", () => {
     expect(knowledgeCountries(flights("NRT", "ICN"))).toEqual(["jp", "kr"]);
     expect(knowledgeCountries(flights("BKK"))).toEqual(["th"]);
     expect(knowledgeCountries(flights("NRT", "BKK"))).toEqual(["jp", "th"]);
-    expect(knowledgeCountries(flights("SIN", "NRT"))).toEqual(["jp"]);
-    expect(knowledgeCountries(flights("SIN"))).toEqual([]);
+    expect(knowledgeCountries(flights("SIN", "KUL"))).toEqual(["sg", "my"]);
+    expect(knowledgeCountries(flights("HAN", "SGN"))).toEqual(["vn"]);
+    expect(knowledgeCountries(flights("HKG", "MFM"))).toEqual(["hk", "mo"]);
+    expect(knowledgeCountries(flights("CDG", "NRT"))).toEqual(["jp"]);
+    expect(knowledgeCountries(flights("CDG"))).toEqual([]);
     expect(knowledgeCountries(null)).toEqual([]);
   });
 });
@@ -183,7 +186,7 @@ describe("findTripKnowledge", () => {
 
   it("is unsupported for a country without articles", async () => {
     expect(
-      await findTripKnowledge("tipping", trip("新加坡", flights("SIN"))),
+      await findTripKnowledge("tipping", trip("巴黎", flights("CDG"))),
     ).toEqual({ status: "unsupported" });
   });
 
@@ -221,6 +224,23 @@ describe("cityArticles", () => {
     expect(cityArticles(["大城", "喀比", "清邁"], thailand)).toEqual([
       "Ayutthaya",
       "Krabi Town",
+    ]);
+  });
+
+  it("finds an article for a city with only its own Latin name", () => {
+    const malaysia = {
+      base: {
+        file: { ...japan, country: "my" },
+        articles: new Map([
+          ["Cameron Highlands", article("Cameron Highlands", "city")],
+        ]),
+      },
+      cities: [
+        { id: "n1", place: "town", name: "Tanah Rata", lat: 4.47, lng: 101.38 },
+      ],
+    } as unknown as Parameters<typeof cityArticles>[1];
+    expect(cityArticles(["金馬崙高原"], malaysia)).toEqual([
+      "Cameron Highlands",
     ]);
   });
 });
