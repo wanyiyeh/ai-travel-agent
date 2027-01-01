@@ -133,7 +133,7 @@ import {
   type FixedBlock,
   type Pace,
 } from "@/lib/scheduler/assignTimeSlots";
-import { parkStayMinutes } from "@/lib/parkStay";
+import { getsDayFirst, parkStayMinutes } from "@/lib/parkStay";
 
 /**
  * Whether the place behind a stop is closed all of `date` by its OSM
@@ -2517,6 +2517,7 @@ async function generateDayStopsViaScheduler(
           dayEndMinute,
         ),
       onePerDay: (c: StopCandidate) => isDistrictStop(candidateById, c),
+      getsDayFirst: (c: StopCandidate) => getsDayFirst(c.id),
       ...nearRulesFor(placeSource),
     };
     // Which places go on which day: `dayCounts[i]` of `from` on day i, topped

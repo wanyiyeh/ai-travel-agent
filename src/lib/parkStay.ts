@@ -22,6 +22,20 @@ const NOT_A_LONG_STAY: ReadonlySet<string> = new Set([
   "osm:w1268307618", // ภูเก็ตแฟนตาซี
 ]);
 
+/**
+ * Parks that get a day before the sights near the lodging do (#729): 香港海洋公園,
+ * 5km from a hotel in 中環, lost its day to lesser sights next to the hotel.
+ * By id, so parks elsewhere are planned as before.
+ */
+const OWN_DAY_FIRST: ReadonlySet<string> = new Set([
+  "osm:r3676813", // 香港海洋公園
+]);
+
+/** Whether the trip should give this park a day ahead of other sights. */
+export function getsDayFirst(placeId: string): boolean {
+  return OWN_DAY_FIRST.has(placeId);
+}
+
 /** Whether a better known sight is beside the park: 花屋敷 by 淺草寺. */
 export function isBesideBetterKnown(
   park: PlaceCandidate,
