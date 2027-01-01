@@ -208,7 +208,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 4. **名稱**：
    - `npm run osm-names -- batches <國家> --city=<城市>` 匯出一個城市，不加 `--city` 就是全部。找不到熱門城市時會停下來，回第 1 步補 `CITY_ALIASES`。
    - 請 session 照每個 `batch-*.md` 裡的規則，把回覆存成同名的 `.json`。先做一個城市給使用者看過，再做其他城市。
-   - `npm run osm-names -- import <資料夾>` 檢查後併入 `.cache/osm/names/<國家>.csv`，印出退回的地點與原因。使用者改過的名稱在檔裡標 `source=human`，之後匯入不會覆蓋。
+   - `npm run osm-names -- import <資料夾>` 檢查後併入 `.cache/osm/names/<國家>.csv`，印出退回的地點與原因。使用者改過的名稱在檔裡標 `source=human`，之後匯入不會覆蓋。OSM 自帶的繁體名稱有錯時，名稱檔蓋不過它，改加進 `src/lib/osm/placeNameOverrides.ts` 再打包。
 5. `npm run osm-package -- <國家> .cache/osm/names/<國家>.csv`：打包。
 6. 評分與介紹：照上面「更新 OSM 地點檔」的第 5、6 步，介紹用 session 寫。評分要付費，先問（R1）。
 7. **試排**：本機 `.env` 的 `OSM_PLACE_COUNTRIES` 加上國家代碼，暫時不設 `R2_*`（否則讀的是 R2 的地點檔），用 `npm run dev:mock` 以管理者帳號產生兩個城市的行程。Claude 是真的，先問（R1）。使用者依 [ADR-0020](adr/0020-osm-by-country-after-quality-gate.md) 的三項標準（景點、餐廳、名稱）判斷。

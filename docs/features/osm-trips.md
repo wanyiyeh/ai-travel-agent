@@ -12,6 +12,7 @@ source:
   - src/lib/osm/fullPool.ts
   - src/lib/osm/placeFileStore.ts
   - src/lib/osm/placeFile.ts
+  - src/lib/osm/placeNameOverrides.ts
   - src/lib/osm/importFeatures.ts
   - src/lib/osm/extraPlaceTypes.ts
   - src/lib/osm/arrivalPoints.ts
@@ -205,6 +206,7 @@ flowchart TD
 - 往返交通用直線距離以市區電車估計，公車班次少的鄉下會低估；移動日抵達後與返程日沒有扣（ADR-0049）。
 - 代表景點只看候選池裡最高分的景點，範圍外的只有停留夠長、排得到一日遊時才會出現（ADR-0049、ADR-0055）；同分的漏掉好幾個時，除了補空白的天，每段停留只換一天（ADR-0053、ADR-0057）；只開清晨的景點（例如河內的胡志明紀念堂）照一般出門時間與停留時間排不進去。
 - 越南標籤與店名都看不出是咖啡店的餐廳，仍可能排進午晚餐；只寫咖啡、實際供應正餐的店則不會排進（#701）。
+- OSM 自帶的繁體名稱有錯時，在 `src/lib/osm/placeNameOverrides.ts` 依 OSM id 更正，優先於 OSM 的名稱與名稱檔。
 - 泰國只有熱門城市範圍內的知名地點有中文名與介紹，餐廳、住宿多半顯示英文名或原文（ADR-0052）；聊天的旅遊知識只有日韓。
 
 ## 相關連結
