@@ -115,7 +115,7 @@ plan: PLAN-010, PLAN-011, PLAN-012, PLAN-013, PLAN-015, PLAN-016, PLAN-017, PLAN
 
 ## 一句話
 
-日本、韓國、泰國、越南、新加坡的行程怎麼不呼叫 Google，改用 OpenStreetMap（OSM）的地點與估算的交通時間產生、編輯與顯示。
+日本、韓國、泰國、越南、新加坡、馬來西亞的行程怎麼不呼叫 Google，改用 OpenStreetMap（OSM）的地點與估算的交通時間產生、編輯與顯示。
 
 ## 流程
 
