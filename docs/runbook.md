@@ -164,7 +164,7 @@ GCP 的每日配額以請求次數設定，分不出當天用的是不是免費�
 2. `npm run osm-import -- jp kr`：下載 Geofabrik 的新檔，匯入本機 `travel_osm`（免費）。只會動指定的國家。只改了匯入規則、不想換資料日期時加 `--local`，用已下載的檔案：景點分數以版本保存，換日期就要重新評分。
 3. `npm run osm-names -- wikidata`、`npm run osm-names -- export`：抓熱門度、中文名與座標（座標用來確認 wikidata 是地點本身，ADR-0030）、匯出待翻清單；翻譯由使用者自己的程式做，`npm run osm-names -- check <檔案>` 通過才繼續。只翻熱門城市的國家（泰國）改用下面「加一個新國家」的第 4 步。
 4. `npm run osm-package -- <國家> <翻譯檔>`：打包成 `.cache/osm/packages/<國家>-<資料日期>.json.br`。輸出會列出被拒絕的 wikidata 連結與拿掉的宗教場所；照抄錯誤條目中文名的譯名先顯示原文，清單寫在 `.cache/osm/packages/<國家>-retranslate.csv`，交給翻譯程式重翻後再打包一次。重翻後仍在清單裡的，多半是跟錯誤條目同名的真地點（東福寺、豐南門）：使用者確認後用翻譯程式的 `import-review` 匯入成人工譯名（`source=human`），打包就不再擋（ADR-0032）。
-5. `npm run osm-score -- <國家>`：印要評分的城市、名單大小與估算（ADR-0031）。**付費，要先問（R1）**：`--yes` 每個還沒評過的城市呼叫 Claude 一次，分數存在 `.cache/osm/sight-scores/<國家>-<版本>.json` 並寫進地點檔。之後同版本重新打包（例如重翻譯名後）會自動套用，不用再跑。
+5. `npm run osm-score -- <國家>`：印要評分的城市、名單大小與估算（ADR-0031）。**付費，要先問（R1）**：`--yes` 每個還沒評過的城市呼叫 Claude 一次，分數存在 `.cache/osm/sight-scores/<國家>-<版本>.json` 並寫進地點檔。之後同版本重新打包（例如重翻譯名後）會自動套用，不用再跑。分數明顯不對的寫進 `src/lib/osm/sightScoreOverrides.ts`，優先於 Claude 的分數，再重新打包一次（[ADR-0072](adr/0072-sight-score-overrides.md)）。
    第 4、5 步也會用匯入時的範圍（`.cache/osm/<國家>.geojsonseq`）標出「在另一個景點裡面」的景點（#656）。輸出說找不到匯出檔時，上傳前用 `npm run osm-part-of -- <國家> --export-dir=<資料夾> --write` 補上，要用打包時的同一份匯出檔。
 
    第 4 步也用同一份範圍替日本的湖泊、國家公園找抵達位置（#682），並列出每一筆用了哪裡。輸出說找不到匯出檔時，這些地點都沒有抵達位置，要有匯出檔再重新打包。

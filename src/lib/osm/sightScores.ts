@@ -116,6 +116,7 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "沙壩",
     "芽莊",
     "富國島",
+    "寧平",
   ],
   // #675: the whole country is one city.
   sg: ["新加坡"],

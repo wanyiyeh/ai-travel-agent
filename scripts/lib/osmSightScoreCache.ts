@@ -15,6 +15,7 @@ import {
   mergeCityScores,
   type CityScores,
 } from "@/lib/osm/sightScores";
+import { withScoreOverrides } from "@/lib/osm/sightScoreOverrides";
 
 const SCORE_DIR = join(".cache", "osm", "sight-scores");
 const CACHE_FORMAT = 1;
@@ -121,13 +122,19 @@ export function cacheFromPlaceFile(
   return cache;
 }
 
-/** The places with the cache's scores written in, and how many got one. */
+/**
+ * The places with the cache's scores written in, corrected by hand where
+ * sightScoreOverrides.ts says so, and how many got one.
+ */
 export function withCachedScores(
   places: readonly PackagedPlace[],
   cache: SightScoreCache,
 ): { places: PackagedPlace[]; scored: number; cities: number } {
   const cities = Object.values(cache.cities);
-  const out = applySightScores(places, mergeCityScores(places, cities));
+  const out = applySightScores(
+    places,
+    withScoreOverrides(mergeCityScores(places, cities)),
+  );
   return {
     places: out,
     scored: out.filter((p) => p.score !== undefined).length,
