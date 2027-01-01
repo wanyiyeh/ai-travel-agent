@@ -172,6 +172,77 @@ export const NAMED_SIGHTS: Readonly<
     w306982652: { tourism: "attraction" }, // 戀愛巷
     w229205167: { tourism: "attraction" }, // 黑沙海灘
   },
+  // The user agreed (#744, 2027-01-01). Colleges are universities in OSM,
+  // stadiums sports grounds; a street is one of its stretches.
+  gb: {
+    w355968075: { tourism: "attraction" }, // 皇家一英里
+    n31209291: { tourism: "attraction" }, // 亞瑟王座
+    w192212388: { tourism: "attraction" }, // 草市場
+    r298677: { tourism: "attraction" }, // 灰衣修士教堂墓地
+    n258016781: { tourism: "attraction" }, // 忠犬巴比雕像
+    w40009516: { tourism: "attraction" }, // 舊卡爾頓公墓
+    r10070597: { tourism: "attraction" }, // 福斯橋
+    w1290487669: { tourism: "attraction" }, // 默里菲爾德體育場
+    w503032643: { tourism: "attraction" }, // 格蘭昆奇蒸餾廠
+    w659424463: { tourism: "attraction" }, // 千禧橋
+    w4244999: { tourism: "attraction" }, // 唐寧街
+    w268533448: { tourism: "attraction" }, // 格林威治皇家天文台
+    w161559801: { tourism: "attraction" }, // O2體育館
+    r4268203: { tourism: "attraction" }, // 溫布頓網球場
+    n2290086954: { tourism: "attraction" }, // 柯芬園
+    w189773715: { tourism: "attraction" }, // 唐人街
+    w148893344: { tourism: "attraction" }, // 艾比路
+    w25651711: { tourism: "attraction" }, // 酋長球場
+    w5986169: { tourism: "attraction" }, // 史丹佛橋球場
+    w538300255: { tourism: "attraction" }, // 托登罕熱刺球場
+    r9653407: { tourism: "attraction" }, // 羅德板球場
+    w4253555: { tourism: "attraction" }, // 特維克納姆體育場
+    w4999977: { tourism: "attraction" }, // 布朗普頓公墓
+    n389783501: { tourism: "attraction" }, // 泰晤士河防洪閘
+    n25507034: { tourism: "attraction" }, // 不列顛戰役紀念碑
+    n1929011546: { tourism: "attraction" }, // 夏洛克·福爾摩斯雕像
+    w1222922473: { tourism: "attraction" }, // 白廳紀念碑
+    w207444024: { tourism: "attraction" }, // 草莓山莊
+    r5392: { tourism: "attraction" }, // 九曲湖
+    w739034943: { tourism: "attraction" }, // 約克城牆
+    w57854218: { tourism: "attraction" }, // 聖瑪麗修道院
+    w131438269: { tourism: "attraction" }, // 費爾法克斯府
+    w369771678: { tourism: "attraction" }, // 普爾特尼橋
+    w49549786: { tourism: "attraction" }, // 圓形廣場
+    w119916405: { tourism: "attraction" }, // 格拉斯頓伯里修道院
+    w377466789: { tourism: "attraction" }, // 西爾布利山
+    n370206805: { tourism: "attraction" }, // 西肯尼特長塚
+    n26008741: { tourism: "attraction" }, // 庫姆堡
+    w23679616: { tourism: "attraction" }, // 牛津大學基布爾學院
+    w292047265: { tourism: "attraction" }, // 聖約翰學院
+    w146574165: { tourism: "attraction" }, // 湯姆塔
+    r10452682: { tourism: "attraction" }, // 羅爾萊特石群
+    n31374891: { tourism: "attraction" }, // 黑丁頓鯊魚
+    w151180819: { tourism: "attraction" }, // 劍橋大學三一學院
+    w164848644: { tourism: "attraction" }, // 劍橋大學國王學院
+    r18331224: { tourism: "attraction" }, // 劍橋大學聖約翰學院
+    w148215569: { tourism: "attraction" }, // 劍橋大學王后學院
+    w139308034: { tourism: "attraction" }, // 劍橋大學克萊爾學院
+    w31773719: { tourism: "attraction" }, // 劍橋大學彭布羅克學院
+    w4260517: { tourism: "attraction" }, // 劍橋大學耶穌學院
+    w570076432: { tourism: "attraction" }, // 數學橋
+    w576816647: { tourism: "attraction" }, // 嘆息橋
+    r9449788: { tourism: "attraction" }, // 萊恩圖書館
+    n298290448: { tourism: "attraction" }, // 聖體鐘
+    w4162070: { tourism: "attraction" }, // 劍橋美軍公墓
+    w99403577: { tourism: "attraction" }, // 老特拉福德球場
+    w26329734: { tourism: "attraction" }, // 曼徹斯特市球場
+    n3931275877: { tourism: "attraction" }, // 切塔姆圖書館
+    r5409378: { tourism: "attraction" }, // 曼徹斯特市政廳
+    n6321368786: { tourism: "attraction" }, // 波提哥圖書館
+    n29133498: { tourism: "attraction" }, // 金德斯考特峰
+    w4830206: { tourism: "attraction" }, // 安菲爾德球場
+    n4511184490: { tourism: "attraction" }, // 洞穴俱樂部
+    w155196188: { tourism: "attraction" }, // 阿爾伯特碼頭
+    r6524513: { tourism: "attraction" }, // 利物浦港務大廈
+    n2265081206: { tourism: "attraction" }, // 陽光港
+    n5342286304: { tourism: "attraction" }, // 超級羊香蕉
+  },
 };
 
 /**
@@ -232,6 +303,7 @@ export const WIKIDATA_CORRECTIONS: Readonly<
     n348160621: "Q2409878", // 藍衣藝術中心
     w663461157: "Q3403027", // 諾頓小修道院
     w566643156: "Q7721474", // 卡什巴俱樂部
+    r18331224: "Q691283", // 劍橋大學聖約翰學院
   },
 };
 
@@ -563,7 +635,8 @@ export function featureToRow(
   const tagged = hawker ? { ...single, ...HAWKER_CENTRE_KIND } : single;
   const [lng, lat] = point;
   const place = String(feature.properties.place ?? "");
-  if ((CITY_PLACE_VALUES as readonly string[]).includes(place)) {
+  // A village named as a sight (Castle Combe, #744) is one, not a city.
+  if (!named && (CITY_PLACE_VALUES as readonly string[]).includes(place)) {
     const population = feature.properties.population;
     return {
       table: "city",
