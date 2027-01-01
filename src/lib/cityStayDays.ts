@@ -89,6 +89,8 @@ import { isClosedForSeason, isInClosedArea } from "@/lib/enclosedAreas";
 import { goesRoundBay } from "@/lib/seaCrossings";
 import { withVisitReminders } from "@/lib/visitReminders";
 import { haversineKm } from "@/lib/geo";
+import { withoutMeals } from "@/lib/flightDayMeals";
+import type { MealType } from "@/types/itinerary";
 import { LANDMARK_MIN_KM } from "@/lib/osm/nearbyLandmarks";
 import { isClosedOn } from "@/lib/osm/openingHours";
 import { NIGHT_DISTRICT_TYPE } from "@/lib/osm/placeTypes";
@@ -310,6 +312,8 @@ export type StayDaysInput = {
   firstThemeIndex: number;
   /** The trip's first day starts when the traveler arrives. */
   firstDayStartMinute?: number;
+  /** The trip's first day: meals over before the traveler is in the city (#697). */
+  firstDayMissedMeals?: ReadonlySet<MealType>;
   /** Blocks opening the first day: picking up the rental car, the 國內 way there. */
   firstDayFixed?: DayFixedEvents;
   /** Places the traveler named in chat for a new city (ADR-0037), planned as ordinary stops. */
@@ -997,12 +1001,14 @@ export async function buildStayDays(
     ctx.tripMeals,
     sightseeingEvents.map((e) => e.meals),
   );
+  const missedMeals = (i: number): ReadonlySet<MealType> =>
+    (i === 0 ? input.firstDayMissedMeals : undefined) ?? new Set();
   const lunchOutByDay: unknown[] = [];
   for (const [i, stops] of stopsByDay.entries()) {
     const planned = { ...(mealsByDay[i] ?? {}), ...sightseeingEvents[i].meals };
     const settled = sightseeingEvents[i].meals.lunch ?? dayTrips.get(i)?.lunch;
     lunchOutByDay.push(
-      settled || leaveGaps
+      settled || leaveGaps || missedMeals(i).has("lunch")
         ? planned.lunch
         : (
             await withLunchNearSights(
@@ -1037,7 +1043,7 @@ export async function buildStayDays(
     const seasonal = seasonalDay?.dayIndex === i ? seasonalDay : undefined;
     const film = filmDay?.dayIndex === i ? filmDay : undefined;
     const note = weatherNote(conditionsByDay[i]);
-    const dayMeals: Record<string, unknown> = {
+    const plannedMeals: Record<string, unknown> = {
       ...(mealsByDay[i] ?? {}),
       ...(lunchOutByDay[i] ? { lunch: lunchOutByDay[i] } : {}),
       ...sightseeingEvents[i].meals,
@@ -1052,6 +1058,14 @@ export async function buildStayDays(
         : {}),
       ...(nightMarketByDay.has(i) ? { dinner: nightMarketByDay.get(i) } : {}),
     };
+    // Booked meals stay whatever the time.
+    const dayMeals =
+      missedMeals(i).size > 0
+        ? {
+            ...withoutMeals(plannedMeals, missedMeals(i)),
+            ...sightseeingEvents[i].meals,
+          }
+        : plannedMeals;
     const { meals, mealPositions } =
       nightDistrict?.dayIndex === i
         ? withEveningOut(stops, dayMeals, nightDistrict.placeId)
