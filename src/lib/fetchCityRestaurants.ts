@@ -134,13 +134,14 @@ export async function fetchNearbyPlaceCandidates(
   maxCount = 8,
   detail: PlaceDetail = "basic",
   match: TypeMatch = "any",
-  options: { vegetarianLast?: boolean } = {},
+  options: { vegetarianLast?: boolean; extraTypes?: boolean } = {},
 ): Promise<PlaceCandidate[]> {
   // Google ranks by itself, so there a pool is shared whoever asks.
-  const vegetarianLast =
-    options.vegetarianLast === true && placeSource.name === "osm";
+  const isOsm = placeSource.name === "osm";
+  const vegetarianLast = options.vegetarianLast === true && isOsm;
+  const extraTypes = options.extraTypes === true && isOsm;
   const keyOf = (d: PlaceDetail) =>
-    `nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, d, match)}${vegetarianLast ? ":veglast" : ""}`;
+    `nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, d, match)}${vegetarianLast ? ":veglast" : ""}${extraTypes ? ":extra" : ""}`;
   // Repeats within the request share one pool (requestMemo.ts); nothing is
   // kept past it (ADR-0004).
   const key = keyOf(detail);
@@ -165,6 +166,7 @@ export async function fetchNearbyPlaceCandidates(
         detail,
         match,
         ...(vegetarianLast ? { vegetarianLast } : {}),
+        ...(extraTypes ? { extraTypes } : {}),
       }),
     )) ??
     [];

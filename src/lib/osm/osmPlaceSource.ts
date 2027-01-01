@@ -10,6 +10,7 @@
 // (#482).
 
 import { haversineKm } from "@/lib/geo";
+import { isNearVolcano } from "@/lib/volcanoes";
 import type {
   FoundStation,
   NearbyQuery,
@@ -25,9 +26,10 @@ import {
   toOsmPlaceId,
 } from "@/lib/placeStorage";
 
+import { mayPlanUnasked } from "./arrivalPoints";
 import { COVERED_BY } from "./coveredSights";
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
-import { isExtraOnly } from "./extraPlaceTypes";
+import { isExtraOnly, riskOf } from "./extraPlaceTypes";
 import { kindLineOf } from "./kindLine";
 import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
@@ -225,11 +227,11 @@ export function createOsmPlaceSource(
     name: "osm",
 
     async nearby(q: NearbyQuery) {
-      // Trips don't use the extra types yet; #685 lets in the ones
-      // mayPlanUnasked allows (arrivalPoints.ts).
+      // Only a search that asks for the extra types gets them, so the rest
+      // of a trip is the same with and without them in the file.
       const matched = within(q.coords, q.radiusM).filter(
         (p) =>
-          !isExtraOnly(p) &&
+          (!isExtraOnly(p) || (q.extraTypes === true && mayPlanUnasked(p))) &&
           (q.match === "primary"
             ? q.types.includes(types(p)[0])
             : types(p).some((t) => q.types.includes(t))),
@@ -334,6 +336,19 @@ export function createOsmPlaceSource(
     chainOf(placeId) {
       const place = placeById.get(elementIdOf(placeId) ?? "");
       return place && chainOf(place);
+    },
+
+    accessOf(placeId) {
+      const place = placeById.get(elementIdOf(placeId) ?? "");
+      if (!place) return undefined;
+      const risk = isExtraOnly(place) ? riskOf(place.categories) : undefined;
+      return {
+        ...(place.closedMonths ? { closedMonths: place.closedMonths } : {}),
+        ...(risk === "high" || risk === "reference"
+          ? { highRisk: true as const }
+          : {}),
+        ...(isNearVolcano(place) ? { nearVolcano: true as const } : {}),
+      };
     },
 
     async landmarksOutOf(center) {

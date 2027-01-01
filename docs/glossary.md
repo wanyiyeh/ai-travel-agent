@@ -62,6 +62,7 @@
 | 風險分類       | `PlaceRisk` / `riskOf`                                           | 補收類型能不能自動排：`general` 可以、`high` 要有到得了的證據、`reference`（山頂、火山）不排、`arrival` 只當抵達位置（ADR-0065）                              |
 | 可到訪         | `access` / `VisitorAccess`                                       | Claude 判斷一般旅客到不到得了高風險地點：`yes`、`no`、`unsure`，沒問過就沒有這個欄位；只有 `yes` 能自動排（ADR-0065）                                         |
 | 不開放月份     | `closedMonths`                                                   | 可到訪的地點通常整個月都到不了的月份（1 到 12），全年都到得了就沒有這個欄位                                                                                   |
+| 出發前的提醒   | `withVisitReminders` / `accessOf`                                | 接在地點說明後面，請旅客確認開放狀況與交通，或火山警戒；只有 OSM 行程有（ADR-0065）                                                                           |
 | 熟食中心       | `hawker_centre` / `isHawkerCentre`                               | 新加坡有多家攤位的平價用餐地點；OSM 標成 `food_court`，匯入時依名稱跟商場美食街分開，當成餐廳（ADR-0064）                                                     |
 | 代表景點       | `landmark`（`itineraryCityGen.ts`）                              | 城市候選池裡知名度最高的景點，同分的都算；OSM 行程漏掉任何一個時換掉最弱的一天（ADR-0049、ADR-0053）。跟地點檔的「地標」類別無關                              |
 | 熱門城市       | `SCORED_CITIES`（`src/lib/osm/sightScores.ts`）                  | 一個國家由 Claude 評分的城市；新國家只替這些城市範圍內的知名地點寫中文名稱與介紹（ADR-0052）                                                                  |

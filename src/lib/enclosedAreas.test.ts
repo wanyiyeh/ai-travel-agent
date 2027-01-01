@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { inSameArea, isInClosedArea } from "@/lib/enclosedAreas";
+import {
+  inSameArea,
+  isClosedForSeason,
+  isInClosedArea,
+} from "@/lib/enclosedAreas";
 
 const KAMIKOCHI = { lat: 36.2462, lng: 137.6355 };
 const MYOJIN_BRIDGE = { lat: 36.2526, lng: 137.6662 };
@@ -22,6 +26,21 @@ describe("isInClosedArea", () => {
   it("closes nothing outside", () => {
     expect(isInClosedArea(MATSUMOTO, "2027-01-10")).toBe(false);
     expect(isInClosedArea(NISHIHO_VIEWPOINT, "2027-01-10")).toBe(false);
+  });
+});
+
+describe("isClosedForSeason", () => {
+  it("goes by the place's own months outside the areas", () => {
+    expect(isClosedForSeason(MATSUMOTO, "2027-01-10", [1, 2])).toBe(true);
+    expect(isClosedForSeason(MATSUMOTO, "2027-03-01", [1, 2])).toBe(false);
+    expect(isClosedForSeason(MATSUMOTO, "2027-01-10")).toBe(false);
+  });
+
+  it("goes by an area's exact dates over them", () => {
+    const months = [1, 2, 3, 12];
+    expect(isClosedForSeason(KAMIKOCHI, "2027-04-10", months)).toBe(true);
+    expect(isClosedForSeason(KAMIKOCHI, "2026-11-20", months)).toBe(true);
+    expect(isClosedForSeason(KAMIKOCHI, "2027-05-01", [5])).toBe(false);
   });
 });
 
