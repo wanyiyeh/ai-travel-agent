@@ -192,11 +192,18 @@ export async function searchTextCandidates(
     detail = "basic",
     priceLevels,
     minRating,
-  }: { detail?: PlaceDetail; priceLevels?: number[]; minRating?: number } = {},
+    asked,
+  }: {
+    detail?: PlaceDetail;
+    priceLevels?: number[];
+    minRating?: number;
+    /** The traveler gave the name (TextQuery.asked). */
+    asked?: true;
+  } = {},
 ): Promise<PlaceCandidate[]> {
   const priceKey = priceLevels ? [...priceLevels].sort().join(",") : "";
   const ratingKey = minRating !== undefined ? `:r${minRating}` : "";
-  const memoKey = `text:${query}@${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${includedType ?? ""}:${priceKey}:${detail}${ratingKey}`;
+  const memoKey = `text:${query}@${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${includedType ?? ""}:${priceKey}:${detail}${ratingKey}${asked ? ":asked" : ""}`;
   const candidates =
     (await memoizeSuccessInRequest(memoKey, () =>
       placeSource.searchText({
@@ -207,6 +214,7 @@ export async function searchTextCandidates(
         detail,
         priceLevels,
         minRating,
+        ...(asked ? { asked } : {}),
       }),
     )) ?? [];
   return onSearchIsland(coords, candidates);

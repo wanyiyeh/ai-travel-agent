@@ -128,6 +128,11 @@ export interface TextQuery {
   /** Only places at these price levels (0-4, as `priceLevel`). */
   priceLevels?: number[];
   minRating?: number;
+  /**
+   * The traveler gave the name: also places a trip may not use unasked
+   * (ADR-0065). Only an OpenStreetMap source tells them apart.
+   */
+  asked?: true;
 }
 
 /** Where a found place is: enough to pin it, not to show its name. */
