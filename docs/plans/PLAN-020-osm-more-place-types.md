@@ -1,5 +1,5 @@
 ---
-status: in-progress # draft | approved | in-progress | done
+status: done # draft | approved | in-progress | done
 branch: plan-020-osm-more-place-types
 issue: 678
 created: 2026-12-27
@@ -107,7 +107,7 @@ flowchart LR
 
 ## 完成後遷移清單
 
-- [ ] 功能頁：`docs/features/osm-trips.md`
-- [ ] ADR：任務 3
-- [ ] glossary 新詞：可到訪、抵達位置
-- [ ] `docs/runbook.md`：打包流程多一步判斷
+- [x] 功能頁：`docs/features/osm-trips.md`
+- [x] ADR：任務 3
+- [x] glossary 新詞：可到訪、抵達位置
+- [x] `docs/runbook.md`：打包流程多一步判斷
