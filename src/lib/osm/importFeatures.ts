@@ -143,13 +143,16 @@ export interface NamedSight {
   tourism: "attraction" | "theme_park";
   /** For a line visited from its last point, not its middle. */
   atLineEnd?: boolean;
+  /** For an outline exported as a closed line: its centre, not its edge. */
+  atCentre?: boolean;
 }
 
 /**
  * Well-known sights whose tags are not imported, by country and OSM id
  * (#729, ADR-0077): 海洋公園 is a resort, 大館 an arts centre, 議事亭前地 a pedestrian
- * street. Ids change when a mapper redraws the object; osm-import lists the
- * ones it no longer finds.
+ * street. Spain's are mostly bullrings, squares, towers and beaches (#743).
+ * Ids change when a mapper redraws the object; osm-import lists the ones it
+ * no longer finds.
  */
 export const NAMED_SIGHTS: Readonly<
   Record<string, Readonly<Record<string, NamedSight>>>
@@ -172,6 +175,45 @@ export const NAMED_SIGHTS: Readonly<
     w306982652: { tourism: "attraction" }, // 戀愛巷
     w229205167: { tourism: "attraction" }, // 黑沙海灘
   },
+  es: {
+    // 巴塞隆納
+    r9427554: { tourism: "attraction" }, // 巴特婁之家
+    r9427552: { tourism: "attraction" }, // 阿馬特耶之家
+    w1553718552: { tourism: "attraction" }, // 奎爾酒窖
+    r7333373: { tourism: "attraction" }, // 巴塞隆內塔海灘
+    w618268543: { tourism: "attraction", atCentre: true }, // 舊港
+    r7843002: { tourism: "attraction" }, // 聖菲利普內利廣場
+    // 馬德里
+    w1507411898: { tourism: "attraction" }, // 貝納烏球場
+    w23321768: { tourism: "attraction" }, // 拉斯班塔斯鬥牛場
+    r4777910: { tourism: "attraction" }, // 東方廣場
+    w25850576: { tourism: "attraction" }, // 屠宰場藝術中心
+    // Drawn from Casa de Campo to Rosales, where visitors board.
+    w6174037: { tourism: "attraction", atLineEnd: true }, // 空中纜車
+    w1221366732: { tourism: "attraction" }, // 熊與草莓樹雕像
+    // 塞維亞
+    w310065910: { tourism: "attraction" }, // 吉拉達塔
+    w625244894: { tourism: "attraction" }, // 塞維亞鬥牛場
+    w236420470: { tourism: "attraction" }, // 伊莎貝拉二世橋
+    r1020882: { tourism: "attraction" }, // 皇家煙廠
+    // 格拉納達
+    w218338748: { tourism: "attraction" }, // 聖熱羅尼莫修道院
+    w877473370: { tourism: "attraction" }, // 新廣場
+    // 瓦倫西亞
+    w625039852: { tourism: "attraction" }, // 米格雷特鐘樓
+    r3562063: { tourism: "attraction" }, // 市政廳廣場
+    w636811203: { tourism: "attraction" }, // 王后廣場
+    w150794807: { tourism: "attraction" }, // 馬爾瓦羅薩海灘
+    w209610562: { tourism: "attraction", atCentre: true }, // 阿爾布費拉自然公園
+    // 托雷多
+    r19735463: { tourism: "attraction" }, // 聖馬丁橋
+    r19752600: { tourism: "attraction" }, // 索科多韋爾廣場
+    // 哥多華
+    w96690959: { tourism: "attraction" }, // 馬駒廣場
+    // 塞哥維亞
+    r18226870: { tourism: "attraction" }, // 主廣場
+    r18280545: { tourism: "attraction" }, // 阿索格霍廣場
+  },
 };
 
 /**
@@ -180,7 +222,7 @@ export const NAMED_SIGHTS: Readonly<
  * single houses and nuraghi, so only Claude's score makes one a stop
  * (placeTypes.ts).
  */
-export const ARCHAEOLOGICAL_SITE_COUNTRIES: readonly string[] = ["it"];
+export const ARCHAEOLOGICAL_SITE_COUNTRIES: readonly string[] = ["it", "es"];
 const ARCHAEOLOGICAL_SITE = "archaeological_site";
 
 /**
@@ -219,6 +261,7 @@ export const LANDMARK_COUNTRIES: readonly string[] = [
   "hk",
   "mo",
   "cz",
+  "es",
 ];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
@@ -508,10 +551,16 @@ export function featureToRow(
   if (!type || osmId === undefined || !feature.geometry) return undefined;
   const id = `${type}${osmId}`;
   const named = NAMED_SIGHTS[country]?.[id];
+  const line =
+    feature.geometry.type === "LineString"
+      ? feature.geometry.coordinates
+      : undefined;
   const point =
-    named?.atLineEnd && feature.geometry.type === "LineString"
-      ? feature.geometry.coordinates.at(-1)
-      : representativePoint(feature.geometry);
+    line && named?.atLineEnd
+      ? line.at(-1)
+      : line && named?.atCentre
+        ? ringCentroid(line).at
+        : representativePoint(feature.geometry);
   if (!point || !point.every(Number.isFinite)) return undefined;
   const correctedItem = WIKIDATA_CORRECTIONS[country]?.[id];
   const {

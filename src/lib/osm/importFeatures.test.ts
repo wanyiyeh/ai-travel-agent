@@ -484,6 +484,27 @@ describe("sights named by OSM id (#729)", () => {
       lng: 113.921,
     });
   });
+
+  // Story: a point on its edge put 阿爾布費拉 10 km from its middle (#743).
+  it("puts 阿爾布費拉自然公園 at its centre, not on its outline", () => {
+    const park = (id: number) =>
+      feature(
+        { "@type": "way", "@id": id, name: "Parc Natural de l'Albufera" },
+        {
+          type: "LineString",
+          coordinates: [
+            [0, 39],
+            [2, 39],
+            [2, 41],
+            [0, 41],
+            [0, 39],
+          ],
+        },
+      );
+    const row = featureToRow(park(209610562), "es")?.row;
+    expect(row?.lat).toBeCloseTo(40);
+    expect(row?.lng).toBeCloseTo(1);
+  });
 });
 
 // Story: 赫庫蘭尼姆 is tagged only historic=archaeological_site (#738).
@@ -508,6 +529,12 @@ describe("archaeological sites (#738)", () => {
     expect(osmiumFilterExpressions("it")).toContain(
       "nwr/historic=archaeological_site",
     );
+  });
+
+  it("is one in Spain too, where Itálica is (#743)", () => {
+    expect(
+      featureToRow(site({ name: "Itálica", wikidata: "Q658893" }), "es"),
+    ).toMatchObject({ row: { categories: ["sights"] } });
   });
 
   it("leaves out unknown ones and other countries", () => {
