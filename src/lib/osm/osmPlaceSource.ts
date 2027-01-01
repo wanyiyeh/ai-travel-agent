@@ -25,6 +25,7 @@ import {
   toOsmPlaceId,
 } from "@/lib/placeStorage";
 
+import { COVERED_BY } from "./coveredSights";
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
 import { isExtraOnly } from "./extraPlaceTypes";
 import { kindLineOf } from "./kindLine";
@@ -183,6 +184,7 @@ export function createOsmPlaceSource(
     placeDescription?: string,
   ): PlaceCandidate {
     const fame = fameOf(p);
+    const inside = [...(p.partOf ?? []), ...(COVERED_BY[p.id] ?? [])];
     // A meal or lodging nobody wrote about still says what it is (ADR-0028).
     const description = placeDescription ?? kindLineOf(p);
     return {
@@ -195,7 +197,9 @@ export function createOsmPlaceSource(
       types: types(p),
       ...nationalCuisine(p),
       ...(fame !== undefined ? { fame } : {}),
-      ...(p.partOf ? { containingPlaceIds: p.partOf.map(toOsmPlaceId) } : {}),
+      ...(inside.length > 0
+        ? { containingPlaceIds: inside.map(toOsmPlaceId) }
+        : {}),
       ...detailsOf(p),
       ...(description ? { placeDescription: description } : {}),
     };

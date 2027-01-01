@@ -896,3 +896,26 @@ describe("partitionCandidatesByDay with places next to each other", () => {
     expect(day.map((c) => c.id)).toEqual([cathedral.id, opera.id]);
   });
 });
+
+describe("a long stay (#700)", () => {
+  it("leaves its day room for one other stop, the rest for other days", () => {
+    const pool = [
+      { ...candidate("park", 0, 0, 5), stayMinutes: 360 },
+      candidate("a", 0, 0, 4.5),
+      candidate("b", 0, 0, 4),
+      candidate("c", 0, 0, 3.5),
+    ];
+    const days = partitionCandidatesByDay(pool, [3, 3]);
+    expect(days.map((d) => d.map((c) => c.id))).toEqual([
+      ["park", "a"],
+      ["b", "c"],
+    ]);
+  });
+
+  it("isn't topped up past that", () => {
+    const park = { ...candidate("park", 0, 0, 5), stayMinutes: 360 };
+    const day = [park, candidate("a", 0, 0)];
+    const extra = [candidate("b", 0, 0)];
+    expect(fillShortDays([day], [park], [3], extra)).toEqual([day]);
+  });
+});

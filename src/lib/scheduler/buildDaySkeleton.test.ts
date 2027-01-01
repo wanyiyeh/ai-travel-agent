@@ -385,3 +385,24 @@ describe("buildDaySkeleton with opening hours", () => {
     });
   });
 });
+
+describe("a long stay (#700)", () => {
+  const park = { id: "park", lat: 1.25, lng: 103.82, stayMinutes: 360 };
+  const museum = { id: "museum", lat: 1.29, lng: 103.85, type: "museum" };
+  const day = {
+    count: 2,
+    origin: museum,
+    dayStartMinute: 9 * 60,
+    dayEndMinute: 18 * 60,
+  };
+
+  it("runs through lunch instead of waiting for it to be over", () => {
+    const [stop] = buildDaySkeleton([park], { ...day, count: 1 });
+    expect([stop.startMinute, stop.endMinute]).toEqual([9 * 60, 15 * 60]);
+  });
+
+  it("goes first when it would end too late after the other stop", () => {
+    const result = buildDaySkeleton([museum, park], day);
+    expect(result.map((s) => s.id)).toEqual(["park", "museum"]);
+  });
+});

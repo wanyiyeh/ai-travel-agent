@@ -10,6 +10,8 @@ export type StopCandidate = {
   groupId?: string;
   /** Multiplies the score, e.g. an accessible entrance on a 長輩 trip. */
   boost?: number;
+  /** Most of a day, lunch included (a theme park, parkStay.ts); omit for the usual stay of its type. */
+  stayMinutes?: number;
 };
 
 export type SelectAndOrderStopsOptions = {
@@ -36,7 +38,7 @@ const DISTANCE_REFERENCE_KM = 3;
 export function distanceFactor(
   candidate: StopCandidate,
   anchor: { lat: number; lng: number },
-  referenceKm = DISTANCE_REFERENCE_KM
+  referenceKm = DISTANCE_REFERENCE_KM,
 ): number {
   const km = haversineKm(anchor.lat, anchor.lng, candidate.lat, candidate.lng);
   return 1 / (1 + km / referenceKm);
@@ -53,16 +55,21 @@ export function scoreCandidate(
   candidate: StopCandidate,
   interestWeights: Record<string, number>,
   anchor?: { lat: number; lng: number },
-  referenceKm = DISTANCE_REFERENCE_KM
+  referenceKm = DISTANCE_REFERENCE_KM,
 ): number {
   const baseRating = candidate.rating ?? DEFAULT_RATING;
   const weight = candidate.type ? (interestWeights[candidate.type] ?? 1) : 1;
-  return baseRating * weight * (candidate.boost ?? 1) * (anchor ? distanceFactor(candidate, anchor, referenceKm) : 1);
+  return (
+    baseRating *
+    weight *
+    (candidate.boost ?? 1) *
+    (anchor ? distanceFactor(candidate, anchor, referenceKm) : 1)
+  );
 }
 
 function nearestNeighborOrder(
   candidates: StopCandidate[],
-  origin: { lat: number; lng: number }
+  origin: { lat: number; lng: number },
 ): StopCandidate[] {
   const remaining = [...candidates];
   const ordered: StopCandidate[] = [];
@@ -72,7 +79,12 @@ function nearestNeighborOrder(
     let nearestIndex = 0;
     let nearestDistanceKm = Infinity;
     remaining.forEach((candidate, index) => {
-      const distanceKm = haversineKm(current.lat, current.lng, candidate.lat, candidate.lng);
+      const distanceKm = haversineKm(
+        current.lat,
+        current.lng,
+        candidate.lat,
+        candidate.lng,
+      );
       if (distanceKm < nearestDistanceKm) {
         nearestDistanceKm = distanceKm;
         nearestIndex = index;
@@ -111,13 +123,17 @@ function nearestNeighborOrder(
  */
 export function selectAndOrderStops(
   candidates: StopCandidate[],
-  options: SelectAndOrderStopsOptions
+  options: SelectAndOrderStopsOptions,
 ): StopCandidate[] {
   const { count, origin, interestWeights = {}, anchor } = options;
   if (count <= 0 || candidates.length === 0) return [];
 
   const selected = [...candidates]
-    .sort((a, b) => scoreCandidate(b, interestWeights, anchor) - scoreCandidate(a, interestWeights, anchor))
+    .sort(
+      (a, b) =>
+        scoreCandidate(b, interestWeights, anchor) -
+        scoreCandidate(a, interestWeights, anchor),
+    )
     .slice(0, count);
 
   const startPoint = origin ?? selected[0];
