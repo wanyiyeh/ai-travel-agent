@@ -218,6 +218,7 @@ export const LANDMARK_COUNTRIES: readonly string[] = [
   "jp",
   "hk",
   "mo",
+  "tw",
   "cz",
 ];
 /** Building values never worth a visit, left out of landmarks. */
