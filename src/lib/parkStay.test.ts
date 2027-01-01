@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { claudeSightScore } from "@/lib/osm/ranking";
 import type { PlaceCandidate } from "@/lib/placeSource";
-import { PARK_STAY_MINUTES, parkStayMinutes } from "./parkStay";
+import { getsDayFirst, PARK_STAY_MINUTES, parkStayMinutes } from "./parkStay";
 
 const place = (
   placeId: string,
@@ -44,5 +44,12 @@ describe("parkStayMinutes (#700)", () => {
 
   it("leaves out what is only tagged as a theme park", () => {
     expect(parkStayMinutes(place("osm:w370342656", 9), [])).toBeUndefined();
+  });
+});
+
+describe("getsDayFirst (#729)", () => {
+  it("is 香港海洋公園, not other parks", () => {
+    expect(getsDayFirst("osm:r3676813")).toBe(true);
+    expect(getsDayFirst("osm:w1")).toBe(false);
   });
 });
