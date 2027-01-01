@@ -569,6 +569,46 @@ describe("the extra place types (PLAN-020)", () => {
     expect(await search(true)).toEqual(["osm:n1"]);
   });
 
+  it("finds by name only what a trip may use unasked, unless the traveler gave the name (#686)", async () => {
+    const at = { lat: TOKYO.lat, lng: TOKYO.lng };
+    const moiwa = createOsmPlaceSource([
+      {
+        ...file,
+        places: [
+          place({
+            id: "n1",
+            name: "藻岩山",
+            categories: ["peaks"],
+            kind: { natural: "peak" },
+            sitelinks: 8,
+          }),
+          place({
+            id: "w2",
+            name: "藻岩山 山頂展望台",
+            categories: ["sights"],
+            kind: { tourism: "viewpoint" },
+          }),
+          lake("n3", { name: "不明湖", access: "unsure" }),
+          lake("n4", { name: "行ける湖", access: "yes" }),
+        ],
+      },
+    ]);
+    const found = async (query: string, asked?: true) =>
+      (await moiwa.searchText({
+        query,
+        coords: at,
+        radiusM: 10_000,
+        detail: "basic",
+        ...(asked ? { asked } : {}),
+      }))!.map((p) => p.placeId);
+
+    expect(await found("藻岩山")).toEqual(["osm:w2"]);
+    expect(await found("不明湖")).toEqual([]);
+    expect(await found("行ける湖")).toEqual(["osm:n4"]);
+    expect(await found("藻岩山", true)).toEqual(["osm:n1"]);
+    expect(await found("不明湖", true)).toEqual(["osm:n3"]);
+  });
+
   it("tells what is known of getting to a place", () => {
     expect(withLakes.accessOf!("osm:n1")).toEqual({
       closedMonths: [1, 2],

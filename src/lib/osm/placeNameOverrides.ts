@@ -17,4 +17,9 @@ export const PLACE_NAME_OVERRIDES: Readonly<Record<string, Override>> = {
     reason:
       "OSM has 原始人 (primitive people); Orang Asli are indigenous peoples",
   },
+  w257882278: {
+    name: "ニッカウヰスキー北海道工場 余市蒸留所",
+    zh: "余市蒸溜所",
+    reason: "OSM has nikka whisky 工廠, which doesn't say which distillery",
+  },
 };

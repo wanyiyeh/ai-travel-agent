@@ -33,7 +33,9 @@ import { isExtraOnly, riskOf } from "./extraPlaceTypes";
 import { kindLineOf } from "./kindLine";
 import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
+import { withoutFalseLodging } from "./lodgingExclusions";
 import { createNearbyLandmarks } from "./nearbyLandmarks";
+import { OPENING_HOURS_OVERRIDES } from "./openingHoursOverrides";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
   displayNameOf,
@@ -90,8 +92,10 @@ function detailsOf(
 ): Pick<PlaceCandidate, "openingHours" | "website" | "cuisine"> {
   const tags = p.tags ?? {};
   const website = safeWebsite(tags.website ?? tags["contact:website"]);
+  const openingHours =
+    OPENING_HOURS_OVERRIDES[p.id]?.hours ?? tags.opening_hours;
   return {
-    ...(tags.opening_hours ? { openingHours: tags.opening_hours } : {}),
+    ...(openingHours ? { openingHours } : {}),
     ...(website ? { website } : {}),
     ...(tags.cuisine ? { cuisine: tags.cuisine } : {}),
   };
@@ -108,7 +112,7 @@ export function createOsmPlaceSource(
   files: readonly PlaceFile[],
   describe: DescriptionLookup = noDescriptions,
 ): PlaceSource {
-  const places = files.flatMap((f) => f.places);
+  const places = files.flatMap((f) => f.places.map(withoutFalseLodging));
   const cities = files.flatMap((f) => f.cities);
   const countryOf = new Map(
     files.flatMap((f) => f.places.map((p) => [p.id, f.country] as const)),
@@ -250,7 +254,11 @@ export function createOsmPlaceSource(
             q.coords,
           )
         : findByName(
-            within(q.coords, NAME_SEARCH_MAX_KM * 1000),
+            // Before matching, so the next best match is found instead: the
+            // viewpoint on 藻岩山 rather than its peak (#686).
+            within(q.coords, NAME_SEARCH_MAX_KM * 1000).filter(
+              (p) => q.asked === true || mayPlanUnasked(p),
+            ),
             cities,
             q.query,
             q.coords,
