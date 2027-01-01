@@ -141,6 +141,8 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "kopitiam",
     ],
   },
+  // Most Czech kitchens are tagged 「regional」, which counts anywhere (#737).
+  cz: { cuisines: ["czech", "bohemian", "moravian"] },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */

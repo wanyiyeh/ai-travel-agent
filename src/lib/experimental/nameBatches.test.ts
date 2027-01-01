@@ -267,3 +267,32 @@ describe("Malaysian cities (#676)", () => {
     expect(findCity(cities, "蘭卡威")?.lat).toBeCloseTo(6.29, 2);
   });
 });
+
+// Story: a trip to any of the four cities finds its city in OSM (#737).
+describe("Czech cities (#737)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Praha", "布拉格"),
+    city("n2", "Český Krumlov"),
+    city("n3", "Karlovy Vary"),
+    city("n4", "Brno", "布爾諾"),
+  ];
+
+  it.each([
+    ["布拉格", "n1"],
+    ["庫倫洛夫", "n2"],
+    ["CK小鎮", "n2"],
+    ["捷克克魯姆洛夫", "n2"],
+    ["卡羅維瓦利", "n3"],
+    ["布爾諾", "n4"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
+  });
+});

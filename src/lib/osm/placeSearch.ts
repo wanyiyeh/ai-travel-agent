@@ -154,6 +154,12 @@ const CITY_ALIASES: Record<
   金馬崙高原: { city: "Tanah Rata" },
   金馬崙: { city: "Tanah Rata" },
   金馬侖高原: { city: "Tanah Rata" },
+  // Czechia (#737): no Chinese name in OSM, or only a Simplified one.
+  庫倫洛夫: { city: "Český Krumlov" },
+  CK小鎮: { city: "Český Krumlov" },
+  克魯姆洛夫: { city: "Český Krumlov" },
+  捷克克魯姆洛夫: { city: "Český Krumlov" },
+  卡羅維瓦利: { city: "Karlovy Vary" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),
