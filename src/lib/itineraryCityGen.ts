@@ -243,8 +243,22 @@ function withoutClosedOn(
 // The day counts, also from the request there, ride in the user message too:
 // a system prompt holds only our own text.
 function transitCities(fromCity: string, toCity: string): string {
-  return `出發城市：\n${wrapUntrusted(fromCity || "出發地")}\n目的地城市：\n${wrapUntrusted(toCity)}`;
+  return `出發城市：\n${wrapUntrusted(rideCityName(fromCity) || "出發地")}\n目的地城市：\n${wrapUntrusted(rideCityName(toCity))}`;
 }
+
+// A trip city named after its whole region, as the city a ride really goes to:
+// asked for 「沖繩」 (OKA), the model wrote a bus to 沖繩市, another city (#734).
+const RIDE_CITY_NAMES: Record<string, string> = { 沖繩: "那霸" };
+
+function rideCityName(city: string): string {
+  return RIDE_CITY_NAMES[city] ?? city;
+}
+
+// The model filled the ride's description with made-up place names
+// (「沖繩市（舊地名古宇利沖繩市）」, #734). Shared by both transit prompts.
+const RIDE_TEXT_RULE = `
+- 交通的名稱與描述只寫交通工具、路線、大約多久，以及需要旅客確認的班次；不寫地名的由來、舊名或別名，不介紹沿途風景；不確定的站名或路線名稱不寫
+- 交通的出發地與目的地用使用者訊息裡的城市名稱，不換成其他城市`;
 
 function cityLine(cityName: string): string {
   return `城市：\n${wrapUntrusted(cityName)}`;
@@ -332,7 +346,7 @@ async function generateTransitDayStopsWithLLM(
 - duration_minutes 為整數（分鐘），交通 stop 必須填入真實車程分鐘數
 - transport_from_prev 必須包含預估時間，例如「步行約 10 分鐘」、「搭乘計程車約 15 分鐘」，不可只寫交通方式（如「步行」、「火車」）
 - estimated_cost 為 ${currency} 整數，免費填 0
-- 所有地點必須真實存在${UNTRUSTED_INPUT_RULE}`,
+- 所有地點必須真實存在${RIDE_TEXT_RULE}${UNTRUSTED_INPUT_RULE}`,
     user: `${transitCities(fromCity, toCity)}\n請規劃這段移動日行程。`,
     schema: TransitDayStopsReplySchema,
     mock: () => mockTransitDayStopsReply(fromCity, toCity),
@@ -484,7 +498,7 @@ async function planTransitDay(
 - transitStop：交通本身，須填入真實交通工具、正確車程時數，duration_minutes 必須反映真實車程，transport_from_prev 必須包含預估時間（例如「搭乘新幹線約 1 小時30分」），不可只寫交通方式
 - arrivalTime："HH:MM" 格式的 24 小時制時間，代表抵達目的地城市後可以開始活動的時間
 - time_of_day 只能是 "morning"、"afternoon"、"evening" 之一
-- estimated_cost 為 ${currency} 整數：每人單程票價，開車則是油錢與過路費；城市之間的交通不會免費，不可以填 0，不確定時依距離估算${UNTRUSTED_INPUT_RULE}`,
+- estimated_cost 為 ${currency} 整數：每人單程票價，開車則是油錢與過路費；城市之間的交通不會免費，不可以填 0，不確定時依距離估算${RIDE_TEXT_RULE}${UNTRUSTED_INPUT_RULE}`,
       user: `${transitCities(fromCity, toCity)}\n請規劃這段移動日的「交通」部分，並推算抵達時間。`,
       schema: TransitPlanReplySchema,
       mock: () => mockTransitPlanReply(fromCity, toCity),
