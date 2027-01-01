@@ -15,6 +15,7 @@ import {
 } from "./nameBatches";
 import type { PackagedCity } from "@/lib/osm/placeFile";
 import { displayNameOf, findCity } from "@/lib/osm/placeSearch";
+import { SCORED_CITIES } from "@/lib/osm/sightScores";
 
 const BANGKOK = { name: "曼谷", city: { lat: 13.752, lng: 100.494 } };
 const CHIANG_MAI = { name: "清邁", city: { lat: 18.788, lng: 98.986 } };
@@ -66,6 +67,13 @@ describe("inNameScope by city", () => {
     expect(inNameScope(task({ sitelinks: 3 }), [BANGKOK])).toBe(true);
     const temple = task({ sitelinks: 1, lat: 18.79, lng: 98.98 });
     expect(inNameScope(temple, [BANGKOK, CHIANG_MAI])).toBe(true);
+  });
+
+  it("asks more of a place around Prague too (#737)", () => {
+    const prague = { name: "布拉格", city: { lat: 50.087, lng: 14.421 } };
+    const chapel = task({ lat: 50.1, lng: 14.5, sitelinks: 2 });
+    expect(inNameScope(chapel, [prague])).toBe(false);
+    expect(inNameScope({ ...chapel, sitelinks: 3 }, [prague])).toBe(true);
   });
 });
 
@@ -265,5 +273,73 @@ describe("Malaysian cities (#676)", () => {
 
   it("centres 蘭卡威 on the beach travelers stay at, not its town", () => {
     expect(findCity(cities, "蘭卡威")?.lat).toBeCloseTo(6.29, 2);
+  });
+});
+
+// Story: a trip to any of the four cities finds its city in OSM (#737).
+describe("Czech cities (#737)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Praha", "布拉格"),
+    city("n2", "Český Krumlov"),
+    city("n3", "Karlovy Vary"),
+    city("n4", "Brno", "布爾諾"),
+  ];
+
+  it.each([
+    ["布拉格", "n1"],
+    ["庫倫洛夫", "n2"],
+    ["CK小鎮", "n2"],
+    ["捷克克魯姆洛夫", "n2"],
+    ["卡羅維瓦利", "n3"],
+    ["布爾諾", "n4"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
+  });
+});
+
+// Story: a trip to any of the ten cities finds its city in OSM (#738).
+describe("Italian cities (#738)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Roma", "羅馬"),
+    city("n2", "Firenze"),
+    city("n3", "Venezia", "威尼斯"),
+    city("n4", "Milano", "米蘭"),
+    city("n5", "Napoli", "拿坡里"),
+    city("n6", "Positano"),
+    city("n7", "Pisa", "比薩"),
+    city("n8", "Siena"),
+    city("n9", "Manarola"),
+    city("n10", "Verona"),
+  ];
+
+  it("finds every scored city", () => {
+    expect(SCORED_CITIES.it.map((name) => findCity(cities, name)?.id)).toEqual(
+      cities.map((c) => c.id),
+    );
+  });
+
+  it.each([
+    ["翡冷翠", "n2"],
+    ["那不勒斯", "n5"],
+    ["錫耶納", "n8"],
+    ["維羅納", "n10"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
   });
 });

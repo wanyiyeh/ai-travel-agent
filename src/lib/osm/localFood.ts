@@ -172,6 +172,19 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "congee",
     ],
   },
+  // Most Czech kitchens are tagged 「regional」, which counts anywhere (#737).
+  cz: { cuisines: ["czech", "bohemian", "moravian"] },
+  it: {
+    type: "italian_restaurant",
+    cuisines: [
+      "italian",
+      "pizza",
+      "italian_pizza",
+      "pasta",
+      "piadina",
+      "sardinian",
+    ],
+  },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */
