@@ -360,3 +360,39 @@ describe("Italian cities (#738)", () => {
     expect(findCity(cities, name)?.id).toBe(id);
   });
 });
+
+// Story: a trip to any of the eight cities finds its city in OSM (#756).
+describe("Dutch cities (#756)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Amsterdam"),
+    city("n2", "Rotterdam"),
+    city("n3", "Den Haag"),
+    city("n4", "Delft"),
+    city("n5", "Utrecht"),
+    city("n6", "Leiden"),
+    city("n7", "Giethoorn"),
+    city("n8", "Maastricht"),
+  ];
+
+  it("finds every scored city", () => {
+    expect(SCORED_CITIES.nl.map((name) => findCity(cities, name)?.id)).toEqual(
+      cities.map((c) => c.id),
+    );
+  });
+
+  it.each([
+    ["代爾夫特", "n4"],
+    ["烏特列支", "n5"],
+    ["馬斯特里赫特", "n8"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
+  });
+});

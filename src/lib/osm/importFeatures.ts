@@ -172,6 +172,12 @@ export const NAMED_SIGHTS: Readonly<
     w306982652: { tourism: "attraction" }, // 戀愛巷
     w229205167: { tourism: "attraction" }, // 黑沙海灘
   },
+  // #756
+  nl: {
+    w222278733: { tourism: "attraction" }, // Grachtengordel, 阿姆斯特丹運河帶
+    w315069701: { tourism: "attraction" }, // Erasmusbrug
+    w42251055: { tourism: "attraction" }, // Sint Servaasbrug
+  },
 };
 
 /**
@@ -199,6 +205,17 @@ export const OUTLINE_SIGHTS: Readonly<
       wikidata: "Q52505",
     },
   },
+  // 小孩堤防's windmills as one sight (#756): their tags are on a relation
+  // of separate mills (type=site), so the visitor centre at the entrance
+  // carries them.
+  nl: {
+    w267410262: {
+      name: "Kinderdijkse Molens",
+      "name:en": "Kinderdijk Windmills",
+      tourism: "attraction",
+      wikidata: "Q12012965",
+    },
+  },
 };
 
 /**
@@ -219,6 +236,7 @@ export const LANDMARK_COUNTRIES: readonly string[] = [
   "hk",
   "mo",
   "cz",
+  "nl",
 ];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([

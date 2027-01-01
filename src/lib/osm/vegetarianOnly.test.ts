@@ -43,6 +43,7 @@ describe("isVegetarianOnly", () => {
     ["cz", "Zahradní veget", {}],
     ["it", "LOV Osteria Vegetariana", {}],
     ["it", "Punto Veg", {}],
+    ["nl", "Het Vegetarisch Restaurant", {}],
   ])("in %s, %s is", (country, name, tags) => {
     expect(isVegetarianOnly(country, eatery("n1", name, tags))).toBe(true);
   });
@@ -52,6 +53,8 @@ describe("isVegetarianOnly", () => {
     ["vn", "Restaurant with vegetarian options", {}],
     ["vn", "Cơm Cháy", {}],
     ["it", "Ristorante Pizzeria Las Vegas", {}],
+    // 「Vega」 is short for vegetarian, and here only a part of the menu.
+    ["nl", "Sushi & Vega", { "diet:vegetarian": "yes" }],
     ["th", "Chay Talay Seafood", {}],
     ["th", "Kwan Non Vegetarian Restaurant", {}],
     ["hk", "素年", {}],
