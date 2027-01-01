@@ -22,4 +22,30 @@ export const PLACE_NAME_OVERRIDES: Readonly<Record<string, Override>> = {
     zh: "余市蒸溜所",
     reason: "OSM has nikka whisky 工廠, which doesn't say which distillery",
   },
+  // #745: the names the user confirmed for Switzerland.
+  n3856298289: {
+    name: "FIFA Museum",
+    zh: "國際足總博物館",
+    reason: "OSM has 國際足聯, the mainland name for FIFA",
+  },
+  w39374439: {
+    name: "Zytglogge",
+    zh: "伯恩鐘樓",
+    reason: "OSM has 鐘樓, which doesn't say which clock tower",
+  },
+  w254958900: {
+    name: "Bundeshaus – Parlamentsgebäude",
+    zh: "聯邦宮",
+    reason: "OSM has 聯邦宮-議會大廈, longer than the name travelers know",
+  },
+  w40859923: {
+    name: "Museum für Kommunikation",
+    zh: "伯恩通訊博物館",
+    reason: "OSM has 通訊博物館, which doesn't say which city's",
+  },
+  n6228932679: {
+    name: "Horloge fleurie",
+    zh: "日內瓦花鐘",
+    reason: "OSM has 花鐘, which doesn't say which flower clock",
+  },
 };
