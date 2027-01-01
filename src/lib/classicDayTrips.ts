@@ -14,6 +14,7 @@ import type { DayFixedEvents } from "@/lib/fixedEvents";
 import type { DayTripTravel } from "@/lib/passengerRail";
 import { claudeSightScore } from "@/lib/osm/ranking";
 import type { PlaceSource } from "@/lib/placeSource";
+import { parkStayMinutes } from "@/lib/parkStay";
 import { osmFieldsOf } from "@/lib/placeStorage";
 
 // 經典一日遊 (plan/form-preference-wiring.md 1.4, phase 3c-3): the day trips
@@ -238,11 +239,50 @@ const TRAVEL_VERB: Record<DayTripTravel, string> = {
 };
 
 /**
+ * The day when a well-known theme park is among its sights (#708, #715): the
+ * park's long stay (parkStay.ts), lunch in it, and at most one sight more.
+ * The first `chosen` sights are the day's own and always stay: the landmark
+ * when the park is a companion (金橋 by 巴拿山). Without any, the one nearest
+ * the park and not inside it, if the full stay still fits. Undefined without
+ * a park, or when the day is too short for a longer stay than usual.
+ */
+export function parkDay(
+  sights: readonly PlaceCandidate[],
+  chosen: number,
+  minutesThere: number,
+): { sights: PlaceCandidate[]; stays: number[] } | undefined {
+  const park = sights.find((s) => parkStayMinutes(s, sights));
+  const fullStay = park && parkStayMinutes(park, sights);
+  if (!park || !fullStay) return undefined;
+  const timeLeft = (others: number) =>
+    minutesThere - others * (SIGHT_MINUTES + BETWEEN_SIGHTS_MINUTES);
+
+  const kept = sights.filter((s, i) => i < chosen || s === park);
+  if (kept.length === 1 && timeLeft(1) >= fullStay) {
+    const kmToPark = (s: PlaceCandidate) =>
+      haversineKm(park.lat, park.lng, s.lat, s.lng);
+    const [beside] = sights
+      .filter(
+        (s) => s !== park && !s.containingPlaceIds?.includes(park.placeId),
+      )
+      .sort((a, b) => kmToPark(a) - kmToPark(b));
+    if (beside) kept.push(beside);
+  }
+  const parkMinutes = Math.min(fullStay, timeLeft(kept.length - 1));
+  if (parkMinutes <= SIGHT_MINUTES) return undefined;
+  return {
+    sights: kept,
+    stays: kept.map((s) => (s === park ? parkMinutes : SIGHT_MINUTES)),
+  };
+}
+
+/**
  * The day as back-to-back blocks from the morning to `dayEndMinute`, one
  * per sight, so the city gets no stops that day: the way out is in the first
  * block, lunch after it, the way back in the last. Sights that don't fit
  * (a long ride out) are dropped, keeping at least two. A town's only sight
- * gets the time between the rides.
+ * gets the time between the rides. A well-known theme park gets its long stay
+ * (parkDay): no sight here is the day's own, so the park comes first.
  *
  * With `way.stays` the caller has fitted the day: every sight stays, for that
  * many minutes each, and lunch is within them.
@@ -270,8 +310,12 @@ export function classicTripEvents(
       sightsThatFit(rideMinutes, dayEndMinute - dayStartMinute),
     ),
   );
-  const stays = way?.stays;
-  const sights = stays ? trip.sights : trip.sights.slice(0, count);
+  const park = way
+    ? undefined
+    : parkDay(trip.sights, 0, dayEndMinute - dayStartMinute - rideMinutes * 2);
+  const stays = way?.stays ?? park?.stays;
+  const sights =
+    park?.sights ?? (stays ? trip.sights : trip.sights.slice(0, count));
 
   const usualMinutes =
     sights.length === 1 && !way
