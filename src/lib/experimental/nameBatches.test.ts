@@ -15,6 +15,7 @@ import {
 } from "./nameBatches";
 import type { PackagedCity } from "@/lib/osm/placeFile";
 import { displayNameOf, findCity } from "@/lib/osm/placeSearch";
+import { SCORED_CITIES } from "@/lib/osm/sightScores";
 
 const BANGKOK = { name: "曼谷", city: { lat: 13.752, lng: 100.494 } };
 const CHIANG_MAI = { name: "清邁", city: { lat: 18.788, lng: 98.986 } };
@@ -265,5 +266,36 @@ describe("Malaysian cities (#676)", () => {
 
   it("centres 蘭卡威 on the beach travelers stay at, not its town", () => {
     expect(findCity(cities, "蘭卡威")?.lat).toBeCloseTo(6.29, 2);
+  });
+});
+
+// Story: a trip to any of the eight cities finds its city in OSM, whether
+// OSM's Chinese name is missing, Simplified or another translation.
+describe("Swiss cities (#745)", () => {
+  const LOCAL_NAMES = {
+    蘇黎世: "Zürich",
+    琉森: "Luzern",
+    因特拉肯: "Interlaken",
+    格林德瓦: "Grindelwald",
+    策馬特: "Zermatt",
+    伯恩: "Bern",
+    日內瓦: "Genève",
+    蒙特勒: "Montreux",
+  };
+  const cities = Object.values(LOCAL_NAMES).map((name): PackagedCity => ({
+    id: name,
+    place: "town",
+    name,
+    lat: 0,
+    lng: 0,
+  }));
+
+  it("finds every scored city", () => {
+    const found = SCORED_CITIES.ch.map((name) => findCity(cities, name)?.name);
+    expect(found).toEqual(Object.values(LOCAL_NAMES));
+  });
+
+  it("finds 琉森 by its other name", () => {
+    expect(findCity(cities, "盧塞恩")?.name).toBe("Luzern");
   });
 });

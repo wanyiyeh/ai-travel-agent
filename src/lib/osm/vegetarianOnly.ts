@@ -12,6 +12,14 @@ const LOCAL_WORDS: Record<string, readonly string[]> = {
   vn: ["chay"],
   // 「Restoran Sayur-Sayuran」, and the short form signs use (#676).
   my: ["sayuran", "vege"],
+  // German and French.
+  ch: [
+    "vegetarisch",
+    "vegetarische",
+    "vegetarisches",
+    "végétarien",
+    "végétarienne",
+  ],
 };
 /** 「with vegetarian options」, 「Non Vegetarian」: a kitchen for everyone. */
 const NOT_ONLY = /\bnon[- ]?veg|\boptions?\b/i;

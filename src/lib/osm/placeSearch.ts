@@ -154,6 +154,18 @@ const CITY_ALIASES: Record<
   金馬崙高原: { city: "Tanah Rata" },
   金馬崙: { city: "Tanah Rata" },
   金馬侖高原: { city: "Tanah Rata" },
+  // Switzerland (#745): by local name, whichever Chinese name OSM has.
+  蘇黎世: { city: "Zürich" },
+  琉森: { city: "Luzern" },
+  盧塞恩: { city: "Luzern" },
+  因特拉肯: { city: "Interlaken" },
+  格林德瓦: { city: "Grindelwald" },
+  格林德瓦爾德: { city: "Grindelwald" },
+  策馬特: { city: "Zermatt" },
+  采爾馬特: { city: "Zermatt" },
+  伯恩: { city: "Bern" },
+  日內瓦: { city: "Genève" },
+  蒙特勒: { city: "Montreux" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),
