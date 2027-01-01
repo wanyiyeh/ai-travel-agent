@@ -54,6 +54,18 @@ export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
     score: 7,
     reason: "One of Macau's best-known sights, scored below the casino hotels",
   },
+  // #745
+  n11093476105: {
+    name: "Matterhorn",
+    score: 1,
+    reason:
+      "An unmarked viewpoint north of Zermatt, scored as if it were the mountain",
+  },
+  n11152889710: {
+    name: "Walk of Stars, Openair",
+    score: 1,
+    reason: "Some 30 km from Zermatt, and by its name part of a music festival",
+  },
 };
 
 /** `scores` with the corrections in; a place without a score gets none. */
