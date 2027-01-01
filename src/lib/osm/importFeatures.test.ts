@@ -499,3 +499,30 @@ describe("sights read from their outline (#738)", () => {
     expect(featureToRow(outline, "jp")).toBeUndefined();
   });
 });
+
+// Story: 龐貝's OSM entry is a little covered double of the famous one (#738).
+describe("corrected Wikidata entries (#738)", () => {
+  const pompeii = feature({
+    "@type": "way",
+    "@id": 26707240,
+    name: "Scavi archeologici di Pompei",
+    tourism: "attraction",
+    wikidata: "Q18222399",
+  });
+
+  it("links Pompeii to the famous entry", () => {
+    expect(featureToRow(pompeii, "it")).toMatchObject({
+      row: { id: "w26707240", tags: { wikidata: "Q43332" } },
+    });
+  });
+
+  it("leaves other places and countries as they are", () => {
+    const wikidata = { row: { tags: { wikidata: "Q18222399" } } };
+    expect(featureToRow(pompeii, "jp")).toMatchObject(wikidata);
+    const other = {
+      ...pompeii,
+      properties: { ...pompeii.properties, "@id": 1 },
+    };
+    expect(featureToRow(other, "it")).toMatchObject(wikidata);
+  });
+});
