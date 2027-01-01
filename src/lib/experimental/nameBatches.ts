@@ -37,12 +37,25 @@ export const NAMES_PER_BATCH = 100;
 /**
  * Wikipedia editions a place needs, for a city where one takes in too much:
  * around Bangkok most places with one or two are neighbourhood temples no
- * trip goes to (the user agreed, 2026-12-26), and around Prague village
- * chapels and ordinary buildings (#737, 2027-01-01). One everywhere else.
+ * trip goes to (the user agreed, 2026-12-26), around Prague village
+ * chapels and ordinary buildings (#737, 2027-01-01), and around Italy's cities
+ * small churches and palaces (#738, the user agreed, 2027-01-01). 拿坡里 and
+ * 波西塔諾 reach the same places, so the lower of the two would decide for
+ * both: keep them equal. One everywhere else.
  */
 const MIN_SITELINKS: Readonly<Record<string, number>> = {
   曼谷: 3,
   布拉格: 3,
+  羅馬: 8,
+  佛羅倫斯: 8,
+  威尼斯: 8,
+  米蘭: 8,
+  拿坡里: 8,
+  波西塔諾: 8,
+  比薩: 5,
+  西恩納: 5,
+  維洛納: 5,
+  五漁村: 3,
 };
 
 /**
