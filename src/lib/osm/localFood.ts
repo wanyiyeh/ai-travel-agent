@@ -141,6 +141,18 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "kopitiam",
     ],
   },
+  gb: {
+    cuisines: [
+      "british",
+      "english",
+      "scottish",
+      "welsh",
+      "fish_and_chips",
+      "pie",
+      "pie_and_mash",
+      "carvery",
+    ],
+  },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */

@@ -154,6 +154,15 @@ const CITY_ALIASES: Record<
   金馬崙高原: { city: "Tanah Rata" },
   金馬崙: { city: "Tanah Rata" },
   金馬侖高原: { city: "Tanah Rata" },
+  // United Kingdom (#744): by English name, whatever Chinese one OSM has.
+  倫敦: { city: "London" },
+  愛丁堡: { city: "Edinburgh" },
+  約克: { city: "York" },
+  巴斯: { city: "Bath" },
+  牛津: { city: "Oxford" },
+  劍橋: { city: "Cambridge" },
+  曼徹斯特: { city: "Manchester" },
+  利物浦: { city: "Liverpool" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),

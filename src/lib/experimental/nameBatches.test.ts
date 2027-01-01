@@ -15,6 +15,7 @@ import {
 } from "./nameBatches";
 import type { PackagedCity } from "@/lib/osm/placeFile";
 import { displayNameOf, findCity } from "@/lib/osm/placeSearch";
+import { SCORED_CITIES } from "@/lib/osm/sightScores";
 
 const BANGKOK = { name: "曼谷", city: { lat: 13.752, lng: 100.494 } };
 const CHIANG_MAI = { name: "清邁", city: { lat: 18.788, lng: 98.986 } };
@@ -265,5 +266,36 @@ describe("Malaysian cities (#676)", () => {
 
   it("centres 蘭卡威 on the beach travelers stay at, not its town", () => {
     expect(findCity(cities, "蘭卡威")?.lat).toBeCloseTo(6.29, 2);
+  });
+});
+
+// Story: a trip to any of the eight cities finds its city in OSM (#744).
+describe("British cities (#744)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "London", "倫敦"),
+    city("n2", "Edinburgh", "愛丁堡"),
+    city("n3", "York"),
+    city("n4", "Bath"),
+    city("n5", "Oxford"),
+    city("n6", "Cambridge"),
+    city("n7", "Manchester"),
+    city("n8", "Liverpool"),
+  ];
+
+  it("finds every scored city, not one whose name only contains it", () => {
+    const others = [city("n9", "City of London"), city("n10", "Bathgate")];
+    expect(
+      SCORED_CITIES.gb.map(
+        (name) => findCity([...others, ...cities], name)?.id,
+      ),
+    ).toEqual(cities.map((c) => c.id));
   });
 });
