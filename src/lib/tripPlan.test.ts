@@ -1357,3 +1357,93 @@ describe("planTrip — wanted places (PLAN-017)", () => {
     expect(requests[2].user).toBe(requests[0].user);
   });
 });
+
+// Story: an OKA trip is called 「沖繩」, but the model wrote its real city, 那霸;
+// both attempts were rejected and the trip couldn't be planned (#760).
+describe("planTrip for a trip city named after its region", () => {
+  const okinawa: FlightInfo = {
+    departureCity: "TPE",
+    arrivalCity: "OKA",
+    returnDepartureCity: "OKA",
+    departureDate: "2027-07-12",
+    returnDate: "2027-07-18", // 6 days -> 5 days to allocate
+  };
+  const plan = (flight = okinawa, preferences?: TripPreferences) =>
+    planTrip(flight, undefined, preferences, "m");
+  const reply = (...cities: [string, number][]) =>
+    mockJson({
+      title: "t",
+      currency: "JPY",
+      cities: cities.map(([name, days]) => ({ name, days })),
+    });
+
+  beforeEach(() => {
+    generateObject.mockReset();
+    cityCenterMock.mockReset();
+    cityCenterMock.mockResolvedValue({ lat: 26.497, lng: 127.853 }); // 恩納村
+  });
+
+  it.each(["那霸", "那霸市"])(
+    "takes a loop from %s as one from 沖繩",
+    async (naha) => {
+      reply([naha, 3], ["恩納村", 1], [naha, 1]);
+
+      expect((await plan())?.cities).toEqual([
+        { name: "沖繩", days: 3 },
+        { name: "恩納村", days: 1 },
+        { name: "沖繩", days: 1 },
+      ]);
+      expect(generateObject).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("names a stay in 那霸 alone 沖繩", async () => {
+    mockJson({
+      title: "t",
+      currency: "JPY",
+      cities: [{ name: "那霸", days: 5 }],
+      stayReason: "只想待在那霸",
+    });
+
+    expect((await plan())?.cities).toEqual([{ name: "沖繩", days: 5 }]);
+  });
+
+  it("joins 沖繩 and 那霸 written as two stays in a row", async () => {
+    reply(["沖繩", 2], ["那霸", 1], ["恩納村", 1], ["那霸", 1]);
+
+    expect((await plan())?.cities).toEqual([
+      { name: "沖繩", days: 3 },
+      { name: "恩納村", days: 1 },
+      { name: "沖繩", days: 1 },
+    ]);
+  });
+
+  it("finds a fixed event in 那霸 on the 沖繩 route", async () => {
+    reply(["那霸", 1], ["名護", 3], ["那霸", 1]);
+
+    const result = await plan(okinawa, {
+      fixedEvents: [{ type: "concert", date: "2027-07-13", city: "那霸" }],
+    } as TripPreferences);
+
+    expect(result?.cities[0]).toEqual({ name: "沖繩", days: 2 });
+    expect(generateObject).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the city to fly home from 沖繩 too", async () => {
+    reply(["東京", 3], ["那霸", 2]);
+
+    const result = await plan({ ...okinawa, arrivalCity: "NRT" });
+    expect(result?.cities.map((c) => c.name)).toEqual(["東京", "沖繩"]);
+  });
+
+  it("leaves 那霸 alone on a trip that neither arrives in nor leaves 沖繩", async () => {
+    reply(["東京", 2], ["那霸", 1], ["大阪", 2]);
+
+    const result = await plan({
+      ...okinawa,
+      arrivalCity: "NRT",
+      returnDepartureCity: "KIX",
+    });
+    expect(result?.cities.map((c) => c.name)).toEqual(["東京", "那霸", "大阪"]);
+  });
+});

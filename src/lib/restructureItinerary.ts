@@ -12,6 +12,7 @@ import {
 import {
   buildStayDays,
   lunchContextOf,
+  noteActivitiesDone,
   stayContextOf,
   type StayContext,
 } from "@/lib/cityStayDays";
@@ -913,6 +914,13 @@ export async function restructureItinerary(
   addMeals(
     stay.tripMeals,
     days.filter((d) => keptIds.has(d.id as string)).map((d) => d.meals),
+  );
+  await noteActivitiesDone(
+    stay,
+    days
+      .filter((d) => keptIds.has(d.id as string))
+      .flatMap((d) => (d.stops ?? []) as { placeId?: unknown }[])
+      .flatMap((s) => (typeof s.placeId === "string" ? [s.placeId] : [])),
   );
   // Each block's first day (restructureLayout.ts).
   const blockStarts = blockStartDays(cities);

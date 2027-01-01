@@ -2,7 +2,11 @@
 // in the app's own vocabulary (placeSource.ts). Moved from the quality gate's
 // osmGoogleFetch.ts (src/lib/experimental), which the gate passed with (#454).
 
-import { isExtraOnly, type ExtraPlaceCategory } from "./extraPlaceTypes";
+import {
+  isExtraCategory,
+  isExtraOnly,
+  type ExtraPlaceCategory,
+} from "./extraPlaceTypes";
 import { HAWKER_CENTRE_KIND, isHawkerCentreKind } from "./hawkerCentres";
 import { BOUNDARY_DISTRICT_KIND } from "./importFeatures";
 import type { PackagedPlace } from "./placeFile";
@@ -302,6 +306,17 @@ export function placeTypesOf(
   if (place.night && isNightCandidate(place)) out.push(NIGHT_DISTRICT_TYPE);
   return [...new Set(out)];
 }
+
+/**
+ * The types a place that was a sight before PLAN-020 also is by its extra
+ * categories, which placeTypesOf leaves out (ADR-0066); none for any other.
+ */
+export const categoryTypesOf = (
+  p: Pick<PackagedPlace, "kind" | "categories">,
+): string[] =>
+  isExtraOnly(p)
+    ? []
+    : p.categories.filter(isExtraCategory).map((c) => extraTypeOf(c, p.kind));
 
 const FOOD_AMENITIES = new Set<string>([
   "restaurant",
