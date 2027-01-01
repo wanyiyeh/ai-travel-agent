@@ -65,3 +65,30 @@ describe("placeTypesOf: monuments (#615)", () => {
     );
   });
 });
+
+describe("placeTypesOf: archaeological sites (#738)", () => {
+  const site = (score?: number, kind: Record<string, string> = {}) => ({
+    name: "Scavi archeologici di Ercolano",
+    kind: { historic: "archaeological_site", ...kind },
+    tags: { wikidata: "Q178813" },
+    ...(score !== undefined ? { score } : {}),
+  });
+
+  it("makes a highly scored one a sight", () => {
+    expect(placeTypesOf(site(9))).toEqual([
+      "historical_landmark",
+      "tourist_attraction",
+    ]);
+  });
+
+  it("leaves the rest out of the sights", () => {
+    expect(placeTypesOf(site())).toEqual(["historical_landmark"]);
+    expect(placeTypesOf(site(5))).toEqual(["historical_landmark"]);
+  });
+
+  it("changes nothing for one that other tags describe", () => {
+    expect(placeTypesOf(site(9, { tourism: "attraction" }))).toEqual([
+      "tourist_attraction",
+    ]);
+  });
+});

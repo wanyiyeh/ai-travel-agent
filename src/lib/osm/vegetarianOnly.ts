@@ -12,6 +12,8 @@ const LOCAL_WORDS: Record<string, readonly string[]> = {
   vn: ["chay"],
   // 「Restoran Sayur-Sayuran」, and the short form signs use (#676).
   my: ["sayuran", "vege"],
+  cz: ["veget", "vegetariánská"],
+  it: ["vegetariano", "vegetariana", "vegano", "vegana", "veg", "veggy"],
   // German and French.
   ch: [
     "vegetarisch",

@@ -435,3 +435,94 @@ describe("malls that are a sight (#675)", () => {
       });
   });
 });
+
+// Story: 赫庫蘭尼姆 is tagged only historic=archaeological_site (#738).
+describe("archaeological sites (#738)", () => {
+  const site = (more: ExportedFeature["properties"] = {}) =>
+    feature({
+      "@type": "way",
+      "@id": 351900172,
+      name: "Scavi archeologici di Ercolano",
+      historic: "archaeological_site",
+      ...more,
+    });
+
+  it("is a sight in Italy when it has a Wikidata entry", () => {
+    expect(featureToRow(site({ wikidata: "Q178813" }), "it")).toMatchObject({
+      table: "place",
+      row: {
+        kind: { historic: "archaeological_site" },
+        categories: ["sights"],
+      },
+    });
+    expect(osmiumFilterExpressions("it")).toContain(
+      "nwr/historic=archaeological_site",
+    );
+  });
+
+  it("leaves out unknown ones and other countries", () => {
+    expect(featureToRow(site(), "it")).toBeUndefined();
+    expect(featureToRow(site({ wikidata: "Q178813" }), "kr")).toBeUndefined();
+    expect(osmiumFilterExpressions("kr")).not.toContain(
+      "nwr/historic=archaeological_site",
+    );
+  });
+
+  it("keeps what other tags say it is", () => {
+    expect(
+      featureToRow(site({ wikidata: "Q1", amenity: "place_of_worship" }), "it"),
+    ).toMatchObject({ row: { categories: ["worship"] } });
+  });
+});
+
+// Story: Rialto's tags are on a relation osmium builds no shape from (#738).
+describe("sights read from their outline (#738)", () => {
+  const outline = feature({
+    "@type": "way",
+    "@id": 1287188470,
+    building: "bridge",
+  });
+
+  it("imports the Rialto bridge from its outline", () => {
+    expect(featureToRow(outline, "it")).toMatchObject({
+      table: "place",
+      row: {
+        id: "w1287188470",
+        names: { name: "Ponte di Rialto" },
+        tags: { wikidata: "Q52505" },
+        categories: ["sights"],
+      },
+    });
+  });
+
+  it("does nothing for other countries", () => {
+    expect(featureToRow(outline, "jp")).toBeUndefined();
+  });
+});
+
+// Story: 龐貝's OSM entry is a little covered double of the famous one (#738).
+describe("corrected Wikidata entries (#738)", () => {
+  const pompeii = feature({
+    "@type": "way",
+    "@id": 26707240,
+    name: "Scavi archeologici di Pompei",
+    tourism: "attraction",
+    wikidata: "Q18222399",
+  });
+
+  it("links Pompeii to the famous entry", () => {
+    expect(featureToRow(pompeii, "it")).toMatchObject({
+      row: { id: "w26707240", tags: { wikidata: "Q43332" } },
+    });
+  });
+
+  it("leaves other places and countries as they are", () => {
+    const wikidata = { row: { tags: { wikidata: "Q18222399" } } };
+    expect(featureToRow(pompeii, "jp")).toMatchObject(wikidata);
+    const other = {
+      ...pompeii,
+      properties: { ...pompeii.properties, "@id": 1 },
+    };
+    expect(featureToRow(other, "it")).toMatchObject(wikidata);
+  });
+});

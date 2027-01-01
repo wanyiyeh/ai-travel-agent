@@ -63,6 +63,10 @@ describe("isLocalFood", () => {
     ["sg", "indian;malay"],
     ["my", "nasi_kandar"],
     ["my", "chinese;steamboat"],
+    ["cz", "regional"],
+    ["cz", "czech"],
+    ["it", "pizza;italian"],
+    ["it", "regional"],
     ["ch", "swiss"],
     ["ch", "fondue;raclette"],
   ])("in %s, %s is", (country, cuisine) => {
@@ -79,6 +83,9 @@ describe("isLocalFood", () => {
     ["jp", "chinese"],
     ["sg", "chinese;italian"],
     ["my", "thai"],
+    ["cz", "czech;pizza"],
+    ["it", "pizza;kebab"],
+    ["it", "sushi"],
     ["ch", "swiss;pizza"],
     ["jp", undefined],
     // A country with no list of its own has only what says it is regional.

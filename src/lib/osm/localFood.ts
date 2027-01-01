@@ -141,6 +141,19 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "kopitiam",
     ],
   },
+  // Most Czech kitchens are tagged 「regional」, which counts anywhere (#737).
+  cz: { cuisines: ["czech", "bohemian", "moravian"] },
+  it: {
+    type: "italian_restaurant",
+    cuisines: [
+      "italian",
+      "pizza",
+      "italian_pizza",
+      "pasta",
+      "piadina",
+      "sardinian",
+    ],
+  },
   // No type: a Swiss day varies between German, French and Italian cooking.
   ch: { cuisines: ["swiss", "fondue", "raclette", "cheese_fondue", "rösti"] },
 };
