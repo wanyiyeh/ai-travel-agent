@@ -191,7 +191,6 @@ export const NAMED_SIGHTS: Readonly<
     r4268203: { tourism: "attraction" }, // 溫布頓網球場
     n2290086954: { tourism: "attraction" }, // 柯芬園
     w189773715: { tourism: "attraction" }, // 唐人街
-    w148893344: { tourism: "attraction" }, // 艾比路
     w25651711: { tourism: "attraction" }, // 酋長球場
     w5986169: { tourism: "attraction" }, // 史丹佛橋球場
     w538300255: { tourism: "attraction" }, // 托登罕熱刺球場
@@ -216,7 +215,8 @@ export const NAMED_SIGHTS: Readonly<
     w23679616: { tourism: "attraction" }, // 牛津大學基布爾學院
     w292047265: { tourism: "attraction" }, // 聖約翰學院
     w146574165: { tourism: "attraction" }, // 湯姆塔
-    r10452682: { tourism: "attraction" }, // 羅爾萊特石群
+    // The whole site is a relation without a shape; this is its main circle.
+    w147776317: { tourism: "attraction" }, // 羅爾萊特石群
     n31374891: { tourism: "attraction" }, // 黑丁頓鯊魚
     w151180819: { tourism: "attraction" }, // 劍橋大學三一學院
     w164848644: { tourism: "attraction" }, // 劍橋大學國王學院
@@ -304,6 +304,7 @@ export const WIKIDATA_CORRECTIONS: Readonly<
     w663461157: "Q3403027", // 諾頓小修道院
     w566643156: "Q7721474", // 卡什巴俱樂部
     r18331224: "Q691283", // 劍橋大學聖約翰學院
+    n6970472925: "Q479469", // 艾比路: the crossing visitors go to, not the road
   },
 };
 
