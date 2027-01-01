@@ -67,6 +67,13 @@ describe("inNameScope by city", () => {
     const temple = task({ sitelinks: 1, lat: 18.79, lng: 98.98 });
     expect(inNameScope(temple, [BANGKOK, CHIANG_MAI])).toBe(true);
   });
+
+  it("asks more of a place around Prague too (#737)", () => {
+    const prague = { name: "布拉格", city: { lat: 50.087, lng: 14.421 } };
+    const chapel = task({ lat: 50.1, lng: 14.5, sitelinks: 2 });
+    expect(inNameScope(chapel, [prague])).toBe(false);
+    expect(inNameScope({ ...chapel, sitelinks: 3 }, [prague])).toBe(true);
+  });
 });
 
 describe("namedByScore", () => {
@@ -265,5 +272,34 @@ describe("Malaysian cities (#676)", () => {
 
   it("centres 蘭卡威 on the beach travelers stay at, not its town", () => {
     expect(findCity(cities, "蘭卡威")?.lat).toBeCloseTo(6.29, 2);
+  });
+});
+
+// Story: a trip to any of the four cities finds its city in OSM (#737).
+describe("Czech cities (#737)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Praha", "布拉格"),
+    city("n2", "Český Krumlov"),
+    city("n3", "Karlovy Vary"),
+    city("n4", "Brno", "布爾諾"),
+  ];
+
+  it.each([
+    ["布拉格", "n1"],
+    ["庫倫洛夫", "n2"],
+    ["CK小鎮", "n2"],
+    ["捷克克魯姆洛夫", "n2"],
+    ["卡羅維瓦利", "n3"],
+    ["布爾諾", "n4"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
   });
 });
