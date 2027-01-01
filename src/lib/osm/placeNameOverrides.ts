@@ -48,4 +48,19 @@ export const PLACE_NAME_OVERRIDES: Readonly<Record<string, Override>> = {
     zh: "日內瓦花鐘",
     reason: "OSM has 花鐘, which doesn't say which flower clock",
   },
+  w4272831: {
+    name: "Jardin Anglais",
+    zh: "英國花園",
+    reason: "OSM has 英國公園, not the name the user confirmed",
+  },
+  w4687934: {
+    name: "Alter Botanischer Garten",
+    zh: "蘇黎世舊植物園",
+    reason: "no Wikidata entry, so it is never listed for a name",
+  },
+  n13453476094: {
+    name: "Parc de la Perle-du-Lac",
+    zh: "湖之珠公園",
+    reason: "no Wikidata entry, so it is never listed for a name",
+  },
 };

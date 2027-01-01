@@ -207,6 +207,24 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "淺水灣泳灘 Repulse Bay Beach",
     "石澳泳灘 Shek O Beach",
   ],
+  // #745: summits, viewpoints and parks without an entry. "Matterhorn" is the
+  // viewpoint at Gornergrat; the summit itself is not imported.
+  ch: [
+    "Lindenhof",
+    "Alter Botanischer Garten",
+    "Stanserhorn",
+    "Schilthorn",
+    "Thrill Walk",
+    "Niesen",
+    "Höhematte",
+    "Heimwehfluh",
+    "Foto-Spot Giessbachfall",
+    "First Cliff Walk by Tissot",
+    "Eispalast",
+    "Matterhorn",
+    "Palais des Nations",
+    "Parc de la Perle-du-Lac",
+  ],
 };
 
 /** Enough to reach markets and shopping streets with few Wikipedia pages. */
