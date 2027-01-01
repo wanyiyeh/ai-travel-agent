@@ -10,11 +10,23 @@ vi.mock("@/lib/fetchCityRestaurants", () => ({
   fetchNearbyPlaceCandidates: (...args: unknown[]) => nearbyMock(...args),
 }));
 
-const { findSuburbPlace, isInOtherCity, suburbDayIndex, suburbGroupsFor, suburbKindFor, suburbTripEvent } = await import("@/lib/suburbTrips");
+const {
+  findSuburbPlace,
+  isInOtherCity,
+  suburbDayIndex,
+  suburbGroupsFor,
+  suburbKindFor,
+  suburbTripEvent,
+} = await import("@/lib/suburbTrips");
 
 // Sapporo; 支笏湖 is about 40km out, 円山公園 in town.
 const sapporo = { lat: 43.0618, lng: 141.3545 };
-const place = (placeId: string, lat: number, lng: number, types: string[] = ["national_park"]): PlaceCandidate => ({
+const place = (
+  placeId: string,
+  lat: number,
+  lng: number,
+  types: string[] = ["national_park"],
+): PlaceCandidate => ({
   name: placeId,
   placeId,
   lat,
@@ -31,7 +43,11 @@ beforeEach(() => {
 
 describe("suburbGroupsFor", () => {
   it("follows the traveler's interests and drinks", () => {
-    expect(suburbGroupsFor(["water", "food"], ["alcohol"])).toEqual(["water", "food", "alcohol"]);
+    expect(suburbGroupsFor(["water", "food"], ["alcohol"])).toEqual([
+      "water",
+      "food",
+      "alcohol",
+    ]);
   });
 
   it("counts the old 冒險戶外 as land", () => {
@@ -43,11 +59,16 @@ describe("suburbGroupsFor", () => {
   });
 
   it("keeps older relatives off hard trails, wineries still fine", () => {
-    expect(suburbGroupsFor(["land"], ["alcohol"], false, true)).toEqual(["family_land", "alcohol"]);
+    expect(suburbGroupsFor(["land"], ["alcohol"], false, true)).toEqual([
+      "family_land",
+      "alcohol",
+    ]);
   });
 
   it("keeps a trip with children off hard trails and out of wineries", () => {
-    expect(suburbGroupsFor(["land"], ["alcohol"], true)).toEqual(["family_land"]);
+    expect(suburbGroupsFor(["land"], ["alcohol"], true)).toEqual([
+      "family_land",
+    ]);
     expect(suburbGroupsFor([], [], true)).toEqual(["family_land", "water"]);
   });
 });
@@ -67,47 +88,126 @@ describe("suburbKindFor", () => {
 describe("findSuburbPlace", () => {
   it("takes a place out of town, not one downtown", async () => {
     nearbyMock.mockResolvedValue([maruyama, shikotsu]);
-    const found = await findSuburbPlace(sapporo, placeSource, ["land"], 50, new Set());
+    const found = await findSuburbPlace(
+      sapporo,
+      placeSource,
+      ["land"],
+      50,
+      new Set(),
+    );
     expect(found?.place.placeId).toBe("支笏湖");
   });
 
   it("stays within the trip's reach", async () => {
     nearbyMock.mockResolvedValue([shikotsu]);
-    expect(await findSuburbPlace(sapporo, placeSource, ["land"], 30, new Set())).toBeUndefined();
+    expect(
+      await findSuburbPlace(sapporo, placeSource, ["land"], 30, new Set()),
+    ).toBeUndefined();
   });
 
   it("skips places the trip already uses", async () => {
     nearbyMock.mockResolvedValue([shikotsu]);
-    expect(await findSuburbPlace(sapporo, placeSource, ["land"], 50, new Set(["支笏湖"]))).toBeUndefined();
+    expect(
+      await findSuburbPlace(
+        sapporo,
+        placeSource,
+        ["land"],
+        50,
+        new Set(["支笏湖"]),
+      ),
+    ).toBeUndefined();
   });
 
   it("only takes a farm Google also calls a tourist attraction", async () => {
     const privateFarm = place("Private Farm", 42.8, 141.4, ["farm"]);
-    const openFarm = place("Farm Tomita", 42.8, 141.5, ["farm", "tourist_attraction"]);
+    const openFarm = place("Farm Tomita", 42.8, 141.5, [
+      "farm",
+      "tourist_attraction",
+    ]);
     nearbyMock.mockResolvedValue([privateFarm, openFarm]);
-    const found = await findSuburbPlace(sapporo, placeSource, ["food"], 50, new Set());
+    const found = await findSuburbPlace(
+      sapporo,
+      placeSource,
+      ["food"],
+      50,
+      new Set(),
+    );
     expect(found?.place.placeId).toBe("Farm Tomita");
   });
 
   it("skips a place out of season for the next one", async () => {
     const skiResort = place("Sapporo Kokusai", 43.08, 141.1, ["ski_resort"]);
     nearbyMock.mockResolvedValue([skiResort, shikotsu]);
-    const accept = vi.fn(async (p: PlaceCandidate) => !p.types?.includes("ski_resort"));
+    const accept = vi.fn(
+      async (p: PlaceCandidate) => !p.types?.includes("ski_resort"),
+    );
 
-    const found = await findSuburbPlace(sapporo, placeSource, ["land"], 50, new Set(), accept);
+    const found = await findSuburbPlace(
+      sapporo,
+      placeSource,
+      ["land"],
+      50,
+      new Set(),
+      accept,
+    );
 
     expect(found?.place.placeId).toBe("支笏湖");
     expect(accept).toHaveBeenCalledTimes(2); // only the places reached
   });
 
   it("searches each interest on its own, so one rejected search doesn't sink the rest", async () => {
-    nearbyMock.mockImplementation(async (_c: unknown, _k: unknown, types: string[]) => {
-      if (types.includes("winery")) throw new Error("400");
-      return [shikotsu];
-    });
-    const found = await findSuburbPlace(sapporo, placeSource, ["alcohol", "land"], 50, new Set());
+    nearbyMock.mockImplementation(
+      async (_c: unknown, _k: unknown, types: string[]) => {
+        if (types.includes("winery")) throw new Error("400");
+        return [shikotsu];
+      },
+    );
+    const found = await findSuburbPlace(
+      sapporo,
+      placeSource,
+      ["alcohol", "land"],
+      50,
+      new Set(),
+    );
     expect(nearbyMock).toHaveBeenCalledTimes(2);
     expect(found?.group).toBe("land");
+  });
+});
+
+describe("what findSuburbPlace searches for", () => {
+  const typesSearched = async (
+    source: Parameters<typeof findSuburbPlace>[1],
+    group: "land" | "family_land" | "alcohol",
+  ): Promise<string[]> => {
+    nearbyMock.mockResolvedValue([]);
+    await findSuburbPlace(sapporo, source, [group], 50, new Set());
+    return nearbyMock.mock.lastCall![2];
+  };
+  const osm = { ...placeSource, name: "osm" as const };
+
+  it("keeps a Google trip to the types Google knows", async () => {
+    expect(await typesSearched(placeSource, "land")).toEqual([
+      "national_park",
+      "state_park",
+      "hiking_area",
+      "adventure_sports_center",
+      "ski_resort",
+    ]);
+    expect(await typesSearched(placeSource, "alcohol")).toEqual(["winery"]);
+  });
+
+  it("adds lakes, waterfalls and breweries on an OpenStreetMap trip", async () => {
+    expect(await typesSearched(osm, "land")).toEqual(
+      expect.arrayContaining(["national_park", "lake", "waterfall", "cave"]),
+    );
+    expect(await typesSearched(osm, "alcohol")).toContain("brewery");
+  });
+
+  it("leaves out gorges and caves with children or older relatives", async () => {
+    const types = await typesSearched(osm, "family_land");
+    expect(types).toContain("lake");
+    expect(types).not.toContain("gorge");
+    expect(types).not.toContain("cave");
   });
 });
 
@@ -123,25 +223,54 @@ describe("isInOtherCity", () => {
 
 describe("suburbTripEvent", () => {
   it("fills a day trip's whole day, so no city stops are added", () => {
-    const { block } = suburbTripEvent(shikotsu, "land", "day", 9 * 60, 18 * 60, "drive");
+    const { block } = suburbTripEvent(
+      shikotsu,
+      "land",
+      "day",
+      9 * 60,
+      18 * 60,
+      "drive",
+    );
     expect(block).toEqual({ startMinute: 540, endMinute: 1080 });
   });
 
   it("leaves a half day's afternoon to the city", () => {
-    const { block } = suburbTripEvent(shikotsu, "land", "half", 9 * 60, 18 * 60, "rail");
+    const { block } = suburbTripEvent(
+      shikotsu,
+      "land",
+      "half",
+      9 * 60,
+      18 * 60,
+      "rail",
+    );
     expect(block.endMinute).toBe(9 * 60 + 150 + 60);
   });
 
   it("says how to get there", () => {
-    expect(suburbTripEvent(shikotsu, "land", "day", 540, 1080, "drive").stop?.description).toContain("開車前往");
-    expect(suburbTripEvent(shikotsu, "land", "day", 540, 1080, "rail").stop?.description).toContain("搭火車或巴士當天往返");
-    expect(suburbTripEvent(shikotsu, "land", "day", 540, 1080, "bus").stop?.description).toContain("搭巴士當天往返");
+    expect(
+      suburbTripEvent(shikotsu, "land", "day", 540, 1080, "drive").stop
+        ?.description,
+    ).toContain("開車前往");
+    expect(
+      suburbTripEvent(shikotsu, "land", "day", 540, 1080, "rail").stop
+        ?.description,
+    ).toContain("搭火車或巴士當天往返");
+    expect(
+      suburbTripEvent(shikotsu, "land", "day", 540, 1080, "bus").stop
+        ?.description,
+    ).toContain("搭巴士當天往返");
   });
 
   it("reminds a driver at a winery not to taste", () => {
     const winery = place("Winery", 42.9, 141.5, ["winery"]);
-    expect(suburbTripEvent(winery, "alcohol", "day", 540, 1080, "drive").stop?.description).toContain("不能試飲");
-    expect(suburbTripEvent(winery, "alcohol", "half", 540, 1080, "rail").stop?.description).not.toContain("不能試飲");
+    expect(
+      suburbTripEvent(winery, "alcohol", "day", 540, 1080, "drive").stop
+        ?.description,
+    ).toContain("不能試飲");
+    expect(
+      suburbTripEvent(winery, "alcohol", "half", 540, 1080, "rail").stop
+        ?.description,
+    ).not.toContain("不能試飲");
   });
 });
 

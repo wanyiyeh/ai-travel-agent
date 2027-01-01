@@ -34,6 +34,17 @@ const SUBURB_GROUPS = {
 export type SuburbGroup = keyof typeof SUBURB_GROUPS;
 
 /**
+ * What an OpenStreetMap trip also searches for (PLAN-020), in that source's
+ * own vocabulary: Google would reject a request with a type it doesn't know.
+ * No gorges or caves with children or older relatives, for the steps.
+ */
+const OSM_SUBURB_TYPES: Partial<Record<SuburbGroup, readonly string[]>> = {
+  land: ["lake", "waterfall", "cape", "nature_reserve", "gorge", "cave"],
+  family_land: ["lake", "waterfall", "cape", "nature_reserve"],
+  alcohol: ["brewery"],
+};
+
+/**
  * Which kinds of suburb place the traveler wants, from their interests and
  * drinks. Without any, the outdoors (land and water) — a "popular suburb
  * sight" search near the city mostly returns downtown places instead.
@@ -77,14 +88,21 @@ export async function findSuburbPlace(
   usedPlaceIds: Set<string>,
   accept: (place: PlaceCandidate) => Promise<boolean> = async () => true,
 ): Promise<{ place: PlaceCandidate; group: SuburbGroup } | undefined> {
+  const isOsm = placeSource.name === "osm";
   const pools = await Promise.all(
     groups.map(async (group) => {
       const places = await fetchNearbyPlaceCandidates(
         center,
         placeSource,
-        [...SUBURB_GROUPS[group]],
+        [
+          ...SUBURB_GROUPS[group],
+          ...(isOsm ? (OSM_SUBURB_TYPES[group] ?? []) : []),
+        ],
         maxKm * 1000,
         20,
+        "basic",
+        "any",
+        { extraTypes: true },
       ).catch(() => [] as PlaceCandidate[]);
       return places
         .filter((p) => !usedPlaceIds.has(p.placeId))

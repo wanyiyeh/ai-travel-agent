@@ -1,6 +1,6 @@
 ---
 status: stable
-updated: 2026-12-27
+updated: 2027-01-01
 source:
   - src/components/WantedPlacesField.tsx
   - src/components/UnplacedWantedCard.tsx
@@ -11,6 +11,7 @@ source:
   - src/lib/scheduler/assignWantedPlaces.ts
   - src/lib/cityStayDays.ts
   - src/lib/wholeDayParks.ts
+  - src/lib/visitReminders.ts
   - src/lib/tripPlan.ts
   - src/app/api/v1/trip-options/route.ts
   - src/app/api/v1/generate-stream/route.ts
@@ -54,6 +55,7 @@ flowchart TD
 | 與固定行程衝突               | 固定行程優先                                                                                                               |
 | 補滿                         | 產品補的景點、一日遊、代表景點只用剩下的時間，不能換掉旅客選的                                                             |
 | 留白                         | 不加旅客沒選的景點；住宿、城市間交通、固定行程照排。沒有景點的天也有三餐空位，可以自己選餐廳                               |
+| 到不到得了沒有把握的地點     | 照排，說明後面提醒確認開放狀況與交通；在火山附近的另外提醒（見 [OSM 行程](osm-trips.md)）                                  |
 | 填的數量夠每天一個，或選留白 | 來回同一城市的行程可以不去別的城市過夜                                                                                     |
 | 地點檔讀不到、規則引擎失敗   | 回覆 `chosen_trip_failed` 請旅客重試，不存行程、不改用 Google 或舊流程；生成額度照扣                                       |
 

@@ -38,6 +38,21 @@ export function isInClosedArea(place: LatLng, date: string): boolean {
   return closed !== undefined && (day >= closed.from || day <= closed.to);
 }
 
+/**
+ * Whether the place is closed for the season on `date`. An area above has
+ * exact dates, so there they count and the place's own closed months don't
+ * (ADR-0065): 上高地 opens in mid-April, which a month can't say.
+ */
+export function isClosedForSeason(
+  place: LatLng,
+  date: string,
+  closedMonths: readonly number[] = [],
+): boolean {
+  return areaOf(place)
+    ? isInClosedArea(place, date)
+    : closedMonths.includes(Number(date.slice(5, 7)));
+}
+
 /** Whether one can go from one place to the other without leaving an area. */
 export function inSameArea(a: LatLng, b: LatLng): boolean {
   return areaOf(a) === areaOf(b);
