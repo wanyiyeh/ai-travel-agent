@@ -139,7 +139,7 @@ export const SIGHT_MALLS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
-export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "gb"];
+export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "cz", "gb"];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
   "school",
