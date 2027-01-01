@@ -7,7 +7,7 @@
 
 import { haversineKm } from "@/lib/geo";
 
-import { isExtraOnly, riskOf } from "./extraPlaceTypes";
+import { isExtraOnly, needsWikidataToPlan, riskOf } from "./extraPlaceTypes";
 import type { ExportedFeature, Position } from "./importFeatures";
 import { isInside, outlineOf, type Outline } from "./partOf";
 import type { PackagedPlace } from "./placeFile";
@@ -91,13 +91,16 @@ export const hasVisitorPosition = (p: PackagedPlace) =>
  * Whether a trip may use the place without the traveler asking for it. A
  * high-risk one needs Claude's clear yes that visitors can get there and a
  * position they arrive at (ADR-0065); never asked, no and unsure all keep it
- * out. Its `closedMonths` are for whoever knows the trip's dates to check.
+ * out. A beach or water park needs a Wikidata entry (ADR-0073). `closedMonths` are for whoever knows the trip's dates to check.
  */
 export function mayPlanUnasked(p: PackagedPlace): boolean {
   if (!isExtraOnly(p)) return true;
   const risk = riskOf(p.categories);
   if (risk === "high") return p.access === "yes" && hasVisitorPosition(p);
-  return risk === "general";
+  return (
+    risk === "general" &&
+    (!needsWikidataToPlan(p.categories) || !!p.tags?.wikidata)
+  );
 }
 
 const isFirstChoice = (p: PackagedPlace) =>

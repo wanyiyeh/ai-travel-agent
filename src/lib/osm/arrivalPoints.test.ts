@@ -240,6 +240,30 @@ describe("the extra categories in a place file", () => {
     );
   });
 
+  it("needs a Wikidata entry for a beach or water park (#713)", () => {
+    const beach = (name: string, tags?: Record<string, string>) =>
+      place("n1", ["beaches"], { name, tags });
+    const pool = (name: string) => place("n2", ["waterParks"], { name });
+    for (const p of [
+      beach("砂場"),
+      beach("根上グリーンビーチ(遊泳禁止)"),
+      pool("東御中央公園民プール"),
+      pool("三佐仲よしプール"),
+    ])
+      expect(mayPlanUnasked(p)).toBe(false);
+    expect(mayPlanUnasked(beach("由比ヶ浜", { wikidata: "Q8060490" }))).toBe(
+      true,
+    );
+    // The other general ones go by the import rules alone.
+    expect(mayPlanUnasked(place("n3", ["skiAreas"]))).toBe(true);
+    // One tagged as an attraction too was in the file before.
+    expect(
+      mayPlanUnasked(
+        place("n4", ["sights", "beaches"], { kind: { tourism: "attraction" } }),
+      ),
+    ).toBe(true);
+  });
+
   it("changes nothing for a sight that was there before", () => {
     const before = place("n1", ["sights"], {
       kind: { tourism: "attraction" },

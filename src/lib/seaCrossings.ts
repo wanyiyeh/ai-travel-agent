@@ -1,0 +1,62 @@
+// #713 (ADR-0073): water a day out doesn't cross, drawn by hand as lines down
+// the middle of it. A straight line from 函館 to 大間崎 is 29 km, over the
+// 津軽海峡. Coastlines can't tell which water matters: 江の島 is an island with
+// a bridge, and 富津岬 is on the same land as 横浜, all the way round the bay.
+
+type LatLng = { lat: number; lng: number };
+
+/** Each line runs out past the ends of the water, [lat, lng]. */
+const SEA_LINES: Readonly<
+  Record<string, readonly (readonly [number, number])[]>
+> = {
+  津軽海峡: [
+    [41.33, 140.1],
+    [41.33, 140.27],
+    [41.5, 140.6],
+    [41.63, 140.93],
+    [41.7, 141.35],
+  ],
+  // West of 石垣島: 西表島, 小浜島, 竹富島 and 黒島 are all by boat.
+  石垣島西側: [
+    [24.65, 124.05],
+    [24.44, 124.05],
+    [24.37, 124.1],
+    [24.345, 124.125],
+    [24.15, 124.14],
+  ],
+  // 知多 and 渥美 are across it from 伊勢, but not from 名古屋.
+  伊勢湾: [
+    [34.98, 136.74],
+    [34.75, 136.75],
+    [34.6, 136.85],
+    [34.545, 136.93],
+    [34.3, 137.15],
+  ],
+  東京湾: [
+    [35.58, 139.87],
+    [35.45, 139.83],
+    [35.33, 139.755],
+    [35.25, 139.775],
+    [35.05, 139.75],
+    [34.9, 139.7],
+  ],
+};
+
+/** Which side of the line a-b the point is on: the sign of the result. */
+const side = (a: LatLng, b: LatLng, p: LatLng) =>
+  (b.lng - a.lng) * (p.lat - a.lat) - (b.lat - a.lat) * (p.lng - a.lng);
+
+const cross = (a: LatLng, b: LatLng, c: LatLng, d: LatLng) =>
+  side(a, b, c) > 0 !== side(a, b, d) > 0 &&
+  side(c, d, a) > 0 !== side(c, d, b) > 0;
+
+/** Whether the straight line between two places goes over one of these. */
+export function crossesSea(from: LatLng, to: LatLng): boolean {
+  return Object.values(SEA_LINES).some((line) =>
+    line
+      .slice(1)
+      .some(([lat, lng], i) =>
+        cross(from, to, { lat: line[i][0], lng: line[i][1] }, { lat, lng }),
+      ),
+  );
+}

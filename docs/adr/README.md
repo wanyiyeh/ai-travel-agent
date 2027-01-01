@@ -79,6 +79,7 @@
 - 0069 [經典一日遊只對到一個頂級景點時，OSM 行程也排一整天](0069-osm-single-landmark-day-trip.md)｜Accepted｜2027-01-01
 - 0070 [逐一指名讓位給環球影城的景點，自動排到的知名樂園停留約 6 小時](0070-covered-sights-and-long-park-stay.md)｜Accepted｜2027-01-01
 - 0071 [一日遊排到知名樂園時，樂園停留約 6 小時，最多再一個景點](0071-theme-park-stay-on-day-trips.md)｜Accepted｜2027-01-01
+- 0073 [郊區一日遊不跨列出的海域，海灘與水上樂園要有 Wikidata](0073-suburb-trips-stay-off-the-sea.md)｜Accepted｜2027-01-01
 
 ## 模板
 

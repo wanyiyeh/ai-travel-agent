@@ -127,7 +127,8 @@ export type ExtraPlaceCategory = keyof typeof EXTRA_TYPE_RULES;
 
 /**
  * How sure a trip must be before it uses a place nobody asked for (ADR-0065):
- * - general: the import rules are enough
+ * - general: the import rules are enough, or a Wikidata entry on top
+ *   (PLANNED_WITH_WIKIDATA)
  * - high: visitors may not get there, so it needs evidence that they can
  * - reference: never a stop
  * - arrival: only where visitors arrive at a sight nearby
@@ -157,6 +158,21 @@ export const RISK_OF_CATEGORY: Readonly<Record<ExtraPlaceCategory, PlaceRisk>> =
     visitorCentres: "arrival",
     ferryTerminals: "arrival",
   };
+
+/**
+ * General-risk categories a trip only uses unasked with a Wikidata entry
+ * (ADR-0073): the rest are mostly town pools, single slides and beaches
+ * nobody goes out of their way for. Still in the file, to be found by name.
+ */
+const PLANNED_WITH_WIKIDATA: readonly ExtraPlaceCategory[] = [
+  "beaches",
+  "waterParks",
+];
+
+/** Whether a place's categories ask for a Wikidata entry it may not have. */
+export const needsWikidataToPlan = (categories: readonly string[]) =>
+  PLANNED_WITH_WIKIDATA.some((c) => categories.includes(c));
+
 /** Of a place in several categories, the first of these it has counts. */
 const RISK_ORDER: readonly PlaceRisk[] = [
   "reference",
