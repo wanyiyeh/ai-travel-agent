@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkTranslations,
   humanTranslatedIds,
+  nameGroupOf,
   parseCsv,
   toCsv,
   translatedNames,
@@ -22,6 +23,21 @@ const row = (over: Record<string, string> = {}) => ({
   ...over,
 });
 const park = row({ id: "n2", name: "어느 공원", zh: "某公園" });
+
+describe("nameGroupOf", () => {
+  it.each([
+    [["waterfalls"], "sight"],
+    [["cableCarStations"], "sight"],
+    [["landmarks"], "sight"],
+    [["cafes", "sights"], "sight"],
+    [["restaurants"], "restaurant"],
+    [["restaurants", "breweries"], "restaurant"],
+    [["lodging", "onsen"], "lodging"],
+    [["stations", "cableCarStations"], "station"],
+  ])("%j is a %s", (categories, group) => {
+    expect(nameGroupOf(categories)).toBe(group);
+  });
+});
 
 describe("csv", () => {
   it("round-trips commas, quotes and line breaks, and skips a BOM", () => {

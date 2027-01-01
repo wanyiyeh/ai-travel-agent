@@ -47,9 +47,13 @@ function isOnsen(p: Properties): boolean {
   return nameOf(p).includes("温泉") && !!p.wikidata;
 }
 
-/** Town pools, children's splash pools, and ones whose name says closed. */
+/**
+ * Town pools, children's splash pools, beaches, ones whose name says closed,
+ * and names that only say what is there (プール, 更衣室), often one part of a
+ * bigger place.
+ */
 const NOT_A_WATER_PARK =
-  /[市町村区]民|[市町村区]営|児童|ちびっ子|幼稚園|じゃぶ|ジャブ|わんぱく|水遊び|親水|スイミング|閉園|休場/;
+  /[市町村区公]民|[市町村区]営|児童|ちびっ子|幼稚園|じゃぶ|ジャブ|わんぱく|水遊び|親水|スイミング|閉園|休場|練習|更衣室|海水浴場|水泳場|温水プール|^(ファミリー|ジャンボ|レジャー|河川)?プール$|^(ループ|ジャイアント)?スライダー$/;
 
 /**
  * One category per type, so later steps can tell which need a check that
