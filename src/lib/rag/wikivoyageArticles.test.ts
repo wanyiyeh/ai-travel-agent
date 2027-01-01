@@ -4,6 +4,7 @@ import type { PackagedCity } from "@/lib/osm/placeFile";
 
 import {
   articleCoordinates,
+  articleTitle,
   buildKnowledgeFile,
   citiesToFetch,
   isDisambiguation,
@@ -41,6 +42,23 @@ describe("citiesToFetch", () => {
     expect(
       citiesToFetch([kyoto, small, unnamed, osaka]).map((c) => c.en),
     ).toEqual(["Osaka", "Kyoto"]);
+  });
+
+  it("keeps a popular city whatever its size", () => {
+    const town = { ...kyoto, id: "n2", en: "Town", population: 5000 };
+    const unknown = { ...kyoto, id: "n3", en: "Krabi", population: undefined };
+    const other = { ...kyoto, id: "n4", en: "Village", population: 5000 };
+    expect(
+      citiesToFetch([unknown, other, town, kyoto], [town, unknown]).map(
+        (c) => c.en,
+      ),
+    ).toEqual(["Kyoto", "Town", "Krabi"]);
+  });
+
+  it("looks an article up by its own title when it has another", () => {
+    expect(articleTitle("th", "Krabi")).toBe("Krabi Town");
+    expect(articleTitle("th", "Phuket")).toBe("Phuket");
+    expect(articleTitle("jp", "Krabi")).toBe("Krabi");
   });
 });
 

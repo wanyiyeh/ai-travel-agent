@@ -22,14 +22,32 @@ import { WIKIVOYAGE_LICENSE } from "./wikivoyage";
 export const COUNTRY_ARTICLES: Readonly<Record<string, string>> = {
   jp: "Japan",
   kr: "South Korea",
+  th: "Thailand",
 };
-/** Smaller towns rarely have an article with more than a few lines. */
+/**
+ * A city's article when it isn't under the city's English name in the place
+ * file, by country and that name. Used to fetch the article and, in the chat,
+ * to find it again: "Krabi" is a disambiguation page, and the article
+ * "Phra Nakhon Si Ayutthaya" redirects to has another title.
+ */
+export const ARTICLE_TITLES: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  th: {
+    Krabi: "Krabi Town",
+    "Phra Nakhon Si Ayutthaya": "Ayutthaya",
+  },
+};
+/**
+ * Smaller towns rarely have an article with more than a few lines. The
+ * popular ones are fetched whatever their size (#757).
+ */
 export const MIN_CITY_POPULATION = 100_000;
 /** A city article this far from the place file's city is about another place. */
 export const GEO_MATCH_KM = 30;
 
 export interface FetchedPage {
-  /** The title asked for: a city's English name, or the country article. */
+  /** The title asked for: a city's (articleTitle), or the country article. */
   requested: string;
   /** The title after redirects. */
   title: string;
@@ -38,15 +56,28 @@ export interface FetchedPage {
   content: string;
 }
 
-/** Cities worth an article, biggest first, with an English name to look up. */
+/** The title to look a city's article up by, from its English name. */
+export function articleTitle(country: string, en: string): string {
+  const titles = ARTICLE_TITLES[country];
+  return titles && Object.hasOwn(titles, en) ? titles[en] : en;
+}
+
+/**
+ * Cities worth an article, biggest first, with an English name to look up:
+ * the big ones and the popular ones, which can be small towns or have no
+ * population in OSM (Phuket, Krabi).
+ */
 export function citiesToFetch(
   cities: readonly PackagedCity[],
+  popular: readonly PackagedCity[] = [],
   minPopulation = MIN_CITY_POPULATION,
 ): (PackagedCity & { en: string })[] {
+  const popularIds = new Set(popular.map((c) => c.id));
   return cities
     .filter(
       (c): c is PackagedCity & { en: string } =>
-        !!c.en && (c.population ?? 0) >= minPopulation,
+        !!c.en &&
+        ((c.population ?? 0) >= minPopulation || popularIds.has(c.id)),
     )
     .sort((a, b) => (b.population ?? 0) - (a.population ?? 0));
 }

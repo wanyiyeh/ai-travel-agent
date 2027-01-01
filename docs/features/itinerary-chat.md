@@ -1,6 +1,6 @@
 ---
 status: stable
-updated: 2026-12-27
+updated: 2027-01-01
 source:
   - src/lib/chat/autoPick.ts
   - src/lib/mealCandidates.ts
@@ -58,7 +58,7 @@ flowchart TD
   R --> N[伺服器把名稱換成「第N天第K站」]
   N --> C1[第一次 Claude：分類]
   C1 -->|離題| F[固定文字，不呼叫第二次]
-  C1 -->|旅遊知識| K{日韓、已載入、<br/>找得到夠接近的段落？}
+  C1 -->|旅遊知識| K{日韓泰、已載入、<br/>找得到夠接近的段落？}
   K -->|否| F
   K -->|是| C3[第二次 Claude：只根據段落回答<br/>引用段落編號]
   C3 --> S
@@ -77,7 +77,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 **地點事實**（[ADR-0036](../adr/0036-chat-answers-place-facts-from-osm.md)）：OSM 行程多一個唯讀工具 `get_place`（`src/lib/chat/placeFacts.ts`），查某一站、某一餐或住宿存檔時帶的介紹、料理、營業時間，並由程式用行程日期判斷那天有沒有開（`isClosedOn`），附國定假日的提醒（`HOLIDAY_NOTE`）。結果不帶名稱與網址。提示詞依請求的行程來源（`isOsmRequest()`）分兩版：OSM 版要助理只照工具結果回答、沒有的資料（地址、價格、評價）說沒有；Google 版沒有這個工具，仍請旅客點「照片與詳情」。
 
-**旅遊知識**（PLAN-014，[ADR-0044](../adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)、[ADR-0045](../adr/0045-local-multilingual-embedding-and-vector-files.md)）：`src/lib/chat/knowledge.ts` 依去回程機場決定要查哪些國家（只有日本、韓國有知識檔），在國家條目與行程城市的條目裡找最接近的段落，交給 Claude 回答。城市條目先用機場表的英文名對，再用 OSM 地點檔的城市名對；對不到就只查國家條目。Google 行程也適用。
+**旅遊知識**（PLAN-014，[ADR-0044](../adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)、[ADR-0045](../adr/0045-local-multilingual-embedding-and-vector-files.md)）：`src/lib/chat/knowledge.ts` 依去回程機場決定要查哪些國家（有知識檔的是 `src/lib/rag/wikivoyageArticles.ts` 的 `COUNTRY_ARTICLES`：日本、韓國、泰國），在國家條目與行程城市的條目裡找最接近的段落，交給 Claude 回答。城市條目先用機場表的英文名對，再用 OSM 地點檔的城市名對；條目名稱跟 OSM 不同的城市列在同一個檔案的 `ARTICLE_TITLES`；對不到就只查國家條目。Google 行程也適用。
 
 - 條目是英文，所以用英文查詢檢索（[ADR-0046](../adr/0046-classifier-writes-english-query-for-knowledge-search.md)）：分類那次呼叫順便輸出 `searchQuery`，接續的問題（「那大阪呢？」）依最近的對話補完整。查詢只拿去檢索，回答那次呼叫看到的仍是旅客的原文；沒有查詢時用原文檢索。
 - 段落用 `wrapUntrusted` 放 user 訊息（R7）。`KnowledgeReplySchema` 只讓模型填段落編號，條目連結由程式產生。模型說段落沒有回答（`answered: false`），或沒有引用任何給它的段落，就換成「知識庫裡沒有」的固定文字，不顯示模型寫的內容：相似度門檻擋不掉所有離題問題。
@@ -94,7 +94,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 | 類別                        | 助理能輸出什麼                                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `trip` 行程相關             | 一次回覆（`TripReplySchema`）：文字、交通資訊卡（畫面從行程資料顯示交通文字，LLM 看不到）、「照片與詳情」按鈕，以及零或一份修改計畫 |
-| `travel_knowledge` 旅遊知識 | 日韓：根據 Wikivoyage 段落回答並附出處卡，找不到就說沒有資料；其他國家：固定文字「之後會支援」。都不算離題，也不提修改              |
+| `travel_knowledge` 旅遊知識 | 日本、韓國、泰國：根據 Wikivoyage 段落回答並附出處卡，找不到就說沒有資料；其他國家：固定文字「之後會支援」。都不算離題，也不提修改  |
 | `off_topic` 離題            | 固定文字，計入離題次數；達上限當天鎖住                                                                                              |
 
 分類不確定時當成行程相關：任何修改都要旅客確認（ADR-0016）。一則訊息可以同時問、同時改某幾天和城市，組成同一份修改計畫。旅客沒說清楚的部分，助理用預設補上、直接給修改計畫，回覆說明用了哪些預設：總天數不變、新城市的天數用 `DEFAULT_NEW_CITY_DAYS`、天數從相鄰城市裡最多的挪、新城市放在最順路又接得上航班的位置。請它推薦城市時，列 2～3 個順路的城市，每個附一句理由、從哪個城市過去的交通方式與約略時數、建議幾天，附「加入第一個」的計畫（天數用建議的天數），最後說明交通時間僅供參考；交通資訊是模型的估計，跟移動日的 `planTransitDay` 一樣，不寫票價（[ADR-0039](../adr/0039-chat-recommends-cities-with-estimated-transit.md)）。只有對象不明（同名地點、刪城市沒說哪個）或要求矛盾時才反問（ADR-0018）。回覆是空的或只說「我先查」（`isUnfinishedReply`）時，工具迴圈把它送回去一次，請助理先查再回答（`generateObjectWithTools` 的 `retryUnfinished`，算一輪）；回覆格式不對或仍是空的，顯示固定的失敗文字（`CHAT_FAILURE_REPLY`），不帶修改計畫。舊訊息存的舊類別（`edit`、`restructure` 等）照常顯示。
@@ -206,7 +206,7 @@ LLM 只看到 `src/lib/chat/context.ts` 組的摘要（日期、城市、時段�
 
 - Google 行程不回答地點事實，請旅客點「照片與詳情」；OSM 行程只能回答地點檔有的資料，沒有地址、價格、評價（ADR-0036）。
 - 旅遊知識的回答是模型讀英文寫成中文，仍可能寫錯意思；改用較強的模型後測試沒再出現（ADR-0047）。
-- 旅遊知識只有日本、韓國，內容跟 Wikivoyage 打包當天一樣新；店家與即時資訊要等 #364。沒有城市條目的地方（例如箱根、沖繩）只查國家條目。
+- 旅遊知識只有日本、韓國、泰國，內容跟 Wikivoyage 打包當天一樣新；店家與即時資訊要等 #364。沒有城市條目的地方（例如箱根、沖繩）只查國家條目。
 - Google 行程加景點、換景點時旅客描述的條件（例如「室內」）不影響候選，跟建議清單一樣只看附近的熱門景點。
 - 依描述找地點（OSM 行程）：沒有介紹、評分也低的小景點不會被找到；日本約一半的餐廳沒有料理標籤，只能靠店名；景點符不符合是模型的判斷，靠預覽卡確認（ADR-0048）。
 - 名稱比對只認得畫面上已展開的天；沒展開的天，助理會反問是第幾站（#379）。
