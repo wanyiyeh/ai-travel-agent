@@ -674,6 +674,22 @@ async function keepLoopNearby(
 }
 
 /**
+ * The title for the route as it ended up. The model titles the route it
+ * planned, so once a repair drops one of its towns the title can name a place
+ * the trip never goes to (「河內與寧平七日輕旅」, all of it in 河內, #655): say
+ * the cities that are left instead.
+ */
+function withTitleForRoute(
+  plan: TripPlan,
+  plannedCities: TripPlan["cities"],
+  totalDays: number,
+): TripPlan {
+  const names = new Set(plan.cities.map((c) => c.name));
+  if (plannedCities.every((c) => names.has(c.name))) return plan;
+  return { ...plan, title: `${[...names].join("、")} ${totalDays} 日遊` };
+}
+
+/**
  * Decides the city list and per-city day allocation for a from-scratch trip
  * — small, single-purpose call in the same spirit as parsePreferenceIntent():
  * Zod-validated, retried once on any failure (parse error, schema mismatch,
@@ -840,6 +856,7 @@ export async function planTrip(
           arrivalCityName,
           totalDays - 1,
         );
+        plan = withTitleForRoute(plan, parsed.data.cities, totalDays);
       }
 
       const aligned = alignCityDays(plan.cities, requirements);

@@ -141,6 +141,27 @@ describe("placeSearch", () => {
     expect(findCity(cities, island)?.id).toBe("n1");
   });
 
+  it("finds 寧平 by its new name, not the village that has the old one (#655)", () => {
+    const cities = [
+      {
+        id: "n4741480847",
+        place: "village" as const,
+        name: "Ninh Bình",
+        lat: 11.77239,
+        lng: 108.78931,
+      },
+      {
+        id: "n369486919",
+        place: "city" as const,
+        name: "Hoa Lư",
+        zh: "華閭",
+        lat: 20.25725,
+        lng: 105.97189,
+      },
+    ];
+    expect(findCity(cities, "寧平")?.id).toBe("n369486919");
+  });
+
   it("takes a city's node over its boundary, even a more populous one", () => {
     const busan = {
       place: "city" as const,
