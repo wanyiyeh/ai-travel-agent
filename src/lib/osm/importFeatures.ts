@@ -172,6 +172,34 @@ export const NAMED_SIGHTS: Readonly<
     w306982652: { tourism: "attraction" }, // 戀愛巷
     w229205167: { tourism: "attraction" }, // 黑沙海灘
   },
+  // #751: mostly squares, lakes and bridges.
+  de: {
+    w783052052: { tourism: "attraction" }, // Alexanderplatz, Berlin
+    w205728152: { tourism: "attraction" }, // Bebelplatz, Berlin
+    r7317281: { tourism: "attraction" }, // Tempelhofer Feld, Berlin
+    r7366154: { tourism: "attraction" }, // Marienplatz, Munich
+    n582928284: { tourism: "attraction" }, // Odeonsplatz, Munich
+    w25503679: { tourism: "attraction" }, // KZ-Gedenkstätte Dachau
+    w57378505: { tourism: "attraction" }, // Landungsbrücken, Hamburg
+    r6693624: { tourism: "attraction" }, // Binnenalster, Hamburg
+    r51218: { tourism: "attraction" }, // Außenalster, Hamburg
+    w16186002: { tourism: "attraction" }, // Historisches Rathaus, Cologne
+    r3538248: { tourism: "attraction" }, // Heumarkt, Cologne
+    w37766848: { tourism: "attraction" }, // Rheinauhafen, Cologne
+    r2341721: { tourism: "attraction" }, // Römerberg, Frankfurt
+    w968092251: { tourism: "attraction" }, // Eiserner Steg, Frankfurt
+    w88661898: { tourism: "attraction" }, // Marktplatz, Heidelberg
+    // Mapped as many stretches: the one by the Philosophengärtchen viewpoint.
+    w24270763: { tourism: "attraction" }, // Philosophenweg, Heidelberg
+    w136698909: { tourism: "attraction" }, // Hauptmarkt, Nuremberg
+    w106540348: { tourism: "attraction" }, // Fürstenzug, Dresden
+    w247571347: { tourism: "attraction" }, // Neumarkt, Dresden
+    w1415192048: { tourism: "attraction" }, // Theaterplatz, Dresden
+    w192544387: { tourism: "attraction" }, // Augustusbrücke, Dresden
+    w141194357: { tourism: "attraction" }, // Alpsee, Schwangau
+    r897899: { tourism: "attraction" }, // Forggensee, Füssen
+    n266995158: { tourism: "attraction" }, // Tegelbergbahn's valley station, Schwangau
+  },
 };
 
 /**
@@ -210,6 +238,8 @@ export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   it: { w26707240: "Q43332" },
+  // Nuremberg's Hauptmarkt has no entry in OSM (#751).
+  de: { w136698909: "Q1589543" },
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
