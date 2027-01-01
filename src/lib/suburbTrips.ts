@@ -8,6 +8,7 @@ import type { SuburbKind } from "@/lib/suburbKind";
 import type { DayTripTravel } from "@/lib/passengerRail";
 import type { PlaceSource } from "@/lib/placeSource";
 import { osmFieldsOf } from "@/lib/placeStorage";
+import { crossesSea } from "@/lib/seaCrossings";
 
 export { suburbKindFor, type SuburbKind } from "@/lib/suburbKind";
 
@@ -76,7 +77,8 @@ export const MAX_SUBURB_KM = 50;
  * maxKm from the city center, not used yet. Groups are searched in turn
  * and their results interleaved, so each interest gets a look in. A farm is
  * only taken when Google also calls it a tourist attraction — plenty of
- * farms aren't open to visitors. `accept` turns a place down for the next
+ * farms aren't open to visitors. An OpenStreetMap trip leaves out what is
+ * across the sea (ADR-0073); a Google one stays as it was. `accept` turns a place down for the next
  * one in the same order — out of season (climate.ts), or in a town the
  * route already stays in; it's only asked about the places actually reached.
  */
@@ -110,6 +112,7 @@ export async function findSuburbPlace(
           const km = haversineKm(center.lat, center.lng, p.lat, p.lng);
           return km >= MIN_SUBURB_KM && km <= maxKm;
         })
+        .filter((p) => !isOsm || !crossesSea(center, p))
         .filter(
           (p) => group !== "food" || p.types?.includes("tourist_attraction"),
         )
