@@ -1,7 +1,9 @@
 import {
   classicTripEvents,
   hoursLabel,
+  ONLY_SIGHT_MINUTES,
   parkDay,
+  SIGHT_MINUTES,
   SIGHT_RADIUS_KM,
   travelMinutes,
   WHOLE_DAY_FAME,
@@ -16,6 +18,7 @@ import { claudeSightScore } from "@/lib/osm/ranking";
 import type { DayTripTravel } from "@/lib/passengerRail";
 import type { PlaceSource } from "@/lib/placeSource";
 import { isSamePlace } from "@/lib/samePlace";
+import { goesRoundBay } from "@/lib/seaCrossings";
 import { suburbTripEvent } from "@/lib/suburbTrips";
 
 // ADR-0055 (#616): on OpenStreetMap trips the day out goes first to a top
@@ -36,6 +39,8 @@ const TOP_SIGHTS_SEARCHED = 20;
 
 export type LandmarkDayTrip = {
   km: number;
+  /** The road there goes a long way round a bay (ADR-0076). */
+  detour?: boolean;
   /** The landmark first, then its companions, the best known first. */
   sights: PlaceCandidate[];
   /** How many of them, from the first, are the day's own: never left out for a park. */
@@ -44,7 +49,8 @@ export type LandmarkDayTrip = {
 
 /**
  * The best covered top sight out of the city that `accept` takes (not in
- * another city of the route, in season, open that day), and up to
+ * another city of the route, in season, open that day) and that isn't a long
+ * way round a bay (ADR-0076), and up to
  * MAX_COMPANIONS sights no two of which are more than `apartKm` apart.
  */
 export async function findLandmarkDayTrip(
@@ -55,7 +61,11 @@ export async function findLandmarkDayTrip(
   accept: (place: PlaceCandidate) => Promise<boolean>,
 ): Promise<LandmarkDayTrip | undefined> {
   for (const landmark of (await placeSource.landmarksOutOf?.(center)) ?? []) {
-    if (usedPlaceIds.has(landmark.placeId) || !(await accept(landmark)))
+    if (
+      usedPlaceIds.has(landmark.placeId) ||
+      goesRoundBay(center, landmark) ||
+      !(await accept(landmark))
+    )
       continue;
     return dayTripAround(
       [landmark],
@@ -162,6 +172,7 @@ export async function dayTripAround(
   }
   return {
     km: haversineKm(center.lat, center.lng, landmark.lat, landmark.lng),
+    detour: placeSource.name === "osm" && goesRoundBay(center, landmark),
     sights,
     chosen: chosen.length,
   };
@@ -171,7 +182,8 @@ export async function dayTripAround(
  * The day's blocks: the sights in turn as on a classic day trip, or the whole
  * day at the landmark when nothing is around it. 「搭車」 without a car: these
  * are sights, not towns with a station (no train goes up 巴拿山). A theme park
- * among them gets its long stay (parkDay).
+ * among them gets its long stay (parkDay). A landmark by itself a long way
+ * round a bay says how long the way is, and gets the time between.
  */
 export function landmarkTripEvents(
   trip: LandmarkDayTrip,
@@ -181,13 +193,11 @@ export function landmarkTripEvents(
   travel: DayTripTravel,
 ): DayFixedEvents {
   const [landmark] = trip.sights;
-  const minutes = travelMinutes(trip.km);
-  const park = parkDay(
-    trip.sights,
-    trip.chosen ?? 1,
-    dayEndMinute - dayStartMinute - minutes * 2,
-  );
-  if (trip.sights.length === 1 && !park)
+  const minutes = travelMinutes(trip.km, trip.detour);
+  const minutesThere = dayEndMinute - dayStartMinute - minutes * 2;
+  const park = parkDay(trip.sights, trip.chosen ?? 1, minutesThere);
+  const alone = trip.sights.length === 1 && !park;
+  if (alone && !trip.detour)
     return [
       suburbTripEvent(
         landmark,
@@ -199,6 +209,9 @@ export function landmarkTripEvents(
       ),
     ];
   const by = travel === "drive" ? "開車" : "搭車";
+  const stays = alone
+    ? [Math.max(SIGHT_MINUTES, Math.min(ONLY_SIGHT_MINUTES, minutesThere))]
+    : park?.stays;
   return classicTripEvents(
     { town: landmark.name, km: trip.km, sights: park?.sights ?? trip.sights },
     city,
@@ -209,7 +222,7 @@ export function landmarkTripEvents(
       minutes,
       out: `一日遊：從${city}${by}約 ${hoursLabel(minutes)}到${landmark.name}`,
       back: `傍晚${by}回${city}，約 ${hoursLabel(minutes)}`,
-      ...(park ? { stays: park.stays } : {}),
+      ...(stays ? { stays } : {}),
     },
   );
 }

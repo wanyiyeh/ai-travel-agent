@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  dayTripAround,
   findLandmarkDayTrip,
   findTownTopSights,
   landmarkTripEvents,
@@ -141,6 +142,58 @@ describe("findTownTopSights (ADR-0074)", () => {
     const google = { ...source, name: "google", landmarksOutOf: undefined };
     expect(await top(google as PlaceSource)).toBeUndefined();
     expect(nearby).not.toHaveBeenCalled();
+  });
+});
+
+describe("a landmark a long way round a bay (#726)", () => {
+  const PHUKET = { lat: 7.884, lng: 98.391 };
+  const at = (name: string, lat: number, lng: number) =>
+    place(name, 0, 10, { lat, lng });
+  const tigerCave = at("虎穴寺", 8.1265, 98.9227);
+  const visit = async (around: PlaceCandidate[]) => {
+    const { source } = sourceOf([], around);
+    const trip = await dayTripAround(
+      [tigerCave],
+      PHUKET,
+      source,
+      new Set(),
+      APART_KM,
+      async () => true,
+    );
+    return landmarkTripEvents(trip, "普吉", 9 * 60, 19 * 60, "drive");
+  };
+
+  it("isn't picked for the day out", async () => {
+    const bay = at("洪島", 8.0794, 98.6771);
+    const cape = at("神仙半島", 7.7619, 98.3054);
+    const { source } = sourceOf([bay, cape], []);
+    const trip = await findLandmarkDayTrip(
+      PHUKET,
+      source,
+      new Set(),
+      APART_KM,
+      async () => true,
+    );
+    expect(trip?.sights).toEqual([cape]);
+  });
+
+  it("gets the longest ride, and so fewer sights, when the traveler wants it", async () => {
+    const day = await visit([at("洞穴", 8.12, 98.92), at("寺廟", 8.13, 98.93)]);
+    expect(day.map((e) => e.stop?.name)).toEqual(["虎穴寺", "洞穴"]);
+    expect(day[0].stop?.description).toBe(
+      "一日遊：從普吉開車約 2.5 小時到虎穴寺",
+    );
+    expect(day[1].stop?.description).toBe("傍晚開車回普吉，約 2.5 小時");
+  });
+
+  it("says how long the way is with nothing around it too", async () => {
+    const [day, ...rest] = await visit([]);
+    expect(rest).toEqual([]);
+    expect(day.block).toEqual({ startMinute: 9 * 60, endMinute: 19 * 60 });
+    expect(day.stop?.duration_minutes).toBe(300);
+    expect(day.stop?.description).toBe(
+      "一日遊：從普吉開車約 2.5 小時到虎穴寺。傍晚開車回普吉，約 2.5 小時",
+    );
   });
 });
 

@@ -355,6 +355,41 @@ describe("findClassicDayTrip", () => {
     });
   });
 
+  it("skips a town a long way round a bay, on an OpenStreetMap trip only (#726)", async () => {
+    const thailand: typeof towns = {
+      甲米: { lat: 8.063, lng: 98.916 }, // ~61km, some 165km by road
+      考拉: { lat: 8.64, lng: 98.25 }, // ~85km, on the same shore
+    };
+    findUniqueMock.mockResolvedValue({
+      list: JSON.stringify({
+        trips: Object.keys(thailand).map((town) => ({
+          town,
+          sights: [`${town} 1`, `${town} 2`],
+          interests: [],
+        })),
+      }),
+    });
+    cityCenterMock.mockImplementation(async (town: string) => thailand[town]);
+    textSearchMock.mockImplementation(
+      async (name: string, center: { lat: number; lng: number }) => [
+        sight(name, center),
+      ],
+    );
+    const townFrom = async (source: typeof placeSource) =>
+      (
+        await findClassicDayTrip(
+          "普吉",
+          { lat: 7.884, lng: 98.391 },
+          source,
+          [],
+          "m",
+          new Set(),
+        )
+      )?.town;
+    expect(await townFrom({ ...placeSource, name: "osm" })).toBe("考拉");
+    expect(await townFrom(placeSource)).toBe("甲米");
+  });
+
   it("doesn't take a sight found far from the town", async () => {
     findUniqueMock.mockResolvedValue({
       list: JSON.stringify({ trips: [list.trips[2]] }),
@@ -438,6 +473,7 @@ describe("classicTripEvents", () => {
     expect(travelMinutes(30)).toBe(45);
     expect(travelMinutes(78)).toBe(78);
     expect(travelMinutes(200)).toBe(150);
+    expect(travelMinutes(61, true)).toBe(150);
     expect(
       classicTripEvents(hakone, "東京", 9 * 60, 18 * 60, "rail")[0].stop
         ?.time_of_day,

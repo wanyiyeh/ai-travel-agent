@@ -82,6 +82,7 @@ import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
 import { isWholeDayPark, wholeDayParkEvents } from "@/lib/wholeDayParks";
 import { isClosedForSeason, isInClosedArea } from "@/lib/enclosedAreas";
+import { goesRoundBay } from "@/lib/seaCrossings";
 import { withVisitReminders } from "@/lib/visitReminders";
 import { haversineKm } from "@/lib/geo";
 import { LANDMARK_MIN_KM } from "@/lib/osm/nearbyLandmarks";
@@ -1006,11 +1007,17 @@ async function planWantedDays(
   );
   const kmOut = (p: PlaceCandidate) =>
     haversineKm(center.lat, center.lng, p.lat, p.lng);
-  // By the furthest of them, so no day out is given more than it has time for.
-  const furthestKm = Math.max(0, ...places.map(kmOut));
+  // Round a bay the distance says little about the way there (ADR-0076).
+  const isDetour = (p: PlaceCandidate) =>
+    placeSource.name === "osm" && goesRoundBay(center, p);
+  // By the longest way, so no day out is given more than it has time for.
+  const longestRide = Math.max(
+    0,
+    ...places.map((p) => travelMinutes(kmOut(p), isDetour(p))),
+  );
   const outingCapacity = Math.max(
     1,
-    sightsThatFit(travelMinutes(furthestKm), dayEnd - dayStart),
+    sightsThatFit(longestRide, dayEnd - dayStart),
   );
   const stayDays = dates.map((date, i) => {
     const start = i === 0 ? (firstDayStartMinute ?? dayStart) : dayStart;
@@ -1057,7 +1064,11 @@ async function planWantedDays(
     // The furthest out sets the way there and names the day.
     const [main] = [...day.places].sort((a, b) => kmOut(b) - kmOut(a));
     const chosen = [main, ...day.places.filter((p) => p !== main)];
-    const alone = { km: kmOut(main), sights: chosen };
+    const alone = {
+      km: kmOut(main),
+      detour: isDetour(main),
+      sights: chosen,
+    };
     const isPark = parks.has(main);
     const trip =
       ctx.leaveGaps || isPark
