@@ -34,6 +34,7 @@ import { kindLineOf } from "./kindLine";
 import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
 import { createNearbyLandmarks } from "./nearbyLandmarks";
+import { OPENING_HOURS_OVERRIDES } from "./openingHoursOverrides";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
   displayNameOf,
@@ -90,8 +91,10 @@ function detailsOf(
 ): Pick<PlaceCandidate, "openingHours" | "website" | "cuisine"> {
   const tags = p.tags ?? {};
   const website = safeWebsite(tags.website ?? tags["contact:website"]);
+  const openingHours =
+    OPENING_HOURS_OVERRIDES[p.id]?.hours ?? tags.opening_hours;
   return {
-    ...(tags.opening_hours ? { openingHours: tags.opening_hours } : {}),
+    ...(openingHours ? { openingHours } : {}),
     ...(website ? { website } : {}),
     ...(tags.cuisine ? { cuisine: tags.cuisine } : {}),
   };

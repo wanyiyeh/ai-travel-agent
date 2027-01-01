@@ -10,6 +10,7 @@ import {
 import { haversineKm } from "@/lib/geo";
 import { getClimate, meetsNeed } from "@/lib/climate";
 import { isClosedForSeason } from "@/lib/enclosedAreas";
+import { isClosedOn } from "@/lib/osm/openingHours";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
 import type { PlaceSource } from "@/lib/placeSource";
 import { osmFieldsOf } from "@/lib/placeStorage";
@@ -195,7 +196,11 @@ export async function findSeasonalDay(
     // Nothing for a Google place, whose seasonal days stay as they were.
     const open = matches[i].filter((p) => {
       const access = placeSource.accessOf?.(p.placeId);
-      return !access || !isClosedForSeason(p, tripDate, access.closedMonths);
+      return (
+        !access ||
+        (!isClosedForSeason(p, tripDate, access.closedMonths) &&
+          isClosedOn(p.openingHours, tripDate) !== true)
+      );
     });
     const place = pickHighlightMatch(open, center, taken);
     if (!place) return;
