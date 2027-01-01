@@ -169,11 +169,34 @@ export const OUTLINE_SIGHTS: Readonly<
  * Wikidata entries read instead of the one a place has in OSM, by country and
  * OSM id, where OSM names a little covered double of a famous entry (#738):
  * 龐貝's has 2 Wikipedia editions, too few for a name, and the city's 122.
+ * The United Kingdom's have no entry in OSM, or the building's instead of the
+ * museum's or gallery's (#744, the user agreed, 2027-01-01).
  */
 export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   it: { w26707240: "Q43332" },
+  gb: {
+    r952934: "Q1284778", // 愛丁堡動物園
+    w22938984: "Q1889944", // 蘇格蘭國立現代美術館
+    n6585283285: "Q1084992", // 瑪麗金街
+    w70836441: "Q65081638", // 城市藝術中心
+    w5182745: "Q2070445", // 蘇格蘭皇家學院
+    n2323807230: "Q5338284", // 愛丁堡地下拱室
+    w1589664889: "Q917820", // 倫敦博物館
+    w96237005: "Q270920", // 皇家藝術學院
+    w27186032: "Q591086", // 蛇形藝廊
+    r3995827: "Q1135137", // 牛津大學基督聖體學院
+    w1076393657: "Q2600886", // 牛津城堡
+    w311139684: "Q1035968", // 卡爾法克斯塔
+    w1457820552: "Q4274972", // 伍基洞穴
+    n13481645501: "Q1569783", // 卓瑞爾河岸天文台
+    w39558799: "Q514597", // 鄧納姆梅西莊園
+    n12496037807: "Q517612", // 泰特利物浦
+    n348160621: "Q2409878", // 藍衣藝術中心
+    w663461157: "Q3403027", // 諾頓小修道院
+    w566643156: "Q7721474", // 卡什巴俱樂部
+  },
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */

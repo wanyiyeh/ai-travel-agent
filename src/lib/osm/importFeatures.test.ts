@@ -516,6 +516,18 @@ describe("corrected Wikidata entries (#738)", () => {
     });
   });
 
+  it("gives a British sight without an entry its own (#744)", () => {
+    const zoo = feature({
+      "@type": "relation",
+      "@id": 952934,
+      name: "Edinburgh Zoo",
+      tourism: "zoo",
+    });
+    expect(featureToRow(zoo, "gb")).toMatchObject({
+      row: { id: "r952934", tags: { wikidata: "Q1284778" } },
+    });
+  });
+
   it("leaves other places and countries as they are", () => {
     const wikidata = { row: { tags: { wikidata: "Q18222399" } } };
     expect(featureToRow(pompeii, "jp")).toMatchObject(wikidata);
