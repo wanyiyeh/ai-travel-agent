@@ -760,5 +760,283 @@
     "q": "二次方程式要怎麼解",
     "relevant": [],
     "search": ""
+  },
+  {
+    "id": "th-tipping",
+    "country": "th",
+    "q": "在泰國要給小費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Buy"],
+        "text": "Tipping is not common"
+      }
+    ],
+    "search": "tipping customs in Thailand Bangkok"
+  },
+  {
+    "id": "th-atm",
+    "country": "th",
+    "q": "在泰國用外國的卡領錢要手續費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Buy"],
+        "text": "surcharge as of"
+      }
+    ],
+    "search": "foreign card ATM withdrawal fees in Thailand"
+  },
+  {
+    "id": "th-vat",
+    "country": "th",
+    "q": "泰國買東西可以退稅嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Buy"],
+        "text": "VAT refund on luxury goods|VAT Refund For Tourists\" sign"
+      }
+    ],
+    "search": "tax refund for shopping in Thailand"
+  },
+  {
+    "id": "th-arrival-card",
+    "country": "th",
+    "q": "去泰國入境前要先填什麼表嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Get in"],
+        "text": "Digital Arrival Card|TDAC"
+      }
+    ],
+    "search": "entry forms required before arriving in Thailand"
+  },
+  {
+    "id": "th-visa",
+    "country": "th",
+    "q": "台灣人去泰國要簽證嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Get in"],
+        "text": "Taiwan"
+      }
+    ],
+    "search": "visa requirements for Taiwanese travelers to Thailand"
+  },
+  {
+    "id": "th-temple-dress",
+    "country": "th",
+    "q": "去泰國的寺廟要怎麼穿？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Respect"],
+        "text": "cover your shoulders|covers at least your shoulders"
+      }
+    ],
+    "search": "dress code for visiting temples in Thailand, Bangkok"
+  },
+  {
+    "id": "th-head",
+    "country": "th",
+    "q": "在泰國有哪些動作很沒禮貌？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Respect"],
+        "text": "touch someone's head|Never touch or pat a Thai|feet do not point"
+      }
+    ],
+    "search": "rude or disrespectful behavior to avoid in Thailand, etiquette in Bangkok"
+  },
+  {
+    "id": "th-vape",
+    "country": "th",
+    "q": "可以帶電子菸去泰國嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Get in"],
+        "text": "e-cigarettes are illegal"
+      },
+      {
+        "article": "Thailand",
+        "section": ["Stay safe"],
+        "text": "e-cigarettes"
+      }
+    ],
+    "search": "bringing e-cigarettes and vaping devices into Thailand"
+  },
+  {
+    "id": "th-tap-water",
+    "country": "th",
+    "q": "泰國的自來水可以喝嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Stay healthy"],
+        "text": "Tap water is usually not"
+      }
+    ],
+    "search": "whether tap water is safe to drink in Thailand, Bangkok"
+  },
+  {
+    "id": "th-sim",
+    "country": "th",
+    "q": "在泰國怎麼買上網的 SIM 卡？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Connect"],
+        "text": "Prepaid SIM cards|sells SIM cards"
+      }
+    ],
+    "search": "how to buy a prepaid SIM card for mobile internet in Thailand"
+  },
+  {
+    "id": "th-plug",
+    "country": "th",
+    "q": "泰國的插座跟電壓跟台灣一樣嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Cope"],
+        "text": "220 V"
+      }
+    ],
+    "search": "electrical outlets and voltage in Thailand, Bangkok"
+  },
+  {
+    "id": "th-season",
+    "country": "th",
+    "q": "泰國幾月去天氣最好？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Understand"],
+        "text": "Cool: From Nov"
+      }
+    ],
+    "search": "best months to visit Thailand weather Bangkok"
+  },
+  {
+    "id": "th-scam",
+    "country": "th",
+    "q": "在泰國要小心哪些騙術？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Stay safe"],
+        "text": "share of scams|These scammers|serious scam"
+      }
+    ],
+    "search": "common travel scams to avoid in Thailand Bangkok"
+  },
+  {
+    "id": "bangkok-airport",
+    "country": "th",
+    "q": "從蘇凡納布機場到曼谷市區怎麼去？",
+    "cities": ["Bangkok"],
+    "relevant": [
+      {
+        "article": "Bangkok",
+        "section": ["Get in"],
+        "text": "Airport Rail Link offers"
+      },
+      {
+        "article": "Bangkok",
+        "section": ["Get around"],
+        "text": "connects Suvarnabhumi Airport"
+      }
+    ],
+    "search": ""
+  },
+  {
+    "id": "bangkok-bts",
+    "country": "th",
+    "q": "曼谷搭 BTS 要怎麼買票？",
+    "cities": ["Bangkok"],
+    "relevant": [
+      {
+        "article": "Bangkok",
+        "section": ["Get around"],
+        "text": "\"Rabbit\" card"
+      }
+    ],
+    "search": "how to buy and use BTS Skytrain tickets in Bangkok"
+  },
+  {
+    "id": "chiangmai-songthaew",
+    "country": "th",
+    "q": "清邁的紅色雙條車怎麼搭？",
+    "cities": ["Chiang Mai"],
+    "relevant": [
+      {
+        "article": "Chiang Mai",
+        "section": ["Get around"],
+        "text": "red songthaews"
+      }
+    ],
+    "search": "how to ride the red songthaew shared taxi in Chiang Mai"
+  },
+  {
+    "id": "phuket-get-around",
+    "country": "th",
+    "q": "普吉島上沒有開車要怎麼移動？",
+    "cities": ["Phuket"],
+    "relevant": [
+      {
+        "article": "Phuket",
+        "section": ["Get around"],
+        "text": "need some form of transport|cheapest public transport|Phuket Smart bus"
+      }
+    ],
+    "search": "getting around Phuket without a car: taxis, tuk-tuks, songthaews, and ride-hailing apps in Phuket, Thailand"
+  },
+  {
+    "id": "th-alcohol-hours",
+    "country": "th",
+    "q": "泰國便利商店幾點不能賣酒？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Thailand",
+        "section": ["Drink"],
+        "text": "Retail sales of alcohol"
+      }
+    ],
+    "search": "alcohol sales hours at convenience stores in Thailand"
+  },
+  {
+    "id": "th-none-recipe",
+    "country": "th",
+    "q": "在家要怎麼煮打拋豬？",
+    "cities": [],
+    "relevant": [],
+    "search": ""
+  },
+  {
+    "id": "th-toilet-paper",
+    "country": "th",
+    "q": "泰國的廁所可以把衛生紙丟進馬桶嗎？",
+    "cities": [],
+    "relevant": [],
+    "search": "whether toilet paper can be flushed down the toilet in Thailand, Bangkok"
   }
 ]
