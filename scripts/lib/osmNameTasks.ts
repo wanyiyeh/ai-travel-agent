@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 
 import { SESSION_NAMED_COUNTRIES } from "@/lib/experimental/nameBatches";
+import { ownChineseName } from "@/lib/osm/ownChineseNames";
 import { nameGroupOf, type NameTask } from "@/lib/experimental/osmNames";
 
 import { loadAlwaysNamed } from "./osmNameScope";
@@ -41,6 +42,7 @@ export async function loadNameTasks(
     (Omit<NameTask, "group"> & {
       categories: string[];
       wikidata: string | null;
+      names: Record<string, string>;
     })[]
   >`
     SELECT p.id, p.country, p.categories,
@@ -49,7 +51,7 @@ export async function loadNameTasks(
       COALESCE(p.names->>'name:zh', w.zh_hant, w.zh, '') AS zh_hint,
       CASE WHEN p.names ? 'name:zh' THEN 'osm'
            WHEN COALESCE(w.zh_hant, w.zh) IS NOT NULL THEN 'wikidata' ELSE '' END AS hint_source,
-      p.lat, p.lng, p.tags->>'wikidata' AS wikidata
+      p.lat, p.lng, p.tags->>'wikidata' AS wikidata, p.names
     FROM osm_place p LEFT JOIN osm_wikidata w ON w.id = p.tags->>'wikidata'
     WHERE (${country ?? null}::text IS NULL OR p.country = ${country ?? null})
       AND NOT p.names ?| ARRAY['name:zh-Hant', 'name:zh-TW', 'name:zh-HK']
@@ -57,8 +59,13 @@ export async function loadNameTasks(
         OR NOT (p.categories <@ '{sights,worship}' AND NOT p.tags ? 'wikidata'
           AND NOT p.kind ? 'tourism'
           AND (p.kind->>'leisure' IN ('park', 'garden') OR p.categories = '{worship}')))`;
-  return rows.map(({ wikidata, categories, ...row }) => {
-    const task: NameTask = { ...row, group: nameGroupOf(categories) };
+  return rows.map(({ wikidata, categories, names, ...row }) => {
+    const own = ownChineseName(names, row.country);
+    const task: NameTask = {
+      ...row,
+      group: nameGroupOf(categories),
+      ...(own ? { own_zh: own } : {}),
+    };
     const link = wikidataLinkOf(
       { lat: task.lat, lng: task.lng, tags: wikidata ? { wikidata } : {} },
       items,

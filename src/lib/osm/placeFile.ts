@@ -16,6 +16,7 @@ import {
   type ImportedPlace,
   type PlaceCategory,
 } from "./importFeatures";
+import { ownChineseName, withStationSuffix } from "./ownChineseNames";
 import { PLACE_NAME_OVERRIDES } from "./placeNameOverrides";
 import { toTraditional } from "./traditionalChinese";
 
@@ -234,11 +235,14 @@ function traditionalName(names: Record<string, string>): string | undefined {
  * A packaged place. The Chinese name is the one corrected by hand
  * (PLACE_NAME_OVERRIDES), else OSM's own Traditional name if it has one, else
  * the translation by OSM id (`translated` holds confident ones whose
- * original still matches, see translatedNames in the names script).
+ * original still matches, see translatedNames in the names script), else in
+ * Hong Kong and Macau the local Chinese name (ownChineseName). Stations
+ * there get their 「站」 (withStationSuffix).
  */
 export function toPackagedPlace(
   place: ImportedPlace & { sitelinks: number },
   translated: ReadonlyMap<string, string>,
+  country: string,
 ): PackagedPlace {
   const out: PackagedPlace = {
     id: place.id,
@@ -248,11 +252,13 @@ export function toPackagedPlace(
     categories: place.categories,
     kind: place.kind,
   };
+  const override = PLACE_NAME_OVERRIDES[place.id]?.zh;
   const zh =
-    PLACE_NAME_OVERRIDES[place.id]?.zh ??
     traditionalName(place.names) ??
-    translated.get(place.id);
-  if (zh) out.zh = zh;
+    translated.get(place.id) ??
+    ownChineseName(place.names, country);
+  if (override) out.zh = override;
+  else if (zh) out.zh = withStationSuffix(zh, place.categories, country);
   const en = nonEmpty(place.names["name:en"]);
   if (en) out.en = en;
   if (place.sitelinks > 0) out.sitelinks = place.sitelinks;
@@ -344,7 +350,10 @@ export function harmonizeChainNames(places: readonly PackagedPlace[]): {
 }
 
 /** A packaged city, or undefined for a settlement this app can't use. */
-export function toPackagedCity(city: ImportedCity): PackagedCity | undefined {
+export function toPackagedCity(
+  city: ImportedCity,
+  country: string,
+): PackagedCity | undefined {
   const name = nonEmpty(city.names.name);
   const place = CITY_PLACE_VALUES.find((p) => p === city.place);
   if (!name || !place) return undefined;
@@ -355,7 +364,7 @@ export function toPackagedCity(city: ImportedCity): PackagedCity | undefined {
     lat: roundCoord(city.lat),
     lng: roundCoord(city.lng),
   };
-  const zh = traditionalName(city.names);
+  const zh = traditionalName(city.names) ?? ownChineseName(city.names, country);
   if (zh) out.zh = zh;
   const en = nonEmpty(city.names["name:en"]);
   if (en) out.en = en;

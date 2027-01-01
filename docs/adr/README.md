@@ -82,6 +82,7 @@
 - 0072 [景點分數的錯誤用一份人工修正表更正](0072-sight-score-overrides.md)｜Accepted｜2027-01-01
 - 0073 [郊區一日遊不跨列出的海域，海灘與水上樂園要有 Wikidata](0073-suburb-trips-stay-off-the-sea.md)｜Accepted｜2027-01-01
 - 0074 [經典一日遊的景點名稱對不上時，OSM 行程改排目的地附近的頂級景點](0074-osm-classic-trip-top-sights.md)｜Accepted｜2027-01-01
+- 0075 [香港、澳門的 OSM 地點直接採用當地的中文名稱，session 只補規則處理不了的](0075-hong-kong-macau-own-chinese-names.md)｜Accepted｜2027-01-01
 - 0076 [要繞海灣的一日遊不自動排，旅客指定時車程用上限](0076-no-day-trips-round-a-bay.md)｜Accepted｜2027-01-01
 
 ## 模板
