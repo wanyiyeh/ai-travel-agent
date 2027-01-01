@@ -79,6 +79,7 @@
 - 0069 [經典一日遊只對到一個頂級景點時，OSM 行程也排一整天](0069-osm-single-landmark-day-trip.md)｜Accepted｜2027-01-01
 - 0070 [逐一指名讓位給環球影城的景點，自動排到的知名樂園停留約 6 小時](0070-covered-sights-and-long-park-stay.md)｜Accepted｜2027-01-01
 - 0071 [一日遊排到知名樂園時，樂園停留約 6 小時，最多再一個景點](0071-theme-park-stay-on-day-trips.md)｜Accepted｜2027-01-01
+- 0072 [景點分數的錯誤用一份人工修正表更正](0072-sight-score-overrides.md)｜Accepted｜2027-01-01
 
 ## 模板
 
