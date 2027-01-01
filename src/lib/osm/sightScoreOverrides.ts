@@ -15,11 +15,45 @@ interface Override {
 const TAM_COC_BOAT_REASON =
   "A river cave the Tam Cốc boat ride (n4567308091) goes through, no stop of its own";
 
+/** #729: several in a row filled two days in Macau. */
+const CASINO_HOTEL_REASON =
+  "A casino hotel; its score kept World Heritage sights out of the trip";
+const MACAU_HERITAGE_REASON =
+  "Part of the Historic Centre of Macau, scored below the casino hotels";
+
 /** By OSM id. */
 export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
   n3393595444: { name: "Hang Cả", score: 3, reason: TAM_COC_BOAT_REASON },
   n3189559919: { name: "Hang Hai", score: 3, reason: TAM_COC_BOAT_REASON },
   n3189559920: { name: "Hang Ba", score: 3, reason: TAM_COC_BOAT_REASON },
+  n5866075410: {
+    name: "凌霄閣觀景點",
+    score: 10,
+    reason:
+      "Stands for Victoria Peak: the 10 went to the Peak Tram station, and a station is never a daytime sight",
+  },
+  n2131730508: {
+    name: "太平山獅子亭",
+    score: 5,
+    reason:
+      "A lookout next to the Peak Tower (n5866075410), not a second visit",
+  },
+  w1215820171: { name: "永利澳門", score: 4, reason: CASINO_HOTEL_REASON },
+  w1313391925: { name: "葡京酒店", score: 4, reason: CASINO_HOTEL_REASON },
+  w1312359505: { name: "新葡京", score: 5, reason: CASINO_HOTEL_REASON },
+  w192182404: { name: "新葡京", score: 5, reason: CASINO_HOTEL_REASON },
+  w192573688: { name: "玫瑰聖母堂", score: 8, reason: MACAU_HERITAGE_REASON },
+  w404669396: { name: "東望洋炮台", score: 8, reason: MACAU_HERITAGE_REASON },
+  r5828699: {
+    name: "聖若瑟修院及聖堂",
+    score: 7,
+    reason: MACAU_HERITAGE_REASON,
+  },
+  n4664838891: {
+    name: "龍環葡韻住宅式博物館",
+    score: 7,
+    reason: "One of Macau's best-known sights, scored below the casino hotels",
+  },
 };
 
 /** `scores` with the corrections in; a place without a score gets none. */

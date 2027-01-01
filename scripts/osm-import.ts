@@ -40,6 +40,7 @@ import {
   featureToRow,
   LANDMARK_COUNTRIES,
   LANDMARK_FILTER_PASSES,
+  NAMED_SIGHTS,
   osmiumFilterExpressions,
   type ExportedFeature,
   type ImportedCity,
@@ -241,6 +242,33 @@ async function insertCities(
     ON CONFLICT (id) DO NOTHING`;
 }
 
+/** Exports the sights of NAMED_SIGHTS, which the tag filters leave out. */
+function exportNamedSights(country: string, ids: string[]) {
+  const file = `${country}-named.osm.pbf`;
+  rmSync(resolve(CACHE_DIR, file), { force: true });
+  try {
+    osmium("getid", "-r", "-o", file, `${country}.osm.pbf`, ...ids);
+  } catch (err) {
+    // 1 says some ids are not in the extract; the caller lists them.
+    if (
+      (err as { status?: number }).status !== 1 ||
+      !existsSync(resolve(CACHE_DIR, file))
+    )
+      throw err;
+  }
+  osmium(
+    "export",
+    "--overwrite",
+    "-f",
+    "geojsonseq",
+    "--attributes",
+    "type,id",
+    "-o",
+    `${country}-named.geojsonseq`,
+    file,
+  );
+}
+
 async function importCountry(
   db: PrismaClient,
   country: string,
@@ -342,6 +370,21 @@ async function importCountry(
     await importExport(`${country}-landmarks.geojsonseq`, (row) =>
       row.categories.includes("landmarks"),
     );
+  }
+  const named = Object.keys(NAMED_SIGHTS[country] ?? {});
+  if (named.length > 0) {
+    exportNamedSights(country, named);
+    await importExport(`${country}-named.geojsonseq`, (row) =>
+      named.includes(row.id),
+    );
+    const missing = named.filter((id) => !seen.has(id));
+    console.log(
+      `${country}: ${named.length - missing.length} of ${named.length} named sights found`,
+    );
+    if (missing.length > 0)
+      console.warn(
+        `${country}: NAMED_SIGHTS ids to update, no longer a named place in the extract: ${missing.join(", ")}`,
+      );
   }
   if (places.length) await insertPlaces(db, country, places);
   if (cities.length) await insertCities(db, country, cities);
