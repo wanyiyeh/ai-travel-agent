@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { findLandmarkDayTrip, landmarkTripEvents } from "@/lib/landmarkDayTrip";
+import {
+  findLandmarkDayTrip,
+  findTownTopSights,
+  landmarkTripEvents,
+} from "@/lib/landmarkDayTrip";
 import { PARK_STAY_MINUTES } from "@/lib/parkStay";
 import type { PlaceCandidate, PlaceSource } from "@/lib/placeSource";
 
@@ -91,6 +95,51 @@ describe("findLandmarkDayTrip (ADR-0055)", () => {
     const { source, nearby } = sourceOf([], []);
     const google = { ...source, name: "google", landmarksOutOf: undefined };
     expect(await find(google as PlaceSource)).toBeUndefined();
+    expect(nearby).not.toHaveBeenCalled();
+  });
+});
+
+describe("findTownTopSights (ADR-0074)", () => {
+  const top = async (
+    source: PlaceSource,
+    used: string[] = [],
+    accept: (p: PlaceCandidate) => Promise<boolean> = async () => true,
+  ) =>
+    (
+      await findTownTopSights(DA_NANG, source, new Set(used), APART_KM, accept)
+    )?.map((s) => s.name);
+  const cave = place("舞洞", 3);
+  const boats = place("三谷碧洞", 4);
+  const museum = place("三谷博物館", 4.5, 7.1);
+
+  it("takes the best known sight and two around it", async () => {
+    const { source } = sourceOf([], [cave, boats, place("長安", 5), museum]);
+    expect(await top(source)).toEqual(["舞洞", "三谷碧洞", "長安"]);
+  });
+
+  it("goes on to the next top sight when the first is used, closed or alone", async () => {
+    const around = [place("遠寺", 14), cave, boats, museum];
+    const { source } = sourceOf([], around);
+    expect(await top(source)).toEqual(["舞洞", "三谷碧洞", "三谷博物館"]);
+    expect(await top(source, [cave.placeId])).toEqual([
+      "三谷碧洞",
+      "三谷博物館",
+    ]);
+    expect(await top(source, [], async (p) => p !== cave)).toEqual([
+      "三谷碧洞",
+      "三谷博物館",
+    ]);
+  });
+
+  it("finds none in a town without a top sight", async () => {
+    const { source } = sourceOf([], [museum, place("古都", 4, 8.5)]);
+    expect(await top(source)).toBeUndefined();
+  });
+
+  it("asks a Google trip's source nothing", async () => {
+    const { source, nearby } = sourceOf([], [cave, boats]);
+    const google = { ...source, name: "google", landmarksOutOf: undefined };
+    expect(await top(google as PlaceSource)).toBeUndefined();
     expect(nearby).not.toHaveBeenCalled();
   });
 });

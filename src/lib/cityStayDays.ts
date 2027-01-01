@@ -57,6 +57,7 @@ import {
 import {
   dayTripAround,
   findLandmarkDayTrip,
+  findTownTopSights,
   landmarkTripEvents,
 } from "@/lib/landmarkDayTrip";
 import { isIslandCity, islandNamed } from "@/lib/islandGroups";
@@ -451,6 +452,15 @@ export async function buildStayDays(
       );
       return { dayIndex, kind, name: boat.island.name, events, lunch };
     }
+    // A sight the product picks itself for the day out.
+    const openThatDay = async (place: PlaceCandidate) =>
+      !isInOtherCity(
+        place,
+        await ctx.otherCityCenters(cityName, placeSource),
+      ) &&
+      isClosedOn(place.openingHours, tripDate) !== true &&
+      !isInClosedArea(place, tripDate) &&
+      (await isInSeason(place, tripDate));
     // An OSM trip's whole day goes to a top sight just out of the city first
     // (巴拿山 from 峴港, ADR-0055); the source finds none for any other trip.
     if (kind === "day") {
@@ -460,14 +470,7 @@ export async function buildStayDays(
           placeSource,
           new Set([...usedPlaceIds, ...ctx.usedSuburbIds]),
           DAY_APART_KM,
-          async (place) =>
-            !isInOtherCity(
-              place,
-              await ctx.otherCityCenters(cityName, placeSource),
-            ) &&
-            isClosedOn(place.openingHours, tripDate) !== true &&
-            !isInClosedArea(place, tripDate) &&
-            (await isInSeason(place, tripDate)),
+          openThatDay,
         ).catch(() => undefined);
       let nearby = await findNearby();
       // 重新規劃 builds its cities at the same time, and two can share a
@@ -500,19 +503,28 @@ export async function buildStayDays(
     // Then to a classic town (鎌倉, 箱根, 日光 from 東京,
     // classicDayTrips.ts); the nearby outdoors when none is found.
     if (kind === "day") {
+      const unavailable = new Set([...usedPlaceIds, ...ctx.usedSuburbIds]);
       const classic = await findClassicDayTrip(
         cityName,
         center,
         placeSource,
         preferenceIntent.interestBoost,
         model,
-        new Set([...usedPlaceIds, ...ctx.usedSuburbIds]),
+        unavailable,
         async (town) =>
           !isInOtherCity(
             town,
             await ctx.otherCityCenters(cityName, placeSource),
           ),
         (place) => isInSeason(place, tripDate),
+        (town) =>
+          findTownTopSights(
+            town,
+            placeSource,
+            unavailable,
+            DAY_APART_KM,
+            openThatDay,
+          ).catch(() => undefined),
       );
       if (classic) {
         const events = classicTripEvents(

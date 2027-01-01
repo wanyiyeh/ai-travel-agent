@@ -81,6 +81,7 @@
 - 0071 [一日遊排到知名樂園時，樂園停留約 6 小時，最多再一個景點](0071-theme-park-stay-on-day-trips.md)｜Accepted｜2027-01-01
 - 0072 [景點分數的錯誤用一份人工修正表更正](0072-sight-score-overrides.md)｜Accepted｜2027-01-01
 - 0073 [郊區一日遊不跨列出的海域，海灘與水上樂園要有 Wikidata](0073-suburb-trips-stay-off-the-sea.md)｜Accepted｜2027-01-01
+- 0074 [經典一日遊的景點名稱對不上時，OSM 行程改排目的地附近的頂級景點](0074-osm-classic-trip-top-sights.md)｜Accepted｜2027-01-01
 
 ## 模板
 

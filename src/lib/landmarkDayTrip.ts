@@ -2,7 +2,9 @@ import {
   classicTripEvents,
   hoursLabel,
   parkDay,
+  SIGHT_RADIUS_KM,
   travelMinutes,
+  WHOLE_DAY_FAME,
 } from "@/lib/classicDayTrips";
 import { inSameArea } from "@/lib/enclosedAreas";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
@@ -29,6 +31,8 @@ const MAX_COMPANIONS = 2;
 const COMPANION_MIN_FAME = claudeSightScore(4);
 /** Enough to still find two after leaving out the used, closed and too far apart. */
 const COMPANIONS_SEARCHED = 20;
+/** Enough to reach past a town's used and closed top sights. */
+const TOP_SIGHTS_SEARCHED = 20;
 
 export type LandmarkDayTrip = {
   km: number;
@@ -61,6 +65,52 @@ export async function findLandmarkDayTrip(
       apartKm,
       accept,
     );
+  }
+  return undefined;
+}
+
+/**
+ * A classic day trip's town by its own top sights, when the names the model
+ * gave for it aren't the place file's (寧平's 「Hang Mua」 is 舞洞 there,
+ * ADR-0074): the best known of WHOLE_DAY_FAME and its companions. Undefined
+ * without one or without companions, and for a Google trip, unasked: the
+ * search would be billed, and its places have no fame.
+ */
+export async function findTownTopSights(
+  townCenter: { lat: number; lng: number },
+  placeSource: PlaceSource,
+  usedPlaceIds: ReadonlySet<string>,
+  apartKm: number,
+  accept: (place: PlaceCandidate) => Promise<boolean>,
+): Promise<PlaceCandidate[] | undefined> {
+  if (!placeSource.landmarksOutOf) return undefined;
+  const around =
+    (await placeSource.nearby({
+      coords: townCenter,
+      types: ["tourist_attraction"],
+      radiusM: SIGHT_RADIUS_KM * 1000,
+      maxCount: TOP_SIGHTS_SEARCHED,
+      detail: "basic",
+      match: "any",
+    })) ?? [];
+  for (const top of around) {
+    if (
+      (top.fame ?? 0) < WHOLE_DAY_FAME ||
+      usedPlaceIds.has(top.placeId) ||
+      top.types?.includes(NIGHT_DISTRICT_TYPE) ||
+      isNotADaytimeSight(top) ||
+      !(await accept(top))
+    )
+      continue;
+    const { sights } = await dayTripAround(
+      [top],
+      townCenter,
+      placeSource,
+      usedPlaceIds,
+      apartKm,
+      accept,
+    );
+    if (sights.length > 1) return sights;
   }
   return undefined;
 }
