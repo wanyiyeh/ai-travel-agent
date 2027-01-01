@@ -63,6 +63,8 @@ describe("isLocalFood", () => {
     ["sg", "indian;malay"],
     ["my", "nasi_kandar"],
     ["my", "chinese;steamboat"],
+    ["cz", "regional"],
+    ["cz", "czech"],
     ["it", "pizza;italian"],
     ["it", "regional"],
   ])("in %s, %s is", (country, cuisine) => {
@@ -79,6 +81,7 @@ describe("isLocalFood", () => {
     ["jp", "chinese"],
     ["sg", "chinese;italian"],
     ["my", "thai"],
+    ["cz", "czech;pizza"],
     ["it", "pizza;kebab"],
     ["it", "sushi"],
     ["jp", undefined],

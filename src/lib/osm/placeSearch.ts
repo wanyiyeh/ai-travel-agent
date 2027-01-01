@@ -154,6 +154,12 @@ const CITY_ALIASES: Record<
   金馬崙高原: { city: "Tanah Rata" },
   金馬崙: { city: "Tanah Rata" },
   金馬侖高原: { city: "Tanah Rata" },
+  // Czechia (#737): no Chinese name in OSM, or only a Simplified one.
+  庫倫洛夫: { city: "Český Krumlov" },
+  CK小鎮: { city: "Český Krumlov" },
+  克魯姆洛夫: { city: "Český Krumlov" },
+  捷克克魯姆洛夫: { city: "Český Krumlov" },
+  卡羅維瓦利: { city: "Karlovy Vary" },
   // Italy (#738): cities with no Traditional name in OSM, and other names in
   // use (airports.ts has 那不勒斯). 五漁村 is five villages; Manarola is the
   // middle one travelers go to.

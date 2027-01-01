@@ -37,6 +37,7 @@ describe("isVegetarianOnly", () => {
     ["th", "So Vegan", {}],
     ["my", "Restoran Sayur-Sayuran Merryland", {}],
     ["my", "Happy Vege", { "diet:vegetarian": "yes" }],
+    ["cz", "Zahradní veget", {}],
     ["it", "LOV Osteria Vegetariana", {}],
     ["it", "Punto Veg", {}],
   ])("in %s, %s is", (country, name, tags) => {
