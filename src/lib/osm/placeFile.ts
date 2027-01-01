@@ -16,7 +16,7 @@ import {
   type ImportedPlace,
   type PlaceCategory,
 } from "./importFeatures";
-import { ownChineseName } from "./ownChineseNames";
+import { ownChineseName, withStationSuffix } from "./ownChineseNames";
 import { PLACE_NAME_OVERRIDES } from "./placeNameOverrides";
 import { toTraditional } from "./traditionalChinese";
 
@@ -236,7 +236,8 @@ function traditionalName(names: Record<string, string>): string | undefined {
  * (PLACE_NAME_OVERRIDES), else OSM's own Traditional name if it has one, else
  * the translation by OSM id (`translated` holds confident ones whose
  * original still matches, see translatedNames in the names script), else in
- * Hong Kong and Macau the local Chinese name (ownChineseName).
+ * Hong Kong and Macau the local Chinese name (ownChineseName). Stations
+ * there get their 「站」 (withStationSuffix).
  */
 export function toPackagedPlace(
   place: ImportedPlace & { sitelinks: number },
@@ -251,12 +252,13 @@ export function toPackagedPlace(
     categories: place.categories,
     kind: place.kind,
   };
+  const override = PLACE_NAME_OVERRIDES[place.id]?.zh;
   const zh =
-    PLACE_NAME_OVERRIDES[place.id]?.zh ??
     traditionalName(place.names) ??
     translated.get(place.id) ??
     ownChineseName(place.names, country);
-  if (zh) out.zh = zh;
+  if (override) out.zh = override;
+  else if (zh) out.zh = withStationSuffix(zh, place.categories, country);
   const en = nonEmpty(place.names["name:en"]);
   if (en) out.en = en;
   if (place.sitelinks > 0) out.sitelinks = place.sitelinks;

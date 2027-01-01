@@ -129,6 +129,15 @@ describe("toPackagedPlace", () => {
     expect(toPackagedPlace(market, new Map(), "kr")).not.toHaveProperty("zh");
   });
 
+  it("adds 站 to a Hong Kong station, also to OSM's own Traditional name", () => {
+    const station = place({
+      names: { name: "沙田 Sha Tin", "name:zh-Hant": "沙田" },
+      kind: { railway: "station" },
+      categories: ["stations"],
+    });
+    expect(toPackagedPlace(station, new Map(), "hk").zh).toBe("沙田站");
+  });
+
   it("leaves out empty optional fields", () => {
     const out = toPackagedPlace(
       place({ names: { name: "작은 카페" }, tags: {}, sitelinks: 0 }),

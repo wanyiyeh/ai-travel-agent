@@ -38,3 +38,23 @@ export function ownChineseName(
     : name;
   return chinese ? toTraditional(chinese) : undefined;
 }
+
+/** Already says what it is: a station, or an emergency platform. */
+const NAMED_AS_STATION = /(站|月台)$/u;
+
+/**
+ * A station's Chinese name with 「站」, which OSM leaves out there: 「沙田」 is
+ * also the district and 「天后」 a temple. Elsewhere the session that writes
+ * the names adds it (NAME_RULES).
+ */
+export function withStationSuffix(
+  zh: string,
+  categories: readonly string[],
+  country: string,
+): string {
+  return OWN_CHINESE_NAME_COUNTRIES.includes(country) &&
+    categories.includes("stations") &&
+    !NAMED_AS_STATION.test(zh)
+    ? `${zh}站`
+    : zh;
+}

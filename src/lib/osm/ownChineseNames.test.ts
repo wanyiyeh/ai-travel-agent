@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ownChineseName } from "./ownChineseNames";
+import { ownChineseName, withStationSuffix } from "./ownChineseNames";
 
 // Story: a trip to Hong Kong shows 紅磡, not 「紅磡 Hung Hom」 (#723).
 describe("ownChineseName", () => {
@@ -49,5 +49,22 @@ describe("ownChineseName", () => {
   it("is for Hong Kong and Macau only", () => {
     const names = { name: "浅草寺", "name:zh": "浅草寺" };
     expect(ownChineseName(names, "jp")).toBeUndefined();
+  });
+});
+
+describe("withStationSuffix", () => {
+  it.each([
+    ["沙田", "沙田站"],
+    ["屯門碼頭", "屯門碼頭站"],
+    ["山景 (南)", "山景 (南)站"],
+    ["沙田站", "沙田站"],
+    ["洪天路緊急月台", "洪天路緊急月台"],
+  ])("names the station %s as %s", (zh, expected) => {
+    expect(withStationSuffix(zh, ["stations"], "hk")).toBe(expected);
+  });
+
+  it("leaves other places and other countries alone", () => {
+    expect(withStationSuffix("沙田", ["districts"], "hk")).toBe("沙田");
+    expect(withStationSuffix("清水", ["stations"], "jp")).toBe("清水");
   });
 });
