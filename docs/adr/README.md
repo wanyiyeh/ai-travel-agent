@@ -78,6 +78,7 @@
 - 0068 [新加坡的午晚餐，熟食中心加分到大約每天一餐](0068-hawker-centre-about-once-a-day.md)｜Accepted｜2026-12-28
 - 0069 [經典一日遊只對到一個頂級景點時，OSM 行程也排一整天](0069-osm-single-landmark-day-trip.md)｜Accepted｜2027-01-01
 - 0070 [逐一指名讓位給環球影城的景點，自動排到的知名樂園停留約 6 小時](0070-covered-sights-and-long-park-stay.md)｜Accepted｜2027-01-01
+- 0071 [一日遊排到知名樂園時，樂園停留約 6 小時，最多再一個景點](0071-theme-park-stay-on-day-trips.md)｜Accepted｜2027-01-01
 
 ## 模板
 

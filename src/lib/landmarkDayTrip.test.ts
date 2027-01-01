@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { findLandmarkDayTrip, landmarkTripEvents } from "@/lib/landmarkDayTrip";
+import { PARK_STAY_MINUTES } from "@/lib/parkStay";
 import type { PlaceCandidate, PlaceSource } from "@/lib/placeSource";
 
 vi.mock("@/lib/db", () => ({ prisma: {}, j: (v: unknown) => v }));
@@ -113,5 +114,82 @@ describe("landmarkTripEvents", () => {
     expect(rest).toEqual([]);
     expect(day.block).toEqual({ startMinute: 9 * 60, endMinute: 19 * 60 });
     expect(day.stop?.name).toBe("金橋");
+  });
+
+  describe("with a well-known theme park (#708)", () => {
+    const park = (km: number, fame = 10) =>
+      place("樂園", km, fame, { types: ["amusement_park"] });
+    const minutesOf = (day: ReturnType<typeof events>) =>
+      day.map((e) => [e.stop?.name, e.stop?.duration_minutes]);
+    const tripEvents = (
+      sights: PlaceCandidate[],
+      start: number,
+      end: number,
+      chosen?: number,
+    ) =>
+      landmarkTripEvents(
+        { km: 25, sights, chosen },
+        "峴港",
+        start * 60,
+        end * 60,
+        "bus",
+      );
+
+    it("keeps the landmark beside the park, and not what is inside it", () => {
+      const inside = place("教堂", 26, 4, { containingPlaceIds: ["osm:樂園"] });
+      const day = events([bridge, park(26), inside], "rail");
+      expect(minutesOf(day)).toEqual([
+        ["金橋", 90],
+        ["樂園", PARK_STAY_MINUTES],
+      ]);
+      expect(day[1].block.startMinute).toBe(day[0].block.endMinute);
+      expect(day[1].block.endMinute).toBe(19 * 60);
+    });
+
+    it("adds only the sight nearest a park that is the landmark", () => {
+      const day = events(
+        [park(25), place("動物園", 29, 8), place("塔", 25.4, 6)],
+        "rail",
+      );
+      expect(minutesOf(day)).toEqual([
+        ["樂園", PARK_STAY_MINUTES],
+        ["塔", 90],
+      ]);
+    });
+
+    it("goes to the park alone when the day has no time for both", () => {
+      const sights = [park(25), place("塔", 25.4, 6)];
+      const day = tripEvents(sights, 11, 19);
+      expect(minutesOf(day)).toEqual([["樂園", PARK_STAY_MINUTES]]);
+      expect(day[0].stop?.description).toContain("傍晚搭車回峴港");
+    });
+
+    it("shortens the park rather than run past the day's end", () => {
+      const ride = 45;
+      const [first, second] = tripEvents([bridge, park(26)], 11, 19);
+      const stay = Number(second.stop?.duration_minutes);
+      expect(first.stop?.name).toBe("金橋");
+      expect(stay).toBeGreaterThan(90);
+      expect(stay).toBeLessThan(PARK_STAY_MINUTES);
+      expect(second.block.startMinute + 20 + stay + ride).toBe(19 * 60);
+      expect(second.block.endMinute).toBe(19 * 60);
+    });
+
+    it("keeps every sight the traveler chose", () => {
+      const day = tripEvents([bridge, place("古道", 24), park(26)], 9, 19, 2);
+      expect(minutesOf(day).map(([name]) => name)).toEqual([
+        "金橋",
+        "古道",
+        "樂園",
+      ]);
+    });
+
+    it("leaves a lesser park and a Google one as any other sight", () => {
+      for (const p of [park(26, 8), { ...park(26), fame: undefined }])
+        expect(minutesOf(events([bridge, p], "rail"))).toEqual([
+          ["金橋", 90],
+          ["樂園", 90],
+        ]);
+    });
   });
 });
