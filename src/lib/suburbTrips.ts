@@ -8,7 +8,7 @@ import type { SuburbKind } from "@/lib/suburbKind";
 import type { DayTripTravel } from "@/lib/passengerRail";
 import type { PlaceSource } from "@/lib/placeSource";
 import { osmFieldsOf } from "@/lib/placeStorage";
-import { crossesSea } from "@/lib/seaCrossings";
+import { crossesSea, goesRoundBay } from "@/lib/seaCrossings";
 
 export { suburbKindFor, type SuburbKind } from "@/lib/suburbKind";
 
@@ -112,7 +112,9 @@ export async function findSuburbPlace(
           const km = haversineKm(center.lat, center.lng, p.lat, p.lng);
           return km >= MIN_SUBURB_KM && km <= maxKm;
         })
-        .filter((p) => !isOsm || !crossesSea(center, p))
+        .filter(
+          (p) => !isOsm || !(crossesSea(center, p) || goesRoundBay(center, p)),
+        )
         .filter(
           (p) => group !== "food" || p.types?.includes("tourist_attraction"),
         )
