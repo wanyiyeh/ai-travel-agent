@@ -14,6 +14,7 @@ const LOCAL_WORDS: Record<string, readonly string[]> = {
   my: ["sayuran", "vege"],
   cz: ["veget", "vegetariánská"],
   it: ["vegetariano", "vegetariana", "vegano", "vegana", "veg", "veggy"],
+  de: ["vegetarisch", "vegetarische", "vegetarisches", "veganes", "vegane"],
 };
 /** 「with vegetarian options」, 「Non Vegetarian」: a kitchen for everyone. */
 const NOT_ONLY = /\bnon[- ]?veg|\boptions?\b/i;

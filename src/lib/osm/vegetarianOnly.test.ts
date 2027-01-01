@@ -40,6 +40,7 @@ describe("isVegetarianOnly", () => {
     ["cz", "Zahradní veget", {}],
     ["it", "LOV Osteria Vegetariana", {}],
     ["it", "Punto Veg", {}],
+    ["de", "Vegetarisches Restaurant Samadhi", {}],
   ])("in %s, %s is", (country, name, tags) => {
     expect(isVegetarianOnly(country, eatery("n1", name, tags))).toBe(true);
   });

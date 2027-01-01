@@ -177,7 +177,7 @@ export const WIKIDATA_CORRECTIONS: Readonly<
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
-export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "cz"];
+export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "cz", "de"];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
   "school",

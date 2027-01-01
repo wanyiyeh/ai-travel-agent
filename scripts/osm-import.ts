@@ -66,6 +66,7 @@ const EXTRACTS: Record<string, Extract> = {
   hk: { path: "asia/china/hong-kong" },
   mo: { path: "asia/china/macau" },
   it: { path: "europe/italy" },
+  de: { path: "europe/germany" },
 };
 const CACHE_DIR = resolve(".cache", "osm");
 const IMAGE = "ai-travel-agent-osmium";
@@ -390,7 +391,7 @@ async function main() {
   const args = argv.filter((a) => a !== "--local");
   if (args.length === 0)
     throw new Error(
-      "Usage: osm-import <jp|kr|th|vn|sg|my|hk|mo|cz|it>... [--local] | stats",
+      "Usage: osm-import <jp|kr|th|vn|sg|my|hk|mo|cz|it|de>... [--local] | stats",
     );
   mkdirSync(CACHE_DIR, { recursive: true });
   const db = await ensureDatabase();

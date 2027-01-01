@@ -154,6 +154,19 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "sardinian",
     ],
   },
+  // No type: the app has none for German food (#751).
+  de: {
+    cuisines: [
+      "german",
+      "bavarian",
+      "franconian",
+      "swabian",
+      "schnitzel",
+      "bratwurst",
+      "currywurst",
+      "sausage",
+    ],
+  },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */
