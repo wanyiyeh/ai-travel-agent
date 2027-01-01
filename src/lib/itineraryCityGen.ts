@@ -65,6 +65,7 @@ import {
 } from "@/lib/distanceMatrix";
 import { forSoloTraveler, nearStationFirst } from "@/lib/soloTravel";
 import { haversineKm } from "@/lib/geo";
+import { rideCityName } from "@/lib/regionCities";
 import { findHotSpringLodging, isHotSpringStay } from "@/lib/domesticInterests";
 import { crossingBetween, isIslandCity, islandNamed } from "@/lib/islandGroups";
 import { isBloomOutOfSeason } from "@/lib/bloomSeasons";
@@ -244,14 +245,6 @@ function withoutClosedOn(
 // a system prompt holds only our own text.
 function transitCities(fromCity: string, toCity: string): string {
   return `出發城市：\n${wrapUntrusted(rideCityName(fromCity) || "出發地")}\n目的地城市：\n${wrapUntrusted(rideCityName(toCity))}`;
-}
-
-// A trip city named after its whole region, as the city a ride really goes to:
-// asked for 「沖繩」 (OKA), the model wrote a bus to 沖繩市, another city (#734).
-const RIDE_CITY_NAMES: Record<string, string> = { 沖繩: "那霸" };
-
-function rideCityName(city: string): string {
-  return RIDE_CITY_NAMES[city] ?? city;
 }
 
 // The model filled the ride's description with made-up place names
