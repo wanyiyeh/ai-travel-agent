@@ -86,6 +86,7 @@
 - 0076 [要繞海灣的一日遊不自動排，旅客指定時車程用上限](0076-no-day-trips-round-a-bay.md)｜Accepted｜2027-01-01
 - 0077 [標籤不在匯入範圍的知名景點，用 OSM 編號逐一指名匯入](0077-named-osm-sights.md)｜Accepted｜2027-01-01
 - 0078 [香港海洋公園優先給一天](0078-hong-kong-ocean-park-day-first.md)｜Accepted｜2027-01-01
+- 0079 [勾了水上或陸上活動，整趟至少在城市附近排一個](0079-nearby-activity-stop.md)｜Accepted｜2027-01-01
 
 ## 模板
 

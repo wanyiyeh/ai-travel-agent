@@ -882,7 +882,7 @@ export async function buildStayDays(
       )
     : [];
 
-  // #766: an outdoor activity the traveler ticked and no day out
+  // ADR-0079 (#766): an outdoor activity the traveler ticked and no day out
   // went to, as a stop near the city. Day trips take a longer stay and only
   // go further out, so a night by the sea had no beach.
   const planNearbyActivities = async () => {
