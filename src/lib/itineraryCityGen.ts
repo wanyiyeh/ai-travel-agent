@@ -255,9 +255,12 @@ function rideCityName(city: string): string {
 }
 
 // The model filled the ride's description with made-up place names
-// (「沖繩市（舊地名古宇利沖繩市）」, #734). Shared by both transit prompts.
+// (「沖繩市（舊地名古宇利沖繩市）」, #734). Told to leave out only what it wasn't
+// sure of, it still offered a city monorail for 名護 and the wrong highway, so
+// no route at all. Shared by both transit prompts.
 const RIDE_TEXT_RULE = `
-- 交通的名稱與描述只寫交通工具、路線、大約多久，以及需要旅客確認的班次；不寫地名的由來、舊名或別名，不介紹沿途風景；不確定的站名或路線名稱不寫
+- 交通的名稱與描述只寫交通工具、大約多久，以及需要旅客確認的班次；不寫走哪條路、經過哪裡，不寫地名的由來、舊名或別名，不介紹沿途風景；不確定的站名不寫
+- 只寫一種走法，不列替代選項，必須真的能從出發城市到目的地城市；需要轉乘時寫出轉乘的交通工具；只在市區內行駛的電車、單軌、地鐵不能用來往返兩個城市
 - 交通的出發地與目的地用使用者訊息裡的城市名稱，不換成其他城市`;
 
 function cityLine(cityName: string): string {

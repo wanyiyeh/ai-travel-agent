@@ -1373,7 +1373,7 @@ describe("generateTransitDayStops — the ride's own text", () => {
     },
   );
 
-  it("forbids place-name trivia and uncertain stations in both prompts", async () => {
+  it("forbids place-name trivia, roads and city-only trains in both prompts", async () => {
     nearbyMock.mockResolvedValue([]);
     mockTransitPlan({ name: "搭電車", duration_minutes: 30 }, "10:00");
     generateObject.mockImplementationOnce(
@@ -1386,7 +1386,9 @@ describe("generateTransitDayStops — the ride's own text", () => {
     expect(requests).toHaveLength(2);
     for (const req of requests) {
       expect(req.system).toContain("不寫地名的由來、舊名或別名");
-      expect(req.system).toContain("不確定的站名或路線名稱不寫");
+      expect(req.system).toContain("不寫走哪條路、經過哪裡");
+      expect(req.system).toContain("不確定的站名不寫");
+      expect(req.system).toContain("只寫一種走法，不列替代選項");
     }
   });
 });
