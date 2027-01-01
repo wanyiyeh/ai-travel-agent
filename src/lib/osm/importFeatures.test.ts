@@ -460,6 +460,12 @@ describe("archaeological sites (#738)", () => {
     );
   });
 
+  it("is one in Spain too, where Itálica is (#743)", () => {
+    expect(
+      featureToRow(site({ name: "Itálica", wikidata: "Q658893" }), "es"),
+    ).toMatchObject({ row: { categories: ["sights"] } });
+  });
+
   it("leaves out unknown ones and other countries", () => {
     expect(featureToRow(site(), "it")).toBeUndefined();
     expect(featureToRow(site({ wikidata: "Q178813" }), "kr")).toBeUndefined();

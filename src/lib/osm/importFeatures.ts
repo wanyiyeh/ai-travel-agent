@@ -144,7 +144,7 @@ export const SIGHT_MALLS: Readonly<Record<string, readonly string[]>> = {
  * single houses and nuraghi, so only Claude's score makes one a stop
  * (placeTypes.ts).
  */
-export const ARCHAEOLOGICAL_SITE_COUNTRIES: readonly string[] = ["it"];
+export const ARCHAEOLOGICAL_SITE_COUNTRIES: readonly string[] = ["it", "es"];
 const ARCHAEOLOGICAL_SITE = "archaeological_site";
 
 /**
@@ -166,7 +166,7 @@ export const OUTLINE_SIGHTS: Readonly<
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
-export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "cz"];
+export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "cz", "es"];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
   "school",

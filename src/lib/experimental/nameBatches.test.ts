@@ -343,3 +343,40 @@ describe("Italian cities (#738)", () => {
     expect(findCity(cities, name)?.id).toBe(id);
   });
 });
+
+// Story: a trip to any of the eight cities finds its city in OSM (#743).
+describe("Spanish cities (#743)", () => {
+  const city = (id: string, name: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Barcelona"),
+    city("n2", "Madrid"),
+    city("n3", "Sevilla"),
+    city("n4", "Granada"),
+    city("n5", "València"),
+    city("n6", "Toledo"),
+    city("n7", "Córdoba"),
+    city("n8", "Segovia"),
+  ];
+
+  it("finds every scored city", () => {
+    expect(SCORED_CITIES.es.map((name) => findCity(cities, name)?.id)).toEqual(
+      cities.map((c) => c.id),
+    );
+  });
+
+  it.each([
+    ["巴塞羅那", "n1"],
+    ["塞維利亞", "n3"],
+    ["巴倫西亞", "n5"],
+    ["托萊多", "n6"],
+    ["科爾多瓦", "n7"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
+  });
+});

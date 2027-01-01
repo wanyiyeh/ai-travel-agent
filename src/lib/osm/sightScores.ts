@@ -150,6 +150,17 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "五漁村",
     "維洛納",
   ],
+  // #743, chosen by the user 2027-01-01.
+  es: [
+    "巴塞隆納",
+    "馬德里",
+    "塞維亞",
+    "格拉納達",
+    "瓦倫西亞",
+    "托雷多",
+    "哥多華",
+    "塞哥維亞",
+  ],
 };
 
 /**

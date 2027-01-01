@@ -154,6 +154,23 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "sardinian",
     ],
   },
+  // No type: the app has none for Spanish food. 「mediterranean」 is what many
+  // Spanish kitchens call themselves (#743).
+  es: {
+    cuisines: [
+      "spanish",
+      "tapas",
+      "paella",
+      "mediterranean",
+      "catalan",
+      "valencian",
+      "andalusian",
+      "castilian",
+      "basque",
+      "galician",
+      "asturian",
+    ],
+  },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */

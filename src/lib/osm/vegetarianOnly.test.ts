@@ -40,6 +40,8 @@ describe("isVegetarianOnly", () => {
     ["cz", "Zahradní veget", {}],
     ["it", "LOV Osteria Vegetariana", {}],
     ["it", "Punto Veg", {}],
+    ["es", "Restaurante Vegetariano El Huerto", {}],
+    ["es", "Restaurant Vegetarià L'Hort", {}],
   ])("in %s, %s is", (country, name, tags) => {
     expect(isVegetarianOnly(country, eatery("n1", name, tags))).toBe(true);
   });
@@ -49,6 +51,7 @@ describe("isVegetarianOnly", () => {
     ["vn", "Restaurant with vegetarian options", {}],
     ["vn", "Cơm Cháy", {}],
     ["it", "Ristorante Pizzeria Las Vegas", {}],
+    ["es", "Restaurante La Vega", {}],
     ["th", "Chay Talay Seafood", {}],
     ["th", "Kwan Non Vegetarian Restaurant", {}],
   ])("in %s, %s is not", (country, name, tags) => {

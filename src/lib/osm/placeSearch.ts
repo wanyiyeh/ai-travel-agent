@@ -173,6 +173,21 @@ const CITY_ALIASES: Record<
   五漁村: { city: "Manarola" },
   維洛納: { city: "Verona" },
   維羅納: { city: "Verona" },
+  // Spain (#743): the names used in Taiwan and the others travelers write,
+  // whichever of them OSM has.
+  巴塞隆納: { city: "Barcelona" },
+  巴塞羅那: { city: "Barcelona" },
+  馬德里: { city: "Madrid" },
+  塞維亞: { city: "Sevilla" },
+  塞維利亞: { city: "Sevilla" },
+  格拉納達: { city: "Granada" },
+  瓦倫西亞: { city: "València" },
+  巴倫西亞: { city: "València" },
+  托雷多: { city: "Toledo" },
+  托萊多: { city: "Toledo" },
+  哥多華: { city: "Córdoba" },
+  科爾多瓦: { city: "Córdoba" },
+  塞哥維亞: { city: "Segovia" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),
