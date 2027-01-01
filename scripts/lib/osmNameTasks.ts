@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 
-import type { NameTask } from "@/lib/experimental/osmNames";
+import { nameGroupOf, type NameTask } from "@/lib/experimental/osmNames";
 
 import { loadWikidataItems, wikidataLinkOf } from "./osmWikidataLinks";
 
@@ -17,12 +17,13 @@ export async function loadNameTasks(
   country?: string,
 ): Promise<NameTask[]> {
   const items = await loadWikidataItems(db);
-  const rows = await db.$queryRaw<(NameTask & { wikidata: string | null })[]>`
-    SELECT p.id, p.country,
-      CASE WHEN p.categories && '{sights,worship,markets,shopping,districts,landmarks}' THEN 'sight'
-           WHEN p.categories && '{lodging}' THEN 'lodging'
-           WHEN p.categories && '{stations}' THEN 'station'
-           ELSE 'restaurant' END AS "group",
+  const rows = await db.$queryRaw<
+    (Omit<NameTask, "group"> & {
+      categories: string[];
+      wikidata: string | null;
+    })[]
+  >`
+    SELECT p.id, p.country, p.categories,
       COALESCE(w.sitelinks, 0)::int AS sitelinks,
       p.names->>'name' AS name, COALESCE(p.names->>'name:en', '') AS name_en,
       COALESCE(p.names->>'name:zh', w.zh_hant, w.zh, '') AS zh_hint,
@@ -35,7 +36,8 @@ export async function loadNameTasks(
       AND NOT (p.categories <@ '{sights,worship}' AND NOT p.tags ? 'wikidata'
         AND NOT p.kind ? 'tourism'
         AND (p.kind->>'leisure' IN ('park', 'garden') OR p.categories = '{worship}'))`;
-  return rows.map(({ wikidata, ...task }) => {
+  return rows.map(({ wikidata, categories, ...row }) => {
+    const task: NameTask = { ...row, group: nameGroupOf(categories) };
     const link = wikidataLinkOf(
       { lat: task.lat, lng: task.lng, tags: wikidata ? { wikidata } : {} },
       items,

@@ -153,9 +153,21 @@ describe("Japan's extra place types (PLAN-020)", () => {
     });
   });
 
-  it("leaves out town and children's pools", () => {
-    for (const name of ["岡谷市民プール", "市営プール", "じゃぶじゃぶ池"])
+  it("leaves out town and children's pools, beaches and nameless parts", () => {
+    for (const name of [
+      "岡谷市民プール",
+      "市営プール",
+      "じゃぶじゃぶ池",
+      "プール",
+      "更衣室",
+      "道川海水浴場",
+      "小牧温水プール",
+    ])
       expect(categories({ leisure: "water_park", name })).toBeUndefined();
+    for (const name of ["東武スーパープール", "蓮沼ウォーターガーデン"])
+      expect(categories({ leisure: "water_park", name })).toEqual([
+        "waterParks",
+      ]);
   });
 
   it("leaves out broadcast masts, as landmarks too", () => {

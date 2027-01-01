@@ -9,6 +9,7 @@ import { join } from "path";
 import { z } from "zod";
 
 import type { VisitorAccess } from "@/lib/osm/visitorAccess";
+import { withAccessOverrides } from "@/lib/osm/visitorAccessOverrides";
 
 import { writeFileMakingDir } from "./ragFiles";
 
@@ -53,6 +54,8 @@ export function saveVisitorAccessCache(cache: VisitorAccessCache): void {
   );
 }
 
+/** Claude's kept answers, with the user's corrections over them (#684). */
 export const answersOf = (
   cache: VisitorAccessCache,
-): Map<string, VisitorAccess> => new Map(Object.entries(cache.items));
+): Map<string, VisitorAccess> =>
+  withAccessOverrides(new Map(Object.entries(cache.items)));
