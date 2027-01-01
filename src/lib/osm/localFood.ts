@@ -113,6 +113,34 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "dim_sum",
     ],
   },
+  // The same kitchens, under the dishes mappers name there (#676).
+  my: {
+    cuisines: [
+      "malaysian",
+      "malay",
+      "chinese",
+      "indian",
+      "south_indian",
+      "mamak",
+      "peranakan",
+      "nyonya",
+      "cantonese",
+      "hokkien",
+      "hainanese",
+      "chicken_rice",
+      "nasi_lemak",
+      "nasi_kandar",
+      "roti_canai",
+      "laksa",
+      "pan_mee",
+      "bak_kut_teh",
+      "bakuteh",
+      "satay",
+      "steamboat",
+      "dim_sum",
+      "kopitiam",
+    ],
+  },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */

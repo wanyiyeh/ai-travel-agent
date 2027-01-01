@@ -21,7 +21,12 @@ import {
 import { simplifiedIn } from "@/lib/osm/traditionalChinese";
 
 /** Countries named this way; Japan's and Korea's lists were translated whole. */
-export const SESSION_NAMED_COUNTRIES: readonly string[] = ["th", "vn", "sg"];
+export const SESSION_NAMED_COUNTRIES: readonly string[] = [
+  "th",
+  "vn",
+  "sg",
+  "my",
+];
 /** Places per batch file: a reply short enough to write in one go. */
 export const NAMES_PER_BATCH = 100;
 

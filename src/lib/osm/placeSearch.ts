@@ -135,6 +135,22 @@ const CITY_ALIASES: Record<
   下龍: { city: "Quảng Ninh" },
   沙壩: { city: "Sa Pa" },
   富國島: { city: "Phú Quốc" },
+  // Malaysia (#676): cities whose only Chinese name in OSM is Simplified, and
+  // the names airportIndex.ts has (a state's, for two airports). 蘭卡威 is an
+  // island whose town, Kuah, is 17 km from the beach most travelers stay at.
+  檳城: { city: "George Town" },
+  檳島: { city: "George Town" },
+  喬治市: { city: "George Town" },
+  麻六甲: { city: "Bandaraya Melaka" },
+  蘭卡威: { city: "Kuah", center: { lat: 6.2925, lng: 99.7278 } },
+  亞庇: { city: "Kota Kinabalu" },
+  沙巴: { city: "Kota Kinabalu" },
+  怡保: { city: "Ipoh" },
+  霹靂州: { city: "Ipoh" },
+  柔佛州: { city: "Johor Bahru" },
+  金馬崙高原: { city: "Tanah Rata" },
+  金馬崙: { city: "Tanah Rata" },
+  金馬侖高原: { city: "Tanah Rata" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),

@@ -114,10 +114,11 @@ export const BOUNDARY_DISTRICT_KIND = { boundary: "administrative" } as const;
 
 /**
  * Countries where religious land with a Wikidata entry is a place of worship
- * too (ADR-0054): Hanoi's 文廟 is mapped only as landuse=religious. Without
- * the entry most of it is a parish's or a village temple's plot.
+ * too (ADR-0054): Hanoi's 文廟 is mapped only as landuse=religious, as are
+ * 黑風洞 and 馬六甲's 青雲亭 in Malaysia (#676). Without the entry most of it
+ * is a parish's or a village temple's plot.
  */
-export const RELIGIOUS_LAND_COUNTRIES: readonly string[] = ["vn"];
+export const RELIGIOUS_LAND_COUNTRIES: readonly string[] = ["vn", "my"];
 /** The kind such land carries, so it is read as any place of worship. */
 export const RELIGIOUS_LAND_KIND = { amenity: "place_of_worship" } as const;
 
@@ -126,7 +127,7 @@ export const RELIGIOUS_LAND_KIND = { amenity: "place_of_worship" } as const;
  * CATEGORY_TAGS knows (#687): the Singapore Flyer is
  * 「attraction;theme_park」. Others would import places they never had.
  */
-export const TOURISM_LIST_COUNTRIES: readonly string[] = ["sg"];
+export const TOURISM_LIST_COUNTRIES: readonly string[] = ["sg", "my"];
 
 /**
  * Malls that are a sight too, by country and OSM name (#675): 星耀樟宜 is

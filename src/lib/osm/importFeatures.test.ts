@@ -40,6 +40,13 @@ describe("religious land (ADR-0054)", () => {
     expect(featureToRow(feature(unknown), "vn")).toBeUndefined();
   });
 
+  it("is one in Malaysia too, where 黑風洞 is mapped this way (#676)", () => {
+    expect(featureToRow(feature(temple), "my")?.row).toMatchObject({
+      categories: ["worship"],
+    });
+    expect(osmiumFilterExpressions("my")).toContain("nwr/landuse=religious");
+  });
+
   it("keeps what other tags say it is", () => {
     const row = featureToRow(
       feature({ ...temple, historic: "castle" }),

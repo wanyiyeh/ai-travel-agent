@@ -195,7 +195,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 先只做熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫，其他地點顯示英文名或原文（[ADR-0052](adr/0052-session-names-and-describes-popular-osm-sights.md)）。泰國是照這個流程做的（#599）。除了評分與試排，全部免費；指令在 Git Bash 執行。
 
 1. **改設定**：
-   - `scripts/osm-import.ts` 的 `EXTRACTS`：Geofabrik 的檔案路徑。一個檔包含好幾國的（馬來西亞、新加坡）另外填 `border`，也就是該國國界的 OSM relation 編號，匯入時會先沿國界切開。
+   - `scripts/osm-import.ts` 的 `EXTRACTS`：Geofabrik 的檔案路徑。一個檔包含好幾國的（馬來西亞、新加坡）另外填 `border`，也就是該國國界的 OSM relation 編號，匯入時會先沿國界切開；國界有幾段在檔案範圍外時會略過並印出數量，略過後圍不起來就停止。
    - `src/lib/osm/sightScores.ts` 的 `SCORED_CITIES`：熱門城市，由使用者決定。評分、名稱、介紹共用這份清單。
    - `src/lib/experimental/nameBatches.ts` 的 `SESSION_NAMED_COUNTRIES`；知名地點多半是小廟的大城市，用同檔的 `MIN_SITELINKS` 提高門檻。
    - `src/lib/osm/localFood.ts` 的 `NATIONAL_FOOD`：哪些菜系算當地菜，沒加的話午晚餐不會優先排當地菜。當地菜本來就有好幾種菜系的國家（新加坡）不填 `type`。

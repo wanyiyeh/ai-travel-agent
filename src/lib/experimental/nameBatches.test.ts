@@ -218,3 +218,43 @@ describe("Vietnamese cities (#612)", () => {
     expect(ids).toEqual(["n1", "n2", "n3", "n5"]);
   });
 });
+
+// Story: a trip to any of the nine cities finds its city in OSM (#676).
+describe("Malaysian cities (#676)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "George Town"),
+    city("n2", "Bandaraya Melaka", "馬六甲市"),
+    city("n3", "Kuah", "瓜鎮"),
+    city("n4", "Kota Kinabalu"),
+    city("n5", "Ipoh"),
+    city("n6", "Johor Bahru", "新山"),
+    city("n7", "Tanah Rata"),
+  ];
+
+  it.each([
+    ["檳城", "n1"],
+    ["馬六甲", "n2"],
+    ["麻六甲", "n2"],
+    ["蘭卡威", "n3"],
+    ["亞庇", "n4"],
+    ["怡保", "n5"],
+    ["霹靂州", "n5"],
+    ["新山", "n6"],
+    ["柔佛州", "n6"],
+    ["金馬崙高原", "n7"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
+  });
+
+  it("centres 蘭卡威 on the beach travelers stay at, not its town", () => {
+    expect(findCity(cities, "蘭卡威")?.lat).toBeCloseTo(6.29, 2);
+  });
+});
