@@ -19,6 +19,8 @@ export type SchedulableStop = {
   type?: string;
   durationMinutes?: number;
   isMeal?: boolean;
+  /** A stay long enough that lunch is eaten there. */
+  lunchInside?: boolean;
 };
 
 export type ScheduledStop = SchedulableStop & {
@@ -34,7 +36,11 @@ export type ScheduledStop = SchedulableStop & {
  * No stop overlaps it; `meal` blocks (a lunch reservation) also stand in for
  * the lunch hour.
  */
-export type FixedBlock = { startMinute: number; endMinute: number; meal?: boolean };
+export type FixedBlock = {
+  startMinute: number;
+  endMinute: number;
+  meal?: boolean;
+};
 
 export type AssignTimeSlotsOptions = {
   pace?: Pace;
@@ -54,7 +60,8 @@ export type AssignTimeSlotsOptions = {
 /** When a day's first stop starts unless the caller says otherwise. Trip days pass their own (itineraryCityGen START_TIME_MINUTE). */
 const DEFAULT_DAY_START_MINUTE = 8 * 60;
 
-export type DurationCategory = "museum" | "viewpoint" | "temple" | "park" | "shopping" | "landmark";
+export type DurationCategory =
+  "museum" | "viewpoint" | "temple" | "park" | "shopping" | "landmark";
 
 // Stay length by pace and category, minutes. Pace is defined by how long you
 // stay, not how many stops you get (plan/form-preference-wiring.md 1.2):
@@ -64,9 +71,30 @@ export type DurationCategory = "museum" | "viewpoint" | "temple" | "park" | "sho
 // an hour would make moderate days ~5 stops and blur the pace difference.
 // Categories match mapPlaceTypeToCategory.ts's output.
 const DURATION_BY_PACE: Record<Pace, Record<DurationCategory, number>> = {
-  intensive: { museum: 90, park: 60, shopping: 60, viewpoint: 45, temple: 45, landmark: 45 },
-  moderate: { museum: 180, park: 150, shopping: 150, viewpoint: 120, temple: 120, landmark: 120 },
-  relaxed: { museum: 210, park: 180, shopping: 180, viewpoint: 150, temple: 150, landmark: 150 },
+  intensive: {
+    museum: 90,
+    park: 60,
+    shopping: 60,
+    viewpoint: 45,
+    temple: 45,
+    landmark: 45,
+  },
+  moderate: {
+    museum: 180,
+    park: 150,
+    shopping: 150,
+    viewpoint: 120,
+    temple: 120,
+    landmark: 120,
+  },
+  relaxed: {
+    museum: 210,
+    park: 180,
+    shopping: 180,
+    viewpoint: 150,
+    temple: 150,
+    landmark: 150,
+  },
 };
 // Unrecognized type — same as the park/shopping row.
 const FALLBACK_DURATION_BY_PACE: Record<Pace, number> = {
@@ -91,7 +119,11 @@ const MEAL_WINDOWS: { startMinute: number; endMinute: number }[] = [
 // from 11:00 (a late riser's first meal) to 14:00: a fixed 12:00-13:00 pushed
 // any stop that touched it to 13:00, so a 3-hour museum from 10:00 left the
 // whole morning empty and later stops ran past the day's end.
-export const LUNCH = { earliestStartMinute: 11 * 60, latestStartMinute: 14 * 60, durationMinutes: 60 };
+export const LUNCH = {
+  earliestStartMinute: 11 * 60,
+  latestStartMinute: 14 * 60,
+  durationMinutes: 60,
+};
 
 // Stops before lunch start before noon and stops after it start after noon,
 // so the timeline (which places lunch between morning and afternoon stops)
@@ -110,8 +142,13 @@ export const BUFFER_MINUTES_BY_PACE: Record<Pace, number> = {
 };
 
 /** Default stay for a (possibly unrecognized) category at a pace — shared with stopCapacity.ts. */
-export function typicalStopMinutes(type: string | undefined, pace: Pace): number {
-  const byType = type ? DURATION_BY_PACE[pace][type as DurationCategory] : undefined;
+export function typicalStopMinutes(
+  type: string | undefined,
+  pace: Pace,
+): number {
+  const byType = type
+    ? DURATION_BY_PACE[pace][type as DurationCategory]
+    : undefined;
   return byType ?? FALLBACK_DURATION_BY_PACE[pace];
 }
 
@@ -133,7 +170,10 @@ function estimateDuration(stop: SchedulableStop, pace: Pace): number {
 /** True when a meal block (a reservation) starts within the window lunch can start in. */
 export function hasLunchBlock(blocks: FixedBlock[]): boolean {
   return blocks.some(
-    (b) => b.meal && b.startMinute >= LUNCH.earliestStartMinute && b.startMinute <= LUNCH.latestStartMinute
+    (b) =>
+      b.meal &&
+      b.startMinute >= LUNCH.earliestStartMinute &&
+      b.startMinute <= LUNCH.latestStartMinute,
   );
 }
 
@@ -142,7 +182,7 @@ function layOut(
   dayStartMinute: number,
   buffer: number,
   pace: Pace,
-  fixedBlocks: FixedBlock[]
+  fixedBlocks: FixedBlock[],
 ): ScheduledStop[] {
   let lunchDone = stops.some((s) => s.isMeal) || hasLunchBlock(fixedBlocks);
   let cursor = dayStartMinute;
@@ -162,16 +202,25 @@ function layOut(
       if (cursor > LUNCH.latestStartMinute) {
         // The day started after lunchtime (a late arrival).
         lunchDone = true;
-      } else if (startMinute >= NOON_MINUTE || startMinute + duration > LUNCH.latestStartMinute) {
+      } else if (stop.lunchInside && startMinute < NOON_MINUTE) {
+        lunchDone = true;
+      } else if (
+        startMinute >= NOON_MINUTE ||
+        startMinute + duration > LUNCH.latestStartMinute
+      ) {
         // Too late to start before lunch, or it would end too late to eat after it.
-        startMinute = Math.max(cursor, LUNCH.earliestStartMinute) + LUNCH.durationMinutes;
+        startMinute =
+          Math.max(cursor, LUNCH.earliestStartMinute) + LUNCH.durationMinutes;
         lunchDone = true;
       }
     }
 
     // Blocks are sorted, so one pass moves the stop past every one it would overlap.
     for (const block of blocks) {
-      if (startMinute < block.endMinute && startMinute + duration > block.startMinute) {
+      if (
+        startMinute < block.endMinute &&
+        startMinute + duration > block.startMinute
+      ) {
         startMinute = block.endMinute + buffer;
       }
     }
@@ -207,7 +256,7 @@ function layOut(
  */
 export function assignTimeSlots(
   stops: SchedulableStop[],
-  options: AssignTimeSlotsOptions = {}
+  options: AssignTimeSlotsOptions = {},
 ): ScheduledStop[] {
   const pace = options.pace ?? "moderate";
   const buffer = BUFFER_MINUTES_BY_PACE[pace];
@@ -220,8 +269,18 @@ export function assignTimeSlots(
 
   // End time only ever grows with the extra gap, so the first step that
   // fits, counting down from the cap, is the largest one.
-  for (let extra = MAX_STRETCH_MINUTES; extra > 0; extra -= STRETCH_STEP_MINUTES) {
-    const stretched = layOut(stops, dayStartMinute, buffer + extra, pace, fixedBlocks);
+  for (
+    let extra = MAX_STRETCH_MINUTES;
+    extra > 0;
+    extra -= STRETCH_STEP_MINUTES
+  ) {
+    const stretched = layOut(
+      stops,
+      dayStartMinute,
+      buffer + extra,
+      pace,
+      fixedBlocks,
+    );
     if (stretched[stretched.length - 1].endMinute <= dayEndMinute) {
       scheduled = stretched;
       break;

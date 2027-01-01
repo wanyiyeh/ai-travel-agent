@@ -109,6 +109,9 @@ export function buildDaySkeleton(
         id: c.id,
         type: c.type,
         isMeal: c.type != null && mealTypes.includes(c.type),
+        ...(c.stayMinutes
+          ? { durationMinutes: c.stayMinutes, lunchInside: true }
+          : {}),
       })),
       { pace, dayStartMinute, dayEndMinute, fixedBlocks },
     );
@@ -120,6 +123,17 @@ export function buildDaySkeleton(
     (closedAt(c, slot.startMinute) || closedAt(c, slot.endMinute - 1));
 
   let scheduled = schedule(ordered);
+  // A long stay after the others can run past the day's end, where the caller
+  // would trim it: it goes first instead.
+  const longStay = ordered.findIndex((c) => c.stayMinutes);
+  if (
+    longStay > 0 &&
+    dayEndMinute !== undefined &&
+    scheduled[longStay].endMinute > dayEndMinute
+  ) {
+    ordered = [ordered[longStay], ...ordered.filter((_, i) => i !== longStay)];
+    scheduled = schedule(ordered);
+  }
   const isBad = (c: StopCandidate, slot: ScheduledStop) =>
     whileClosed(c, slot) || inDark(c, slot);
   if (

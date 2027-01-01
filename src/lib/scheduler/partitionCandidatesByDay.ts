@@ -36,6 +36,16 @@ export function distributeStopsPerDay(
 /** By how much a place's score makes it worth a day before one with more next door (nextDoorKm). */
 const FAR_BETTER_BY = 2;
 
+/**
+ * How many of a day's `count` stops these take: a long stay (stayMinutes)
+ * leaves room for one other.
+ */
+const slotsOf = (stops: readonly StopCandidate[], count: number) =>
+  stops.reduce(
+    (sum, c) => sum + (c.stayMinutes ? Math.max(1, count - 1) : 1),
+    0,
+  );
+
 export type DayThemeSlots = {
   onTheme: (c: StopCandidate) => boolean;
   /** How many of the day's stops should be on theme. */
@@ -275,8 +285,9 @@ export function partitionCandidatesWithSeeds(
     );
     // A group (parts of one sight) is taken whole. The seed is the best place
     // whose group fits; one that fits nowhere still goes in whole, not split.
-    const fits = (c: StopCandidate) => open(c) && groupOf(c).length <= count;
-    const siteFits = (c: StopCandidate) => siteOf(c).length <= count;
+    const fits = (c: StopCandidate) =>
+      open(c) && slotsOf(groupOf(c), count) <= count;
+    const siteFits = (c: StopCandidate) => slotsOf(siteOf(c), count) <= count;
     const fitsOpen = (c: StopCandidate) => fits(c) && !closedHere(c);
     const rank = (c: StopCandidate) => options.popularityRank?.(c) ?? Infinity;
     const themeSeed = theme
@@ -395,7 +406,7 @@ export function partitionCandidatesWithSeeds(
       wanted: (c: StopCandidate) => boolean,
     ) => {
       if (nextDoorKm === undefined) return;
-      while (day.length < limit) {
+      while (slotsOf(day, count) < limit) {
         // Still in score order, sorted above.
         const next = remaining.find(
           (c) =>
@@ -403,7 +414,7 @@ export function partitionCandidatesWithSeeds(
             canTake(c, wanted) &&
             !closedHere(c) &&
             isNextDoor(c) &&
-            day.length + siteOf(c).length <= limit,
+            slotsOf([...day, ...siteOf(c)], count) <= limit,
         );
         if (!next) return;
         day.push(...take(siteOf(next)));
@@ -416,10 +427,10 @@ export function partitionCandidatesWithSeeds(
     ) => {
       fillNextDoor(limit, wanted);
       for (const candidate of [...remaining]) {
-        if (day.length >= limit) break;
+        if (slotsOf(day, count) >= limit) break;
         if (!canTake(candidate, wanted)) continue;
         const group = takeWith(candidate);
-        if (day.length + group.length > limit) continue;
+        if (slotsOf([...day, ...group], count) > limit) continue;
         day.push(...take(group));
         fillNextDoor(limit, wanted);
       }
@@ -495,7 +506,7 @@ export function fillShortDays(
   return days.map((day, dayIdx) => {
     const seed = seeds[dayIdx];
     const target = targets[dayIdx] ?? 0;
-    if (!seed || day.length >= target) return day;
+    if (!seed || slotsOf(day, target) >= target) return day;
     const filled = [...day];
     const ranked = [...remaining].sort(
       (a, b) =>
@@ -517,14 +528,14 @@ export function fillShortDays(
       [true, true],
     ]) {
       for (const candidate of ranked) {
-        if (filled.length >= target) break;
+        if (slotsOf(filled, target) >= target) break;
         if (!remaining.includes(candidate)) continue; // taken with its group
         if (!allowBack && goesBack(candidate)) continue;
         if (!allowClosed && closed(candidate)) continue;
         if (!withinApart(filled, candidate, options, dayIdx, seed)) continue;
         if (!withinOnePerDay(filled, candidate, options)) continue;
         const group = groupOf(candidate);
-        if (filled.length + group.length > target) continue;
+        if (slotsOf([...filled, ...group], target) > target) continue;
         for (const c of group) remaining.splice(remaining.indexOf(c), 1);
         filled.push(...group);
       }

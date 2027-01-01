@@ -373,3 +373,40 @@ describe("a Google trip", () => {
     ]);
   });
 });
+
+describe("a well-known theme park on an OSM trip (#700)", () => {
+  const park = (extra: Partial<PlaceCandidate> = {}) =>
+    place("Park", 1, 10, {
+      types: ["amusement_park", "tourist_attraction"],
+      ...extra,
+    });
+  const island = place("Island", 1.2, 9.9, {
+    containingPlaceIds: ["osm:Park"],
+  });
+
+  it("gets most of a day, after it opens", async () => {
+    useSource("osm", [park({ openingHours: "Mo-Su 10:00-19:00" }), ...TOWN]);
+    const { stopsByDay } = await plan(2);
+    const stop = stopsByDay.flat().find((s) => s.name === "Park");
+    expect(stop?.duration_minutes).toBe(360);
+  });
+
+  it("waits for its opening when nothing else is there to see first", async () => {
+    useSource("osm", [park({ openingHours: "Mo-Su 10:00-19:00" })]);
+    expect((await plan(1)).names).toEqual([["Park"]]);
+  });
+
+  it("stands in for the area it is in, on any day", async () => {
+    useSource("osm", [park(), island, ...TOWN]);
+    const names = (await plan(3)).names.flat();
+    expect(names).toContain("Park");
+    expect(names).not.toContain("Island");
+  });
+
+  it("leaves that area in when no day has the time for the park", async () => {
+    useSource("osm", [park(), island, ...TOWN]);
+    const names = (await plan(1, { firstDayStart: 13 * 60 })).names.flat();
+    expect(names).not.toContain("Park");
+    expect(names).toContain("Island");
+  });
+});

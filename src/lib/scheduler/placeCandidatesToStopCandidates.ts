@@ -3,6 +3,7 @@ import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import { mapPlaceTypeToCategory } from "@/lib/scheduler/mapPlaceTypeToCategory";
 import { haversineKm } from "@/lib/geo";
 import { NIGHT_DISTRICT_TYPE } from "@/lib/osm/placeTypes";
+import { parkStayMinutes } from "@/lib/parkStay";
 
 export type PlaceCandidateToStopCandidateResult = {
   candidates: StopCandidate[];
@@ -172,6 +173,11 @@ export function placeCandidatesToStopCandidates(
     );
     if (related) related.groupId ??= related.id;
 
+    // One the traveler asked for has a day of its own when there is one.
+    const stayMinutes = keepIds.has(place.placeId)
+      ? undefined
+      : parkStayMinutes(place, places);
+
     candidates.push({
       id: place.placeId,
       lat: place.lat,
@@ -181,6 +187,7 @@ export function placeCandidatesToStopCandidates(
         place.rating ?? place.fame ?? popularityScore(index, places.length),
       type: place.types ? mapPlaceTypeToCategory(place.types) : undefined,
       ...(related ? { groupId: related.groupId } : {}),
+      ...(stayMinutes ? { stayMinutes } : {}),
     });
     candidateById.set(place.placeId, place);
   });

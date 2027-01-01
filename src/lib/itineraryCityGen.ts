@@ -128,7 +128,12 @@ import { osmFieldsOf } from "@/lib/placeStorage";
 import { isClosedOn, isOpenAt } from "@/lib/osm/openingHours";
 import { DISTRICT_TYPE } from "@/lib/osm/placeTypes";
 import { estimateLeg } from "@/lib/estimateTravelTimeSource";
-import { typicalStopMinutes, type Pace } from "@/lib/scheduler/assignTimeSlots";
+import {
+  typicalStopMinutes,
+  type FixedBlock,
+  type Pace,
+} from "@/lib/scheduler/assignTimeSlots";
+import { parkStayMinutes } from "@/lib/parkStay";
 
 /**
  * Whether the place behind a stop is closed all of `date` by its OSM
@@ -154,6 +159,25 @@ function closedOnDate(
   );
 }
 
+/**
+ * Whether the day has an unbroken stretch for a long stay (stayMinutes). Any
+ * other stop passes: the day is trimmed to what fits.
+ */
+function hasTimeForStay(
+  stayMinutes: number | undefined,
+  dayStartMinute: number,
+  dayEndMinute: number,
+  blocks: readonly FixedBlock[],
+): boolean {
+  if (!stayMinutes) return true;
+  let from = dayStartMinute;
+  for (const b of [...blocks].sort((x, y) => x.startMinute - y.startMinute)) {
+    if (b.startMinute - from >= stayMinutes) return true;
+    from = Math.max(from, b.endMinute);
+  }
+  return dayEndMinute - from >= stayMinutes;
+}
+
 /** How finely noTimeOnDate tries the day's start times. */
 const VISIT_START_STEP_MINUTES = 15;
 
@@ -174,7 +198,7 @@ function noTimeOnDate(
   if (closedOnDate(candidateById, c, date)) return true;
   const closedAt = closedAtOn(candidateById, date);
   if (!closedAt || !candidateById.get(c.id)?.openingHours) return false;
-  const stay = typicalStopMinutes(c.type, pace);
+  const stay = c.stayMinutes ?? typicalStopMinutes(c.type, pace);
   for (
     let start = dayStartMinute;
     start + stay <= dayEndMinute;
@@ -561,7 +585,16 @@ async function generateTransitDayStopsViaScheduler(
       capacityFor([]),
       visited,
     );
-    const { candidates, candidateById } = placeCandidatesToStopCandidates(pool);
+    const converted = placeCandidatesToStopCandidates(pool);
+    const { candidateById } = converted;
+    const candidates = converted.candidates.filter((c) =>
+      hasTimeForStay(
+        c.stayMinutes,
+        plan.arrivalMinute,
+        dayEndMinute,
+        fixedBlocks,
+      ),
+    );
     if (candidates.length === 0) return null;
 
     const shelter = shelterFor(preferenceIntent, candidateById);
@@ -830,7 +863,16 @@ export async function generateDepartureDayStops(
       estimatedCount,
       places.filter((p) => lockedIds.has(p.placeId)),
     );
-    const { candidates, candidateById } = placeCandidatesToStopCandidates(pool);
+    const converted = placeCandidatesToStopCandidates(pool);
+    const { candidateById } = converted;
+    const candidates = converted.candidates.filter((c) =>
+      hasTimeForStay(
+        c.stayMinutes,
+        dayStartMinute,
+        cutoffMinute,
+        fixed.map((e) => e.block),
+      ),
+    );
     if (candidates.length === 0) return fixedEventStopsOnly(fixed);
 
     const anchor = lodging ?? coords;
@@ -1682,6 +1724,8 @@ const LANDMARK_FAME_GAP = 2;
 // Fewer stops than this and the day stays as it was without the landmark,
 // unless it had fewer already.
 const LANDMARK_DAY_MIN_STOPS = 2;
+// How much later, in minutes, a day can start for a park to have opened.
+const LONG_STAY_DELAYS = [0, 30, 60, 90, 120];
 // How many times a day left empty by opening hours is planned again.
 const EMPTY_DAY_ATTEMPTS = 3;
 
@@ -2384,7 +2428,7 @@ async function generateDayStopsViaScheduler(
       placeSource.name === "osm"
         ? new Set([...wantedIds, ...seasonalDayOf.keys()])
         : new Set();
-    const pool = only
+    const found = only
       ? available
       : await withSupplementalAttractions(
           coords,
@@ -2395,6 +2439,17 @@ async function generateDayStopsViaScheduler(
           visited,
           keepIds,
         );
+
+    // A well-known park needs most of a day (parkStay.ts). On a stay without
+    // one it is left out before it can stand in for what it is inside.
+    const canStay = (stay: number | undefined, dayIdx: number) =>
+      hasTimeForStay(stay, dayStarts[dayIdx], dayEndMinute, blocksOf(dayIdx));
+    const pool = found.filter((p) => {
+      const stay = keepIds.has(p.placeId)
+        ? undefined
+        : parkStayMinutes(p, found);
+      return dayStarts.some((_, dayIdx) => canStay(stay, dayIdx));
+    });
 
     // The traveler's own come first: of two places with one name, the first stays.
     const converted = placeCandidatesToStopCandidates(
@@ -2452,6 +2507,7 @@ async function generateDayStopsViaScheduler(
       // A day's seasonal highlight may be far off; the top-up keeps to the rest.
       reservedDay: (c: StopCandidate) => seasonalDayOf.get(c.id),
       closedOn: (c: StopCandidate, dayIdx: number) =>
+        !canStay(c.stayMinutes, dayIdx) ||
         noTimeOnDate(
           candidateById,
           c,
@@ -2565,7 +2621,7 @@ async function generateDayStopsViaScheduler(
       );
       return Math.ceil(durationSeconds / 300) * 5;
     };
-    const scheduleDay = (
+    const scheduleOnce = (
       group: StopCandidate[],
       dayIdx: number,
       startLaterBy = 0,
@@ -2606,6 +2662,26 @@ async function generateDayStopsViaScheduler(
             dayEndMinute - minutesFromLodging(last),
           )
         : skeleton;
+    };
+
+    // A park opening later than the day starts would be dropped as closed, so
+    // the day waits for it, without its other stop if need be.
+    const scheduleDay = (
+      group: StopCandidate[],
+      dayIdx: number,
+      startLaterBy = 0,
+    ): SkeletonStop[] => {
+      const skeleton = scheduleOnce(group, dayIdx, startLaterBy);
+      const park = group.find((c) => c.stayMinutes);
+      const hasPark = (stops: SkeletonStop[]) =>
+        stops.some((s) => s.id === park?.id);
+      if (!park || hasPark(skeleton)) return skeleton;
+      for (const stops of [group, [park]])
+        for (const delay of LONG_STAY_DELAYS) {
+          const later = scheduleOnce(stops, dayIdx, startLaterBy + delay);
+          if (hasPark(later)) return later;
+        }
+      return skeleton;
     };
 
     const dayGroups = await groupByDay(
@@ -2811,7 +2887,7 @@ async function generateDayStopsViaScheduler(
           if (fameOf(landmark.id) - fame < LANDMARK_FAME_GAP) return;
           // A short day (a late arrival) had only one stop to begin with.
           const minStops = Math.min(
-            LANDMARK_DAY_MIN_STOPS,
+            landmark.stayMinutes ? 1 : LANDMARK_DAY_MIN_STOPS,
             Math.max(1, skeletonsByDay[dayIdx].length),
           );
           const skeleton = await dayAround(landmark, dayIdx, minStops);
