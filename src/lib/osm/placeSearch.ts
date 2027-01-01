@@ -173,6 +173,24 @@ const CITY_ALIASES: Record<
   五漁村: { city: "Manarola" },
   維洛納: { city: "Verona" },
   維羅納: { city: "Verona" },
+  // France (#753): by local name, whichever Chinese name OSM has, and other
+  // names in use.
+  巴黎: { city: "Paris" },
+  尼斯: { city: "Nice" },
+  里昂: { city: "Lyon" },
+  馬賽: { city: "Marseille" },
+  亞維儂: { city: "Avignon" },
+  亞維農: { city: "Avignon" },
+  阿維尼翁: { city: "Avignon" },
+  史特拉斯堡: { city: "Strasbourg" },
+  斯特拉斯堡: { city: "Strasbourg" },
+  科瑪: { city: "Colmar" },
+  柯爾馬: { city: "Colmar" },
+  科爾馬: { city: "Colmar" },
+  波爾多: { city: "Bordeaux" },
+  聖米歇爾山: { city: "Le Mont-Saint-Michel" },
+  安錫: { city: "Annecy" },
+  阿訥西: { city: "Annecy" },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),

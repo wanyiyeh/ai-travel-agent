@@ -219,6 +219,7 @@ export const LANDMARK_COUNTRIES: readonly string[] = [
   "hk",
   "mo",
   "cz",
+  "fr",
 ];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([

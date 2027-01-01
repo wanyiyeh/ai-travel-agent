@@ -150,6 +150,19 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "五漁村",
     "維洛納",
   ],
+  // #753, chosen by the user 2027-01-01.
+  fr: [
+    "巴黎",
+    "尼斯",
+    "里昂",
+    "馬賽",
+    "亞維儂",
+    "史特拉斯堡",
+    "科瑪",
+    "波爾多",
+    "聖米歇爾山",
+    "安錫",
+  ],
 };
 
 /**

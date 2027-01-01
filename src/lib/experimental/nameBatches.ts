@@ -30,6 +30,7 @@ export const SESSION_NAMED_COUNTRIES: readonly string[] = [
   "mo",
   "cz",
   "it",
+  "fr",
 ];
 /** Places per batch file: a reply short enough to write in one go. */
 export const NAMES_PER_BATCH = 100;
