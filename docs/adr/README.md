@@ -76,6 +76,7 @@
 - 0066 [日本補收的 OSM 類型，靠 Wikidata 與名稱篩選](0066-japan-extra-place-types.md)｜Accepted｜2026-12-28
 - 0067 [新加坡沒評到的知名景點逐一指名，街區名單去掉重複](0067-named-singapore-sights-always-scored.md)｜Accepted｜2026-12-28
 - 0068 [新加坡的午晚餐，熟食中心加分到大約每天一餐](0068-hawker-centre-about-once-a-day.md)｜Accepted｜2026-12-28
+- 0069 [經典一日遊只對到一個頂級景點時，OSM 行程也排一整天](0069-osm-single-landmark-day-trip.md)｜Accepted｜2027-01-01
 
 ## 模板
 

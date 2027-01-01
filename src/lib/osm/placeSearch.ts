@@ -134,6 +134,9 @@ const CITY_ALIASES: Record<
   下龍灣: { city: "Quảng Ninh" },
   下龍: { city: "Quảng Ninh" },
   沙壩: { city: "Sa Pa" },
+  // 寧平's city took the old capital's name; a village far south is still
+  // called Ninh Bình (#655).
+  寧平: { city: "Hoa Lư" },
   富國島: { city: "Phú Quốc" },
 };
 const ALIAS_BY_FOLDED = new Map(

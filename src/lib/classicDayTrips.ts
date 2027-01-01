@@ -12,6 +12,7 @@ import { haversineKm } from "@/lib/geo";
 import { pickHighlightMatch } from "@/lib/seasonalHighlights";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
 import type { DayTripTravel } from "@/lib/passengerRail";
+import { claudeSightScore } from "@/lib/osm/ranking";
 import type { PlaceSource } from "@/lib/placeSource";
 import { osmFieldsOf } from "@/lib/placeStorage";
 
@@ -123,6 +124,11 @@ export const MAX_CLASSIC_KM = 150;
 // The sights are within walking or a short ride of the town's center.
 const SIGHT_RADIUS_KM = 15;
 const MIN_SIGHTS = 2;
+/**
+ * A sight this famous, the top of Claude's scale, is worth the day by itself
+ * (下龍灣 from 河內, #655). Only OpenStreetMap places have a fame.
+ */
+const WHOLE_DAY_FAME = claudeSightScore(10);
 
 export type ClassicDayTrip = {
   town: string;
@@ -134,7 +140,8 @@ export type ClassicDayTrip = {
  * The first listed town, by the traveler's interests, that is really
  * 50-150km out (getCityCenter, cached), that `accept` takes (not a town the
  * route already stays in), and where Text Search confirms at least 2 sights
- * (cached Pro requests). Undefined when none.
+ * (cached Pro requests). When no town has 2, the first with a sight of
+ * WHOLE_DAY_FAME, that sight alone. Undefined when none.
  */
 export async function findClassicDayTrip(
   city: string,
@@ -150,6 +157,7 @@ export async function findClassicDayTrip(
   acceptSight: (place: PlaceCandidate) => Promise<boolean> = async () => true,
 ): Promise<ClassicDayTrip | undefined> {
   const list = await listClassicDayTrips(city, model);
+  let oneSight: ClassicDayTrip | undefined;
   for (const trip of byInterest(list?.trips ?? [], interests)) {
     const townCenter = await getCityCenter(trip.town, placeSource).catch(
       () => null,
@@ -191,11 +199,15 @@ export async function findClassicDayTrip(
       sights.push(place);
     }
     if (sights.length >= MIN_SIGHTS) return { town: trip.town, km, sights };
+    if (sights.length === 1 && (sights[0].fame ?? 0) >= WHOLE_DAY_FAME)
+      oneSight ??= { town: trip.town, km, sights };
   }
-  return undefined;
+  return oneSight;
 }
 
 const SIGHT_MINUTES = 90;
+/** At the only sight of the day, lunch included, as long as the rides leave it. */
+const ONLY_SIGHT_MINUTES = 300;
 const BETWEEN_SIGHTS_MINUTES = 20;
 const LUNCH_MINUTES = 60;
 
@@ -229,7 +241,8 @@ const TRAVEL_VERB: Record<DayTripTravel, string> = {
  * The day as back-to-back blocks from the morning to `dayEndMinute`, one
  * per sight, so the city gets no stops that day: the way out is in the first
  * block, lunch after it, the way back in the last. Sights that don't fit
- * (a long ride out) are dropped, keeping at least two.
+ * (a long ride out) are dropped, keeping at least two. A town's only sight
+ * gets the time between the rides.
  */
 export function classicTripEvents(
   trip: ClassicDayTrip,
@@ -251,6 +264,17 @@ export function classicTripEvents(
   );
   const sights = trip.sights.slice(0, count);
 
+  const sightMinutes =
+    sights.length === 1 && !way
+      ? Math.max(
+          SIGHT_MINUTES,
+          Math.min(
+            ONLY_SIGHT_MINUTES,
+            dayEndMinute - dayStartMinute - rideMinutes * 2,
+          ),
+        )
+      : SIGHT_MINUTES;
+
   const by = TRAVEL_VERB[travel];
   let start = dayStartMinute;
   return sights.map((place, i) => {
@@ -263,8 +287,8 @@ export function classicTripEvents(
       ? rideMinutes
       : (i === 1 ? LUNCH_MINUTES : 0) + BETWEEN_SIGHTS_MINUTES;
     const end = last
-      ? Math.max(dayEndMinute, begin + lead + SIGHT_MINUTES)
-      : begin + lead + SIGHT_MINUTES;
+      ? Math.max(dayEndMinute, begin + lead + sightMinutes)
+      : begin + lead + sightMinutes;
     start = end;
     const notes = [
       ...(first
@@ -285,7 +309,7 @@ export function classicTripEvents(
         placeId: place.placeId,
         name: place.name,
         description: notes.join("。"),
-        duration_minutes: SIGHT_MINUTES,
+        duration_minutes: sightMinutes,
         time_of_day: minuteOfDay < 12 * 60 ? "morning" : "afternoon",
         lat: place.lat,
         lng: place.lng,

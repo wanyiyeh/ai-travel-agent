@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { expectOnlyAsUserData, llmRequests, replyWith } from "@tests/contracts/llm";
+import {
+  expectOnlyAsUserData,
+  llmRequests,
+  replyWith,
+} from "@tests/contracts/llm";
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
+import { claudeSightScore } from "@/lib/osm/ranking";
 
 // The key only shows up in request headers; fetch is faked in these tests.
 const placeSource = createGooglePlaceSource("key");
@@ -30,7 +35,13 @@ vi.mock("@/lib/placesTextSearch", () => ({
   getCityCenter: (...args: unknown[]) => cityCenterMock(...args),
 }));
 
-const { byInterest, classicTripEvents, findClassicDayTrip, listClassicDayTrips, travelMinutes } = await import("@/lib/classicDayTrips");
+const {
+  byInterest,
+  classicTripEvents,
+  findClassicDayTrip,
+  listClassicDayTrips,
+  travelMinutes,
+} = await import("@/lib/classicDayTrips");
 
 const tokyo = { lat: 35.6812, lng: 139.7671 };
 const towns: Record<string, { lat: number; lng: number }> = {
@@ -39,7 +50,10 @@ const towns: Record<string, { lat: number; lng: number }> = {
   日光: { lat: 36.7199, lng: 139.6982 }, // ~116km
   横浜: { lat: 35.4437, lng: 139.638 }, // ~29km: not out of town
 };
-const sight = (placeId: string, at: { lat: number; lng: number }): PlaceCandidate => ({
+const sight = (
+  placeId: string,
+  at: { lat: number; lng: number },
+): PlaceCandidate => ({
   name: placeId,
   placeId,
   lat: at.lat + 0.005,
@@ -53,8 +67,16 @@ const aiReturns = (json: unknown) =>
 const list = {
   trips: [
     { town: "横浜", sights: ["山下公園", "中華街"], interests: ["food"] },
-    { town: "箱根", sights: ["箱根神社", "大涌谷", "蘆之湖"], interests: ["nature"] },
-    { town: "日光", sights: ["日光東照宮", "華嚴瀑布"], interests: ["culture", "nature"] },
+    {
+      town: "箱根",
+      sights: ["箱根神社", "大涌谷", "蘆之湖"],
+      interests: ["nature"],
+    },
+    {
+      town: "日光",
+      sights: ["日光東照宮", "華嚴瀑布"],
+      interests: ["culture", "nature"],
+    },
   ],
 };
 
@@ -65,8 +87,14 @@ beforeEach(() => {
   textSearchMock.mockReset();
   cityCenterMock.mockReset();
   findUniqueMock.mockResolvedValue(null);
-  cityCenterMock.mockImplementation(async (town: string) => towns[town] ?? null);
-  textSearchMock.mockImplementation(async (name: string, center: { lat: number; lng: number }) => [sight(name, center)]);
+  cityCenterMock.mockImplementation(
+    async (town: string) => towns[town] ?? null,
+  );
+  textSearchMock.mockImplementation(
+    async (name: string, center: { lat: number; lng: number }) => [
+      sight(name, center),
+    ],
+  );
 });
 
 describe("listClassicDayTrips", () => {
@@ -99,86 +127,234 @@ describe("listClassicDayTrips", () => {
 
 describe("byInterest", () => {
   it("puts towns that suit the traveler first, otherwise keeps the most famous first", () => {
-    expect(byInterest(list.trips, ["culture"]).map((t) => t.town)).toEqual(["日光", "横浜", "箱根"]);
-    expect(byInterest(list.trips, []).map((t) => t.town)).toEqual(["横浜", "箱根", "日光"]);
+    expect(byInterest(list.trips, ["culture"]).map((t) => t.town)).toEqual([
+      "日光",
+      "横浜",
+      "箱根",
+    ]);
+    expect(byInterest(list.trips, []).map((t) => t.town)).toEqual([
+      "横浜",
+      "箱根",
+      "日光",
+    ]);
   });
 });
 
 describe("findClassicDayTrip", () => {
   it("takes 鎌倉, under 50km as the crow flies but an hour by train", async () => {
-    findUniqueMock.mockResolvedValue({ list: JSON.stringify({ trips: [{ town: "鎌倉", sights: ["鶴岡八幡宮", "鎌倉大佛"], interests: [] }] }) });
+    findUniqueMock.mockResolvedValue({
+      list: JSON.stringify({
+        trips: [
+          { town: "鎌倉", sights: ["鶴岡八幡宮", "鎌倉大佛"], interests: [] },
+        ],
+      }),
+    });
 
-    expect((await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set()))?.town).toBe("鎌倉");
+    expect(
+      (await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set()))
+        ?.town,
+    ).toBe("鎌倉");
   });
 
   it("skips a town too close to count as a day out, and confirms the sights of the next", async () => {
     findUniqueMock.mockResolvedValue({ list: JSON.stringify(list) });
 
-    const trip = await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set());
+    const trip = await findClassicDayTrip(
+      "東京",
+      tokyo,
+      placeSource,
+      [],
+      "m",
+      new Set(),
+    );
 
     expect(trip?.town).toBe("箱根");
     expect(trip?.km).toBeGreaterThan(70);
-    expect(trip?.sights.map((s) => s.placeId)).toEqual(["箱根神社", "大涌谷", "蘆之湖"]);
-    expect(textSearchMock.mock.calls[0].slice(0, 4)).toEqual(["箱根神社", towns["箱根"], placeSource, 15000]);
+    expect(trip?.sights.map((s) => s.placeId)).toEqual([
+      "箱根神社",
+      "大涌谷",
+      "蘆之湖",
+    ]);
+    expect(textSearchMock.mock.calls[0].slice(0, 4)).toEqual([
+      "箱根神社",
+      towns["箱根"],
+      placeSource,
+      15000,
+    ]);
   });
 
   it("skips a town the route already stays in", async () => {
     findUniqueMock.mockResolvedValue({ list: JSON.stringify(list) });
 
-    const trip = await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set(), async (town) => town !== towns["箱根"]);
+    const trip = await findClassicDayTrip(
+      "東京",
+      tokyo,
+      placeSource,
+      [],
+      "m",
+      new Set(),
+      async (town) => town !== towns["箱根"],
+    );
 
     expect(trip?.town).toBe("日光");
   });
 
   it("needs at least 2 sights found, each in season", async () => {
-    findUniqueMock.mockResolvedValue({ list: JSON.stringify({ trips: [list.trips[1]] }) });
+    findUniqueMock.mockResolvedValue({
+      list: JSON.stringify({ trips: [list.trips[1]] }),
+    });
 
-    const trip = await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set(), undefined, async (p) => p.placeId === "箱根神社");
+    const trip = await findClassicDayTrip(
+      "東京",
+      tokyo,
+      placeSource,
+      [],
+      "m",
+      new Set(),
+      undefined,
+      async (p) => p.placeId === "箱根神社",
+    );
 
     expect(trip).toBeUndefined();
   });
 
-  it("doesn't take a sight found far from the town", async () => {
-    findUniqueMock.mockResolvedValue({ list: JSON.stringify({ trips: [list.trips[2]] }) });
-    textSearchMock.mockImplementation(async (name: string) => [sight(name, name === "華嚴瀑布" ? tokyo : towns["日光"])]);
+  describe("with one sight found in each town (#655)", () => {
+    const hanoi = { lat: 21.02833, lng: 105.85404 };
+    const vietnam: typeof towns = {
+      寧平: { lat: 20.25725, lng: 105.97189 }, // ~86km
+      下龍灣: { lat: 20.95626, lng: 107.07632 }, // ~127km
+    };
+    const fromHanoi = {
+      trips: [
+        { town: "寧平", sights: ["長安名勝區", "華蘆古都"], interests: [] },
+        { town: "下龍灣", sights: ["下龍灣", "天宮洞"], interests: [] },
+      ],
+    };
+    const findWithFame = (fame: Record<string, number | undefined>) => {
+      findUniqueMock.mockResolvedValue({ list: JSON.stringify(fromHanoi) });
+      cityCenterMock.mockImplementation(
+        async (town: string) => vietnam[town] ?? null,
+      );
+      textSearchMock.mockImplementation(
+        async (name: string, center: { lat: number; lng: number }) =>
+          name in fame ? [{ ...sight(name, center), fame: fame[name] }] : [],
+      );
+      return findClassicDayTrip("河內", hanoi, placeSource, [], "m", new Set());
+    };
 
-    expect(await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set())).toBeUndefined();
+    it("takes a world-famous one alone", async () => {
+      const trip = await findWithFame({
+        長安名勝區: claudeSightScore(9),
+        下龍灣: claudeSightScore(10),
+      });
+      expect(trip?.town).toBe("下龍灣");
+      expect(trip?.sights.map((s) => s.name)).toEqual(["下龍灣"]);
+    });
+
+    it("prefers a town with 2, even listed later", async () => {
+      const trip = await findWithFame({
+        長安名勝區: claudeSightScore(10),
+        下龍灣: undefined,
+        天宮洞: undefined,
+      });
+      expect(trip?.town).toBe("下龍灣");
+      expect(trip?.sights).toHaveLength(2);
+    });
+
+    it("takes none that is less famous, or whose fame isn't known (Google)", async () => {
+      expect(
+        await findWithFame({ 長安名勝區: claudeSightScore(9) }),
+      ).toBeUndefined();
+      expect(await findWithFame({ 下龍灣: undefined })).toBeUndefined();
+    });
+  });
+
+  it("doesn't take a sight found far from the town", async () => {
+    findUniqueMock.mockResolvedValue({
+      list: JSON.stringify({ trips: [list.trips[2]] }),
+    });
+    textSearchMock.mockImplementation(async (name: string) => [
+      sight(name, name === "華嚴瀑布" ? tokyo : towns["日光"]),
+    ]);
+
+    expect(
+      await findClassicDayTrip("東京", tokyo, placeSource, [], "m", new Set()),
+    ).toBeUndefined();
   });
 });
 
 describe("classicTripEvents", () => {
-  const hakone = { town: "箱根", km: 78, sights: ["箱根神社", "大涌谷", "蘆之湖"].map((n) => sight(n, towns["箱根"])) };
+  const hakone = {
+    town: "箱根",
+    km: 78,
+    sights: ["箱根神社", "大涌谷", "蘆之湖"].map((n) =>
+      sight(n, towns["箱根"]),
+    ),
+  };
 
   it("fills the day with back-to-back blocks, so the city gets no stops", () => {
     const events = classicTripEvents(hakone, "東京", 9 * 60, 18 * 60, "rail");
 
     expect(events[0].block.startMinute).toBe(9 * 60);
     expect(events.at(-1)!.block.endMinute).toBe(18 * 60);
-    for (let i = 1; i < events.length; i++) expect(events[i].block.startMinute).toBe(events[i - 1].block.endMinute);
+    for (let i = 1; i < events.length; i++)
+      expect(events[i].block.startMinute).toBe(events[i - 1].block.endMinute);
   });
 
   it("says how to get there and back", () => {
     const events = classicTripEvents(hakone, "東京", 9 * 60, 18 * 60, "rail");
 
-    expect(events[0].stop?.description).toContain("從東京搭火車約 1.5 小時到箱根");
+    expect(events[0].stop?.description).toContain(
+      "從東京搭火車約 1.5 小時到箱根",
+    );
     expect(events.at(-1)!.stop?.description).toContain("傍晚搭火車回東京");
-    expect(classicTripEvents(hakone, "東京", 9 * 60, 18 * 60, "drive")[0].stop?.description).toContain("開車");
+    expect(
+      classicTripEvents(hakone, "東京", 9 * 60, 18 * 60, "drive")[0].stop
+        ?.description,
+    ).toContain("開車");
     // #310: no trains in Iceland
-    const bus = classicTripEvents({ ...hakone, town: "古佛斯" }, "雷克雅維克", 9 * 60, 18 * 60, "bus");
+    const bus = classicTripEvents(
+      { ...hakone, town: "古佛斯" },
+      "雷克雅維克",
+      9 * 60,
+      18 * 60,
+      "bus",
+    );
     expect(bus[0].stop?.description).toContain("從雷克雅維克搭巴士約");
     expect(bus.at(-1)!.stop?.description).toContain("傍晚搭巴士回雷克雅維克");
     expect(bus.map((e) => e.stop?.description).join()).not.toContain("火車");
   });
 
+  it("gives a town's only sight the day between the rides, both ways said", () => {
+    const [event, ...rest] = classicTripEvents(
+      { town: "下龍灣", km: 127, sights: [hakone.sights[0]] },
+      "河內",
+      9 * 60,
+      18 * 60,
+      "bus",
+    );
+
+    expect(rest).toEqual([]);
+    expect(event.block).toEqual({ startMinute: 9 * 60, endMinute: 18 * 60 });
+    expect(event.stop?.duration_minutes).toBe(9 * 60 - 2 * 127);
+    expect(event.stop?.description).toContain("從河內搭巴士約 2 小時到下龍灣");
+    expect(event.stop?.description).toContain("傍晚搭巴士回河內");
+  });
+
   it("drops a sight that doesn't fit after a long ride out, keeping two", () => {
     const nikko = { ...hakone, town: "日光", km: 140 };
-    expect(classicTripEvents(nikko, "東京", 9 * 60, 18 * 60, "rail")).toHaveLength(2);
+    expect(
+      classicTripEvents(nikko, "東京", 9 * 60, 18 * 60, "rail"),
+    ).toHaveLength(2);
   });
 
   it("puts a ride's worth of time before the first sight", () => {
     expect(travelMinutes(30)).toBe(45);
     expect(travelMinutes(78)).toBe(78);
     expect(travelMinutes(200)).toBe(150);
-    expect(classicTripEvents(hakone, "東京", 9 * 60, 18 * 60, "rail")[0].stop?.time_of_day).toBe("morning");
+    expect(
+      classicTripEvents(hakone, "東京", 9 * 60, 18 * 60, "rail")[0].stop
+        ?.time_of_day,
+    ).toBe("morning");
   });
 });

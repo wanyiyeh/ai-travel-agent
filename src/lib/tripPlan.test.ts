@@ -742,6 +742,58 @@ describe("planTrip — round-trip loops", () => {
     expect(result?.cities).toEqual([{ name: "東京", days: 6 }]);
   });
 
+  // #655: 「河內與寧平七日輕旅」 with all seven days in 河內.
+  it("doesn't title the trip after a town the route dropped", async () => {
+    cityCenterMock.mockResolvedValue(null);
+    const reply = {
+      title: "東京與箱根七日輕旅",
+      currency: "JPY",
+      cities: [
+        { name: "東京", days: 4 },
+        { name: "箱根", days: 1 },
+        { name: "東京", days: 1 },
+      ],
+    };
+    mockJson(reply);
+    mockJson(reply);
+
+    const result = await planTrip(roundTrip, undefined, undefined, "m");
+
+    expect(result).toEqual({
+      title: "東京 7 日遊",
+      currency: "JPY",
+      cities: [{ name: "東京", days: 6 }],
+    });
+  });
+
+  it("names the towns left when a loop has too many, and keeps the title of a route left whole", async () => {
+    cityCenterMock.mockResolvedValue({ lat: 35.23, lng: 139.1 }); // 箱根
+    mockJson({
+      title: "東京、箱根與鎌倉",
+      currency: "JPY",
+      cities: [
+        { name: "東京", days: 2 },
+        { name: "箱根", days: 2 },
+        { name: "鎌倉", days: 1 },
+        { name: "東京", days: 1 },
+      ],
+    });
+    const trimmed = await planTrip(roundTrip, undefined, undefined, "m");
+    expect(trimmed?.title).toBe("東京、箱根 7 日遊");
+
+    mockJson({
+      title: "東京與箱根七日輕旅",
+      currency: "JPY",
+      cities: [
+        { name: "東京", days: 3 },
+        { name: "箱根", days: 2 },
+        { name: "東京", days: 1 },
+      ],
+    });
+    const whole = await planTrip(roundTrip, undefined, undefined, "m");
+    expect(whole?.title).toBe("東京與箱根七日輕旅");
+  });
+
   // plan/form-preference-wiring.md: 5 days or more, at least one 兩天一夜.
   it("retries a plan that stays in one city without the traveler asking, for a night away", async () => {
     cityCenterMock.mockResolvedValue({ lat: 35.23, lng: 139.1 }); // 箱根
