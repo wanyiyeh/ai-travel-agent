@@ -576,3 +576,26 @@ describe("corrected Wikidata entries (#738)", () => {
     expect(featureToRow(other, "it")).toMatchObject(wikidata);
   });
 });
+
+// Story: a trip to Strasbourg can go to 廊橋, which OSM maps as a bridge with
+// no Wikidata entry (#753).
+describe("named French sights (#753)", () => {
+  const bridge = (id: number) =>
+    feature({
+      "@type": "way",
+      "@id": id,
+      name: "Ponts Couverts",
+      man_made: "bridge",
+    });
+
+  it("imports 廊橋 as a sight with its Wikidata entry", () => {
+    expect(featureToRow(bridge(416477168), "fr")).toMatchObject({
+      table: "place",
+      row: { categories: ["sights"], tags: { wikidata: "Q3397780" } },
+    });
+  });
+
+  it("leaves other bridges out", () => {
+    expect(featureToRow(bridge(1), "fr")).toBeUndefined();
+  });
+});

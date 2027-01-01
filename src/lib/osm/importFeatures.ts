@@ -172,6 +172,24 @@ export const NAMED_SIGHTS: Readonly<
     w306982652: { tourism: "attraction" }, // 戀愛巷
     w229205167: { tourism: "attraction" }, // 黑沙海灘
   },
+  // #753, agreed by the user 2027-01-01. 巴托爾迪噴泉 is left out: it stands on
+  // 沃土廣場.
+  fr: {
+    n252969214: { tourism: "attraction" }, // 紅磨坊
+    n14080384533: { tourism: "attraction" }, // 孚日廣場
+    r2369320: { tourism: "attraction" }, // 盎格魯大道
+    w4161405: { tourism: "attraction" }, // 白萊果廣場
+    w5117443: { tourism: "attraction" }, // 沃土廣場
+    w251734547: { tourism: "attraction" }, // 卡努壁畫牆
+    w1096341422: { tourism: "attraction" }, // 聖讓堡
+    w5079058: { tourism: "attraction" }, // 米拉波林蔭大道, one of its stretches
+    r9181975: { tourism: "attraction" }, // 克勒貝爾廣場, not Lyon's r6951436
+    w416477168: { tourism: "attraction" }, // 廊橋, one of its bridges
+    n4427470093: { tourism: "attraction" }, // 歐洲議會
+    w322436985: { tourism: "attraction" }, // 聖米歇爾山修道院, its outer wall
+    w305880274: { tourism: "attraction" }, // 國家堡
+    w25963323: { tourism: "attraction" }, // 愛之橋
+  },
 };
 
 /**
@@ -205,11 +223,13 @@ export const OUTLINE_SIGHTS: Readonly<
  * Wikidata entries read instead of the one a place has in OSM, by country and
  * OSM id, where OSM names a little covered double of a famous entry (#738):
  * 龐貝's has 2 Wikipedia editions, too few for a name, and the city's 122.
+ * 克勒貝爾廣場 and 廊橋 have only a link to French Wikipedia in OSM (#753).
  */
 export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   it: { w26707240: "Q43332" },
+  fr: { r9181975: "Q1753950", w416477168: "Q3397780" },
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
