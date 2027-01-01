@@ -165,6 +165,17 @@ export const OUTLINE_SIGHTS: Readonly<
   },
 };
 
+/**
+ * Wikidata entries read instead of the one a place has in OSM, by country and
+ * OSM id, where OSM names a little covered double of a famous entry (#738):
+ * 龐貝's has 2 Wikipedia editions, too few for a name, and the city's 122.
+ */
+export const WIKIDATA_CORRECTIONS: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  it: { w26707240: "Q43332" },
+};
+
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
 export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "cz", "es"];
 /** Building values never worth a visit, left out of landmarks. */
@@ -456,11 +467,16 @@ export function featureToRow(
   const point = representativePoint(feature.geometry);
   if (!point || !point.every(Number.isFinite)) return undefined;
   const id = `${type}${osmId}`;
+  const correctedItem = WIKIDATA_CORRECTIONS[country]?.[id];
   const {
     names,
     kind: raw,
     tags,
-  } = split({ ...feature.properties, ...OUTLINE_SIGHTS[country]?.[id] });
+  } = split({
+    ...feature.properties,
+    ...OUTLINE_SIGHTS[country]?.[id],
+    ...(correctedItem ? { wikidata: correctedItem } : {}),
+  });
   if (!names.name) return undefined;
   const single = withMallSight(
     TOURISM_LIST_COUNTRIES.includes(country) ? withOneTourism(raw) : raw,

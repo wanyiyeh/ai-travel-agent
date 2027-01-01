@@ -75,6 +75,23 @@ describe("inNameScope by city", () => {
     expect(inNameScope(chapel, [prague])).toBe(false);
     expect(inNameScope({ ...chapel, sitelinks: 3 }, [prague])).toBe(true);
   });
+
+  it.each([
+    ["羅馬", 8],
+    ["佛羅倫斯", 8],
+    ["威尼斯", 8],
+    ["米蘭", 8],
+    ["拿坡里", 8],
+    ["波西塔諾", 8],
+    ["比薩", 5],
+    ["西恩納", 5],
+    ["維洛納", 5],
+    ["五漁村", 3],
+  ])("asks %s's places for %i Wikipedia editions", (name, min) => {
+    const city = { name, city: BANGKOK.city };
+    expect(inNameScope(task({ sitelinks: min - 1 }), [city])).toBe(false);
+    expect(inNameScope(task({ sitelinks: min }), [city])).toBe(true);
+  });
 });
 
 describe("namedByScore", () => {
