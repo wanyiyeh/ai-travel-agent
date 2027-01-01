@@ -80,7 +80,8 @@ import {
 import type { PlaceSource } from "@/lib/placeSource";
 import { requestPlaceSource } from "@/lib/requestSources";
 import { isWholeDayPark, wholeDayParkEvents } from "@/lib/wholeDayParks";
-import { isInClosedArea } from "@/lib/enclosedAreas";
+import { isClosedForSeason, isInClosedArea } from "@/lib/enclosedAreas";
+import { withVisitReminders } from "@/lib/visitReminders";
 import { haversineKm } from "@/lib/geo";
 import { LANDMARK_MIN_KM } from "@/lib/osm/nearbyLandmarks";
 import { isClosedOn } from "@/lib/osm/openingHours";
@@ -546,11 +547,22 @@ export async function buildStayDays(
       ctx.suburbGroups,
       MAX_SUBURB_KM,
       new Set([...usedPlaceIds, ...ctx.usedSuburbIds]),
-      async (place) =>
-        !isInOtherCity(place, [
-          ...(await ctx.otherCityCenters(cityName, placeSource)),
-          ...ctx.townCentersBesides(cityName),
-        ]) && (await isInSeason(place, tripDate)),
+      async (place) => {
+        // Nothing for a Google place, whose day trips stay as they were.
+        const access = placeSource.accessOf?.(place.placeId);
+        return (
+          !isInOtherCity(place, [
+            ...(await ctx.otherCityCenters(cityName, placeSource)),
+            ...ctx.townCentersBesides(cityName),
+          ]) &&
+          !(
+            access &&
+            (isClosedForSeason(place, tripDate, access.closedMonths) ||
+              isClosedOn(place.openingHours, tripDate) === true)
+          ) &&
+          (await isInSeason(place, tripDate))
+        );
+      },
     );
     if (!found) return undefined;
     ctx.usedSuburbIds.add(found.place.placeId);
@@ -870,7 +882,22 @@ export async function buildStayDays(
     );
   }
 
-  const days = stopsByDay.map((stops, i) => {
+  const reminderSource = requestPlaceSource();
+  const askedIds = new Set(
+    [...wanted, ...(input.mustSee ?? [])].map((p) => p.placeId),
+  );
+  const tripIds = new Set(
+    [...dayTrips.values()].flatMap((trip) =>
+      trip.events.flatMap((e) => (e.stop ? [String(e.stop.placeId)] : [])),
+    ),
+  );
+  const days = stopsByDay.map((plannedStops, i) => {
+    const stops = withVisitReminders(
+      plannedStops,
+      reminderSource,
+      askedIds,
+      tripIds,
+    );
     const dayTheme = themeByDay[i];
     const trip = dayTrips.get(i);
     const seasonal = seasonalDay?.dayIndex === i ? seasonalDay : undefined;

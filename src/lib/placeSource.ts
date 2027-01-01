@@ -101,6 +101,21 @@ export interface NearbyQuery {
    * who didn't ask for one. Only an OpenStreetMap source gets it.
    */
   vegetarianLast?: true;
+  /**
+   * Also places of the types imported beyond a city trip's basics, only those
+   * a trip may use unasked (ADR-0065). Only an OpenStreetMap source gets it.
+   */
+  extraTypes?: true;
+}
+
+/** What is known of getting to a place, which its position doesn't say. */
+export interface PlaceAccess {
+  /** Months (1-12) it is usually closed. */
+  closedMonths?: readonly number[];
+  /** Visitors may not get there: a waterfall, a lake, a mountain top. */
+  highRisk?: true;
+  /** By a volcano that is watched for eruptions. */
+  nearVolcano?: true;
 }
 
 export interface TextQuery {
@@ -195,6 +210,11 @@ export interface PlaceSource {
    * undefined for any other place. Only a source that can tell for free has it.
    */
   chainOf?(placeId: string): string | undefined;
+  /**
+   * What is known of getting to one of its places; undefined for a place it
+   * doesn't have. Only an OpenStreetMap source has it (ADR-0065).
+   */
+  accessOf?(placeId: string): PlaceAccess | undefined;
   /**
    * The top sights a short way out of a city, for a day trip, the best known
    * first (ADR-0055). Only a source with its own scores has it.

@@ -522,6 +522,65 @@ describe("createOsmPlaceSource", () => {
 // Story: a search result carries the description written for it when the
 // files were packaged, so every stop, meal and lodging made from it shows
 // that line (ADR-0026).
+describe("the extra place types (PLAN-020)", () => {
+  const lake = (id: string, extra: Partial<PackagedPlace> = {}) =>
+    place({
+      id,
+      name: id,
+      categories: ["lakes"],
+      kind: { water: "lake" },
+      ...extra,
+    });
+  const withLakes = createOsmPlaceSource([
+    {
+      ...file,
+      places: [
+        lake("n1", { access: "yes", closedMonths: [1, 2] }),
+        lake("n2", { access: "unsure" }),
+        lake("n3", { access: "no" }),
+        lake("n4"),
+        // Drawn as an area, with nowhere to arrive at.
+        lake("w5", { access: "yes" }),
+        lake("n6", { categories: ["lakes", "peaks"], access: "yes" }),
+        place({
+          id: "n7",
+          name: "大涌谷",
+          lat: 35.2442,
+          lng: 139.0197,
+          categories: ["sights"],
+          kind: { tourism: "attraction" },
+        }),
+      ],
+    },
+  ]);
+  const search = async (extraTypes?: true) =>
+    (await withLakes.nearby({
+      coords: TOKYO,
+      types: ["lake"],
+      radiusM: 1000,
+      maxCount: 10,
+      detail: "basic",
+      match: "any",
+      ...(extraTypes ? { extraTypes } : {}),
+    }))!.map((p) => p.placeId);
+
+  it("gives them only to a search that asks, and only those with evidence", async () => {
+    expect(await search()).toEqual([]);
+    expect(await search(true)).toEqual(["osm:n1"]);
+  });
+
+  it("tells what is known of getting to a place", () => {
+    expect(withLakes.accessOf!("osm:n1")).toEqual({
+      closedMonths: [1, 2],
+      highRisk: true,
+    });
+    expect(withLakes.accessOf!("osm:n6")).toEqual({ highRisk: true });
+    expect(withLakes.accessOf!("osm:n7")).toEqual({ nearVolcano: true });
+    expect(withLakes.accessOf!("osm:n999")).toBeUndefined();
+    expect(withLakes.accessOf!("ChIJ-google")).toBeUndefined();
+  });
+});
+
 describe("createOsmPlaceSource with descriptions", () => {
   it("puts each found place's description on its candidate", async () => {
     const asked: string[][] = [];
