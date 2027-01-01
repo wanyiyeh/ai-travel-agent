@@ -4,11 +4,10 @@
 // a bridge, and 富津岬 is on the same land as 横浜, all the way round the bay.
 
 type LatLng = { lat: number; lng: number };
+type Lines = Readonly<Record<string, readonly (readonly [number, number])[]>>;
 
 /** Each line runs out past the ends of the water, [lat, lng]. */
-const SEA_LINES: Readonly<
-  Record<string, readonly (readonly [number, number])[]>
-> = {
+const SEA_LINES: Lines = {
   津軽海峡: [
     [41.33, 140.1],
     [41.33, 140.27],
@@ -42,6 +41,22 @@ const SEA_LINES: Readonly<
   ],
 };
 
+/**
+ * #726 (ADR-0076): bays the road goes so far around that the straight line
+ * says little about the drive. Not SEA_LINES: 名古屋 to 伊勢 crosses 伊勢湾's
+ * line, and the way along the shore is about as long as it looks.
+ */
+const DETOUR_BAYS: Lines = {
+  // 普吉 to 甲米 is 61 km, and some 165 km by road. The line stops short of
+  // the head of the bay: 攀牙 town is on the way round.
+  攀牙灣: [
+    [8.3, 98.51],
+    [8.2, 98.47],
+    [8.0, 98.47],
+    [7.6, 98.5],
+  ],
+};
+
 /** Which side of the line a-b the point is on: the sign of the result. */
 const side = (a: LatLng, b: LatLng, p: LatLng) =>
   (b.lng - a.lng) * (p.lat - a.lat) - (b.lat - a.lat) * (p.lng - a.lng);
@@ -50,13 +65,19 @@ const cross = (a: LatLng, b: LatLng, c: LatLng, d: LatLng) =>
   side(a, b, c) > 0 !== side(a, b, d) > 0 &&
   side(c, d, a) > 0 !== side(c, d, b) > 0;
 
-/** Whether the straight line between two places goes over one of these. */
-export function crossesSea(from: LatLng, to: LatLng): boolean {
-  return Object.values(SEA_LINES).some((line) =>
+const crossesAny = (lines: Lines, from: LatLng, to: LatLng) =>
+  Object.values(lines).some((line) =>
     line
       .slice(1)
       .some(([lat, lng], i) =>
         cross(from, to, { lat: line[i][0], lng: line[i][1] }, { lat, lng }),
       ),
   );
-}
+
+/** Whether the straight line between two places goes over one of these. */
+export const crossesSea = (from: LatLng, to: LatLng): boolean =>
+  crossesAny(SEA_LINES, from, to);
+
+/** Whether the road between two places goes a long way around a bay. */
+export const goesRoundBay = (from: LatLng, to: LatLng): boolean =>
+  crossesAny(DETOUR_BAYS, from, to);

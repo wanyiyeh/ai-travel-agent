@@ -16,6 +16,7 @@ import { claudeSightScore } from "@/lib/osm/ranking";
 import type { PlaceSource } from "@/lib/placeSource";
 import { parkStayMinutes } from "@/lib/parkStay";
 import { osmFieldsOf } from "@/lib/placeStorage";
+import { goesRoundBay } from "@/lib/seaCrossings";
 
 // 經典一日遊 (plan/form-preference-wiring.md 1.4, phase 3c-3): the day trips
 // a city is known for — 鎌倉, 箱根, 日光 from 東京 — which lie beyond Nearby
@@ -140,7 +141,8 @@ export type ClassicDayTrip = {
 /**
  * The first listed town, by the traveler's interests, that is really
  * 50-150km out (getCityCenter, cached), that `accept` takes (not a town the
- * route already stays in), and where Text Search confirms at least 2 sights
+ * route already stays in, nor, on an OpenStreetMap trip, one a long way round
+ * a bay, ADR-0076), and where Text Search confirms at least 2 sights
  * (cached Pro requests). When no town has 2, the first with a sight of
  * WHOLE_DAY_FAME, that sight alone, or for which `topSightsOf` knows sights
  * whatever the model called them (ADR-0074). Undefined when none.
@@ -178,6 +180,7 @@ export async function findClassicDayTrip(
     if (
       km < MIN_CLASSIC_KM ||
       km > MAX_CLASSIC_KM ||
+      (placeSource.name === "osm" && goesRoundBay(center, townCenter)) ||
       !(await acceptTown(townCenter))
     )
       continue;
@@ -217,13 +220,24 @@ export async function findClassicDayTrip(
 
 export const SIGHT_MINUTES = 90;
 /** At the only sight of the day, lunch included, as long as the rides leave it. */
-const ONLY_SIGHT_MINUTES = 300;
+export const ONLY_SIGHT_MINUTES = 300;
 export const BETWEEN_SIGHTS_MINUTES = 20;
 const LUNCH_MINUTES = 60;
 
-/** One-way travel time, roughly: a train ride with transfers, or the drive, is about a minute a km. */
-export function travelMinutes(km: number): number {
-  return Math.min(150, Math.max(45, Math.round(km)));
+const MIN_TRAVEL_MINUTES = 45;
+const MAX_TRAVEL_MINUTES = 150;
+
+/**
+ * One-way travel time, roughly: a train ride with transfers, or the drive, is
+ * about a minute a km. With a `detour` round a bay (goesRoundBay) the distance
+ * says little, and it is the longest.
+ */
+export function travelMinutes(km: number, detour = false): number {
+  if (detour) return MAX_TRAVEL_MINUTES;
+  return Math.min(
+    MAX_TRAVEL_MINUTES,
+    Math.max(MIN_TRAVEL_MINUTES, Math.round(km)),
+  );
 }
 
 /** How many sights a day out has time for, between a ride there and back this long. */
