@@ -16,6 +16,7 @@ import {
   type ImportedPlace,
   type PlaceCategory,
 } from "./importFeatures";
+import { PLACE_NAME_OVERRIDES } from "./placeNameOverrides";
 import { toTraditional } from "./traditionalChinese";
 
 /** Bumped when a field changes meaning, so an old reader refuses a new file. */
@@ -230,8 +231,9 @@ function traditionalName(names: Record<string, string>): string | undefined {
 }
 
 /**
- * A packaged place. The Chinese name is OSM's own Traditional name if it has
- * one, else the translation by OSM id (`translated` holds confident ones whose
+ * A packaged place. The Chinese name is the one corrected by hand
+ * (PLACE_NAME_OVERRIDES), else OSM's own Traditional name if it has one, else
+ * the translation by OSM id (`translated` holds confident ones whose
  * original still matches, see translatedNames in the names script).
  */
 export function toPackagedPlace(
@@ -246,7 +248,10 @@ export function toPackagedPlace(
     categories: place.categories,
     kind: place.kind,
   };
-  const zh = traditionalName(place.names) ?? translated.get(place.id);
+  const zh =
+    PLACE_NAME_OVERRIDES[place.id]?.zh ??
+    traditionalName(place.names) ??
+    translated.get(place.id);
   if (zh) out.zh = zh;
   const en = nonEmpty(place.names["name:en"]);
   if (en) out.en = en;

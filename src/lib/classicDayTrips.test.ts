@@ -270,6 +270,91 @@ describe("findClassicDayTrip", () => {
     });
   });
 
+  describe("when the model's names aren't the place file's (#722)", () => {
+    const hanoi = { lat: 21.02833, lng: 105.85404 };
+    const vietnam: typeof towns = {
+      下龍灣: { lat: 20.95626, lng: 107.07632 }, // ~127km
+      寧平: { lat: 20.25725, lng: 105.97189 }, // ~86km
+    };
+    const top = ["舞洞", "三谷碧洞", "長安生態旅遊區"].map((n) =>
+      sight(n, vietnam["寧平"]),
+    );
+    const topSightsOf = vi.fn(async (town: { lat: number }) =>
+      town.lat === vietnam["寧平"].lat ? top : undefined,
+    );
+    /** The list Claude really gave; `fame` has the names that are found. */
+    const findFrom = (
+      fame: Record<string, number>,
+      { interests = [] as string[], staysIn = "" } = {},
+    ) => {
+      findUniqueMock.mockResolvedValue({
+        list: JSON.stringify({
+          trips: [
+            {
+              town: "下龍灣",
+              sights: ["下龍灣", "天宮洞", "統景島"],
+              interests: ["nature", "water"],
+            },
+            {
+              town: "寧平",
+              sights: ["寧平 Tam Cốc", "香花寺", "Hang Mua"],
+              interests: ["nature", "culture", "water"],
+            },
+          ],
+        }),
+      });
+      cityCenterMock.mockImplementation(
+        async (town: string) => vietnam[town] ?? null,
+      );
+      textSearchMock.mockImplementation(
+        async (name: string, center: { lat: number; lng: number }) =>
+          name in fame ? [{ ...sight(name, center), fame: fame[name] }] : [],
+      );
+      return findClassicDayTrip(
+        "河內",
+        hanoi,
+        placeSource,
+        interests,
+        "m",
+        new Set(),
+        async (town) => town.lat !== vietnam[staysIn]?.lat,
+        undefined,
+        topSightsOf,
+      );
+    };
+    const found = {
+      下龍灣: claudeSightScore(10),
+      "寧平 Tam Cốc": claudeSightScore(8),
+    };
+
+    it("goes to the town's top sights when the route stays in 下龍灣", async () => {
+      const trip = await findFrom(found, { staysIn: "下龍灣" });
+      expect(trip?.town).toBe("寧平");
+      expect(trip?.sights).toEqual(top);
+    });
+
+    it("keeps the list's order between a lone top sight and top sights", async () => {
+      expect((await findFrom(found))?.sights.map((s) => s.name)).toEqual([
+        "下龍灣",
+      ]);
+      const culture = await findFrom(found, { interests: ["culture"] });
+      expect(culture?.town).toBe("寧平");
+    });
+
+    it("doesn't go to 寧平 when the route stays there", async () => {
+      const trip = await findFrom(found, { staysIn: "寧平" });
+      expect(trip?.town).toBe("下龍灣");
+    });
+
+    it("prefers a town with 2 of its names found, even listed later", async () => {
+      const trip = await findFrom({ "寧平 Tam Cốc": 7, "Hang Mua": 7 });
+      expect(trip?.sights.map((s) => s.name)).toEqual([
+        "寧平 Tam Cốc",
+        "Hang Mua",
+      ]);
+    });
+  });
+
   it("doesn't take a sight found far from the town", async () => {
     findUniqueMock.mockResolvedValue({
       list: JSON.stringify({ trips: [list.trips[2]] }),

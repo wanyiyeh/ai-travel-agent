@@ -123,13 +123,13 @@ export function byInterest<T extends { interests: string[] }>(
 export const MIN_CLASSIC_KM = 40;
 export const MAX_CLASSIC_KM = 150;
 // The sights are within walking or a short ride of the town's center.
-const SIGHT_RADIUS_KM = 15;
+export const SIGHT_RADIUS_KM = 15;
 const MIN_SIGHTS = 2;
 /**
  * A sight this famous, the top of Claude's scale, is worth the day by itself
  * (下龍灣 from 河內, #655). Only OpenStreetMap places have a fame.
  */
-const WHOLE_DAY_FAME = claudeSightScore(10);
+export const WHOLE_DAY_FAME = claudeSightScore(10);
 
 export type ClassicDayTrip = {
   town: string;
@@ -142,7 +142,8 @@ export type ClassicDayTrip = {
  * 50-150km out (getCityCenter, cached), that `accept` takes (not a town the
  * route already stays in), and where Text Search confirms at least 2 sights
  * (cached Pro requests). When no town has 2, the first with a sight of
- * WHOLE_DAY_FAME, that sight alone. Undefined when none.
+ * WHOLE_DAY_FAME, that sight alone, or for which `topSightsOf` knows sights
+ * whatever the model called them (ADR-0074). Undefined when none.
  */
 export async function findClassicDayTrip(
   city: string,
@@ -156,9 +157,13 @@ export async function findClassicDayTrip(
     lng: number;
   }) => Promise<boolean> = async () => true,
   acceptSight: (place: PlaceCandidate) => Promise<boolean> = async () => true,
+  topSightsOf: (townCenter: {
+    lat: number;
+    lng: number;
+  }) => Promise<PlaceCandidate[] | undefined> = async () => undefined,
 ): Promise<ClassicDayTrip | undefined> {
   const list = await listClassicDayTrips(city, model);
-  let oneSight: ClassicDayTrip | undefined;
+  let fallback: ClassicDayTrip | undefined;
   for (const trip of byInterest(list?.trips ?? [], interests)) {
     const townCenter = await getCityCenter(trip.town, placeSource).catch(
       () => null,
@@ -200,10 +205,14 @@ export async function findClassicDayTrip(
       sights.push(place);
     }
     if (sights.length >= MIN_SIGHTS) return { town: trip.town, km, sights };
-    if (sights.length === 1 && (sights[0].fame ?? 0) >= WHOLE_DAY_FAME)
-      oneSight ??= { town: trip.town, km, sights };
+    if (fallback) continue;
+    const instead =
+      sights.length === 1 && (sights[0].fame ?? 0) >= WHOLE_DAY_FAME
+        ? sights
+        : await topSightsOf(townCenter);
+    if (instead) fallback = { town: trip.town, km, sights: instead };
   }
-  return oneSight;
+  return fallback;
 }
 
 export const SIGHT_MINUTES = 90;
