@@ -1645,7 +1645,7 @@ export function dayStartFor(preferenceIntent: PreferenceIntent): number {
 }
 
 /** When breakfast is eaten: a late riser's is brunch, on the way out (#581). */
-function breakfastMinuteFor(
+export function breakfastMinuteFor(
   startTimePreference: PreferenceIntent["startTimePreference"] | undefined,
 ): number {
   return startTimePreference === "late"
