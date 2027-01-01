@@ -1050,7 +1050,8 @@
         "section": ["Buy"],
         "text": "Tipping is generally not practised"
       }
-    ]
+    ],
+    "search": "tipping customs at restaurants in Singapore"
   },
   {
     "id": "sg-vape",
@@ -1068,7 +1069,8 @@
         "section": ["Drink"],
         "text": "Vaping is illegal"
       }
-    ]
+    ],
+    "search": "bringing e-cigarettes vapes into Singapore customs rules"
   },
   {
     "id": "sg-gum",
@@ -1086,7 +1088,8 @@
         "section": ["Stay safe"],
         "text": "Chewing gum, famously"
       }
-    ]
+    ],
+    "search": "bringing chewing gum into Singapore rules and fines"
   },
   {
     "id": "sg-arrival-card",
@@ -1099,7 +1102,8 @@
         "section": ["Get in"],
         "text": "SG Arrival Card online"
       }
-    ]
+    ],
+    "search": "what forms to fill out before entering Singapore, such as the arrival card or entry declaration, in Singapore"
   },
   {
     "id": "sg-tap-water",
@@ -1112,7 +1116,8 @@
         "section": ["Stay healthy"],
         "text": "Tap water is safe"
       }
-    ]
+    ],
+    "search": "whether tap water is safe to drink directly in Singapore"
   },
   {
     "id": "sg-mrt-pay",
@@ -1125,7 +1130,8 @@
         "section": ["Get around"],
         "text": "contactless Visa|EZ-link or NETS prepaid"
       }
-    ]
+    ],
+    "search": "paying by credit card on the MRT subway in Singapore"
   },
   {
     "id": "sg-plug",
@@ -1138,7 +1144,8 @@
         "section": ["Cope"],
         "text": "BS 1363"
       }
-    ]
+    ],
+    "search": "what type of power outlet plugs are used and whether an adapter is needed in Singapore"
   },
   {
     "id": "sg-gst",
@@ -1151,7 +1158,8 @@
         "section": ["Buy"],
         "text": "GST refund"
       }
-    ]
+    ],
+    "search": "tax refund for shopping purchases in Singapore"
   },
   {
     "id": "sg-fines",
@@ -1164,7 +1172,8 @@
         "section": ["Stay safe"],
         "text": "jay-walking, spitting"
       }
-    ]
+    ],
+    "search": "activities that result in fines or penalties in Singapore"
   },
   {
     "id": "sg-hawker",
@@ -1177,7 +1186,8 @@
         "section": ["Eat"],
         "text": "packet of tissue paper"
       }
-    ]
+    ],
+    "search": "how to get a seat and order food at hawker centres in Singapore"
   },
   {
     "id": "sg-smoking",
@@ -1190,7 +1200,8 @@
         "section": ["Drink"],
         "text": "total ban on smoking"
       }
-    ]
+    ],
+    "search": "where smoking is allowed in public places in Singapore"
   },
   {
     "id": "sg-sim",
@@ -1203,7 +1214,8 @@
         "section": ["Connect"],
         "text": "prepaid SIM cards from 7-Eleven"
       }
-    ]
+    ],
+    "search": "where to buy a prepaid SIM card for mobile internet in Singapore"
   },
   {
     "id": "sg-changi",
@@ -1216,14 +1228,16 @@
         "section": ["Get in"],
         "text": "adult fare to City Hall"
       }
-    ]
+    ],
+    "search": "taking the MRT from Changi Airport to the city and fares in Singapore"
   },
   {
     "id": "sg-none-recipe",
     "country": "sg",
     "q": "在家怎麼煮海南雞飯？",
     "cities": [],
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "hk-tipping",
@@ -1236,7 +1250,8 @@
         "section": ["Buy"],
         "text": "tipping is not customary|10% service charge"
       }
-    ]
+    ],
+    "search": "tipping customs at restaurants in Hong Kong"
   },
   {
     "id": "hk-vape",
@@ -1254,7 +1269,8 @@
         "section": ["Stay safe"],
         "text": "e-cigarettes"
       }
-    ]
+    ],
+    "search": "bringing e-cigarettes vaping devices into Hong Kong"
   },
   {
     "id": "hk-octopus",
@@ -1267,7 +1283,8 @@
         "section": ["Buy"],
         "text": "tourist Octopus card costs"
       }
-    ]
+    ],
+    "search": "where to buy an Octopus card and how much it costs in Hong Kong"
   },
   {
     "id": "hk-tap-water",
@@ -1280,7 +1297,8 @@
         "section": ["Stay healthy"],
         "text": "drinking straight from the tap"
       }
-    ]
+    ],
+    "search": "whether tap water is safe to drink in Hong Kong"
   },
   {
     "id": "hk-plug",
@@ -1293,7 +1311,8 @@
         "section": ["Cope"],
         "text": "220 volts"
       }
-    ]
+    ],
+    "search": "whether travelers need a power plug adapter in Hong Kong"
   },
   {
     "id": "hk-typhoon",
@@ -1306,7 +1325,8 @@
         "section": ["Stay safe"],
         "text": "Some taxis are available during signal 8"
       }
-    ]
+    ],
+    "search": "taxi availability during typhoon signal No. 8 in Hong Kong"
   },
   {
     "id": "hk-season",
@@ -1318,8 +1338,14 @@
         "article": "Hong Kong",
         "section": ["Understand"],
         "text": "affected by typhoons"
+      },
+      {
+        "article": "Hong Kong",
+        "section": ["Stay safe"],
+        "text": "Typhoons normally occur"
       }
-    ]
+    ],
+    "search": "typhoon season months in Hong Kong"
   },
   {
     "id": "hk-mtr-food",
@@ -1332,7 +1358,8 @@
         "section": ["Get around"],
         "text": "strictly forbidden in the paid area"
       }
-    ]
+    ],
+    "search": "eating food on the MTR subway in Hong Kong"
   },
   {
     "id": "hk-peak-tram",
@@ -1345,7 +1372,8 @@
         "section": ["Get around", "Peak Tram"],
         "text": "88 return"
       }
-    ]
+    ],
+    "search": ""
   },
   {
     "id": "hk-tram-pay",
@@ -1358,7 +1386,8 @@
         "section": ["Get around"],
         "text": "flat .{0,8} fare is paid when getting off"
       }
-    ]
+    ],
+    "search": "how to pay for the tram (ding ding) in Hong Kong"
   },
   {
     "id": "hk-temple",
@@ -1371,7 +1400,8 @@
         "section": ["Respect"],
         "text": "pointing at the statues"
       }
-    ]
+    ],
+    "search": "etiquette and rules when visiting temples in Hong Kong"
   },
   {
     "id": "hk-emergency",
@@ -1384,7 +1414,8 @@
         "section": ["Stay safe"],
         "text": "Call 999"
       }
-    ]
+    ],
+    "search": "emergency phone number to call in case of emergency in Hong Kong"
   },
   {
     "id": "hk-sim",
@@ -1397,14 +1428,16 @@
         "section": ["Connect"],
         "text": "prepaid SIM cards in micro"
       }
-    ]
+    ],
+    "search": "where to buy mobile data SIM cards for internet use in Hong Kong"
   },
   {
     "id": "hk-none-taiwan-visa",
     "country": "hk",
     "q": "台灣人去香港的入境許可要怎麼申請？",
     "cities": [],
-    "relevant": []
+    "relevant": [],
+    "search": "entry permit requirements for Taiwanese visitors to Hong Kong"
   },
   {
     "id": "mo-tipping",
@@ -1417,7 +1450,8 @@
         "section": ["Buy"],
         "text": "Tipping customs are similar"
       }
-    ]
+    ],
+    "search": "tipping customs in Macau"
   },
   {
     "id": "mo-hkd",
@@ -1430,7 +1464,8 @@
         "section": ["Buy"],
         "text": "Hong Kong dollars are almost universally accepted"
       }
-    ]
+    ],
+    "search": "paying with Hong Kong dollars in Macau"
   },
   {
     "id": "mo-visa",
@@ -1443,7 +1478,8 @@
         "section": ["Get in"],
         "text": "Taiwan, Thailand, Turkey"
       }
-    ]
+    ],
+    "search": "visa requirements for Taiwanese visitors to Macau"
   },
   {
     "id": "mo-shuttle",
@@ -1456,7 +1492,8 @@
         "section": ["Get around"],
         "text": "complimentary shuttle buses|totally free shuttle"
       }
-    ]
+    ],
+    "search": "whether anyone can ride free shuttle buses in Macau"
   },
   {
     "id": "mo-from-hk",
@@ -1469,7 +1506,8 @@
         "section": ["Get in"],
         "text": "HZMBus shuttle buses departing|operate 24 hours a day at frequencies"
       }
-    ]
+    ],
+    "search": ""
   },
   {
     "id": "mo-bus-pay",
@@ -1482,7 +1520,8 @@
         "section": ["Get around"],
         "text": "Macau Pass card or the MPay"
       }
-    ]
+    ],
+    "search": "how to pay for bus fare in Macau"
   },
   {
     "id": "mo-casino-age",
@@ -1495,7 +1534,8 @@
         "section": ["Do"],
         "text": "at least 21 years"
       }
-    ]
+    ],
+    "search": "minimum age to enter casinos in Macau"
   },
   {
     "id": "mo-typhoon",
@@ -1508,7 +1548,8 @@
         "section": ["Stay safe"],
         "text": "risk of typhoons"
       }
-    ]
+    ],
+    "search": "typhoon season months and weather risk in Macau"
   },
   {
     "id": "mo-tap-water",
@@ -1521,7 +1562,8 @@
         "section": ["Stay healthy"],
         "text": "tap water is safe to drink"
       }
-    ]
+    ],
+    "search": "whether tap water is safe to drink in Macau"
   },
   {
     "id": "mo-taxi",
@@ -1534,14 +1576,16 @@
         "section": ["Get around"],
         "text": "Considerations when riding taxis"
       }
-    ]
+    ],
+    "search": "taxi etiquette and precautions in Macau"
   },
   {
     "id": "mo-none-recipe",
     "country": "mo",
     "q": "在家怎麼做葡式蛋塔？",
     "cities": [],
-    "relevant": []
+    "relevant": [],
+    "search": ""
   },
   {
     "id": "my-tipping",
@@ -1554,7 +1598,8 @@
         "section": ["Buy"],
         "text": "Tipping is not customary"
       }
-    ]
+    ],
+    "search": "tipping customs in Kuala Lumpur, Malaysia"
   },
   {
     "id": "my-mdac",
@@ -1567,7 +1612,8 @@
         "section": ["Get in"],
         "text": "Digital Arrival Card \\(MDAC\\)"
       }
-    ]
+    ],
+    "search": "arrival card or entry form requirements before entering Malaysia, Kuala Lumpur"
   },
   {
     "id": "my-left-hand",
@@ -1580,7 +1626,8 @@
         "section": ["Respect"],
         "text": "never eat with your left hand"
       }
-    ]
+    ],
+    "search": "rude or impolite behavior to avoid in Malaysia, Kuala Lumpur"
   },
   {
     "id": "my-dress",
@@ -1593,7 +1640,8 @@
         "section": ["Respect"],
         "text": "covering your shoulders"
       }
-    ]
+    ],
+    "search": "appropriate dress code and etiquette in Malaysia, Kuala Lumpur"
   },
   {
     "id": "my-tap-water",
@@ -1606,7 +1654,8 @@
         "section": ["Stay healthy"],
         "text": "tap water is safe to drink"
       }
-    ]
+    ],
+    "search": "whether tap water is safe to drink in Malaysia, Kuala Lumpur"
   },
   {
     "id": "my-plug",
@@ -1619,7 +1668,8 @@
         "section": ["Cope"],
         "text": "240 V"
       }
-    ]
+    ],
+    "search": "electrical outlets and voltage in Malaysia, Kuala Lumpur"
   },
   {
     "id": "my-atm",
@@ -1632,7 +1682,8 @@
         "section": ["Buy"],
         "text": "charge a fee for withdrawals"
       }
-    ]
+    ],
+    "search": "ATM withdrawal fees when using cash machines in Malaysia"
   },
   {
     "id": "my-season",
@@ -1645,7 +1696,8 @@
         "section": ["Understand"],
         "text": "north-east monsoon"
       }
-    ]
+    ],
+    "search": "rainy season months in Malaysia Kuala Lumpur"
   },
   {
     "id": "my-haze",
@@ -1658,7 +1710,8 @@
         "section": ["Stay healthy"],
         "text": "Haze from burning"
       }
-    ]
+    ],
+    "search": "haze season and air pollution in Malaysia, Kuala Lumpur"
   },
   {
     "id": "my-sim",
@@ -1671,7 +1724,8 @@
         "section": ["Connect"],
         "text": "SIMs are available|Prepaid SIM cards"
       }
-    ]
+    ],
+    "search": "how to buy a prepaid SIM card for mobile internet in Malaysia"
   },
   {
     "id": "kl-touch-n-go",
@@ -1684,7 +1738,8 @@
         "section": ["Get around"],
         "text": "Go is a reloadable smart card"
       }
-    ]
+    ],
+    "search": "which transit card is most convenient for the MRT in Kuala Lumpur, Malaysia"
   },
   {
     "id": "kl-airport",
@@ -1702,7 +1757,8 @@
         "section": ["Get in"],
         "text": "KLIA Ekspres"
       }
-    ]
+    ],
+    "search": ""
   },
   {
     "id": "penang-free-bus",
@@ -1715,7 +1771,8 @@
         "section": ["Get around"],
         "text": "free-of-charge routes"
       }
-    ]
+    ],
+    "search": "free city bus in George Town, Penang"
   },
   {
     "id": "langkawi-get-around",
@@ -1728,7 +1785,8 @@
         "section": ["Get around"],
         "text": "no public transport on the island|fixed price system"
       }
-    ]
+    ],
+    "search": ""
   },
   {
     "id": "cameron-bus",
@@ -1741,14 +1799,16 @@
         "section": ["Get in"],
         "text": "From Ipoh, take|Ipoh has a road"
       }
-    ]
+    ],
+    "search": ""
   },
   {
     "id": "my-none-vape",
     "country": "my",
     "q": "可以帶電子菸去馬來西亞嗎？",
     "cities": [],
-    "relevant": []
+    "relevant": [],
+    "search": "bringing e-cigarettes and vapes into Malaysia customs rules for travelers in Kuala Lumpur"
   },
   {
     "id": "vn-tipping",
@@ -1761,7 +1821,8 @@
         "section": ["Buy"],
         "text": "Tipping is not practised"
       }
-    ]
+    ],
+    "search": "tipping customs in Vietnam, Hanoi"
   },
   {
     "id": "vn-tap-water",
@@ -1774,7 +1835,8 @@
         "section": ["Stay healthy"],
         "text": "Tap water is not safe"
       }
-    ]
+    ],
+    "search": "whether tap water is safe to drink in Vietnam Hanoi"
   },
   {
     "id": "vn-cross-road",
@@ -1792,7 +1854,8 @@
         "section": ["Get around"],
         "text": "walk slowly and confidently"
       }
-    ]
+    ],
+    "search": "how to cross the street safely in Hanoi, Vietnam"
   },
   {
     "id": "vn-plug",
@@ -1805,7 +1868,8 @@
         "section": ["Cope"],
         "text": "2-pin American Type A"
       }
-    ]
+    ],
+    "search": "whether Taiwanese plugs fit power outlets in Vietnam, Hanoi"
   },
   {
     "id": "vn-sim",
@@ -1818,7 +1882,8 @@
         "section": ["Connect"],
         "text": "purchased on arrival at the airport"
       }
-    ]
+    ],
+    "search": "buying a SIM card at the airport in Vietnam (Hanoi)"
   },
   {
     "id": "vn-atm",
@@ -1831,7 +1896,8 @@
         "section": ["Buy"],
         "text": "Withdrawal maximums"
       }
-    ]
+    ],
+    "search": "ATM cash withdrawal limit per transaction in Vietnam"
   },
   {
     "id": "vn-vat",
@@ -1844,7 +1910,8 @@
         "section": ["Buy"],
         "text": "claim a VAT refund"
       }
-    ]
+    ],
+    "search": "tax refund for shopping purchases in Vietnam, Hanoi"
   },
   {
     "id": "vn-season",
@@ -1857,7 +1924,8 @@
         "section": ["Understand"],
         "text": "rainy from May"
       }
-    ]
+    ],
+    "search": "rainy season months in southern Vietnam"
   },
   {
     "id": "vn-temple",
@@ -1870,7 +1938,8 @@
         "section": ["Respect"],
         "text": "remove your shoes before you enter the temple"
       }
-    ]
+    ],
+    "search": "removing shoes when visiting temples in Vietnam Hanoi"
   },
   {
     "id": "vn-snatching",
@@ -1883,7 +1952,8 @@
         "section": ["Stay safe"],
         "text": "motorbikes snatch bags"
       }
-    ]
+    ],
+    "search": "safety and petty theft precautions in Hanoi, Vietnam"
   },
   {
     "id": "vn-motorbike-licence",
@@ -1896,7 +1966,8 @@
         "section": ["Get around"],
         "text": "illegal for foreigners to ride"
       }
-    ]
+    ],
+    "search": "renting a motorbike in Vietnam with a Taiwanese driver's license"
   },
   {
     "id": "vn-evisa",
@@ -1909,7 +1980,8 @@
         "section": ["Get in"],
         "text": "independent agent"
       }
-    ]
+    ],
+    "search": "applying for a Vietnam e-visa yourself versus using an agency in Hanoi, Vietnam"
   },
   {
     "id": "hanoi-airport-bus",
@@ -1922,7 +1994,8 @@
         "section": ["Get in"],
         "text": "bus 86|public bus 07"
       }
-    ]
+    ],
+    "search": "taking a bus from Hanoi Noi Bai airport to the city center in Vietnam"
   },
   {
     "id": "danang-hoian",
@@ -1940,7 +2013,8 @@
         "section": ["Get in"],
         "text": "Da Nang.{0,60}airport|airport.{0,80}Da Nang"
       }
-    ]
+    ],
+    "search": ""
   },
   {
     "id": "phuquoc-visa",
@@ -1953,13 +2027,15 @@
         "section": ["Get in"],
         "text": "30-day tourist visa"
       }
-    ]
+    ],
+    "search": "visa requirements for flying to Phu Quoc, Vietnam"
   },
   {
     "id": "vn-none-vape",
     "country": "vn",
     "q": "可以帶電子菸去越南嗎？",
     "cities": [],
-    "relevant": []
+    "relevant": [],
+    "search": "bringing e-cigarettes vaping devices into Vietnam Hanoi"
   }
 ]
