@@ -168,7 +168,8 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
  * says, by country (#612): most of Vietnam's best sights have no Wikidata
  * entry in OSM, 下龍灣 and all of 沙壩's among them. In Singapore it is for
  * ALWAYS_SCORED, as in Hong Kong; in Malaysia for the likes of Kuching
- * Waterfront (#676), in Macau for resorts such as 澳門威尼斯人 (#729).
+ * Waterfront (#676), in Macau for resorts such as 澳門威尼斯人 (#729),
+ * in Switzerland for sights below its bar for a name (#745).
  */
 export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   vn: 7,
@@ -176,6 +177,7 @@ export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   my: 7,
   hk: 7,
   mo: 7,
+  ch: 7,
 };
 
 /**

@@ -42,7 +42,9 @@ export const NAMES_PER_BATCH = 100;
  * chapels and ordinary buildings (#737, 2027-01-01), and around Italy's cities
  * small churches and palaces (#738, the user agreed, 2027-01-01). 拿坡里 and
  * 波西塔諾 reach the same places, so the lower of the two would decide for
- * both: keep them equal. One everywhere else.
+ * both: keep them equal. Switzerland's cities overlap the same way, and a lower
+ * bar adds mostly commuter stations (#745, the user agreed, 2027-01-01). One
+ * everywhere else.
  */
 const MIN_SITELINKS: Readonly<Record<string, number>> = {
   曼谷: 3,
@@ -57,6 +59,14 @@ const MIN_SITELINKS: Readonly<Record<string, number>> = {
   西恩納: 5,
   維洛納: 5,
   五漁村: 3,
+  蘇黎世: 8,
+  琉森: 8,
+  因特拉肯: 8,
+  格林德瓦: 8,
+  策馬特: 8,
+  伯恩: 8,
+  日內瓦: 8,
+  蒙特勒: 8,
 };
 
 /**
