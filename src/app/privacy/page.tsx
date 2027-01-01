@@ -225,7 +225,7 @@ export default function PrivacyPage() {
           </p>
           {/* CC BY-SA asks for this credit (ADR-0044); each answer links its articles. */}
           <p>
-            行程助理回答日本與韓國的旅遊知識時，內容節錄、翻譯並改寫自
+            行程助理回答日本、韓國與泰國的旅遊知識時，內容節錄、翻譯並改寫自
             <a
               href="https://en.wikivoyage.org/"
               className="underline underline-offset-4 mx-1"

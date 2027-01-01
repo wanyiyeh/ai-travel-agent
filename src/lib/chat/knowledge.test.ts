@@ -38,6 +38,7 @@ vi.mock("@/lib/osm/placeFileStore", () => ({
 }));
 
 const {
+  cityArticles,
   citedSources,
   clearTripKnowledge,
   findTripKnowledge,
@@ -148,8 +149,10 @@ describe("knowledgeCountries", () => {
   it("keeps only countries with articles, each once", () => {
     expect(knowledgeCountries(flights("NRT", "KIX"))).toEqual(["jp"]);
     expect(knowledgeCountries(flights("NRT", "ICN"))).toEqual(["jp", "kr"]);
-    expect(knowledgeCountries(flights("BKK", "NRT"))).toEqual(["jp"]);
-    expect(knowledgeCountries(flights("BKK"))).toEqual([]);
+    expect(knowledgeCountries(flights("BKK"))).toEqual(["th"]);
+    expect(knowledgeCountries(flights("NRT", "BKK"))).toEqual(["jp", "th"]);
+    expect(knowledgeCountries(flights("SIN", "NRT"))).toEqual(["jp"]);
+    expect(knowledgeCountries(flights("SIN"))).toEqual([]);
     expect(knowledgeCountries(null)).toEqual([]);
   });
 });
@@ -180,7 +183,7 @@ describe("findTripKnowledge", () => {
 
   it("is unsupported for a country without articles", async () => {
     expect(
-      await findTripKnowledge("tipping", trip("曼谷", flights("BKK"))),
+      await findTripKnowledge("tipping", trip("新加坡", flights("SIN"))),
     ).toEqual({ status: "unsupported" });
   });
 
@@ -193,6 +196,32 @@ describe("findTripKnowledge", () => {
     vi.stubEnv("RAG_EMBEDDER", "hash");
     await warmTripKnowledge(flights("NRT"));
     expect(await articlesFor("tipping customary", "東京")).toContain("Japan");
+  });
+});
+
+describe("cityArticles", () => {
+  it("finds an article titled otherwise than the place file's city", () => {
+    const city = (en: string, zh?: string) => ({
+      id: en,
+      place: "city" as const,
+      name: en,
+      en,
+      zh,
+      lat: 14,
+      lng: 100,
+    });
+    const titles = ["Thailand", "Ayutthaya", "Krabi Town"];
+    const thailand = {
+      base: {
+        file: { ...japan, country: "th" },
+        articles: new Map(titles.map((t) => [t, article(t, "city")])),
+      },
+      cities: [city("Phra Nakhon Si Ayutthaya", "大城"), city("Krabi")],
+    } as unknown as Parameters<typeof cityArticles>[1];
+    expect(cityArticles(["大城", "喀比", "清邁"], thailand)).toEqual([
+      "Ayutthaya",
+      "Krabi Town",
+    ]);
   });
 });
 

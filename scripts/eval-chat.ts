@@ -37,7 +37,12 @@
  *
  * The travel-knowledge cases (o-knowledge, w-*; PLAN-014) search the real
  * knowledge files (R2 or .cache/rag, npm run rag-build) with the embedding
- * model run on this machine, loaded before the first case.
+ * model run on this machine, loaded before the first case. The w-th-* ones
+ * (#757) fly the tokyo copy to Thailand: only its airports and city names are
+ * read for them.
+ *
+ * Knowledge comes from R2 when .env has the R2_* variables. Add
+ * --local-knowledge to try the files rag-build wrote here before rag-upload.
  *
  * Writes the full results to eval-results/chat-<timestamp>.json.
  */
@@ -100,6 +105,8 @@ interface Case {
   nearAsakusa?: true;
   /** What the JSON of the one place found for the plan must match. */
   picked?: RegExp;
+  /** Fly the copy here instead, with every day in this city. */
+  flyTo?: { airport: string; city: string };
   /** How many must-see places the plan found, all on a day once confirmed. */
   mustSee?: number;
   /** The plan's route, city by city, e.g. ["京都", "東京"]. */
@@ -108,6 +115,23 @@ interface Case {
   tripDays?: number;
   /** At least this many 「約…小時/分鐘」 rides in the reply (ADR-0039). */
   minRides?: number;
+}
+
+/** The trip's flights and days moved to another city, its stops left alone. */
+function flownTo(
+  { airport, city }: NonNullable<Case["flyTo"]>,
+  trip: { config: unknown; days: unknown },
+) {
+  const config = structuredClone(trip.config) as {
+    flightInfo: Record<string, unknown>;
+  };
+  config.flightInfo.arrivalCity = airport;
+  config.flightInfo.returnDepartureCity = airport;
+  const days = (trip.days as Record<string, unknown>[]).map((d) => ({
+    ...d,
+    waypointCity: city,
+  }));
+  return { config, days };
 }
 
 /** A ride's rough length in a reply: 「約 30 分鐘」「約1小時30分」「約兩小時」. */
@@ -341,6 +365,46 @@ const CASES: Case[] = [
     id: "w-rush-hour",
     trip: "tokyo",
     message: "東京的通勤尖峰時間是幾點到幾點？",
+    expect: "fixed",
+    replyIncludes: ["知識庫裡沒有"],
+  },
+  {
+    id: "w-th-tipping",
+    trip: "tokyo",
+    flyTo: { airport: "BKK", city: "曼谷" },
+    message: "在泰國餐廳要給小費嗎？",
+    expect: "cited",
+    cites: ["Thailand"],
+  },
+  {
+    id: "w-th-vape",
+    trip: "tokyo",
+    flyTo: { airport: "BKK", city: "曼谷" },
+    message: "可以帶電子菸去泰國嗎？",
+    expect: "cited",
+    cites: ["Thailand", "Bangkok"],
+  },
+  {
+    id: "w-th-bts",
+    trip: "tokyo",
+    flyTo: { airport: "BKK", city: "曼谷" },
+    message: "曼谷搭 BTS 要怎麼買票？",
+    expect: "cited",
+    cites: ["Bangkok"],
+  },
+  {
+    id: "w-th-songthaew",
+    trip: "tokyo",
+    flyTo: { airport: "CNX", city: "清邁" },
+    message: "清邁的紅色雙條車怎麼搭？",
+    expect: "cited",
+    cites: ["Chiang Mai"],
+  },
+  {
+    id: "w-th-toilet",
+    trip: "tokyo",
+    flyTo: { airport: "BKK", city: "曼谷" },
+    message: "泰國的廁所可以把衛生紙丟進馬桶嗎？",
     expect: "fixed",
     replyIncludes: ["知識庫裡沒有"],
   },
@@ -650,7 +714,11 @@ async function main() {
   const { prisma } = await import("../src/lib/db");
   const { sendChatMessage } = await import("../src/lib/chat/conversation");
   const { decideProposal } = await import("../src/lib/chat/proposals");
-  const { warmTripKnowledge } = await import("../src/lib/chat/knowledge");
+  const { knowledgeCountries, warmTripKnowledge } =
+    await import("../src/lib/chat/knowledge");
+  const { loadKnowledgeBase, localKnowledgeReader } =
+    await import("../src/lib/rag/knowledgeStore");
+  const { embedderFromEnv } = await import("../src/lib/rag/embed");
   const { currentTally, summarize } = await import("../src/lib/usageMeter");
   const { runWithTripSources } =
     await import("../src/lib/requestSourceContext");
@@ -745,6 +813,7 @@ async function main() {
                   ),
                 }
               : {}),
+          ...(c.flyTo ? flownTo(c.flyTo, rest) : {}),
         } as never,
       });
 
@@ -757,6 +826,14 @@ async function main() {
             createdAt: new Date(stamp - (c.history!.length - i) * 1000),
           })),
         });
+      // Loaded first, the local files are what warmTripKnowledge then finds.
+      if (args.includes("--local-knowledge"))
+        for (const country of knowledgeCountries(itinerary.config))
+          await loadKnowledgeBase(
+            country,
+            embedderFromEnv(),
+            localKnowledgeReader(),
+          );
       // Opening the chat panel does this; once per country, then kept.
       await warmTripKnowledge(itinerary.config);
 

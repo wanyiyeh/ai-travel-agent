@@ -12,7 +12,7 @@ import {
   retrieveKnowledge,
   type KnowledgeBase,
 } from "@/lib/rag/retrieve";
-import { COUNTRY_ARTICLES } from "@/lib/rag/wikivoyageArticles";
+import { articleTitle, COUNTRY_ARTICLES } from "@/lib/rag/wikivoyageArticles";
 
 // The travel knowledge the chat answers from (PLAN-014 #551, ADR-0045). A
 // cold server needs seconds to load the embedding model, so opening the chat
@@ -136,7 +136,10 @@ export function cityArticles(
       findCity(cities, name)?.en,
     ];
     const title = english
-      .map((en) => en && titles.get(en.toLowerCase()))
+      .map(
+        (en) =>
+          en && titles.get(articleTitle(base.file.country, en).toLowerCase()),
+      )
       .find(Boolean);
     return title ? [title] : [];
   });

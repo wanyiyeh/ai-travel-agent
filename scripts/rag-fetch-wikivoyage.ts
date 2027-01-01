@@ -1,8 +1,8 @@
 /**
  * PLAN-014 (#548): build a country's knowledge file from English Wikivoyage.
- * Fetches the country article and the articles of the cities in the
- * country's OpenStreetMap place file (biggest first), keeps the pages whose
- * coordinates match the city, cuts their knowledge sections into pieces and
+ * Fetches the country article and the articles of the big and the popular
+ * (SCORED_CITIES) cities in the country's OpenStreetMap place file (biggest
+ * first), keeps the pages whose coordinates match the city, cuts their knowledge sections into pieces and
  * writes .cache/rag/knowledge/kb-<country>-<date>.json.br (not in git).
  * The raw pages are kept in .cache/rag/wikitext/<country>/ so the file can
  * be rebuilt offline.
@@ -21,11 +21,13 @@ import { join } from "path";
 
 import { decodePlaceFile, type PackagedCity } from "@/lib/osm/placeFile";
 import { localPlaceFileReader } from "@/lib/osm/placeFileStore";
+import { scoredCitiesIn } from "@/lib/osm/sightScores";
 import {
   encodeKnowledgeFile,
   knowledgeFileName,
 } from "@/lib/rag/knowledgeFile";
 import {
+  articleTitle,
   buildKnowledgeFile,
   citiesToFetch,
   COUNTRY_ARTICLES,
@@ -53,11 +55,21 @@ async function main() {
   const minPopulation = Number(arg("min-population") ?? MIN_CITY_POPULATION);
 
   const placeFile = decodePlaceFile(await localPlaceFileReader()(country));
-  const cities = citiesToFetch(placeFile.cities, minPopulation);
+  const popular = scoredCitiesIn(country, placeFile.cities);
+  if (popular.missing.length)
+    console.log(`  not in the place file: ${popular.missing.join(", ")}`);
+  const cities = citiesToFetch(
+    placeFile.cities,
+    popular.found.map((f) => f.city),
+    minPopulation,
+  );
   const byName = new Map<string, PackagedCity>();
-  for (const c of cities) if (!byName.has(c.en)) byName.set(c.en, c);
+  for (const c of cities) {
+    const title = articleTitle(country, c.en);
+    if (!byName.has(title)) byName.set(title, c);
+  }
   console.log(
-    `${country}: ${byName.size} cities of ${minPopulation}+ people in place file ${placeFile.version}`,
+    `${country}: ${byName.size} cities of ${minPopulation}+ people or popular in place file ${placeFile.version}`,
   );
 
   const pageDir = join(WIKITEXT_DIR, country);
@@ -74,16 +86,18 @@ async function main() {
   }
 
   const kept: { page: FetchedPage; scope: "country" | "city" }[] = [];
-  const dropped = new Map<string, number>();
+  const asked = new Set(pages.map((p) => p.requested));
+  const missing = [...byName.keys()].filter((name) => !asked.has(name));
+  if (missing.length) console.log(`  no article: ${missing.join(", ")}`);
   for (const page of pages) {
     const verdict = judgePage(page, country, byName);
     if (verdict.keep) kept.push({ page, scope: verdict.scope });
-    else {
-      const reason = verdict.reason.endsWith("from the city")
-        ? "too far from the city"
-        : verdict.reason;
-      dropped.set(reason, (dropped.get(reason) ?? 0) + 1);
-    }
+    else console.log(`  dropped ${page.requested}: ${verdict.reason}`);
+    // The chat looks articles up by title, so it wouldn't find this one.
+    if (verdict.keep && page.title !== page.requested)
+      console.log(
+        `  ${page.requested} is titled ${page.title}: add it to ARTICLE_TITLES`,
+      );
   }
   // The country article first, so its pieces come first in the file.
   kept.sort(
@@ -98,7 +112,6 @@ async function main() {
   console.log(
     `fetched ${pages.length} pages, kept ${file.articles.length} articles`,
   );
-  for (const [reason, n] of dropped) console.log(`  dropped ${n}: ${reason}`);
   console.log(`${file.chunks.length} pieces → ${out}`);
 }
 
