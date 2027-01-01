@@ -80,6 +80,7 @@
 - 0070 [逐一指名讓位給環球影城的景點，自動排到的知名樂園停留約 6 小時](0070-covered-sights-and-long-park-stay.md)｜Accepted｜2027-01-01
 - 0071 [一日遊排到知名樂園時，樂園停留約 6 小時，最多再一個景點](0071-theme-park-stay-on-day-trips.md)｜Accepted｜2027-01-01
 - 0072 [景點分數的錯誤用一份人工修正表更正](0072-sight-score-overrides.md)｜Accepted｜2027-01-01
+- 0073 [郊區一日遊不跨列出的海域，海灘與水上樂園要有 Wikidata](0073-suburb-trips-stay-off-the-sea.md)｜Accepted｜2027-01-01
 
 ## 模板
 

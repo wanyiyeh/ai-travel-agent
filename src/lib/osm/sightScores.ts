@@ -138,11 +138,12 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
  * Claude's score from which a sight is named and described whatever Wikipedia
  * says, by country (#612): most of Vietnam's best sights have no Wikidata
  * entry in OSM, 下龍灣 and all of 沙壩's among them. In Singapore it is for
- * ALWAYS_SCORED.
+ * ALWAYS_SCORED; in Malaysia for the likes of Kuching Waterfront (#676).
  */
 export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   vn: 7,
   sg: 7,
+  my: 7,
 };
 
 /**

@@ -7,6 +7,7 @@ import {
 import type { PlaceCandidate } from "@/lib/fetchCityRestaurants";
 import { createGooglePlaceSource } from "@/lib/googlePlaceSource";
 import { claudeSightScore } from "@/lib/osm/ranking";
+import { PARK_STAY_MINUTES } from "@/lib/parkStay";
 
 // The key only shows up in request headers; fetch is faked in these tests.
 const placeSource = createGooglePlaceSource("key");
@@ -356,5 +357,70 @@ describe("classicTripEvents", () => {
       classicTripEvents(hakone, "東京", 9 * 60, 18 * 60, "rail")[0].stop
         ?.time_of_day,
     ).toBe("morning");
+  });
+
+  describe("with a well-known theme park (#715)", () => {
+    const sasebo = { lat: 33.0895, lng: 129.7907 };
+    const at = (
+      name: string,
+      km: number,
+      more: Partial<PlaceCandidate> = {},
+    ) => ({
+      ...sight(name, sasebo),
+      lat: sasebo.lat + km / 111,
+      fame: claudeSightScore(8),
+      ...more,
+    });
+    const park = (score = 9) =>
+      at("豪斯登堡", 0, {
+        types: ["amusement_park"],
+        fame: claudeSightScore(score),
+      });
+    const day = (sights: PlaceCandidate[], km = 79, end = 20) =>
+      classicTripEvents(
+        { town: "佐世保", km, sights },
+        "福岡",
+        9 * 60,
+        end * 60,
+        "rail",
+      );
+    const minutesOf = (events: ReturnType<typeof day>) =>
+      events.map((e) => [e.stop?.name, e.stop?.duration_minutes]);
+
+    it("gives it the long stay, and adds only the sight nearest it", () => {
+      const events = day([at("九十九島", 12), park(), at("教堂", 3)]);
+
+      expect(minutesOf(events)).toEqual([
+        ["豪斯登堡", PARK_STAY_MINUTES],
+        ["教堂", 90],
+      ]);
+      expect(events[0].stop?.description).toContain("到佐世保");
+      expect(events[1].block.startMinute).toBe(events[0].block.endMinute);
+      expect(events[1].block.endMinute).toBe(20 * 60);
+    });
+
+    it("goes to the park alone when the day has no time for both", () => {
+      const events = day([at("九十九島", 12), park()], 79, 18);
+
+      expect(minutesOf(events)).toEqual([["豪斯登堡", PARK_STAY_MINUTES]]);
+      expect(events[0].block.endMinute).toBe(18 * 60);
+      expect(events[0].stop?.description).toContain("傍晚搭火車回福岡");
+    });
+
+    it("shortens the park rather than run past the day's end", () => {
+      const [event, ...rest] = day([at("九十九島", 12), park()], 120, 18);
+
+      expect(rest).toEqual([]);
+      expect(event.stop?.duration_minutes).toBe(9 * 60 - 2 * 120);
+      expect(event.block.endMinute).toBe(18 * 60);
+    });
+
+    it("leaves a lesser park and a Google one as any other sight", () => {
+      for (const p of [park(8), { ...park(), fame: undefined }])
+        expect(minutesOf(day([at("九十九島", 12), p]))).toEqual([
+          ["九十九島", 90],
+          ["豪斯登堡", 90],
+        ]);
+    });
   });
 });

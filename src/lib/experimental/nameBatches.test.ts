@@ -79,6 +79,10 @@ describe("namedByScore", () => {
     expect(inNameScope({ ...bay, id: "n2" }, [BANGKOK], ids)).toBe(false);
   });
 
+  it("asks for Malaysia's highly scored places too", () => {
+    expect([...namedByScore("my", scores)]).toEqual(["n1", "n3"]);
+  });
+
   it("leaves Thailand to its Wikipedia coverage", () => {
     expect(namedByScore("th", scores).size).toBe(0);
   });

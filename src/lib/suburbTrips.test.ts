@@ -211,6 +211,31 @@ describe("what findSuburbPlace searches for", () => {
   });
 });
 
+describe("places across the sea (#713)", () => {
+  const hakodate = { lat: 41.7688, lng: 140.7288 };
+  const oma = place("大間崎", 41.546, 140.913, ["cape"]);
+  const onuma = place("大沼", 41.989, 140.666, ["lake"]);
+  const firstFrom = async (source: Parameters<typeof findSuburbPlace>[1]) => {
+    nearbyMock.mockResolvedValue([oma, onuma]);
+    const found = await findSuburbPlace(
+      hakodate,
+      source,
+      ["land"],
+      50,
+      new Set(),
+    );
+    return found?.place.placeId;
+  };
+
+  it("are left out of an OpenStreetMap trip", async () => {
+    expect(await firstFrom({ ...placeSource, name: "osm" })).toBe("大沼");
+  });
+
+  it("leave a Google trip as it was", async () => {
+    expect(await firstFrom(placeSource)).toBe("大間崎");
+  });
+});
+
 describe("isInOtherCity", () => {
   const otaru = { lat: 43.19, lng: 141.0 };
 
