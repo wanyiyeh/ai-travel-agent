@@ -21,6 +21,11 @@ export interface NameTask {
   hint_source: string;
   lat: number;
   lng: number;
+  /**
+   * The local Chinese name packaging falls back to (ownChineseName). It still
+   * can be corrected in a translation file, but nobody has to write one.
+   */
+  own_zh?: string;
 }
 
 const FOOD_CATEGORIES = [

@@ -67,12 +67,14 @@ export interface NameCity {
 /**
  * Well known, or in `always` (scored high, see namedByScore, or a hawker
  * centre), for a popular city within reach: as far as sights are scored.
+ * Not one that has its local Chinese name already (ADR-0075).
  */
 export function inNameScope(
-  task: Pick<NameTask, "id" | "sitelinks" | "lat" | "lng">,
+  task: Pick<NameTask, "id" | "sitelinks" | "lat" | "lng" | "own_zh">,
   cities: readonly NameCity[],
   always: ReadonlySet<string> = new Set(),
 ): boolean {
+  if (task.own_zh) return false;
   return cities.some(
     ({ name, city }) =>
       (always.has(task.id) || task.sitelinks >= (MIN_SITELINKS[name] ?? 1)) &&

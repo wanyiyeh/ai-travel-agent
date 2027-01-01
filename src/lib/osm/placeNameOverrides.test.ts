@@ -19,6 +19,7 @@ describe("the Chinese names corrected by hand (#676)", () => {
           sitelinks: 1,
         },
         new Map([[id, "譯名"]]),
+        "my",
       );
       expect(out.zh).toBe(zh);
     }

@@ -52,8 +52,8 @@ const file = (over: Partial<PlaceFile> = {}): PlaceFile => ({
   version: "2026-12-17",
   extractTimestamp: "2026-12-17T21:20:51Z",
   attribution: OSM_ATTRIBUTION,
-  places: [toPackagedPlace(place(), new Map())],
-  cities: [toPackagedCity(city())!],
+  places: [toPackagedPlace(place(), new Map(), "kr")],
+  cities: [toPackagedCity(city(), "kr")!],
   ...over,
 });
 
@@ -77,7 +77,7 @@ describe("placeFileVersion / placeFileName", () => {
 
 describe("toPackagedPlace", () => {
   it("keeps the fields the app reads and rounds coordinates to 5 decimals", () => {
-    expect(toPackagedPlace(place(), new Map())).toEqual({
+    expect(toPackagedPlace(place(), new Map(), "kr")).toEqual({
       id: "r5501517",
       name: "경복궁",
       en: "Gyeongbokgung",
@@ -91,7 +91,11 @@ describe("toPackagedPlace", () => {
   });
 
   it("uses the translation by OSM id", () => {
-    const out = toPackagedPlace(place(), new Map([["r5501517", "景福宮"]]));
+    const out = toPackagedPlace(
+      place(),
+      new Map([["r5501517", "景福宮"]]),
+      "kr",
+    );
     expect(out.zh).toBe("景福宮");
   });
 
@@ -99,6 +103,7 @@ describe("toPackagedPlace", () => {
     const out = toPackagedPlace(
       place({ names: { name: "경복궁", "name:zh-TW": "景福宮" } }),
       new Map([["r5501517", "景福宮殿"]]),
+      "kr",
     );
     expect(out.zh).toBe("景福宮");
   });
@@ -107,14 +112,28 @@ describe("toPackagedPlace", () => {
     const out = toPackagedPlace(
       place({ names: { name: "ชาฉุยฟง", "name:zh-Hant": "翠峰茶园" } }),
       new Map(),
+      "kr",
     );
     expect(out.zh).toBe("翠峰茶園");
+  });
+
+  it("falls back to the local Chinese name in Hong Kong, after a correction", () => {
+    const market = place({
+      id: "w1",
+      names: { name: "大成街街市 Market", "name:zh": "啟德花園3座" },
+    });
+    expect(toPackagedPlace(market, new Map(), "hk").zh).toBe("啟德花園3座");
+    expect(
+      toPackagedPlace(market, new Map([["w1", "大成街街市"]]), "hk").zh,
+    ).toBe("大成街街市");
+    expect(toPackagedPlace(market, new Map(), "kr")).not.toHaveProperty("zh");
   });
 
   it("leaves out empty optional fields", () => {
     const out = toPackagedPlace(
       place({ names: { name: "작은 카페" }, tags: {}, sitelinks: 0 }),
       new Map(),
+      "kr",
     );
     expect(out).not.toHaveProperty("zh");
     expect(out).not.toHaveProperty("en");
@@ -274,8 +293,15 @@ describe("withoutRedundantBoundaries (ADR-0041)", () => {
 });
 
 describe("toPackagedCity", () => {
+  it("gives a Hong Kong town its local Chinese name", () => {
+    const names = { name: "梅窩 Mui Wo", "name:zh": "梅窩" };
+    expect(toPackagedCity(city({ names, place: "town" }), "hk")?.zh).toBe(
+      "梅窩",
+    );
+  });
+
   it("keeps names and a numeric population", () => {
-    expect(toPackagedCity(city())).toEqual({
+    expect(toPackagedCity(city(), "kr")).toEqual({
       id: "n2297418",
       place: "city",
       name: "서울",
@@ -289,13 +315,13 @@ describe("toPackagedCity", () => {
 
   it("drops a population that is not a plain number", () => {
     expect(
-      toPackagedCity(city({ population: "about 3000" })),
+      toPackagedCity(city({ population: "about 3000" }), "kr"),
     ).not.toHaveProperty("population");
   });
 
   it("skips settlements without a name or of another kind", () => {
-    expect(toPackagedCity(city({ names: {} }))).toBeUndefined();
-    expect(toPackagedCity(city({ place: "hamlet" }))).toBeUndefined();
+    expect(toPackagedCity(city({ names: {} }), "kr")).toBeUndefined();
+    expect(toPackagedCity(city({ place: "hamlet" }), "kr")).toBeUndefined();
   });
 });
 
@@ -307,7 +333,9 @@ describe("encodePlaceFile / decodePlaceFile", () => {
 
   it("refuses to write an invalid file", () => {
     const bad = file({
-      places: [{ ...toPackagedPlace(place(), new Map()), categories: [] }],
+      places: [
+        { ...toPackagedPlace(place(), new Map(), "kr"), categories: [] },
+      ],
     });
     expect(() => encodePlaceFile(bad)).toThrow();
   });

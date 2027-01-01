@@ -223,7 +223,7 @@ async function main() {
       `(their Wikidata entry is another place's, or was rejected)`,
   );
   const chains = harmonizeChainNames(
-    boundaries.places.map((p) => toPackagedPlace(p, translated)),
+    boundaries.places.map((p) => toPackagedPlace(p, translated, country)),
   );
   const fixedCount = chains.fixes.reduce((sum, f) => sum + f.count, 0);
   console.log(
@@ -242,7 +242,7 @@ async function main() {
       : "sight scores: none kept for this version; run osm-score",
   );
   const packagedCities = cities
-    .map(toPackagedCity)
+    .map((c) => toPackagedCity(c, country))
     .filter((c): c is PackagedCity => c !== undefined);
   const arrived = await withArrivals(country, scored.places, packagedCities);
   for (const line of arrived?.arrivals ?? []) console.log(`- ${line}`);

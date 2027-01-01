@@ -33,7 +33,9 @@ export async function loadPopularCities(
     FROM osm_city WHERE country = ${country} ORDER BY id`;
   const { found, missing } = scoredCitiesIn(
     country,
-    rows.map(toPackagedCity).filter((c): c is PackagedCity => c !== undefined),
+    rows
+      .map((c) => toPackagedCity(c, country))
+      .filter((c): c is PackagedCity => c !== undefined),
   );
   if (missing.length > 0)
     throw new Error(`${country} has no city called ${missing.join(", ")}`);

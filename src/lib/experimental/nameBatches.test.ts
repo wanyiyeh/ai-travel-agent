@@ -53,6 +53,11 @@ describe("inNameScope", () => {
       false,
     );
   });
+
+  it("leaves out a place that has its local Chinese name (ADR-0075)", () => {
+    const named = task({ own_zh: "鄭王廟" });
+    expect(inNameScope(named, [BANGKOK], new Set(["w1"]))).toBe(false);
+  });
 });
 
 describe("inNameScope by city", () => {
