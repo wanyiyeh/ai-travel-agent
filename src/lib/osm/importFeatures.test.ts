@@ -435,3 +435,53 @@ describe("malls that are a sight (#675)", () => {
       });
   });
 });
+
+describe("sights named by OSM id (#729)", () => {
+  const taiKwun = feature({
+    "@type": "way",
+    "@id": 591035975,
+    name: "大館 Tai Kwun",
+    amenity: "arts_centre",
+    wikidata: "Q1",
+  });
+  const cableCar = (id: number) =>
+    feature(
+      { "@type": "way", "@id": id, name: "昂坪纜車", tourism: "attraction" },
+      {
+        type: "LineString",
+        coordinates: [
+          [113.901, 22.256],
+          [113.921, 22.281],
+          [113.939, 22.29],
+        ],
+      },
+    );
+
+  it("imports one whose own tags are not imported", () => {
+    expect(featureToRow(taiKwun, "hk")).toMatchObject({
+      table: "place",
+      row: {
+        id: "w591035975",
+        kind: { amenity: "arts_centre", tourism: "attraction" },
+        categories: ["sights"],
+      },
+    });
+  });
+
+  it("leaves other countries and other ids as they were", () => {
+    expect(featureToRow(taiKwun, "jp")).toBeUndefined();
+    const other = { ...taiKwun.properties, "@id": 2 };
+    expect(featureToRow(feature(other), "hk")).toBeUndefined();
+  });
+
+  it("puts 昂坪纜車 at its 東涌 end, other lines at their middle", () => {
+    expect(featureToRow(cableCar(26351045), "hk")?.row).toMatchObject({
+      lat: 22.29,
+      lng: 113.939,
+    });
+    expect(featureToRow(cableCar(3), "hk")?.row).toMatchObject({
+      lat: 22.281,
+      lng: 113.921,
+    });
+  });
+});

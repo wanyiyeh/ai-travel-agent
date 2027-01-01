@@ -166,7 +166,8 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "SkyPark Observation Deck",
     "Chinatown Heritage Centre",
   ],
-  // #729: parks with an entry fill Hong Kong's list.
+  // #729: parks with an entry fill Hong Kong's list. 昂坪纜車 loses its entry,
+  // whose coordinates are too far from the 東涌 end NAMED_SIGHTS puts it at.
   hk: [
     "香港故宮文化博物館 Hong Kong Palace Museum",
     "香港藝術館 Hong Kong Museum of Art",
@@ -174,6 +175,9 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "太平山獅子亭 The Peak Lions Viewpoint",
     "赤柱市集 Stanley Market",
     "旺角花墟 Mong Kok Flower Market",
+    "昂坪纜車 Ngong Ping Cable Car",
+    "淺水灣泳灘 Repulse Bay Beach",
+    "石澳泳灘 Shek O Beach",
   ],
 };
 

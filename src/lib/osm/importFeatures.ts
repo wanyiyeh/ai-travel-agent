@@ -138,8 +138,44 @@ export const SIGHT_MALLS: Readonly<Record<string, readonly string[]>> = {
   sg: ["Jewel Changi Airport"],
 };
 
+export interface NamedSight {
+  /** What kind of sight it is, whatever its own tags say. */
+  tourism: "attraction" | "theme_park";
+  /** For a line visited from its last point, not its middle. */
+  atLineEnd?: boolean;
+}
+
+/**
+ * Well-known sights whose tags are not imported, by country and OSM id
+ * (#729, ADR-0077): 海洋公園 is a resort, 大館 an arts centre, 議事亭前地 a pedestrian
+ * street. Ids change when a mapper redraws the object; osm-import lists the
+ * ones it no longer finds.
+ */
+export const NAMED_SIGHTS: Readonly<
+  Record<string, Readonly<Record<string, NamedSight>>>
+> = {
+  hk: {
+    r3676813: { tourism: "theme_park" }, // 香港海洋公園
+    w591035975: { tourism: "attraction" }, // 大館
+    w242554453: { tourism: "attraction" }, // PMQ 元創方
+    // 昂坪纜車: drawn from 昂坪 to 東涌, where visitors board.
+    w26351045: { tourism: "attraction", atLineEnd: true },
+    w148228877: { tourism: "attraction" }, // 摩羅上街
+    w155997180: { tourism: "attraction" }, // 淺水灣泳灘
+    w97700177: { tourism: "attraction" }, // 石澳泳灘
+    w1300658311: { tourism: "attraction" }, // 荷李活道的文武廟
+  },
+  mo: {
+    w192573684: { tourism: "attraction" }, // 議事亭前地
+    w183607324: { tourism: "attraction" }, // 官也街
+    w404669396: { tourism: "attraction" }, // 東望洋炮台
+    w306982652: { tourism: "attraction" }, // 戀愛巷
+    w229205167: { tourism: "attraction" }, // 黑沙海灘
+  },
+};
+
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
-export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp"];
+export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "hk", "mo"];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
   "school",
@@ -423,10 +459,16 @@ export function featureToRow(
   const type = TYPE_PREFIX[String(feature.properties["@type"])];
   const osmId = feature.properties["@id"];
   if (!type || osmId === undefined || !feature.geometry) return undefined;
-  const point = representativePoint(feature.geometry);
+  const id = `${type}${osmId}`;
+  const named = NAMED_SIGHTS[country]?.[id];
+  const point =
+    named?.atLineEnd && feature.geometry.type === "LineString"
+      ? feature.geometry.coordinates.at(-1)
+      : representativePoint(feature.geometry);
   if (!point || !point.every(Number.isFinite)) return undefined;
-  const { names, kind: raw, tags } = split(feature.properties);
+  const { names, kind: own, tags } = split(feature.properties);
   if (!names.name) return undefined;
+  const raw = named ? { ...own, tourism: named.tourism } : own;
   const single = withMallSight(
     TOURISM_LIST_COUNTRIES.includes(country) ? withOneTourism(raw) : raw,
     country,
@@ -439,7 +481,6 @@ export function featureToRow(
     tags.wikidata,
   );
   const tagged = hawker ? { ...single, ...HAWKER_CENTRE_KIND } : single;
-  const id = `${type}${osmId}`;
   const [lng, lat] = point;
   const place = String(feature.properties.place ?? "");
   if ((CITY_PLACE_VALUES as readonly string[]).includes(place)) {
