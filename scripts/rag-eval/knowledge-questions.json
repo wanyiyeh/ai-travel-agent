@@ -1038,5 +1038,928 @@
     "cities": [],
     "relevant": [],
     "search": "whether toilet paper can be flushed down the toilet in Thailand, Bangkok"
+  },
+  {
+    "id": "sg-tipping",
+    "country": "sg",
+    "q": "在新加坡餐廳要給小費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Buy"],
+        "text": "Tipping is generally not practised"
+      }
+    ]
+  },
+  {
+    "id": "sg-vape",
+    "country": "sg",
+    "q": "可以帶電子菸去新加坡嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Get in"],
+        "text": "e-cigarettes \\(vapes\\)"
+      },
+      {
+        "article": "Singapore",
+        "section": ["Drink"],
+        "text": "Vaping is illegal"
+      }
+    ]
+  },
+  {
+    "id": "sg-gum",
+    "country": "sg",
+    "q": "帶口香糖去新加坡會被罰嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Get in"],
+        "text": "chewing gum is illegal"
+      },
+      {
+        "article": "Singapore",
+        "section": ["Stay safe"],
+        "text": "Chewing gum, famously"
+      }
+    ]
+  },
+  {
+    "id": "sg-arrival-card",
+    "country": "sg",
+    "q": "去新加坡入境前要先填什麼？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Get in"],
+        "text": "SG Arrival Card online"
+      }
+    ]
+  },
+  {
+    "id": "sg-tap-water",
+    "country": "sg",
+    "q": "新加坡的自來水可以直接喝嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Stay healthy"],
+        "text": "Tap water is safe"
+      }
+    ]
+  },
+  {
+    "id": "sg-mrt-pay",
+    "country": "sg",
+    "q": "在新加坡搭地鐵可以直接刷信用卡嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Get around"],
+        "text": "contactless Visa|EZ-link or NETS prepaid"
+      }
+    ]
+  },
+  {
+    "id": "sg-plug",
+    "country": "sg",
+    "q": "新加坡的插座是哪一種？要帶轉接頭嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Cope"],
+        "text": "BS 1363"
+      }
+    ]
+  },
+  {
+    "id": "sg-gst",
+    "country": "sg",
+    "q": "在新加坡買東西可以退稅嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Buy"],
+        "text": "GST refund"
+      }
+    ]
+  },
+  {
+    "id": "sg-fines",
+    "country": "sg",
+    "q": "在新加坡做哪些事會被罰錢？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Stay safe"],
+        "text": "jay-walking, spitting"
+      }
+    ]
+  },
+  {
+    "id": "sg-hawker",
+    "country": "sg",
+    "q": "新加坡的小販中心要怎麼占位子跟點餐？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Eat"],
+        "text": "packet of tissue paper"
+      }
+    ]
+  },
+  {
+    "id": "sg-smoking",
+    "country": "sg",
+    "q": "在新加坡哪裡可以抽菸？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Drink"],
+        "text": "total ban on smoking"
+      }
+    ]
+  },
+  {
+    "id": "sg-sim",
+    "country": "sg",
+    "q": "在新加坡哪裡買得到上網的 SIM 卡？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Connect"],
+        "text": "prepaid SIM cards from 7-Eleven"
+      }
+    ]
+  },
+  {
+    "id": "sg-changi",
+    "country": "sg",
+    "q": "從樟宜機場搭地鐵到市區怎麼去、多少錢？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Singapore",
+        "section": ["Get in"],
+        "text": "adult fare to City Hall"
+      }
+    ]
+  },
+  {
+    "id": "sg-none-recipe",
+    "country": "sg",
+    "q": "在家怎麼煮海南雞飯？",
+    "cities": [],
+    "relevant": []
+  },
+  {
+    "id": "hk-tipping",
+    "country": "hk",
+    "q": "在香港吃飯要給小費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Buy"],
+        "text": "tipping is not customary|10% service charge"
+      }
+    ]
+  },
+  {
+    "id": "hk-vape",
+    "country": "hk",
+    "q": "可以帶電子菸去香港嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Get in"],
+        "text": "e-cigarettes"
+      },
+      {
+        "article": "Hong Kong",
+        "section": ["Stay safe"],
+        "text": "e-cigarettes"
+      }
+    ]
+  },
+  {
+    "id": "hk-octopus",
+    "country": "hk",
+    "q": "香港的八達通要去哪裡買、多少錢？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Buy"],
+        "text": "tourist Octopus card costs"
+      }
+    ]
+  },
+  {
+    "id": "hk-tap-water",
+    "country": "hk",
+    "q": "香港的自來水可以喝嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Stay healthy"],
+        "text": "drinking straight from the tap"
+      }
+    ]
+  },
+  {
+    "id": "hk-plug",
+    "country": "hk",
+    "q": "去香港要帶轉接插頭嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Cope"],
+        "text": "220 volts"
+      }
+    ]
+  },
+  {
+    "id": "hk-typhoon",
+    "country": "hk",
+    "q": "香港掛八號風球的時候還有計程車可以搭嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Stay safe"],
+        "text": "Some taxis are available during signal 8"
+      }
+    ]
+  },
+  {
+    "id": "hk-season",
+    "country": "hk",
+    "q": "香港幾月有颱風？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Understand"],
+        "text": "affected by typhoons"
+      }
+    ]
+  },
+  {
+    "id": "hk-mtr-food",
+    "country": "hk",
+    "q": "在香港地鐵上可以吃東西嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Get around"],
+        "text": "strictly forbidden in the paid area"
+      }
+    ]
+  },
+  {
+    "id": "hk-peak-tram",
+    "country": "hk",
+    "q": "香港山頂纜車要排很久嗎？票多少錢？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Get around", "Peak Tram"],
+        "text": "88 return"
+      }
+    ]
+  },
+  {
+    "id": "hk-tram-pay",
+    "country": "hk",
+    "q": "香港的叮叮車要怎麼付錢？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Get around"],
+        "text": "flat .{0,8} fare is paid when getting off"
+      }
+    ]
+  },
+  {
+    "id": "hk-temple",
+    "country": "hk",
+    "q": "在香港參觀廟宇有什麼要注意的？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Respect"],
+        "text": "pointing at the statues"
+      }
+    ]
+  },
+  {
+    "id": "hk-emergency",
+    "country": "hk",
+    "q": "在香港遇到緊急狀況要打幾號？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Stay safe"],
+        "text": "Call 999"
+      }
+    ]
+  },
+  {
+    "id": "hk-sim",
+    "country": "hk",
+    "q": "在香港可以買哪些上網的 SIM 卡？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Hong Kong",
+        "section": ["Connect"],
+        "text": "prepaid SIM cards in micro"
+      }
+    ]
+  },
+  {
+    "id": "hk-none-taiwan-visa",
+    "country": "hk",
+    "q": "台灣人去香港的入境許可要怎麼申請？",
+    "cities": [],
+    "relevant": []
+  },
+  {
+    "id": "mo-tipping",
+    "country": "mo",
+    "q": "在澳門要給小費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Buy"],
+        "text": "Tipping customs are similar"
+      }
+    ]
+  },
+  {
+    "id": "mo-hkd",
+    "country": "mo",
+    "q": "在澳門可以用港幣付錢嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Buy"],
+        "text": "Hong Kong dollars are almost universally accepted"
+      }
+    ]
+  },
+  {
+    "id": "mo-visa",
+    "country": "mo",
+    "q": "台灣人去澳門要簽證嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Get in"],
+        "text": "Taiwan, Thailand, Turkey"
+      }
+    ]
+  },
+  {
+    "id": "mo-shuttle",
+    "country": "mo",
+    "q": "澳門的免費接駁車誰都可以搭嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Get around"],
+        "text": "complimentary shuttle buses|totally free shuttle"
+      }
+    ]
+  },
+  {
+    "id": "mo-from-hk",
+    "country": "mo",
+    "q": "從香港到澳門怎麼去比較方便？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Get in"],
+        "text": "HZMBus shuttle buses departing|operate 24 hours a day at frequencies"
+      }
+    ]
+  },
+  {
+    "id": "mo-bus-pay",
+    "country": "mo",
+    "q": "在澳門搭公車要怎麼付錢？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Get around"],
+        "text": "Macau Pass card or the MPay"
+      }
+    ]
+  },
+  {
+    "id": "mo-casino-age",
+    "country": "mo",
+    "q": "澳門的賭場幾歲才可以進去？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Do"],
+        "text": "at least 21 years"
+      }
+    ]
+  },
+  {
+    "id": "mo-typhoon",
+    "country": "mo",
+    "q": "澳門幾月會有颱風？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Stay safe"],
+        "text": "risk of typhoons"
+      }
+    ]
+  },
+  {
+    "id": "mo-tap-water",
+    "country": "mo",
+    "q": "澳門的自來水可以喝嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Stay healthy"],
+        "text": "tap water is safe to drink"
+      }
+    ]
+  },
+  {
+    "id": "mo-taxi",
+    "country": "mo",
+    "q": "在澳門搭計程車有什麼要注意的？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Macau",
+        "section": ["Get around"],
+        "text": "Considerations when riding taxis"
+      }
+    ]
+  },
+  {
+    "id": "mo-none-recipe",
+    "country": "mo",
+    "q": "在家怎麼做葡式蛋塔？",
+    "cities": [],
+    "relevant": []
+  },
+  {
+    "id": "my-tipping",
+    "country": "my",
+    "q": "在馬來西亞要給小費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Buy"],
+        "text": "Tipping is not customary"
+      }
+    ]
+  },
+  {
+    "id": "my-mdac",
+    "country": "my",
+    "q": "去馬來西亞入境前要填什麼表？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Get in"],
+        "text": "Digital Arrival Card \\(MDAC\\)"
+      }
+    ]
+  },
+  {
+    "id": "my-left-hand",
+    "country": "my",
+    "q": "在馬來西亞有哪些動作不禮貌？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Respect"],
+        "text": "never eat with your left hand"
+      }
+    ]
+  },
+  {
+    "id": "my-dress",
+    "country": "my",
+    "q": "去馬來西亞要怎麼穿比較得體？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Respect"],
+        "text": "covering your shoulders"
+      }
+    ]
+  },
+  {
+    "id": "my-tap-water",
+    "country": "my",
+    "q": "馬來西亞的自來水可以喝嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Stay healthy"],
+        "text": "tap water is safe to drink"
+      }
+    ]
+  },
+  {
+    "id": "my-plug",
+    "country": "my",
+    "q": "馬來西亞的插座跟電壓是什麼？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Cope"],
+        "text": "240 V"
+      }
+    ]
+  },
+  {
+    "id": "my-atm",
+    "country": "my",
+    "q": "在馬來西亞用提款機領錢要手續費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Buy"],
+        "text": "charge a fee for withdrawals"
+      }
+    ]
+  },
+  {
+    "id": "my-season",
+    "country": "my",
+    "q": "馬來西亞的雨季是幾月？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Understand"],
+        "text": "north-east monsoon"
+      }
+    ]
+  },
+  {
+    "id": "my-haze",
+    "country": "my",
+    "q": "馬來西亞什麼時候會有霾害？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Stay healthy"],
+        "text": "Haze from burning"
+      }
+    ]
+  },
+  {
+    "id": "my-sim",
+    "country": "my",
+    "q": "在馬來西亞怎麼買上網的 SIM 卡？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Malaysia",
+        "section": ["Connect"],
+        "text": "SIMs are available|Prepaid SIM cards"
+      }
+    ]
+  },
+  {
+    "id": "kl-touch-n-go",
+    "country": "my",
+    "q": "在吉隆坡搭捷運用什麼卡比較方便？",
+    "cities": ["Kuala Lumpur"],
+    "relevant": [
+      {
+        "article": "Kuala Lumpur",
+        "section": ["Get around"],
+        "text": "Go is a reloadable smart card"
+      }
+    ]
+  },
+  {
+    "id": "kl-airport",
+    "country": "my",
+    "q": "吉隆坡機場到市區的機場快線要多久？",
+    "cities": ["Kuala Lumpur"],
+    "relevant": [
+      {
+        "article": "Kuala Lumpur",
+        "section": ["Get around"],
+        "text": "taking 28 minutes"
+      },
+      {
+        "article": "Kuala Lumpur",
+        "section": ["Get in"],
+        "text": "KLIA Ekspres"
+      }
+    ]
+  },
+  {
+    "id": "penang-free-bus",
+    "country": "my",
+    "q": "檳城喬治市有免費公車嗎？",
+    "cities": ["George Town (Malaysia)"],
+    "relevant": [
+      {
+        "article": "George Town (Malaysia)",
+        "section": ["Get around"],
+        "text": "free-of-charge routes"
+      }
+    ]
+  },
+  {
+    "id": "langkawi-get-around",
+    "country": "my",
+    "q": "蘭卡威沒有開車要怎麼移動？",
+    "cities": ["Langkawi"],
+    "relevant": [
+      {
+        "article": "Langkawi",
+        "section": ["Get around"],
+        "text": "no public transport on the island|fixed price system"
+      }
+    ]
+  },
+  {
+    "id": "cameron-bus",
+    "country": "my",
+    "q": "從怡保要怎麼搭車去金馬崙高原？",
+    "cities": ["Ipoh", "Cameron Highlands"],
+    "relevant": [
+      {
+        "article": "Cameron Highlands",
+        "section": ["Get in"],
+        "text": "From Ipoh, take|Ipoh has a road"
+      }
+    ]
+  },
+  {
+    "id": "my-none-vape",
+    "country": "my",
+    "q": "可以帶電子菸去馬來西亞嗎？",
+    "cities": [],
+    "relevant": []
+  },
+  {
+    "id": "vn-tipping",
+    "country": "vn",
+    "q": "在越南要給小費嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Buy"],
+        "text": "Tipping is not practised"
+      }
+    ]
+  },
+  {
+    "id": "vn-tap-water",
+    "country": "vn",
+    "q": "越南的自來水可以喝嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Stay healthy"],
+        "text": "Tap water is not safe"
+      }
+    ]
+  },
+  {
+    "id": "vn-cross-road",
+    "country": "vn",
+    "q": "在越南過馬路好可怕，要怎麼過？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Stay safe"],
+        "text": "art of crossing the road|best way to cross streets"
+      },
+      {
+        "article": "Vietnam",
+        "section": ["Get around"],
+        "text": "walk slowly and confidently"
+      }
+    ]
+  },
+  {
+    "id": "vn-plug",
+    "country": "vn",
+    "q": "越南的插座台灣的插頭可以用嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Cope"],
+        "text": "2-pin American Type A"
+      }
+    ]
+  },
+  {
+    "id": "vn-sim",
+    "country": "vn",
+    "q": "在越南要在機場買 SIM 卡嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Connect"],
+        "text": "purchased on arrival at the airport"
+      }
+    ]
+  },
+  {
+    "id": "vn-atm",
+    "country": "vn",
+    "q": "在越南領錢一次最多可以領多少？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Buy"],
+        "text": "Withdrawal maximums"
+      }
+    ]
+  },
+  {
+    "id": "vn-vat",
+    "country": "vn",
+    "q": "越南買東西可以退稅嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Buy"],
+        "text": "claim a VAT refund"
+      }
+    ]
+  },
+  {
+    "id": "vn-season",
+    "country": "vn",
+    "q": "越南南部幾月是雨季？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Understand"],
+        "text": "rainy from May"
+      }
+    ]
+  },
+  {
+    "id": "vn-temple",
+    "country": "vn",
+    "q": "去越南的寺廟要脫鞋嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Respect"],
+        "text": "remove your shoes before you enter the temple"
+      }
+    ]
+  },
+  {
+    "id": "vn-snatching",
+    "country": "vn",
+    "q": "在越南要小心搶劫嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Stay safe"],
+        "text": "motorbikes snatch bags"
+      }
+    ]
+  },
+  {
+    "id": "vn-motorbike-licence",
+    "country": "vn",
+    "q": "在越南可以用台灣駕照租機車嗎？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Get around"],
+        "text": "illegal for foreigners to ride"
+      }
+    ]
+  },
+  {
+    "id": "vn-evisa",
+    "country": "vn",
+    "q": "越南電子簽證要自己申請還是找代辦？",
+    "cities": [],
+    "relevant": [
+      {
+        "article": "Vietnam",
+        "section": ["Get in"],
+        "text": "independent agent"
+      }
+    ]
+  },
+  {
+    "id": "hanoi-airport-bus",
+    "country": "vn",
+    "q": "從河內機場到市區可以搭公車嗎？",
+    "cities": ["Hanoi"],
+    "relevant": [
+      {
+        "article": "Hanoi",
+        "section": ["Get in"],
+        "text": "bus 86|public bus 07"
+      }
+    ]
+  },
+  {
+    "id": "danang-hoian",
+    "country": "vn",
+    "q": "從峴港機場到會安要怎麼去？",
+    "cities": ["Da Nang", "Hoi An"],
+    "relevant": [
+      {
+        "article": "Da Nang",
+        "section": ["Get in"],
+        "text": "shuttle buses to and from Hoi An|standard rate for going to Hoi An"
+      },
+      {
+        "article": "Hoi An",
+        "section": ["Get in"],
+        "text": "Da Nang.{0,60}airport|airport.{0,80}Da Nang"
+      }
+    ]
+  },
+  {
+    "id": "phuquoc-visa",
+    "country": "vn",
+    "q": "搭飛機去富國島要簽證嗎？",
+    "cities": ["Phu Quoc"],
+    "relevant": [
+      {
+        "article": "Phu Quoc",
+        "section": ["Get in"],
+        "text": "30-day tourist visa"
+      }
+    ]
+  },
+  {
+    "id": "vn-none-vape",
+    "country": "vn",
+    "q": "可以帶電子菸去越南嗎？",
+    "cities": [],
+    "relevant": []
   }
 ]
