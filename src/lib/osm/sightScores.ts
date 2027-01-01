@@ -158,12 +158,15 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
  * Claude's score from which a sight is named and described whatever Wikipedia
  * says, by country (#612): most of Vietnam's best sights have no Wikidata
  * entry in OSM, 下龍灣 and all of 沙壩's among them. In Singapore it is for
- * ALWAYS_SCORED; in Malaysia for the likes of Kuching Waterfront (#676).
+ * ALWAYS_SCORED, as in Hong Kong; in Malaysia for the likes of Kuching
+ * Waterfront (#676), in Macau for resorts such as 澳門威尼斯人 (#729).
  */
 export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   vn: 7,
   sg: 7,
   my: 7,
+  hk: 7,
+  mo: 7,
 };
 
 /**
@@ -179,6 +182,19 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "Haji Lane",
     "SkyPark Observation Deck",
     "Chinatown Heritage Centre",
+  ],
+  // #729: parks with an entry fill Hong Kong's list. 昂坪纜車 loses its entry,
+  // whose coordinates are too far from the 東涌 end NAMED_SIGHTS puts it at.
+  hk: [
+    "香港故宮文化博物館 Hong Kong Palace Museum",
+    "香港藝術館 Hong Kong Museum of Art",
+    "凌霄閣觀景點",
+    "太平山獅子亭 The Peak Lions Viewpoint",
+    "赤柱市集 Stanley Market",
+    "旺角花墟 Mong Kok Flower Market",
+    "昂坪纜車 Ngong Ping Cable Car",
+    "淺水灣泳灘 Repulse Bay Beach",
+    "石澳泳灘 Shek O Beach",
   ],
 };
 
