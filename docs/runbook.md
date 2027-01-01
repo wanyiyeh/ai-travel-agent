@@ -201,8 +201,9 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
    - `src/lib/osm/localFood.ts` 的 `NATIONAL_FOOD`：哪些菜系算當地菜，沒加的話午晚餐不會優先排當地菜。當地菜本來就有好幾種菜系的國家（新加坡）不填 `type`。
    - `src/lib/osm/importFeatures.ts` 的 `ARCHAEOLOGICAL_SITE_COUNTRIES`：考古遺址是主要景點的國家（義大利、西班牙），沒加的話只標 `historic=archaeological_site` 的遺址不會匯入。匯入後找不到的名勝，先用 `osmium` 依 wikidata 編號查它的標籤；關聯是 `type=building` 而沒有形狀的，寫進同檔的 `OUTLINE_SIGHTS`。知名景點的 wikidata 連到冷門的重複條目時，在同檔的 `WIKIDATA_CORRECTIONS` 改成知名的那一個。
    - `src/lib/osm/hawkerCentres.ts` 的 `HAWKER_CENTRE_COUNTRIES`：熟食中心是當地主要吃飯地方的國家（新加坡），先確認名稱規則分得出美食街。
-   - `src/lib/osm/vegetarianOnly.ts` 的 `LOCAL_WORDS`：店名裡表示素食專門店的當地文字（越南的 chay），沒加的話只認標籤與英文店名。
+   - `src/lib/osm/vegetarianOnly.ts` 的 `LOCAL_WORDS`：店名裡表示素食專門店的當地文字（越南的 chay），沒加的話只認標籤與英文店名。店名是中文、字之間沒有空格的國家（香港、澳門）加在 `LOCAL_PARTS`。
    - `src/lib/osm/placeSearch.ts` 的 `CITY_ALIASES`：OSM 沒有繁體名稱的城市。
+   - `src/lib/osm/importFeatures.ts` 的 `NAMED_SIGHTS`：標籤不在匯入範圍的知名景點，用 OSM 編號指名（[ADR-0077](adr/0077-named-osm-sights.md)）。匯入時印出找不到的編號，要到 OSM 查新的編號更新。評分前先用免費的 `npm run osm-score -- <國家> --show=<城市>` 確認知名景點都在名單裡。
    - 當地文字台灣旅客看不懂的，比照泰文加進 `src/lib/osm/placeSearch.ts` 的 `displayNameOf`（改顯示英文名）與 `src/lib/experimental/osmNames.ts` 的 `FOREIGN_SCRIPT`（譯名不能殘留）。
 2. `npm run osm-import -- <國家>`，再 `npm run osm-import -- stats` 看各類別的筆數是否合理。
 3. `npm run osm-names -- wikidata`：抓知名度、現成的中文名與座標。

@@ -70,12 +70,14 @@ export async function withPartOf(
 > {
   const main = join(exportDir, `${country}.geojsonseq`);
   if (!existsSync(main)) return undefined;
-  const landmarks = join(exportDir, `${country}-landmarks.geojsonseq`);
+  const others = ["landmarks", "named"]
+    .map((part) => join(exportDir, `${country}-${part}.geojsonseq`))
+    .filter((file) => existsSync(file));
 
   const wanted = new Set(places.filter(mayHaveParts).map((p) => p.id));
   const outlines = new Map<string, Outline>();
   await readOutlines(main, wanted, outlines);
-  if (existsSync(landmarks)) await readOutlines(landmarks, wanted, outlines);
+  for (const file of others) await readOutlines(file, wanted, outlines);
 
   const out = applyPartOf(places, outlines);
   const byId = new Map(out.map((p) => [p.id, p]));

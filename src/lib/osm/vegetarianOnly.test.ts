@@ -37,6 +37,9 @@ describe("isVegetarianOnly", () => {
     ["th", "So Vegan", {}],
     ["my", "Restoran Sayur-Sayuran Merryland", {}],
     ["my", "Happy Vege", { "diet:vegetarian": "yes" }],
+    ["hk", "大自然素食", {}],
+    ["hk", "蓬瀛齋廚", {}],
+    ["mo", "愛素食", { "diet:vegetarian": "yes" }],
     ["cz", "Zahradní veget", {}],
     ["it", "LOV Osteria Vegetariana", {}],
     ["it", "Punto Veg", {}],
@@ -54,6 +57,8 @@ describe("isVegetarianOnly", () => {
     ["es", "Restaurante La Vega", {}],
     ["th", "Chay Talay Seafood", {}],
     ["th", "Kwan Non Vegetarian Restaurant", {}],
+    ["hk", "素年", {}],
+    ["jp", "大自然素食", {}],
   ])("in %s, %s is not", (country, name, tags) => {
     expect(isVegetarianOnly(country, eatery("n1", name, tags))).toBe(false);
   });

@@ -124,6 +124,12 @@ export type PartitionOptions = {
    * anyway, so a minor one next door doesn't take a better one's stop.
    */
   nextDoorKm?: number;
+  /**
+   * A candidate that starts the first day it can go on, ahead of better
+   * scored ones nearer the lodging (parkStay.ts's getsDayFirst), once
+   * another day has its stops. A themed day keeps its own start.
+   */
+  getsDayFirst?: (c: StopCandidate) => boolean;
   /** Places the trip visits on days not planned here, for sameSiteKm. */
   elsewhere?: readonly { lat: number; lng: number }[];
 };
@@ -351,8 +357,12 @@ export function partitionCandidatesWithSeeds(
       return farBetter > daysLeft.length;
     };
     // Only one as good as the usual start, too.
+    const firstInLine = days.some((d) => d.length > 0)
+      ? remaining.find((c) => options.getsDayFirst?.(c) === true && fitsOpen(c))
+      : undefined;
     const seed =
       themeSeed ??
+      firstInLine ??
       remaining.find(
         (c) =>
           worthTheTrip.has(c) &&

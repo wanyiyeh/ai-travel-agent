@@ -919,3 +919,35 @@ describe("a long stay (#700)", () => {
     expect(fillShortDays([day], [park], [3], extra)).toEqual([day]);
   });
 });
+
+// Story: 香港海洋公園, 5km from a hotel in 中環, lost its day to the lesser
+// sights next to the hotel (#729).
+describe("a park that gets a day first (#729)", () => {
+  const park = { ...candidate("park", 0.05, 0, 5), stayMinutes: 360 };
+  const pool = [
+    park,
+    ...["a", "b", "c", "d", "e", "f"].map((id) => candidate(id, 0, 0, 4.5)),
+  ];
+  const lodging = { lat: 0, lng: 0 };
+  const getsDayFirst = (c: { id: string }) => c.id === park.id;
+  const parkDay = (counts: number[], options = {}) =>
+    partitionCandidatesByDay(pool, counts, {}, lodging, options).findIndex(
+      (d) => d.some((c) => c.id === park.id),
+    );
+
+  it("loses to sights near the lodging without it", () => {
+    expect(parkDay([3, 3])).toBe(-1);
+  });
+
+  it("starts the first day after one that has its stops", () => {
+    expect(parkDay([3, 3], { getsDayFirst })).toBe(1);
+    expect(parkDay([0, 2, 2, 2], { getsDayFirst })).toBe(2);
+  });
+
+  it("doesn't take the only day, or one it can't go on", () => {
+    expect(parkDay([3], { getsDayFirst })).toBe(-1);
+    const closedOn = (c: { id: string }, d: number) =>
+      c.id === park.id && d === 1;
+    expect(parkDay([2, 2, 2], { getsDayFirst, closedOn })).toBe(2);
+  });
+});

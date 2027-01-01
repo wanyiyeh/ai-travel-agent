@@ -141,6 +141,37 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "kopitiam",
     ],
   },
+  // #729: a Chinese lunch is no reason to avoid a Chinese dinner here.
+  hk: {
+    type: "chinese_restaurant",
+    cuisines: [
+      "chinese",
+      "cantonese",
+      "cantonese_noodles",
+      "teowchow",
+      "hong_kong",
+      "hong kong",
+      "hong_kong_style",
+      "hongkongese",
+      "hong_kong_tea_restaurant",
+      "cha_chaan_teng",
+      "dim_sum",
+      "congee",
+      "rice_roll",
+    ],
+  },
+  mo: {
+    type: "chinese_restaurant",
+    cuisines: [
+      "chinese",
+      "cantonese",
+      "macanese",
+      "portuguese",
+      "cha_chaan_teng",
+      "dim_sum",
+      "congee",
+    ],
+  },
   // Most Czech kitchens are tagged 「regional」, which counts anywhere (#737).
   cz: { cuisines: ["czech", "bohemian", "moravian"] },
   it: {
@@ -217,6 +248,8 @@ const SWEETS_AND_DRINKS: Record<string, string> = {
   dessert: "dessert_shop",
   cake: "dessert_shop",
   pastry: "dessert_shop",
+  甜品: "dessert_shop",
+  糖水: "dessert_shop",
 };
 
 /** How one country's coffee shops are told from its restaurants (#657). */
