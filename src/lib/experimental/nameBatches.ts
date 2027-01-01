@@ -36,9 +36,13 @@ export const NAMES_PER_BATCH = 100;
 /**
  * Wikipedia editions a place needs, for a city where one takes in too much:
  * around Bangkok most places with one or two are neighbourhood temples no
- * trip goes to (the user agreed, 2026-12-26). One everywhere else.
+ * trip goes to (the user agreed, 2026-12-26), and around Prague village
+ * chapels and ordinary buildings (#737, 2027-01-01). One everywhere else.
  */
-const MIN_SITELINKS: Readonly<Record<string, number>> = { 曼谷: 3 };
+const MIN_SITELINKS: Readonly<Record<string, number>> = {
+  曼谷: 3,
+  布拉格: 3,
+};
 
 /**
  * The places of `country` any of its cities' scores ask a name for

@@ -67,6 +67,13 @@ describe("inNameScope by city", () => {
     const temple = task({ sitelinks: 1, lat: 18.79, lng: 98.98 });
     expect(inNameScope(temple, [BANGKOK, CHIANG_MAI])).toBe(true);
   });
+
+  it("asks more of a place around Prague too (#737)", () => {
+    const prague = { name: "布拉格", city: { lat: 50.087, lng: 14.421 } };
+    const chapel = task({ lat: 50.1, lng: 14.5, sitelinks: 2 });
+    expect(inNameScope(chapel, [prague])).toBe(false);
+    expect(inNameScope({ ...chapel, sitelinks: 3 }, [prague])).toBe(true);
+  });
 });
 
 describe("namedByScore", () => {
