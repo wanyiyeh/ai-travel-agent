@@ -20,6 +20,8 @@ export const DISTRICT_MIN_SCORE = 6;
  * roadside memorials, a Wikidata entry or not.
  */
 const MONUMENT_MIN_SCORE = DISTRICT_MIN_SCORE;
+/** An archaeological site tagged as nothing else, from the same score (#738). */
+const ARCHAEOLOGICAL_SITE_MIN_SCORE = DISTRICT_MIN_SCORE;
 const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
 /** The place type a district carries, in our own vocabulary (not Google's). */
 export const DISTRICT_TYPE = "district";
@@ -291,6 +293,12 @@ export function placeTypesOf(
   // buildings with a Wikidata entry are offices, halls and stadiums.
   if (isLandmark(place) && notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE)
     out.push("tourist_attraction");
+  // Only one no other tag describes: the rest keep the types they had.
+  if (out.length === 0 && notable && kind.historic === "archaeological_site") {
+    out.push("historical_landmark");
+    if ((place.score ?? 0) >= ARCHAEOLOGICAL_SITE_MIN_SCORE)
+      out.push("tourist_attraction");
+  }
   if (place.night && isNightCandidate(place)) out.push(NIGHT_DISTRICT_TYPE);
   return [...new Set(out)];
 }
