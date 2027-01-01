@@ -229,7 +229,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 4. `npm run rag-upload -- <國家>` 看版本變化與索引清單，`--yes` 上傳；最後才換 `rag/current.json`。新的函式實例讀新版，已經載入舊版的用到結束。
 5. 在正式環境該國的行程問一題（例如「在日本要給小費嗎？」），出處卡的資料日期要是新的。舊版的檔案留在 R2，不會被刪除。
 
-新增國家時，在 `COUNTRY_ARTICLES` 加上條目，並**先上傳再合併**：先合併的話，含該國的行程會讀不到知識，連同行程裡其他國家的問題也不能答。
+新增國家時，在 `COUNTRY_ARTICLES` 加上條目，上傳前先用 `npm run eval-chat -- --only=<案例> --local-knowledge` 試回答（付費，先問；不加這個參數會讀 R2，讀不到還沒上傳的國家），並**先上傳再合併**：先合併的話，含該國的行程會讀不到知識，連同行程裡其他國家的問題也不能答。
 
 換 embedding 模型時，題組與 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY` 要一起重新校準。
 

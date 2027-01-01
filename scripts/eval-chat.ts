@@ -41,6 +41,9 @@
  * (#757) fly the tokyo copy to Thailand: only its airports and city names are
  * read for them.
  *
+ * Knowledge comes from R2 when .env has the R2_* variables. Add
+ * --local-knowledge to try the files rag-build wrote here before rag-upload.
+ *
  * Writes the full results to eval-results/chat-<timestamp>.json.
  */
 
@@ -711,7 +714,11 @@ async function main() {
   const { prisma } = await import("../src/lib/db");
   const { sendChatMessage } = await import("../src/lib/chat/conversation");
   const { decideProposal } = await import("../src/lib/chat/proposals");
-  const { warmTripKnowledge } = await import("../src/lib/chat/knowledge");
+  const { knowledgeCountries, warmTripKnowledge } =
+    await import("../src/lib/chat/knowledge");
+  const { loadKnowledgeBase, localKnowledgeReader } =
+    await import("../src/lib/rag/knowledgeStore");
+  const { embedderFromEnv } = await import("../src/lib/rag/embed");
   const { currentTally, summarize } = await import("../src/lib/usageMeter");
   const { runWithTripSources } =
     await import("../src/lib/requestSourceContext");
@@ -819,6 +826,14 @@ async function main() {
             createdAt: new Date(stamp - (c.history!.length - i) * 1000),
           })),
         });
+      // Loaded first, the local files are what warmTripKnowledge then finds.
+      if (args.includes("--local-knowledge"))
+        for (const country of knowledgeCountries(itinerary.config))
+          await loadKnowledgeBase(
+            country,
+            embedderFromEnv(),
+            localKnowledgeReader(),
+          );
       // Opening the chat panel does this; once per country, then kept.
       await warmTripKnowledge(itinerary.config);
 
