@@ -526,7 +526,10 @@ export async function buildStayDays(
           ctx.usedSuburbIds.add(String(stop.placeId));
           usedPlaceIds.add(String(stop.placeId));
         }
-        const first = classic.sights[0];
+        // Not always the first listed: a theme park can take its place.
+        const first =
+          classic.sights.find((s) => s.placeId === events[0].stop?.placeId) ??
+          classic.sights[0];
         const lunch = await dayTripLunch(
           {
             placeId: first.placeId,
