@@ -63,6 +63,9 @@ describe("isLocalFood", () => {
     ["sg", "indian;malay"],
     ["my", "nasi_kandar"],
     ["my", "chinese;steamboat"],
+    ["hk", "cantonese"],
+    ["hk", "cha_chaan_teng"],
+    ["mo", "portuguese"],
   ])("in %s, %s is", (country, cuisine) => {
     expect(isLocalFood(country, cuisine)).toBe(true);
   });
@@ -77,6 +80,9 @@ describe("isLocalFood", () => {
     ["jp", "chinese"],
     ["sg", "chinese;italian"],
     ["my", "thai"],
+    ["hk", "cantonese;western"],
+    ["hk", "taiwanese"],
+    ["mo", "burger"],
     ["jp", undefined],
     // A country with no list of its own has only what says it is regional.
     ["fr", "vietnamese"],
@@ -89,6 +95,7 @@ describe("sweetsOrDrinksType", () => {
   it.each([
     ["coffee_shop", "coffee_shop"],
     ["coffee_shop;tea", "coffee_shop"],
+    ["甜品;糖水", "dessert_shop"],
     ["coffee_shop;regional;tea", "coffee_shop"],
     ["bubble_tea", "tea_house"],
     ["juice", "juice_shop"],

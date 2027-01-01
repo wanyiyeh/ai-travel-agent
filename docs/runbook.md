@@ -200,7 +200,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
    - `src/lib/experimental/nameBatches.ts` 的 `SESSION_NAMED_COUNTRIES`；知名地點多半是小廟的大城市，用同檔的 `MIN_SITELINKS` 提高門檻。
    - `src/lib/osm/localFood.ts` 的 `NATIONAL_FOOD`：哪些菜系算當地菜，沒加的話午晚餐不會優先排當地菜。當地菜本來就有好幾種菜系的國家（新加坡）不填 `type`。
    - `src/lib/osm/hawkerCentres.ts` 的 `HAWKER_CENTRE_COUNTRIES`：熟食中心是當地主要吃飯地方的國家（新加坡），先確認名稱規則分得出美食街。
-   - `src/lib/osm/vegetarianOnly.ts` 的 `LOCAL_WORDS`：店名裡表示素食專門店的當地文字（越南的 chay），沒加的話只認標籤與英文店名。
+   - `src/lib/osm/vegetarianOnly.ts` 的 `LOCAL_WORDS`：店名裡表示素食專門店的當地文字（越南的 chay），沒加的話只認標籤與英文店名。店名是中文、字之間沒有空格的國家（香港、澳門）加在 `LOCAL_PARTS`。
    - `src/lib/osm/placeSearch.ts` 的 `CITY_ALIASES`：OSM 沒有繁體名稱的城市。
    - 當地文字台灣旅客看不懂的，比照泰文加進 `src/lib/osm/placeSearch.ts` 的 `displayNameOf`（改顯示英文名）與 `src/lib/experimental/osmNames.ts` 的 `FOREIGN_SCRIPT`（譯名不能殘留）。
 2. `npm run osm-import -- <國家>`，再 `npm run osm-import -- stats` 看各類別的筆數是否合理。
