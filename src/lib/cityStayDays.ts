@@ -36,10 +36,14 @@ import {
   findSuburbPlace,
   isInOtherCity,
   MAX_SUBURB_KM,
+  activityGroupsFor,
+  findNearbyActivities,
+  isOfGroup,
   suburbDayIndex,
   suburbGroupsFor,
   suburbKindFor,
   suburbTripEvent,
+  type ActivityGroup,
   type SuburbKind,
 } from "@/lib/suburbTrips";
 import {
@@ -132,6 +136,8 @@ export type StayContext = {
    */
   leaveGaps: boolean;
   suburbGroups: ReturnType<typeof suburbGroupsFor>;
+  /** The outdoor activities the traveler ticked that the trip has none of yet. */
+  activitiesLeft: Set<ActivityGroup>;
   selfDrive: boolean;
   /** How a day trip out of a city goes: by car, train or, where there are no trains, bus. */
   dayTripTravel: (cityName: string) => DayTripTravel;
@@ -208,6 +214,15 @@ export function stayContextOf(input: {
       Boolean(preferenceIntent.kids),
       Boolean(preferenceIntent.seniors),
     ),
+    activitiesLeft: new Set(
+      input.leaveGaps
+        ? []
+        : activityGroupsFor(
+            preferenceIntent.interestBoost,
+            Boolean(preferenceIntent.kids),
+            Boolean(preferenceIntent.seniors),
+          ),
+    ),
     selfDrive: Boolean(preferenceIntent.selfDrive),
     dayTripTravel: (cityName) =>
       dayTripTravelFor(
@@ -233,6 +248,32 @@ export function stayContextOf(input: {
     tripMeals: [],
     campNightPlanned: input.campNightPlanned ?? false,
   };
+}
+
+/** The activities still left that one of these places is. Free: only asks an OpenStreetMap source. */
+async function activitiesAmong(
+  ctx: StayContext,
+  placeIds: Iterable<string>,
+): Promise<Set<ActivityGroup>> {
+  const found = new Set<ActivityGroup>();
+  const placeSource = requestPlaceSource();
+  if (ctx.activitiesLeft.size === 0 || placeSource?.name !== "osm")
+    return found;
+  for (const placeId of placeIds) {
+    const types = (await placeSource.lookup(placeId))?.types ?? [];
+    for (const group of ctx.activitiesLeft)
+      if (isOfGroup(types, group)) found.add(group);
+  }
+  return found;
+}
+
+/** Takes the activities these places of the trip already are off what is left to plan. */
+export async function noteActivitiesDone(
+  ctx: StayContext,
+  placeIds: Iterable<string>,
+): Promise<void> {
+  for (const group of await activitiesAmong(ctx, placeIds))
+    ctx.activitiesLeft.delete(group);
 }
 
 /** What finding a day's lunch by its sights needs to know of the trip. */
@@ -276,6 +317,20 @@ export type StayDaysInput = {
    */
   wanted?: PlaceCandidate[];
 };
+
+/** Open on the date, as far as is known, and in season. */
+const isOpenOnDate = async (
+  place: PlaceCandidate,
+  date: string,
+  placeSource: PlaceSource,
+): Promise<boolean> =>
+  isClosedOn(place.openingHours, date) !== true &&
+  !isClosedForSeason(
+    place,
+    date,
+    placeSource.accessOf?.(place.placeId)?.closedMonths,
+  ) &&
+  (await isInSeason(place, date));
 
 /** A day out of the city, its places as fixed events. */
 type DayTrip = {
@@ -458,14 +513,7 @@ export async function buildStayDays(
       !isInOtherCity(
         place,
         await ctx.otherCityCenters(cityName, placeSource),
-      ) &&
-      isClosedOn(place.openingHours, tripDate) !== true &&
-      !isClosedForSeason(
-        place,
-        tripDate,
-        placeSource.accessOf?.(place.placeId)?.closedMonths,
-      ) &&
-      (await isInSeason(place, tripDate));
+      ) && (await isOpenOnDate(place, tripDate, placeSource));
     // An OSM trip's whole day goes to a top sight just out of the city first
     // (巴拿山 from 峴港, ADR-0055); the source finds none for any other trip.
     if (kind === "day") {
@@ -834,12 +882,69 @@ export async function buildStayDays(
       )
     : [];
 
+  // #766: an outdoor activity the traveler ticked and no day out
+  // went to, as a stop near the city. Day trips take a longer stay and only
+  // go further out, so a night by the sea had no beach.
+  const planNearbyActivities = async () => {
+    const planned = new Map<ActivityGroup, string>();
+    const placeSource = requestPlaceSource();
+    if (ctx.activitiesLeft.size === 0 || placeSource?.name !== "osm")
+      return planned;
+    const center = await getCityCenter(cityName, placeSource).catch(() => null);
+    if (!center) return planned;
+    const already = await activitiesAmong(ctx, [
+      ...usedPlaceIds,
+      ...(input.mustSee ?? []).map((p) => p.placeId),
+    ]);
+    const others = await ctx.otherCityCenters(cityName, placeSource);
+    const kmTo = (c: { lat: number; lng: number }, p: PlaceCandidate) =>
+      haversineKm(c.lat, c.lng, p.lat, p.lng);
+    // The emptiest day first; the day of arrival and one about something else last.
+    const taken = eventCounts();
+    const lateness = (i: number) =>
+      taken[i] +
+      (mustSee[i]?.length ?? 0) +
+      (ownTitleDays.has(i) ? count : 0) +
+      (i === 0 && input.firstDayStartMinute !== undefined ? count : 0);
+    const freeDays = datesByDay
+      .map((_, i) => i)
+      .filter((i) => !dayTrips.has(i))
+      .sort((a, b) => lateness(a) - lateness(b));
+    const findOne = async (group: ActivityGroup) => {
+      for (const place of await findNearbyActivities(
+        center,
+        placeSource,
+        group,
+      )) {
+        if (usedPlaceIds.has(place.placeId)) continue;
+        if (others.some((c) => kmTo(c, place) < kmTo(center, place))) continue;
+        for (const dayIndex of freeDays) {
+          const date = datesByDay[dayIndex];
+          if (date && (await isOpenOnDate(place, date, placeSource)))
+            return { place, dayIndex };
+        }
+      }
+      return undefined;
+    };
+    for (const group of [...ctx.activitiesLeft]) {
+      if (already.has(group)) continue;
+      const found = await findOne(group);
+      // 重新規劃 builds its cities at the same time: another may have one by now.
+      if (!found || !ctx.activitiesLeft.delete(group)) continue;
+      const { place, dayIndex } = found;
+      mustSee[dayIndex] = [...(mustSee[dayIndex] ?? []), place];
+      planned.set(group, place.placeId);
+    }
+    return planned;
+  };
+
   // A day trip, seasonal or film day is titled by it, so the theme rotation skips it.
   const ownTitleDays = new Set(
     [...dayTrips.keys(), seasonalDay?.dayIndex, filmDay?.dayIndex].filter(
       (i): i is number => i !== undefined,
     ),
   );
+  const nearbyActivities = await planNearbyActivities();
   const inTown = wantedByDay.flat();
   const spare = toPlace.filter((p) => wantedSpare.has(p.placeId));
   for (const p of toPlace)
@@ -874,6 +979,10 @@ export async function buildStayDays(
       if (typeof stop.placeId === "string") usedPlaceIds.add(stop.placeId);
     }
   }
+  // One the day had no time for is left to the next city.
+  for (const [group, placeId] of nearbyActivities)
+    if (!usedPlaceIds.has(placeId)) ctx.activitiesLeft.add(group);
+  await noteActivitiesDone(ctx, usedPlaceIds);
   for (const p of [...inTown, ...spare])
     if (usedPlaceIds.has(p.placeId)) wantedLeft.delete(p.placeId);
     else wantedLeft.set(p.placeId, "no_room");
@@ -906,11 +1015,12 @@ export async function buildStayDays(
   const askedIds = new Set(
     [...wanted, ...(input.mustSee ?? [])].map((p) => p.placeId),
   );
-  const tripIds = new Set(
-    [...dayTrips.values()].flatMap((trip) =>
+  const tripIds = new Set([
+    ...nearbyActivities.values(),
+    ...[...dayTrips.values()].flatMap((trip) =>
       trip.events.flatMap((e) => (e.stop ? [String(e.stop.placeId)] : [])),
     ),
-  );
+  ]);
   const days = stopsByDay.map((plannedStops, i) => {
     const stops = withVisitReminders(
       plannedStops,

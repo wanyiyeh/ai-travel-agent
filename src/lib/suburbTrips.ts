@@ -67,6 +67,37 @@ export function suburbGroupsFor(
   return groups.length > 0 ? groups : [land, "water"];
 }
 
+/** What the traveler ticked that a stay without a day out still sees one of. */
+export type ActivityGroup = Extract<
+  SuburbGroup,
+  "land" | "family_land" | "water"
+>;
+
+/**
+ * The outdoor activities the traveler asked for, as groups. Unlike
+ * suburbGroupsFor, none when they didn't: the trip is then as it was.
+ */
+export function activityGroupsFor(
+  interests: string[],
+  kids = false,
+  seniors = false,
+): ActivityGroup[] {
+  const groups: ActivityGroup[] = [];
+  if (interests.includes("water")) groups.push("water");
+  if (interests.includes("land") || interests.includes("adventure"))
+    groups.push(kids || seniors ? "family_land" : "land");
+  return groups;
+}
+
+const osmTypesOf = (group: SuburbGroup): string[] => [
+  ...SUBURB_GROUPS[group],
+  ...(OSM_SUBURB_TYPES[group] ?? []),
+];
+
+/** Whether a place of these types, on an OpenStreetMap trip, is one of the group. */
+export const isOfGroup = (types: readonly string[], group: SuburbGroup) =>
+  osmTypesOf(group).some((t) => types.includes(t));
+
 // Out of town, but within about an hour or an hour and a half by train or
 // car — 50km is also Nearby Search's largest radius.
 const MIN_SUBURB_KM = 15;
@@ -96,10 +127,7 @@ export async function findSuburbPlace(
       const places = await fetchNearbyPlaceCandidates(
         center,
         placeSource,
-        [
-          ...SUBURB_GROUPS[group],
-          ...(isOsm ? (OSM_SUBURB_TYPES[group] ?? []) : []),
-        ],
+        isOsm ? osmTypesOf(group) : [...SUBURB_GROUPS[group]],
         maxKm * 1000,
         20,
         "basic",
@@ -126,6 +154,32 @@ export async function findSuburbPlace(
       if (pool[i] && (await accept(pool[i].place))) return pool[i];
   }
   return undefined;
+}
+
+/**
+ * The group's places nearer than a day out goes, the best known first, none
+ * across the sea. Only for an OpenStreetMap trip: a Google one
+ * would pay for another search.
+ */
+export async function findNearbyActivities(
+  center: { lat: number; lng: number },
+  placeSource: PlaceSource,
+  group: ActivityGroup,
+): Promise<PlaceCandidate[]> {
+  if (placeSource.name !== "osm") return [];
+  const places = await fetchNearbyPlaceCandidates(
+    center,
+    placeSource,
+    osmTypesOf(group),
+    MIN_SUBURB_KM * 1000,
+    20,
+    "basic",
+    "any",
+    { extraTypes: true },
+  ).catch(() => [] as PlaceCandidate[]);
+  return places.filter(
+    (p) => !crossesSea(center, p) && !goesRoundBay(center, p),
+  );
 }
 
 // A suburb place this close to another city on the route is a visit to that
