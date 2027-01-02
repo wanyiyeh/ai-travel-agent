@@ -178,6 +178,19 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "五漁村",
     "維洛納",
   ],
+  // #751, chosen by the user 2027-01-01.
+  de: [
+    "柏林",
+    "慕尼黑",
+    "漢堡",
+    "科隆",
+    "法蘭克福",
+    "海德堡",
+    "紐倫堡",
+    "羅騰堡",
+    "德勒斯登",
+    "福森",
+  ],
 };
 
 /**
@@ -186,7 +199,8 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
  * entry in OSM, 下龍灣 and all of 沙壩's among them. In Singapore it is for
  * ALWAYS_SCORED, as in Hong Kong; in Malaysia for the likes of Kuching
  * Waterfront (#676), in Macau for resorts such as 澳門威尼斯人 (#729),
- * in Taiwan for most sights of the east coast and the islands (#773).
+ * in Taiwan for most sights of the east coast and the islands (#773), in Germany for
+ * sights under MIN_SITELINKS such as the Dachau memorial (#751).
  */
 export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   vn: 7,
@@ -194,15 +208,16 @@ export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   my: 7,
   hk: 7,
   mo: 7,
+  de: 7,
   tw: 7,
 };
 
 /**
  * Sights scored whatever is known about them, by country and OSM name, on
- * top of SHORTLIST_SIZE (#675): none has a Wikidata entry, and in a city with
- * enough covered sights to fill the list no such place gets on it. Singapore
- * has over a thousand, mostly corners of its zoos and gardens, so these are
- * named one by one.
+ * top of SHORTLIST_SIZE (#675): they have no Wikidata entry, or a little
+ * covered one, and a city with enough better covered sights to fill the list
+ * leaves them out. Singapore has over a thousand without one, mostly corners
+ * of its zoos and gardens, so these are named one by one.
  */
 export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
   sg: [
@@ -223,6 +238,15 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "昂坪纜車 Ngong Ping Cable Car",
     "淺水灣泳灘 Repulse Bay Beach",
     "石澳泳灘 Shek O Beach",
+  ],
+  // #751: too few Wikipedia pages for lists that parks and castles fill.
+  de: [
+    "Heumarkt", // Cologne
+    "Jagdschloss Falkenlust", // Brühl, one World Heritage Site with Augustusburg
+    "Kleinmarkthalle", // Frankfurt
+    "Plönlein", // Rothenburg
+    "Deutsches Weihnachtsmuseum", // Rothenburg
+    "Reeperbahn", // Hamburg, no Wikidata entry in OSM
   ],
   // #773: temples and museums with an entry fill every large city's list.
   // 中正路 is 淡水老街 and 文化路 嘉義's night market (PLACE_NAME_OVERRIDES).

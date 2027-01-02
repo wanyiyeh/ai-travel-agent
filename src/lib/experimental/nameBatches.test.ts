@@ -360,3 +360,48 @@ describe("Italian cities (#738)", () => {
     expect(findCity(cities, name)?.id).toBe(id);
   });
 });
+
+// Story: a trip to any of the ten cities finds its city in OSM, not the
+// other Frankfurt or Rothenburg (#751).
+describe("German cities (#751)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Berlin"),
+    city("n2", "München"),
+    city("n3", "Hamburg"),
+    city("n4", "Köln"),
+    city("n5", "Frankfurt am Main"),
+    city("n6", "Heidelberg"),
+    city("n7", "Nürnberg"),
+    city("n8", "Rothenburg ob der Tauber"),
+    city("n9", "Dresden"),
+    city("n10", "Füssen"),
+  ];
+  const others = [
+    city("n11", "Frankfurt (Oder)", "法蘭克福"),
+    city("n12", "Rothenburg/Oberlausitz", "羅騰堡"),
+  ];
+
+  it("finds every scored city", () => {
+    expect(
+      SCORED_CITIES.de.map(
+        (name) => findCity([...others, ...cities], name)?.id,
+      ),
+    ).toEqual(cities.map((c) => c.id));
+  });
+
+  it.each([
+    ["羅滕堡", "n8"],
+    ["德累斯頓", "n9"],
+    ["富森", "n10"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
+  });
+});

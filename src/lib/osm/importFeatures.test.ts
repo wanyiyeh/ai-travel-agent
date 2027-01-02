@@ -474,6 +474,25 @@ describe("sights named by OSM id (#729)", () => {
     expect(featureToRow(feature(other), "hk")).toBeUndefined();
   });
 
+  it("gives Nuremberg's Hauptmarkt the entry OSM lacks (#751)", () => {
+    const square = feature({
+      "@type": "way",
+      "@id": 136698909,
+      name: "Hauptmarkt",
+      place: "square",
+      highway: "pedestrian",
+    });
+    expect(featureToRow(square, "de")).toMatchObject({
+      table: "place",
+      row: {
+        id: "w136698909",
+        kind: { tourism: "attraction" },
+        tags: { wikidata: "Q1589543" },
+        categories: ["sights"],
+      },
+    });
+  });
+
   it("puts 昂坪纜車 at its 東涌 end, other lines at their middle", () => {
     expect(featureToRow(cableCar(26351045), "hk")?.row).toMatchObject({
       lat: 22.29,

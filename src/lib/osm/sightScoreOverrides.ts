@@ -25,6 +25,10 @@ const MACAU_HERITAGE_REASON =
 const TAROKO_CLOSED_REASON =
   "On a Taroko trail closed since the 2024 earthquake, for years to come";
 
+/** #751: open a few weeks a year, and an empty ground or square otherwise. */
+const SEASONAL_EVENT_REASON =
+  "A yearly event of a few weeks, nothing to see there on other dates";
+
 /** By OSM id. */
 export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
   n3393595444: { name: "Hang Cả", score: 3, reason: TAM_COC_BOAT_REASON },
@@ -167,6 +171,66 @@ export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
     name: "黃金博物館",
     score: 7,
     reason: "The main sight of Jinguashi, scored below its viewpoints",
+  },
+  w50637691: {
+    name: "波茨坦布蘭登堡門",
+    score: 5,
+    reason: "Potsdam's own gate, scored as Berlin's famous one (w518071791)",
+  },
+  w104775507: {
+    name: "邁森聖母教堂",
+    score: 4,
+    reason: "Meissen's parish church, scored as Dresden's Frauenkirche",
+  },
+  r367791: {
+    name: "福希海姆皇帝行宮",
+    score: 4,
+    reason: "Forchheim's town castle, scored as Nuremberg's Kaiserburg",
+  },
+  w101558357: {
+    name: "Michaeliskirche",
+    score: 2,
+    reason: "A suburban parish church, scored as Hamburg's St. Michaelis",
+  },
+  w178750804: {
+    name: "聖彼得教堂",
+    score: 2,
+    reason: "A suburban parish church, scored as Munich's Alter Peter",
+  },
+  n12681611010: {
+    name: "奧彭海姆老城",
+    score: 4,
+    reason: "A small town's centre, scored as Frankfurt's old town",
+  },
+  w1189205212: {
+    name: "慕尼黑啤酒節",
+    score: 3,
+    reason: SEASONAL_EVENT_REASON,
+  },
+  n999972327: {
+    name: "紐倫堡聖誕市場",
+    score: 3,
+    reason: SEASONAL_EVENT_REASON,
+  },
+  n979332538: {
+    name: "漢堡大教堂遊樂會",
+    score: 3,
+    reason: SEASONAL_EVENT_REASON,
+  },
+  n11722157168: {
+    name: "Rheinkirmes Eingang Nord",
+    score: 3,
+    reason: SEASONAL_EVENT_REASON,
+  },
+  n11722235269: {
+    name: "Rheinkirmes Eingang Süd",
+    score: 3,
+    reason: SEASONAL_EVENT_REASON,
+  },
+  n4978246321: {
+    name: "Rheinkirmes",
+    score: 3,
+    reason: SEASONAL_EVENT_REASON,
   },
 };
 

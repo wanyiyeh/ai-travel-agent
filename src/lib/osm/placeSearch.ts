@@ -175,6 +175,21 @@ const CITY_ALIASES: Record<
   五漁村: { city: "Manarola" },
   維洛納: { city: "Verona" },
   維羅納: { city: "Verona" },
+  // Germany (#751): by full local name, whichever Chinese name OSM has;
+  // there is another Frankfurt, on the Oder, and another Rothenburg.
+  柏林: { city: "Berlin" },
+  慕尼黑: { city: "München" },
+  漢堡: { city: "Hamburg" },
+  科隆: { city: "Köln" },
+  法蘭克福: { city: "Frankfurt am Main" },
+  海德堡: { city: "Heidelberg" },
+  紐倫堡: { city: "Nürnberg" },
+  羅騰堡: { city: "Rothenburg ob der Tauber" },
+  羅滕堡: { city: "Rothenburg ob der Tauber" },
+  德勒斯登: { city: "Dresden" },
+  德累斯頓: { city: "Dresden" },
+  福森: { city: "Füssen" },
+  富森: { city: "Füssen" },
   // Taiwan (#773): the form's places (airports.ts) that are a township's, or
   // of none OSM has a point for. Centres are the form's own.
   淡水: { city: "新北市", center: { lat: 25.1676, lng: 121.4456 } },
