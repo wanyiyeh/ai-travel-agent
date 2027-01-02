@@ -123,6 +123,7 @@ export const rounds: Round[] = [
   {
     topic: "destination-first",
     round: "pick",
+    archived: true,
     title: "新流程：目的地、挑選、確認",
     question:
       "推薦的地方怎麼分組，旅客最快挑到想去的？（#805，其餘三個版本相同）",
