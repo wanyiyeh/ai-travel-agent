@@ -231,6 +231,25 @@ export const NAMED_SIGHTS: Readonly<
     // 貓空纜車: drawn from 動物園 to 貓空, the end visitors go for.
     w71266575: { tourism: "attraction", atLineEnd: true },
   },
+  // #737: squares chosen by the user; Prague alone has hundreds, so place=square
+  // is not imported. 十字軍廣場 and 摩拉維亞廣場 are imported by their own tags.
+  cz: {
+    r3366641: { tourism: "attraction" }, // 布拉格的瓦茨拉夫廣場
+    r2362716: { tourism: "attraction" }, // 布拉格的舊城廣場
+    r4270084: { tourism: "attraction" }, // 布拉格的城堡廣場
+    r6750981: { tourism: "attraction" }, // 布拉格的小城廣場
+    r4104361: { tourism: "attraction" }, // 庫倫洛夫的協和廣場
+    w1306223603: { tourism: "attraction" }, // 卡羅維瓦利的劇院廣場
+    w4934858: { tourism: "attraction" }, // 布爾諾的自由廣場
+    w8153695: { tourism: "attraction" }, // 布爾諾的捲心菜市場
+    // Memorials, a cemetery and art, not read as sights by their own tags.
+    n3166450188: { tourism: "attraction" }, // 布拉格的卡夫卡旋轉頭像
+    n1200250404: { tourism: "attraction" }, // 布拉格的卡夫卡雕像
+    w176442801: { tourism: "attraction" }, // 布拉格的胡斯紀念碑
+    w455283559: { tourism: "attraction" }, // 布拉格節拍器
+    r422679: { tourism: "attraction" }, // 布拉格的維謝赫拉德公墓
+    n332431322: { tourism: "attraction" }, // 布拉格的共產主義受難者紀念碑
+  },
 };
 
 /**
@@ -271,6 +290,11 @@ export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   it: { w26707240: "Q43332" },
+  cz: {
+    r4104361: "Q43588968", // 協和廣場 has no entry in OSM (#737)
+    w7649971: "Q732697", // 布拉格國家劇院: OSM names the building's own entry
+    w25456828: "Q96482839", // 國立技術博物館: OSM names a barely covered double
+  },
   ch: { n11184000039: "Q15265", n6037884622: "Q661856" },
 };
 

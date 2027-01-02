@@ -624,3 +624,79 @@ describe("a named sight mapped as a settlement", () => {
     expect(featureToRow(feature(1), "tw")?.table).toBe("city");
   });
 });
+
+// Story: Prague's 舊城廣場 is a sight, and the hundreds of other squares are
+// not imported (#737).
+describe("Czech sights OSM tags or links differently", () => {
+  const square = (id: number, tags: Record<string, string> = {}) => ({
+    type: "Feature" as const,
+    geometry: {
+      type: "Point" as const,
+      coordinates: [14.421, 50.087] as [number, number],
+    },
+    properties: {
+      "@type": "relation",
+      "@id": id,
+      name: "Staroměstské náměstí",
+      place: "square",
+      ...tags,
+    },
+  });
+
+  it("imports a named square as a sight, and no other one", () => {
+    expect(featureToRow(square(2362716), "cz")).toMatchObject({
+      table: "place",
+      row: { categories: ["sights"] },
+    });
+    expect(featureToRow(square(1), "cz")).toBeUndefined();
+  });
+
+  it("imports a named memorial as a sight, and no other one", () => {
+    const memorial = (id: number) => ({
+      type: "Feature" as const,
+      geometry: {
+        type: "Point" as const,
+        coordinates: [14.404, 50.0812] as [number, number],
+      },
+      properties: {
+        "@type": "node",
+        "@id": id,
+        name: "Pomník obětem komunismu",
+        historic: "memorial",
+        memorial: "statue",
+      },
+    });
+    expect(featureToRow(memorial(332431322), "cz")).toMatchObject({
+      table: "place",
+      row: { categories: ["sights"] },
+    });
+    expect(featureToRow(memorial(1), "cz")).toBeUndefined();
+  });
+
+  it("gives 協和廣場 the Wikidata entry OSM lacks", () => {
+    expect(featureToRow(square(4104361), "cz")).toMatchObject({
+      row: { tags: { wikidata: "Q43588968" } },
+    });
+  });
+
+  it("links 布拉格國家劇院 to the theatre, not to its building", () => {
+    const theatre = {
+      type: "Feature" as const,
+      geometry: {
+        type: "Point" as const,
+        coordinates: [14.4137, 50.0812] as [number, number],
+      },
+      properties: {
+        "@type": "way",
+        "@id": 7649971,
+        name: "Národní divadlo",
+        amenity: "theatre",
+        building: "civic",
+        wikidata: "Q23042822",
+      },
+    };
+    expect(featureToRow(theatre, "cz")).toMatchObject({
+      row: { categories: ["landmarks"], tags: { wikidata: "Q732697" } },
+    });
+  });
+});
