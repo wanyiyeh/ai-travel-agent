@@ -57,6 +57,7 @@ const MIN_SITELINKS: Readonly<Record<string, number>> = {
   西恩納: 5,
   維洛納: 5,
   五漁村: 3,
+  福森: 3,
 };
 
 /**
