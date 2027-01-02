@@ -7,6 +7,11 @@ import {
 } from "./chat-place-options/variants";
 import { DemoBroken, DemoOk } from "./demo/variants";
 import {
+  PickAreas,
+  PickSections,
+  PickTabs,
+} from "./destination-first/variants";
+import {
   WantedChips,
   WantedLines,
   WantedPlanFirst,
@@ -22,4 +27,7 @@ export const variants: Record<string, ComponentType> = {
   "chat-place-options/card/list": OptionsList,
   "chat-place-options/card/focus": OptionsFocus,
   "chat-place-options/card/chips": OptionsChips,
+  "destination-first/pick/sections": PickSections,
+  "destination-first/pick/tabs": PickTabs,
+  "destination-first/pick/areas": PickAreas,
 };
