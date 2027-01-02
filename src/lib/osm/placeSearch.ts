@@ -175,6 +175,15 @@ const CITY_ALIASES: Record<
   五漁村: { city: "Manarola" },
   維洛納: { city: "Verona" },
   維羅納: { city: "Verona" },
+  // United Kingdom (#744): by English name, whatever Chinese one OSM has.
+  倫敦: { city: "London" },
+  愛丁堡: { city: "Edinburgh" },
+  約克: { city: "York" },
+  巴斯: { city: "Bath" },
+  牛津: { city: "Oxford" },
+  劍橋: { city: "Cambridge" },
+  曼徹斯特: { city: "Manchester" },
+  利物浦: { city: "Liverpool" },
   // Switzerland (#745): by local name, whichever Chinese name OSM has.
   蘇黎世: { city: "Zürich" },
   琉森: { city: "Luzern" },

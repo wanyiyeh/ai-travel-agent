@@ -361,6 +361,37 @@ describe("Italian cities (#738)", () => {
   });
 });
 
+// Story: a trip to any of the eight cities finds its city in OSM (#744).
+describe("British cities (#744)", () => {
+  const city = (id: string, name: string, zh?: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    ...(zh ? { zh } : {}),
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "London", "倫敦"),
+    city("n2", "Edinburgh", "愛丁堡"),
+    city("n3", "York"),
+    city("n4", "Bath"),
+    city("n5", "Oxford"),
+    city("n6", "Cambridge"),
+    city("n7", "Manchester"),
+    city("n8", "Liverpool"),
+  ];
+
+  it("finds every scored city, not one whose name only contains it", () => {
+    const others = [city("n9", "City of London"), city("n10", "Bathgate")];
+    expect(
+      SCORED_CITIES.gb.map(
+        (name) => findCity([...others, ...cities], name)?.id,
+      ),
+    ).toEqual(cities.map((c) => c.id));
+  });
+});
+
 // Story: a trip to any of the eight cities finds its city in OSM, whether
 // OSM's Chinese name is missing, Simplified or another translation.
 describe("Swiss cities (#745)", () => {

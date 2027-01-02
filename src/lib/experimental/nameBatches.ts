@@ -31,6 +31,7 @@ export const SESSION_NAMED_COUNTRIES: readonly string[] = [
   "tw",
   "cz",
   "it",
+  "gb",
   "ch",
 ];
 /** Places per batch file: a reply short enough to write in one go. */
@@ -41,11 +42,12 @@ export const NAMES_PER_BATCH = 100;
  * around Bangkok most places with one or two are neighbourhood temples no
  * trip goes to (the user agreed, 2026-12-26), around Prague village
  * chapels and ordinary buildings (#737, 2027-01-01), and around Italy's cities
- * small churches and palaces (#738, the user agreed, 2027-01-01). 拿坡里 and
- * 波西塔諾 reach the same places, so the lower of the two would decide for
- * both: keep them equal. Switzerland's cities overlap the same way, and a lower
- * bar adds mostly commuter stations (#745, the user agreed, 2027-01-01). One
- * everywhere else.
+ * small churches and palaces (#738, the user agreed, 2027-01-01), and around
+ * the United Kingdom's listed buildings (#744, the user agreed, 2027-01-02).
+ * 拿坡里 and 波西塔諾 reach the same places, so the lower of the two would
+ * decide for both: keep them equal. Switzerland's cities overlap the same way,
+ * and a lower bar adds mostly commuter stations (#745, the user agreed,
+ * 2027-01-01). One everywhere else.
  */
 const MIN_SITELINKS: Readonly<Record<string, number>> = {
   曼谷: 3,
@@ -60,6 +62,14 @@ const MIN_SITELINKS: Readonly<Record<string, number>> = {
   西恩納: 5,
   維洛納: 5,
   五漁村: 3,
+  倫敦: 8,
+  愛丁堡: 5,
+  約克: 5,
+  巴斯: 5,
+  牛津: 5,
+  劍橋: 5,
+  曼徹斯特: 5,
+  利物浦: 5,
   蘇黎世: 8,
   琉森: 8,
   因特拉肯: 8,

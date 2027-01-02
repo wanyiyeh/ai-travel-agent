@@ -206,6 +206,18 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "sardinian",
     ],
   },
+  gb: {
+    cuisines: [
+      "british",
+      "english",
+      "scottish",
+      "welsh",
+      "fish_and_chips",
+      "pie",
+      "pie_and_mash",
+      "carvery",
+    ],
+  },
   // No type: a Swiss day varies between German, French and Italian cooking.
   ch: { cuisines: ["swiss", "fondue", "raclette", "cheese_fondue", "rösti"] },
 };

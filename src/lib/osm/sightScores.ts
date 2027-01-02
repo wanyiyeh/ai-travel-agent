@@ -178,6 +178,8 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "五漁村",
     "維洛納",
   ],
+  // #744, chosen by the user 2027-01-01.
+  gb: ["倫敦", "愛丁堡", "約克", "巴斯", "牛津", "劍橋", "曼徹斯特", "利物浦"],
   // #745, chosen by the user 2027-01-01.
   ch: [
     "蘇黎世",

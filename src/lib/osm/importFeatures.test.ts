@@ -497,6 +497,21 @@ describe("sights named by OSM id (#729)", () => {
     expect(featureToRow(feature(other), "hk")).toBeUndefined();
   });
 
+  it("makes a named village a sight, others stay cities (#744)", () => {
+    const castleCombe = feature({
+      "@type": "node",
+      "@id": 26008741,
+      name: "Castle Combe",
+      place: "village",
+      wikidata: "Q1049415",
+    });
+    expect(featureToRow(castleCombe, "gb")).toMatchObject({
+      table: "place",
+      row: { id: "n26008741", categories: ["sights"] },
+    });
+    expect(featureToRow(castleCombe, "fr")?.table).toBe("city");
+  });
+
   it("puts 昂坪纜車 at its 東涌 end, other lines at their middle", () => {
     expect(featureToRow(cableCar(26351045), "hk")?.row).toMatchObject({
       lat: 22.29,
@@ -586,6 +601,18 @@ describe("corrected Wikidata entries (#738)", () => {
   it("links Pompeii to the famous entry", () => {
     expect(featureToRow(pompeii, "it")).toMatchObject({
       row: { id: "w26707240", tags: { wikidata: "Q43332" } },
+    });
+  });
+
+  it("gives a British sight without an entry its own (#744)", () => {
+    const zoo = feature({
+      "@type": "relation",
+      "@id": 952934,
+      name: "Edinburgh Zoo",
+      tourism: "zoo",
+    });
+    expect(featureToRow(zoo, "gb")).toMatchObject({
+      row: { id: "r952934", tags: { wikidata: "Q1284778" } },
     });
   });
 

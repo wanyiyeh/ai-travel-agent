@@ -210,6 +210,16 @@ describe("harmonizeChainNames", () => {
     expect(harmonizeChainNames(lone).places).toEqual(lone);
   });
 
+  it("keeps a name corrected by hand (#744)", () => {
+    const { places, fixes } = harmonizeChainNames([
+      branch("n1", "曼徹斯特中國城", "Chinatown"),
+      branch("n2", "曼徹斯特中國城", "Chinatown"),
+      branch("w189773715", "唐人街", "Chinatown"),
+    ]);
+    expect(places[2].zh).toBe("唐人街");
+    expect(fixes).toEqual([]);
+  });
+
   it("keeps a station's name apart from a same-named sight or restaurant", () => {
     const station = (id: string): PackagedPlace => ({
       ...branch(id, "清水站", "清水"),
