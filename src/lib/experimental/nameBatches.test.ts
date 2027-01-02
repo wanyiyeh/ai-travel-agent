@@ -360,3 +360,34 @@ describe("Italian cities (#738)", () => {
     expect(findCity(cities, name)?.id).toBe(id);
   });
 });
+
+// Story: a trip to any of the eight cities finds its city in OSM, whether
+// OSM's Chinese name is missing, Simplified or another translation.
+describe("Swiss cities (#745)", () => {
+  const LOCAL_NAMES = {
+    蘇黎世: "Zürich",
+    琉森: "Luzern",
+    因特拉肯: "Interlaken",
+    格林德瓦: "Grindelwald",
+    策馬特: "Zermatt",
+    伯恩: "Bern",
+    日內瓦: "Genève",
+    蒙特勒: "Montreux",
+  };
+  const cities = Object.values(LOCAL_NAMES).map((name): PackagedCity => ({
+    id: name,
+    place: "town",
+    name,
+    lat: 0,
+    lng: 0,
+  }));
+
+  it("finds every scored city", () => {
+    const found = SCORED_CITIES.ch.map((name) => findCity(cities, name)?.name);
+    expect(found).toEqual(Object.values(LOCAL_NAMES));
+  });
+
+  it("finds 琉森 by its other name", () => {
+    expect(findCity(cities, "盧塞恩")?.name).toBe("Luzern");
+  });
+});

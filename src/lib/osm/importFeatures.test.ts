@@ -437,6 +437,29 @@ describe("malls that are a sight (#675)", () => {
 });
 
 describe("sights named by OSM id (#729)", () => {
+  it("reads a Swiss summit from its station, linked to the mountain (#745)", () => {
+    const station = feature({
+      "@type": "node",
+      "@id": 11184000039,
+      name: "Pilatus Kulm",
+      railway: "station",
+      wikidata: "Q33511147",
+    });
+    expect(featureToRow(station, "ch")?.row).toMatchObject({
+      categories: ["sights", "stations"],
+      tags: { wikidata: "Q15265" },
+    });
+  });
+
+  it("imports a Swiss peak only when named (#745)", () => {
+    const peak = (id: number) =>
+      feature({ "@type": "node", "@id": id, name: "Rigi", natural: "peak" });
+    expect(featureToRow(peak(26864447), "ch")?.row).toMatchObject({
+      categories: ["sights"],
+    });
+    expect(featureToRow(peak(1), "ch")).toBeUndefined();
+  });
+
   const taiKwun = feature({
     "@type": "way",
     "@id": 591035975,

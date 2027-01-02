@@ -1,10 +1,12 @@
 /**
  * PLAN-009 (#457): Chinese names for the imported OpenStreetMap places.
  *
- *   npm run osm-names -- wikidata          fetch sitelinks, Chinese labels and
+ *   npm run osm-names -- wikidata [country]
+ *                                          fetch sitelinks, Chinese labels and
  *                                          coordinates (ADR-0030) into travel_osm
  *                                          (free, one request a second, skips
- *                                          what's already there)
+ *                                          what's already there); every imported
+ *                                          country unless one is given
  *   npm run osm-names -- export            write the places still without a Traditional
  *                                          name, best known first, one CSV per country
  *   npm run osm-names -- check <file.csv>  check a finished translation file
@@ -112,7 +114,13 @@ async function fetchInBatches<T>(
   }
 }
 
-async function fetchWikidata() {
+async function fetchWikidata(country?: string) {
+  if (country !== undefined) {
+    const found = await db.$queryRaw<unknown[]>`
+      SELECT 1 FROM osm_place WHERE country = ${country} LIMIT 1`;
+    if (found.length === 0)
+      throw new Error(`No places imported for "${country}"`);
+  }
   await db.$executeRaw`CREATE TABLE IF NOT EXISTS osm_wikidata (
     id text PRIMARY KEY, sitelinks int NOT NULL, zh_wiki boolean NOT NULL, zh_hant text, zh text)`;
   // ADR-0030: an item's coordinates, to check it names the place itself.
@@ -122,7 +130,8 @@ async function fetchWikidata() {
 
   const missingInfo = await db.$queryRaw<{ id: string }[]>`
     SELECT DISTINCT tags->>'wikidata' AS id FROM osm_place
-    WHERE tags ? 'wikidata' AND tags->>'wikidata' NOT IN (SELECT id FROM osm_wikidata) ORDER BY 1`;
+    WHERE (${country ?? null}::text IS NULL OR country = ${country ?? null})
+      AND tags ? 'wikidata' AND tags->>'wikidata' NOT IN (SELECT id FROM osm_wikidata) ORDER BY 1`;
   await fetchInBatches(
     "sitelinks and labels",
     missingInfo.map((m) => m.id),
@@ -136,7 +145,8 @@ async function fetchWikidata() {
 
   const missingCoords = await db.$queryRaw<{ id: string }[]>`
     SELECT DISTINCT tags->>'wikidata' AS id FROM osm_place
-    WHERE tags ? 'wikidata' AND tags->>'wikidata' NOT IN (SELECT id FROM osm_wikidata_coords) ORDER BY 1`;
+    WHERE (${country ?? null}::text IS NULL OR country = ${country ?? null})
+      AND tags ? 'wikidata' AND tags->>'wikidata' NOT IN (SELECT id FROM osm_wikidata_coords) ORDER BY 1`;
   await fetchInBatches(
     "coordinates",
     missingCoords.map((m) => m.id),
@@ -322,7 +332,7 @@ async function importBatches(dir: string | undefined) {
 
 async function main() {
   const [command, file] = process.argv.slice(2);
-  if (command === "wikidata") await fetchWikidata();
+  if (command === "wikidata") await fetchWikidata(file);
   else if (command === "export") await exportTasks();
   else if (command === "check") check(file);
   else if (command === "batches")
@@ -335,7 +345,7 @@ async function main() {
   else if (command === "import") await importBatches(file);
   else
     throw new Error(
-      "Usage: osm-names wikidata | export | check <file.csv> | batches <country> [--city=<name>] | import <folder>",
+      "Usage: osm-names wikidata [country] | export | check <file.csv> | batches <country> [--city=<name>] | import <folder>",
     );
 }
 
