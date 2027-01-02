@@ -243,6 +243,7 @@ async function newStayDays(
   usedPlaceIds: Set<string>,
   stay: StayContext,
   mustSee: PlaceCandidate[] = [],
+  otherWholeDays = 0,
 ): Promise<Record<string, unknown>[]> {
   if (count <= 0) return [];
   const { days } = await buildStayDays(
@@ -255,6 +256,7 @@ async function newStayDays(
       usedPlaceIds,
       firstThemeIndex: firstDayNumber - 1,
       ...(mustSee.length ? { mustSee } : {}),
+      ...(otherWholeDays > 0 ? { otherWholeDays } : {}),
     },
     stay,
   ).catch((err) => {
@@ -574,8 +576,8 @@ async function buildCityBlock(
       ...(mealsAndAccommodation.extraMealsByDay ?? []),
     ]);
     // The new days come after the leading-in day and the kept sightseeing days.
-    const firstNewDay =
-      blockStartDay + (leadingInDay ? 1 : 0) + sightseeingKept.length;
+    const firstKeptDay = blockStartDay + (leadingInDay ? 1 : 0);
+    const firstNewDay = firstKeptDay + sightseeingKept.length;
     const extraDays = await newStayDays(
       city.name,
       extraCount,
@@ -584,6 +586,11 @@ async function buildCityBlock(
       mealsAndAccommodation.mealsByDay.slice(0, extraCount),
       placesIn(kept, lockedPlaceIds),
       stay,
+      [],
+      // Not the trip's arrival day, nor one spent out of the city or at one place.
+      sightseeingKept.filter(
+        (d, i) => d.isLocked !== true && firstKeptDay + i > 1,
+      ).length,
     );
 
     // leadingInDay was built above, before this city's accommodation was
