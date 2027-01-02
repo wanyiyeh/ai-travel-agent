@@ -2314,8 +2314,17 @@ async function generateDayStopsViaScheduler(
           // back with 新竹's 湖口老街), so each is held to its own distance.
           ...(
             textSearches?.(cityName, Boolean(preferenceIntent.domestic)) ?? []
-          ).map(({ query, km }) =>
-            searchTextCandidates(query, coords, placeSource, km * 1000)
+          ).map(({ query, km, osmType }) =>
+            (osmType && placeSource.name === "osm"
+              ? fetchNearbyPlaceCandidates(
+                  coords,
+                  placeSource,
+                  [osmType],
+                  km * 1000,
+                  20,
+                )
+              : searchTextCandidates(query, coords, placeSource, km * 1000)
+            )
               .then((found) =>
                 found.filter(
                   (p) =>
