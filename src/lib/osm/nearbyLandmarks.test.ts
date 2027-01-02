@@ -60,6 +60,25 @@ describe("createNearbyLandmarks", () => {
     expect(find()).toEqual(["bridge", "hills"]);
   });
 
+  // 雪朗峰 and 瑞吉山, 13 to 15 km from 因特拉肯 and 琉森 (#779).
+  it("puts those 10 to 15 km out after every one further out", () => {
+    const find = outOfDaNang([
+      sight("near", kmNorth(DA_NANG, 12), { sitelinks: 90 }),
+      sight("hills", kmNorth(DA_NANG, 25)),
+      sight("downtown", kmNorth(DA_NANG, 9)),
+    ]);
+    expect(find()).toEqual(["hills", "near"]);
+  });
+
+  it("leaves out theme parks 10 to 15 km out, not further ones", () => {
+    const park = { kind: { tourism: "theme_park" } };
+    const find = outOfDaNang([
+      sight("nearPark", kmNorth(DA_NANG, 12), park),
+      sight("farPark", kmNorth(DA_NANG, 20), park),
+    ]);
+    expect(find()).toEqual(["farPark"]);
+  });
+
   it("leaves a neighbouring scored city's own sights to it", () => {
     expect(outOfDaNang([sight("oldTown", HOI_AN)])()).toEqual([]);
   });

@@ -63,7 +63,7 @@
 - 0053 [OSM 行程漏掉任何一個最高分的代表景點時都補排，不只看第一個](0053-osm-tied-landmarks.md)｜Accepted｜2026-12-26
 - 0054 [越南有 Wikidata 條目的宗教用地算宗教場所](0054-religious-land-with-wikidata-as-worship-in-vietnam.md)｜Accepted｜2026-12-26
 - 0055 [OSM 行程的一日遊先看 15～40 公里內的頂級景點](0055-osm-nearby-landmark-day-trip.md)｜Accepted｜2026-12-26
-- 0056 [旅客想去的地方先排，空檔再由產品補；排不下的列出原因，失敗時不改用其他流程](0056-wanted-places-before-filling.md)｜Accepted（部分被 0061 取代）｜2026-12-26
+- 0056 [旅客想去的地方先排，空檔再由產品補；排不下的列出原因，失敗時不改用其他流程](0056-wanted-places-before-filling.md)｜Accepted（部分被 0061、0086 取代）｜2026-12-26
 - 0057 [OSM 行程補代表景點時多試幾天、幾個景點，空白的天另外補滿](0057-osm-try-more-landmarks-and-days.md)｜Accepted｜2026-12-27
 - 0058 [進度記在 issue 與 PR，STATUS.md 不再當交接筆記](0058-progress-in-issues.md)｜Accepted｜2026-12-27
 - 0059 [OSM 行程的午晚餐小幅優先當地菜](0059-osm-meals-prefer-local-food.md)｜Accepted｜2026-12-27
@@ -86,6 +86,14 @@
 - 0076 [要繞海灣的一日遊不自動排，旅客指定時車程用上限](0076-no-day-trips-round-a-bay.md)｜Accepted｜2027-01-01
 - 0077 [標籤不在匯入範圍的知名景點，用 OSM 編號逐一指名匯入](0077-named-osm-sights.md)｜Accepted｜2027-01-01
 - 0078 [香港海洋公園優先給一天](0078-hong-kong-ocean-park-day-first.md)｜Accepted｜2027-01-01
+- 0079 [勾了水上或陸上活動，整趟至少在城市附近排一個](0079-nearby-activity-stop.md)｜Accepted｜2027-01-01
+- 0080 [原本就是景點的海灘、瀑布、海岬，只在旅客勾了活動時才算活動](0080-sights-count-as-ticked-activities.md)｜Accepted｜2027-01-02
+- 0081 [台灣的 OSM 地點先用原名，不是純中文時才看中文標籤](0081-taiwan-local-name-first.md)｜Accepted｜2027-01-02
+- 0082 [OSM 標成美術館的知名地點，由 Claude 評分決定是不是景點](0082-known-galleries-as-sights-by-claude-score.md)｜Accepted｜2027-01-02
+- 0083 [離住宿 5～15 公里的代表景點也排得進 OSM 行程](0083-osm-mid-range-landmarks.md)｜Accepted｜2027-01-02
+- 0084 [只有一個整天的城市，不排離市中心太遠的季節景點](0084-far-seasonal-sights-leave-the-only-day.md)｜Accepted｜2027-01-02
+- 0085 [台灣本島與離島之間，任何一日遊都不自動排](0085-no-day-trips-to-taiwan-islands.md)｜Accepted｜2027-01-02
+- 0086 [行程從目的地開始，先挑想去的地方再產生；機票改成選填](0086-destination-first.md)｜Accepted｜2027-01-02
 
 ## 模板
 

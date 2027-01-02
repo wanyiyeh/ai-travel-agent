@@ -16,7 +16,7 @@ import { claudeSightScore } from "@/lib/osm/ranking";
 import type { PlaceSource } from "@/lib/placeSource";
 import { parkStayMinutes } from "@/lib/parkStay";
 import { osmFieldsOf } from "@/lib/placeStorage";
-import { goesRoundBay } from "@/lib/seaCrossings";
+import { crossesToTaiwanIsland, goesRoundBay } from "@/lib/seaCrossings";
 
 // 經典一日遊 (plan/form-preference-wiring.md 1.4, phase 3c-3): the day trips
 // a city is known for — 鎌倉, 箱根, 日光 from 東京 — which lie beyond Nearby
@@ -142,7 +142,7 @@ export type ClassicDayTrip = {
  * The first listed town, by the traveler's interests, that is really
  * 50-150km out (getCityCenter, cached), that `accept` takes (not a town the
  * route already stays in, nor, on an OpenStreetMap trip, one a long way round
- * a bay, ADR-0076), and where Text Search confirms at least 2 sights
+ * a bay, ADR-0076, or on an island off Taiwan, #787), and where Text Search confirms at least 2 sights
  * (cached Pro requests). When no town has 2, the first with a sight of
  * WHOLE_DAY_FAME, that sight alone, or for which `topSightsOf` knows sights
  * whatever the model called them (ADR-0074). Undefined when none.
@@ -180,7 +180,9 @@ export async function findClassicDayTrip(
     if (
       km < MIN_CLASSIC_KM ||
       km > MAX_CLASSIC_KM ||
-      (placeSource.name === "osm" && goesRoundBay(center, townCenter)) ||
+      (placeSource.name === "osm" &&
+        (goesRoundBay(center, townCenter) ||
+          crossesToTaiwanIsland(center, townCenter))) ||
       !(await acceptTown(townCenter))
     )
       continue;

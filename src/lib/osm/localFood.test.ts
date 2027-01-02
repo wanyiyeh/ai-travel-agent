@@ -66,6 +66,8 @@ describe("isLocalFood", () => {
     ["hk", "cantonese"],
     ["hk", "cha_chaan_teng"],
     ["mo", "portuguese"],
+    ["tw", "taiwanese"],
+    ["tw", "beef_noodle;chinese"],
     ["cz", "regional"],
     ["cz", "czech"],
     ["it", "pizza;italian"],

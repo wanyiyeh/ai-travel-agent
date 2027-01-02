@@ -192,7 +192,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
 ## 加一個新國家
 
-先只做熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫，其他地點顯示英文名或原文（[ADR-0052](adr/0052-session-names-and-describes-popular-osm-sights.md)）。泰國是照這個流程做的（#599）。港澳的名稱由規則直接採用當地中文，session 只寫規則取不到的（[ADR-0075](adr/0075-hong-kong-macau-own-chinese-names.md)）。除了評分與試排，全部免費；指令在 Git Bash 執行。
+先只做熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫，其他地點顯示英文名或原文（[ADR-0052](adr/0052-session-names-and-describes-popular-osm-sights.md)）。泰國是照這個流程做的（#599）。港澳與台灣的名稱由規則直接採用當地中文，session 只寫規則取不到的（[ADR-0075](adr/0075-hong-kong-macau-own-chinese-names.md)、[ADR-0081](adr/0081-taiwan-local-name-first.md)）。除了評分與試排，全部免費；指令在 Git Bash 執行。
 
 1. **改設定**：
    - `scripts/osm-import.ts` 的 `EXTRACTS`：Geofabrik 的檔案路徑。一個檔包含好幾國的（馬來西亞、新加坡）另外填 `border`，也就是該國國界的 OSM relation 編號，匯入時會先沿國界切開；國界有幾段在檔案範圍外時會略過並印出數量，略過後圍不起來就停止。
@@ -221,13 +221,15 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
 ## 更新旅遊知識檔
 
-聊天回答旅遊知識用的日韓 Wikivoyage 知識檔與向量索引，也是在本機產生、上傳到 R2 後才會被正式環境使用（[ADR-0044](adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)、[ADR-0045](adr/0045-local-multilingual-embedding-and-vector-files.md)）。沒有排程，想更新內容時手動跑。以下全部免費，每個國家各跑一次；PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
+聊天回答旅遊知識用的日本、韓國、泰國、新加坡、馬來西亞、越南、香港、澳門 Wikivoyage 知識檔與向量索引，也是在本機產生、上傳到 R2 後才會被正式環境使用（[ADR-0044](adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)、[ADR-0045](adr/0045-local-multilingual-embedding-and-vector-files.md)）。沒有排程，想更新內容時手動跑。以下全部免費，每個國家各跑一次；PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
-1. `npm run rag-fetch-wikivoyage -- <國家>`：抓條目、切成段落，存成 `.cache/rag/knowledge/` 的新版本。城市名單取自本機最新的 OSM 地點檔，沒有的話先 `npm run osm-download`。
+1. `npm run rag-fetch-wikivoyage -- <國家>`：抓條目、切成段落，存成 `.cache/rag/knowledge/` 的新版本。城市名單取自本機最新的 OSM 地點檔：人口達 `MIN_CITY_POPULATION` 的，加上熱門城市（`SCORED_CITIES`）。輸出提醒條目名稱不同時，加進 `ARTICLE_TITLES`，否則聊天對不到；沒有地點檔的話先 `npm run osm-download`。一次抓多國時每國隔約一分鐘，連續抓會被 Wikivoyage 回 429。
 2. `npm run rag-build -- <國家> --embedder=local`：算向量索引，要跟正式環境的 `RAG_EMBEDDER` 一致。上傳只檢查「至少有一個索引」，漏掉 `local` 時正式環境會讀不到知識。
 3. `npm run rag-eval -- knowledge --candidates=local`：用題組確認檢索沒有變差。數字比上次低很多時，先看是不是條目改了章節。
 4. `npm run rag-upload -- <國家>` 看版本變化與索引清單，`--yes` 上傳；最後才換 `rag/current.json`。新的函式實例讀新版，已經載入舊版的用到結束。
-5. 在正式環境的日本或韓國行程問一題（例如「在日本要給小費嗎？」），出處卡的資料日期要是新的。舊版的檔案留在 R2，不會被刪除。
+5. 在正式環境該國的行程問一題（例如「在日本要給小費嗎？」），出處卡的資料日期要是新的。舊版的檔案留在 R2，不會被刪除。
+
+新增國家時，在 `COUNTRY_ARTICLES` 加上條目，上傳前先用 `npm run eval-chat -- --only=<案例> --local-knowledge` 試回答（付費，先問；不加這個參數會讀 R2，讀不到還沒上傳的國家），並**先上傳再合併**：先合併的話，含該國的行程會讀不到知識，連同行程裡其他國家的問題也不能答。
 
 換 embedding 模型時，題組與 `src/lib/rag/retrieve.ts` 的 `MIN_SIMILARITY` 要一起重新校準。
 

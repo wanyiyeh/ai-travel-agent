@@ -220,6 +220,21 @@ describe("districts (ADR-0034)", () => {
     ).toContain("동대문디자인플라자 (building)");
   });
 
+  // Story: London's National Gallery was on no scoring list (#744).
+  it("lists a gallery with a Wikidata entry, but not an art dealer", () => {
+    const gallery = (id: string, overrides: Partial<PackagedPlace> = {}) =>
+      sight(id, { kind: { tourism: "gallery" }, ...overrides });
+    const known = gallery("w1", {
+      tags: { wikidata: "Q180788" },
+      sitelinks: 71,
+    });
+    expect(
+      sightShortlist([known, gallery("n2")], BUSAN).map((p) => p.id),
+    ).toEqual(["w1"]);
+    expect(isSight(known)).toBe(false);
+    expect(isSight({ ...known, score: 9 })).toBe(true);
+  });
+
   // ADR-0041: a 洞 imported from its boundary, such as 명동.
   it("treats a boundary district like a named one", () => {
     const boundary = (overrides: Partial<PackagedPlace> = {}) =>

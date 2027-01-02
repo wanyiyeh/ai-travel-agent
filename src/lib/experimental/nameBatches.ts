@@ -28,6 +28,7 @@ export const SESSION_NAMED_COUNTRIES: readonly string[] = [
   "my",
   "hk",
   "mo",
+  "tw",
   "cz",
   "it",
   "fr",

@@ -29,7 +29,8 @@ import {
 import { mayPlanUnasked } from "./arrivalPoints";
 import { COVERED_BY } from "./coveredSights";
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
-import { isExtraOnly, riskOf } from "./extraPlaceTypes";
+import { isExtraOnly, needsWikidataToPlan, riskOf } from "./extraPlaceTypes";
+import type { PlaceCategory } from "./importFeatures";
 import { kindLineOf } from "./kindLine";
 import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
@@ -46,7 +47,7 @@ import {
   NAME_SEARCH_MAX_KM,
 } from "./placeSearch";
 import { safeWebsite } from "./placeDetails";
-import { placeTypesOf } from "./placeTypes";
+import { categoryTypesOf, placeTypesOf } from "./placeTypes";
 import { createOsmRanking } from "./ranking";
 import { isVegetarianOnly } from "./vegetarianOnly";
 
@@ -57,6 +58,18 @@ const MAX_TEXT_RADIUS_M = 50_000;
 const KM_PER_DEGREE_LAT = 111;
 const CITY_TYPES = ["locality", "political"];
 const STATION_TYPE = "train_station";
+
+/** What is often named after a sight, and isn't one (TextQuery.sightsOnly). */
+const NAMED_AFTER_SIGHTS: ReadonlySet<PlaceCategory> = new Set<PlaceCategory>([
+  "stations",
+  "lodging",
+  "restaurants",
+  "fastFood",
+  "cafes",
+  "bars",
+]);
+const mayBeSight = (p: Pick<PackagedPlace, "categories">) =>
+  p.categories.some((c) => !NAMED_AFTER_SIGHTS.has(c));
 
 /** Keyword searches the engine sends that aren't a place's name. */
 const KEYWORD_SEARCHES: Record<string, (types: string[]) => boolean> = {
@@ -233,15 +246,35 @@ export function createOsmPlaceSource(
     async nearby(q: NearbyQuery) {
       // Only a search that asks for the extra types gets them, so the rest
       // of a trip is the same with and without them in the file.
-      const matched = within(q.coords, q.radiusM).filter(
+      // A sight is found by its category only for an activity the traveler
+      // ticked, and like any beach only with a Wikidata entry (ADR-0073).
+      const inCircle = within(q.coords, q.radiusM);
+      const byCategory = new Map<string, string[]>();
+      if (q.activities)
+        for (const p of inCircle) {
+          if (needsWikidataToPlan(p.categories) && !p.tags?.wikidata) continue;
+          const also = categoryTypesOf(p).filter((t) => q.types.includes(t));
+          if (also.length > 0) byCategory.set(toOsmPlaceId(p.id), also);
+        }
+      const matched = inCircle.filter(
         (p) =>
-          (!isExtraOnly(p) || (q.extraTypes === true && mayPlanUnasked(p))) &&
-          (q.match === "primary"
-            ? q.types.includes(types(p)[0])
-            : types(p).some((t) => q.types.includes(t))),
+          byCategory.has(toOsmPlaceId(p.id)) ||
+          ((!isExtraOnly(p) || (q.extraTypes === true && mayPlanUnasked(p))) &&
+            (q.match === "primary"
+              ? q.types.includes(types(p)[0])
+              : types(p).some((t) => q.types.includes(t)))),
       );
       const order = q.vegetarianLast ? rankVegetarianLast : rank;
-      return toCandidates(order(matched, q.coords).slice(0, q.maxCount));
+      const found = await toCandidates(
+        order(matched, q.coords).slice(0, q.maxCount),
+      );
+      // With those types on it, so a beach still waits for warm weather.
+      return found.map((c) => {
+        const also = byCategory.get(c.placeId);
+        return also
+          ? { ...c, types: [...new Set([...(c.types ?? []), ...also])] }
+          : c;
+      });
     },
 
     async searchText(q: TextQuery) {
@@ -257,7 +290,9 @@ export function createOsmPlaceSource(
             // Before matching, so the next best match is found instead: the
             // viewpoint on 藻岩山 rather than its peak (#686).
             within(q.coords, NAME_SEARCH_MAX_KM * 1000).filter(
-              (p) => q.asked === true || mayPlanUnasked(p),
+              (p) =>
+                (q.asked === true || mayPlanUnasked(p)) &&
+                (!q.sightsOnly || mayBeSight(p)),
             ),
             cities,
             q.query,
@@ -357,6 +392,11 @@ export function createOsmPlaceSource(
           : {}),
         ...(isNearVolcano(place) ? { nearVolcano: true as const } : {}),
       };
+    },
+
+    categoryTypesOf(placeId) {
+      const place = placeById.get(elementIdOf(placeId) ?? "");
+      return place ? categoryTypesOf(place) : [];
     },
 
     async landmarksOutOf(center) {

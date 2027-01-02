@@ -1337,6 +1337,62 @@ describe("generateTransitDayStops — 自駕", () => {
   });
 });
 
+// Story: back from 名護 to an OKA trip's 「沖繩」, the ride went to 沖繩市, "formerly
+// 古宇利沖繩市" (#734).
+describe("generateTransitDayStops — the ride's own text", () => {
+  const ride = (from: string, to: string) =>
+    generateTransitDayStops(
+      from,
+      to,
+      "JPY",
+      undefined,
+      NEUTRAL_PREFERENCE_INTENT,
+    );
+
+  it.each([
+    ["名護", "沖繩", "名護", "那霸"],
+    ["沖繩", "名護", "那霸", "名護"],
+  ])(
+    "asks for the ride %s → %s as %s → %s, in the fallback too",
+    async (from, to, askedFrom, askedTo) => {
+      nearbyMock.mockResolvedValue([]);
+      mockTransitPlan({ name: "搭巴士", duration_minutes: 120 }, "11:00");
+      generateObject.mockImplementationOnce(
+        replyWith(mockTransitDayStopsReply(from, to)),
+      );
+
+      await ride(from, to);
+
+      const requests = llmRequests(generateObject);
+      expect(requests).toHaveLength(2);
+      for (const req of requests) {
+        expectOnlyAsUserData(req, askedFrom);
+        expectOnlyAsUserData(req, askedTo);
+        expect(req.user).not.toContain("沖繩");
+      }
+    },
+  );
+
+  it("forbids place-name trivia, roads and city-only trains in both prompts", async () => {
+    nearbyMock.mockResolvedValue([]);
+    mockTransitPlan({ name: "搭電車", duration_minutes: 30 }, "10:00");
+    generateObject.mockImplementationOnce(
+      replyWith(mockTransitDayStopsReply("大阪", "京都")),
+    );
+
+    await ride("大阪", "京都");
+
+    const requests = llmRequests(generateObject);
+    expect(requests).toHaveLength(2);
+    for (const req of requests) {
+      expect(req.system).toContain("不寫地名的由來、舊名或別名");
+      expect(req.system).toContain("不寫走哪條路、經過哪裡");
+      expect(req.system).toContain("不確定的站名不寫");
+      expect(req.system).toContain("只寫一種走法，不列替代選項");
+    }
+  });
+});
+
 // Story: leaving 小樽 after two days there, the morning went back to 小樽運河.
 describe("generateTransitDayStops — places already visited", () => {
   // prepStops is a field the planner no longer asks for, in case the model writes it anyway.

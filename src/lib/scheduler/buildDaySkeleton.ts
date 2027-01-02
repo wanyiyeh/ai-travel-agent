@@ -136,6 +136,20 @@ export function buildDaySkeleton(
   }
   const isBad = (c: StopCandidate, slot: ScheduledStop) =>
     whileClosed(c, slot) || inDark(c, slot);
+  // The sunset rule overrides the midday one, as it does above.
+  const misplaced = (stops: StopCandidate[], slots: ScheduledStop[]) =>
+    darkEarly
+      ? stops.filter(
+          (c, i) =>
+            isOutdoorInDark(c) &&
+            stops.slice(0, i).some((before) => !isOutdoorInDark(before)),
+        ).length
+      : stops.filter(
+          (c, i) =>
+            isOutdoor?.(c) &&
+            slots[i].startMinute < MIDDAY_SUN.endMinute &&
+            slots[i].endMinute > MIDDAY_SUN.startMinute,
+        ).length;
   if (
     movedForSunset ||
     (closedAt && ordered.some((c, i) => isBad(c, scheduled[i])))
@@ -143,20 +157,7 @@ export function buildDaySkeleton(
     ordered = shortestFittingOrder(ordered, {
       schedule,
       isBad,
-      // The sunset rule overrides the midday one, as it does above.
-      misplaced: (stops, slots) =>
-        darkEarly
-          ? stops.filter(
-              (c, i) =>
-                isOutdoorInDark(c) &&
-                stops.slice(0, i).some((before) => !isOutdoorInDark(before)),
-            ).length
-          : stops.filter(
-              (c, i) =>
-                isOutdoor?.(c) &&
-                slots[i].startMinute < MIDDAY_SUN.endMinute &&
-                slots[i].endMinute > MIDDAY_SUN.startMinute,
-            ).length,
+      misplaced,
       origin,
       dayEndMinute,
       alreadyMoved: movedForSunset,
@@ -171,14 +172,25 @@ export function buildDaySkeleton(
       scheduled = schedule(ordered);
     }
   }
-  // Then one still slotted while it's closed, one at a time: the rest moving up can fix another.
-  for (
-    let i = ordered.findIndex((c, k) => whileClosed(c, scheduled[k]));
-    i >= 0;
-  ) {
+  // Then one still slotted while it's closed, one at a time: the rest moving up
+  // can fix another, or close one that was open. So the rest find their order
+  // again first: without 大英博物館, shut at 09:00, the National Gallery moved up
+  // to 09:00 and was dropped too, though it was open after 柯芬園 (#780).
+  const firstClosed = () =>
+    ordered.findIndex((c, k) => whileClosed(c, scheduled[k]));
+  for (let i = firstClosed(); i >= 0; i = firstClosed()) {
     ordered = ordered.filter((_, k) => k !== i);
     scheduled = schedule(ordered);
-    i = ordered.findIndex((c, k) => whileClosed(c, scheduled[k]));
+    if (firstClosed() < 0) break;
+    ordered = shortestFittingOrder(ordered, {
+      schedule,
+      isBad,
+      misplaced,
+      origin,
+      dayEndMinute,
+      alreadyMoved: false,
+    });
+    scheduled = schedule(ordered);
   }
 
   // assignTimeSlots preserves input order/length 1:1 (a plain .map), so

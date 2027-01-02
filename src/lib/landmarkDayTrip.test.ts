@@ -82,7 +82,15 @@ describe("findLandmarkDayTrip (ADR-0055)", () => {
         at("明神橋", 36.2526, 137.6662),
       ],
     );
-    expect(await names(find(source))).toEqual(["上高地", "明神橋"]);
+    const matsumoto = { lat: 36.238, lng: 137.972 };
+    const trip = findLandmarkDayTrip(
+      matsumoto,
+      source,
+      new Set(),
+      APART_KM,
+      async () => true,
+    );
+    expect(await names(trip)).toEqual(["上高地", "明神橋"]);
   });
 
   it("takes the next landmark when the first is used or not accepted", async () => {
@@ -194,6 +202,35 @@ describe("a landmark a long way round a bay (#726)", () => {
     expect(day.stop?.description).toBe(
       "一日遊：從普吉開車約 2.5 小時到虎穴寺。傍晚開車回普吉，約 2.5 小時",
     );
+  });
+});
+
+// Story: 綠島藍洞 is a top sight 36 km from 台東, but 50 minutes by boat (#787).
+describe("a landmark on an island off Taiwan", () => {
+  const GREEN_ISLAND = { lat: 22.6608, lng: 121.4907 };
+  const at = (name: string, lat: number, lng: number) =>
+    place(name, 0, 10, { lat, lng });
+  const pick = async (center: { lat: number; lng: number }) => {
+    const { source } = sourceOf(
+      [at("綠島藍洞", 22.676, 121.4835), at("三仙台", 23.1235, 121.4125)],
+      [],
+    );
+    const trip = await findLandmarkDayTrip(
+      center,
+      source,
+      new Set(),
+      APART_KM,
+      async () => true,
+    );
+    return trip?.sights.map((s) => s.name);
+  };
+
+  it("isn't a day out of 台東, which goes up the coast instead", async () => {
+    expect(await pick({ lat: 22.7934, lng: 121.1233 })).toEqual(["三仙台"]);
+  });
+
+  it("is still one for travelers staying on the island", async () => {
+    expect(await pick(GREEN_ISLAND)).toEqual(["綠島藍洞"]);
   });
 });
 

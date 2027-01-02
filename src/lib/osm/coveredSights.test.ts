@@ -37,14 +37,18 @@ const UNIVERSAL: PackagedPlace = {
   score: 10,
 };
 
-async function stopsOf(places: PackagedPlace[], keep: string[] = []) {
+async function stopsOf(
+  places: PackagedPlace[],
+  keep: string[] = [],
+  coords = { lat: 1.2527, lng: 103.8235 },
+) {
   const file = {
     country: "sg",
     places,
     cities: [],
   } as unknown as PlaceFile;
   const found = await createOsmPlaceSource([file]).nearby({
-    coords: { lat: 1.2527, lng: 103.8235 },
+    coords,
     types: ["tourist_attraction"],
     radiusM: 5000,
     maxCount: 20,
@@ -55,6 +59,29 @@ async function stopsOf(places: PackagedPlace[], keep: string[] = []) {
     .candidates.map((c) => c.id)
     .sort();
 }
+
+// #779: 山頂站 counts as a sight, and the viewpoint is on top of it.
+it("leaves 凌霄閣's viewpoint as the one stop on the Peak", async () => {
+  const at = { lat: 22.2711, lng: 114.1499 };
+  const common = { categories: ["sights" as const], score: 10 };
+  const station: PackagedPlace = {
+    ...at,
+    ...common,
+    id: "n26412045",
+    name: "The Peak",
+    kind: { railway: "station", tourism: "attraction" },
+  };
+  const viewpoint: PackagedPlace = {
+    ...at,
+    ...common,
+    id: "n5866075410",
+    name: "Sky Terrace 428",
+    kind: { tourism: "viewpoint" },
+  };
+  expect(await stopsOf([station, viewpoint], [], at)).toEqual([
+    "osm:n5866075410",
+  ]);
+});
 
 describe("areas covered by a better known sight inside them (#700)", () => {
   it("leaves 環球影城 as the one stop of the three", async () => {

@@ -28,6 +28,8 @@ describe("osmCountriesFor", () => {
   // Guests and signed-in users who aren't admins both come in as false.
   const ADMIN = true;
   const EVERYONE_ELSE = false;
+  const NO_PETS = { pets: false };
+  const PETS = { pets: true };
 
   function settings(publicCountries: string, adminCountries: string) {
     vi.stubEnv("OSM_PUBLIC_COUNTRIES", publicCountries);
@@ -36,40 +38,79 @@ describe("osmCountriesFor", () => {
 
   it("is off without either setting, so every trip stays Google's", () => {
     settings("", "");
-    expect(osmCountriesFor(["NRT", "NRT"], ADMIN)).toBeUndefined();
-    expect(osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE)).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "NRT"], ADMIN, NO_PETS)).toBeUndefined();
+    expect(
+      osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE, NO_PETS),
+    ).toBeUndefined();
   });
 
   it("keeps the admin-only countries for admins", () => {
     settings("", "JP,KR");
-    expect(osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE)).toBeUndefined();
-    expect(osmCountriesFor(["NRT", "NRT"], ADMIN)).toEqual(["jp"]);
+    expect(
+      osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE, NO_PETS),
+    ).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "NRT"], ADMIN, NO_PETS)).toEqual(["jp"]);
   });
 
   it("turns the public countries on for everyone", () => {
     settings("JP,KR", "");
-    expect(osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE)).toEqual([
+    expect(osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE, NO_PETS)).toEqual([
       "jp",
       "kr",
     ]);
-    expect(osmCountriesFor(["NRT", "ICN"], ADMIN)).toEqual(["jp", "kr"]);
+    expect(osmCountriesFor(["NRT", "ICN"], ADMIN, NO_PETS)).toEqual([
+      "jp",
+      "kr",
+    ]);
   });
 
   it("lets admins try a country before it is public", () => {
     settings("JP", "KR");
-    expect(osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE)).toBeUndefined();
-    expect(osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE)).toEqual(["jp"]);
-    expect(osmCountriesFor(["NRT", "ICN"], ADMIN)).toEqual(["jp", "kr"]);
+    expect(
+      osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE, NO_PETS),
+    ).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE, NO_PETS)).toEqual([
+      "jp",
+    ]);
+    expect(osmCountriesFor(["NRT", "ICN"], ADMIN, NO_PETS)).toEqual([
+      "jp",
+      "kr",
+    ]);
   });
 
   it("covers a trip from Japan to Korea, and not one that also leaves from elsewhere", () => {
     settings("jp, kr", "");
-    expect(osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE)).toEqual([
+    expect(osmCountriesFor(["NRT", "ICN"], EVERYONE_ELSE, NO_PETS)).toEqual([
       "jp",
       "kr",
     ]);
-    expect(osmCountriesFor(["NRT", "BKK"], EVERYONE_ELSE)).toBeUndefined();
-    expect(osmCountriesFor(["NRT", "BKK"], ADMIN)).toBeUndefined();
+    expect(
+      osmCountriesFor(["NRT", "BKK"], EVERYONE_ELSE, NO_PETS),
+    ).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "BKK"], ADMIN, NO_PETS)).toBeUndefined();
+  });
+
+  // PLAN-021: a place in Taiwan has no country of its own (airportIndex.ts).
+  it("makes a domestic trip from Taiwan's file once TW is on", () => {
+    settings("JP", "");
+    expect(
+      osmCountriesFor(["TW-TNN", "TW-KHH"], EVERYONE_ELSE, NO_PETS),
+    ).toBeUndefined();
+    settings("JP", "TW");
+    expect(
+      osmCountriesFor(["TW-TNN", "TW-KHH"], EVERYONE_ELSE, NO_PETS),
+    ).toBeUndefined();
+    expect(osmCountriesFor(["TW-TNN", "TW-KHH"], ADMIN, NO_PETS)).toEqual([
+      "tw",
+    ]);
+  });
+
+  it("keeps a domestic trip with a pet on Google, and one abroad as it was", () => {
+    settings("JP,TW", "");
+    expect(osmCountriesFor(["TW-TNN", "TW-TNN"], ADMIN, PETS)).toBeUndefined();
+    expect(osmCountriesFor(["NRT", "NRT"], EVERYONE_ELSE, PETS)).toEqual([
+      "jp",
+    ]);
   });
 });
 
