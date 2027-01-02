@@ -111,6 +111,7 @@ async function plan(
     interests = [] as string[],
     firstDayStart = undefined as number | undefined,
     mustSee = [] as (PlaceCandidate[] | undefined)[],
+    seasonal = [] as (PlaceCandidate[] | undefined)[],
   } = {},
 ) {
   const result = await generateThemedDayStops(
@@ -127,7 +128,7 @@ async function plan(
     LODGING,
     0,
     [],
-    [],
+    seasonal,
     [],
     ownTitleDays,
     Array.from({ length: days }, (_, i) => `2027-01-${18 + i}`),
@@ -152,6 +153,22 @@ describe("the city's best known sight on an OSM trip", () => {
     expect(names[0].length).toBeGreaterThan(1);
     for (const name of names[0])
       expect(["Shrine", "Pagoda", "Cedars"]).toContain(name);
+  });
+
+  // #780: 愛丁堡's seasonal day lost the botanic garden, and kept the castle out.
+  it("takes a seasonal day only when its highlight isn't on it after all", async () => {
+    useSource("osm", [landmark(), ...TOWN, ...NEAR_SHRINE]);
+    const planWith = async (openingHours: string) => {
+      const { names } = await plan(1, {
+        ownTitleDays: new Set([0]),
+        seasonal: [[place("Blossoms", 0.3, 6, { openingHours })]],
+      });
+      return names[0];
+    };
+    const open = await planWith("Mo-Su 08:00-20:00");
+    expect(open).toContain("Blossoms");
+    expect(open).not.toContain("Shrine");
+    expect(await planWith("Mo-Su 06:00-07:00")).toContain("Shrine");
   });
 
   it("takes only the weakest day, leaving the other as it was", async () => {
