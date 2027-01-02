@@ -242,6 +242,13 @@ export const NAMED_SIGHTS: Readonly<
     w1306223603: { tourism: "attraction" }, // 卡羅維瓦利的劇院廣場
     w4934858: { tourism: "attraction" }, // 布爾諾的自由廣場
     w8153695: { tourism: "attraction" }, // 布爾諾的捲心菜市場
+    // Memorials, a cemetery and art, not read as sights by their own tags.
+    n3166450188: { tourism: "attraction" }, // 布拉格的卡夫卡旋轉頭像
+    n1200250404: { tourism: "attraction" }, // 布拉格的卡夫卡雕像
+    w176442801: { tourism: "attraction" }, // 布拉格的胡斯紀念碑
+    w455283559: { tourism: "attraction" }, // 布拉格節拍器
+    r422679: { tourism: "attraction" }, // 布拉格的維謝赫拉德公墓
+    n332431322: { tourism: "attraction" }, // 布拉格的共產主義受難者紀念碑
   },
 };
 

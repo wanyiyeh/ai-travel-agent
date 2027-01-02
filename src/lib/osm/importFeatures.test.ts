@@ -651,6 +651,28 @@ describe("Czech sights OSM tags or links differently", () => {
     expect(featureToRow(square(1), "cz")).toBeUndefined();
   });
 
+  it("imports a named memorial as a sight, and no other one", () => {
+    const memorial = (id: number) => ({
+      type: "Feature" as const,
+      geometry: {
+        type: "Point" as const,
+        coordinates: [14.404, 50.0812] as [number, number],
+      },
+      properties: {
+        "@type": "node",
+        "@id": id,
+        name: "Pomník obětem komunismu",
+        historic: "memorial",
+        memorial: "statue",
+      },
+    });
+    expect(featureToRow(memorial(332431322), "cz")).toMatchObject({
+      table: "place",
+      row: { categories: ["sights"] },
+    });
+    expect(featureToRow(memorial(1), "cz")).toBeUndefined();
+  });
+
   it("gives 協和廣場 the Wikidata entry OSM lacks", () => {
     expect(featureToRow(square(4104361), "cz")).toMatchObject({
       row: { tags: { wikidata: "Q43588968" } },
