@@ -168,6 +168,11 @@ export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
     score: 7,
     reason: "The main sight of Jinguashi, scored below its viewpoints",
   },
+  w50637691: {
+    name: "波茨坦布蘭登堡門",
+    score: 5,
+    reason: "Potsdam's own gate, scored as Berlin's famous one (w518071791)",
+  },
 };
 
 /** `scores` with the corrections in; a place without a score gets none. */
