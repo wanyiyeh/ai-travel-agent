@@ -731,3 +731,33 @@ describe("googleFetch in an OpenStreetMap trip", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
+
+// Story: every place the form offers in Taiwan is found in OSM's townships (#773).
+describe("findCity in Taiwan", () => {
+  const city = (id: string, name: string, place: "city" | "town") => ({
+    id,
+    name,
+    place,
+    lat: 23,
+    lng: 121,
+  });
+  const cities = [
+    city("n1", "臺北市", "city"),
+    city("n2", "臺東市", "town"),
+    city("n3", "魚池鄉", "town"),
+  ];
+
+  it("reads 台 and 臺 as one", () => {
+    expect(findCity(cities, "台北")?.id).toBe("n1");
+  });
+
+  it("finds a place by its township, centred where travelers go", () => {
+    expect(findCity(cities, "日月潭")).toMatchObject({
+      id: "n3",
+      lat: 23.8661,
+      lng: 120.9126,
+    });
+    expect(findCity(cities, "綠島")).toMatchObject({ id: "n2", lat: 22.6608 });
+    expect(findCity(cities, "台東")).toMatchObject({ id: "n2", lat: 23 });
+  });
+});

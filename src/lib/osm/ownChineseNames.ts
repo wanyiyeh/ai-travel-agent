@@ -5,7 +5,13 @@
 import { toTraditional } from "./traditionalChinese";
 
 /** Elsewhere `name:zh` is Simplified or a mapper's translation as often as not. */
-export const OWN_CHINESE_NAME_COUNTRIES: readonly string[] = ["hk", "mo"];
+export const OWN_CHINESE_NAME_COUNTRIES: readonly string[] = ["hk", "mo", "tw"];
+/**
+ * Where a `name` all in Chinese is what the sign says, and beats every
+ * Chinese tag (#773): Taiwan's tags are mappers' extras, some of another
+ * place (芳珍蔬食 has 八方雲集).
+ */
+const LOCAL_NAME_FIRST_COUNTRIES: readonly string[] = ["tw"];
 
 const HAN = /\p{Script=Han}/u;
 /** Not a Chinese name, whatever Han characters are in it. */
@@ -22,6 +28,16 @@ const CHINESE_THEN_FOREIGN =
 
 const isChinese = (text: string) =>
   HAN.test(text) && !JAPANESE_OR_KOREAN.test(text);
+
+/** The local name, where it comes before OSM's Chinese tags; else undefined. */
+export function localNameFirst(
+  names: Readonly<Record<string, string>>,
+  country: string,
+): string | undefined {
+  if (!LOCAL_NAME_FIRST_COUNTRIES.includes(country)) return undefined;
+  const name = names.name?.trim() ?? "";
+  return isChinese(name) && !LATIN.test(name) ? toTraditional(name) : undefined;
+}
 
 /** The Chinese name the place goes by locally, or undefined when unclear. */
 export function ownChineseName(
