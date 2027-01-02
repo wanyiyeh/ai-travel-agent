@@ -311,6 +311,7 @@ export async function POST(request: Request) {
             const osmCountries = osmCountriesFor(
               [flightInfo.arrivalCity, flightInfo.returnDepartureCity],
               isAdmin,
+              { pets: preferences?.companions?.includes("pets") === true },
             );
             const osmSources = osmCountries
               ? await osmTripSources(osmCountries)

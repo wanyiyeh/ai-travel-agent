@@ -18,7 +18,7 @@ import { claudeSightScore } from "@/lib/osm/ranking";
 import type { DayTripTravel } from "@/lib/passengerRail";
 import type { PlaceSource } from "@/lib/placeSource";
 import { isSamePlace } from "@/lib/samePlace";
-import { goesRoundBay } from "@/lib/seaCrossings";
+import { crossesToTaiwanIsland, goesRoundBay } from "@/lib/seaCrossings";
 import { suburbTripEvent } from "@/lib/suburbTrips";
 
 // ADR-0055 (#616): on OpenStreetMap trips the day out goes first to a top
@@ -50,7 +50,7 @@ export type LandmarkDayTrip = {
 /**
  * The best covered top sight out of the city that `accept` takes (not in
  * another city of the route, in season, open that day) and that isn't a long
- * way round a bay (ADR-0076), and up to
+ * way round a bay (ADR-0076) or on an island off Taiwan (#787), and up to
  * MAX_COMPANIONS sights no two of which are more than `apartKm` apart.
  */
 export async function findLandmarkDayTrip(
@@ -64,6 +64,7 @@ export async function findLandmarkDayTrip(
     if (
       usedPlaceIds.has(landmark.placeId) ||
       goesRoundBay(center, landmark) ||
+      crossesToTaiwanIsland(center, landmark) ||
       !(await accept(landmark))
     )
       continue;
