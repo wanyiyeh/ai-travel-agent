@@ -378,6 +378,7 @@ export async function assembleItineraryDays(
           transitConditions,
           dateOfTripDay(flightInfo.departureDate, nextDayNumber),
           leaveGaps,
+          sightseeingCount,
         ),
         mealsAndAccommodationPromise,
       ]);
