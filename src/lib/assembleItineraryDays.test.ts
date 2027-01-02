@@ -1042,6 +1042,10 @@ describe("assembleItineraryDays — film day", () => {
       label: "賞楓",
       highlights: [{ place: at("新宿御苑"), night: false, note: "" }],
     });
+    // The seasonal day gets its place, as the scheduler gives it.
+    dayStopsMock.mockImplementation(async (_city: string, days: number) =>
+      Array.from({ length: days }, () => [at("新宿御苑")]),
+    );
 
     const result = await run(undefined, { interests: ["film"] });
 

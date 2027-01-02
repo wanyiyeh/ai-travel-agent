@@ -435,6 +435,46 @@ describe("createOsmPlaceSource", () => {
     expect(primary!.every((p) => p.types![0] === "coffee_shop")).toBe(true);
   });
 
+  it("finds the sight behind a station's name when only sights are wanted (#780)", async () => {
+    const kew = createOsmPlaceSource([
+      {
+        ...file,
+        places: [
+          place({
+            id: "n1",
+            name: "Kew Gardens",
+            categories: ["stations"],
+            kind: { railway: "station" },
+          }),
+          place({
+            id: "n2",
+            name: "Kew Gardens Hotel",
+            categories: ["bars"],
+            kind: { amenity: "pub" },
+          }),
+          place({
+            id: "r1",
+            name: "Royal Botanic Gardens, Kew",
+            categories: ["sights"],
+            kind: { tourism: "attraction" },
+            score: 10,
+          }),
+        ],
+      },
+    ]);
+    const found = async (sightsOnly?: true) =>
+      (await kew.searchText({
+        query: "Kew Gardens",
+        coords: TOKYO,
+        radiusM: 10_000,
+        detail: "basic",
+        ...(sightsOnly ? { sightsOnly } : {}),
+      }))!.map((p) => p.placeId);
+
+    expect(await found()).toEqual(["osm:n1"]);
+    expect(await found(true)).toEqual(["osm:r1"]);
+  });
+
   it("searches by name, ignoring a city name in the query", async () => {
     const [hit] = (await source.searchText({
       query: "テスト美術館3 東京",
