@@ -206,6 +206,28 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "sardinian",
     ],
   },
+  fr: {
+    type: "french_restaurant",
+    cuisines: [
+      "french",
+      "crepe",
+      "crêpe",
+      "galette",
+      "breton",
+      "alsatian",
+      "tarte_flambée",
+      "flammekueche",
+      "lyonnaise",
+      "bouchon",
+      "provençal",
+      "savoyard",
+      "fondue",
+      "raclette",
+      "oyster",
+      "brasserie",
+      "bistro",
+    ],
+  },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */

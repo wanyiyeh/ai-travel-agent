@@ -87,6 +87,16 @@ describe("inNameScope by city", () => {
     ["西恩納", 5],
     ["維洛納", 5],
     ["五漁村", 3],
+    ["巴黎", 8],
+    ["尼斯", 4],
+    ["里昂", 4],
+    ["馬賽", 4],
+    ["亞維儂", 4],
+    ["史特拉斯堡", 4],
+    ["科瑪", 4],
+    ["波爾多", 4],
+    ["聖米歇爾山", 3],
+    ["安錫", 3],
   ])("asks %s's places for %i Wikipedia editions", (name, min) => {
     const city = { name, city: BANGKOK.city };
     expect(inNameScope(task({ sitelinks: min - 1 }), [city])).toBe(false);
@@ -356,6 +366,43 @@ describe("Italian cities (#738)", () => {
     ["那不勒斯", "n5"],
     ["錫耶納", "n8"],
     ["維羅納", "n10"],
+  ])("finds %s", (name, id) => {
+    expect(findCity(cities, name)?.id).toBe(id);
+  });
+});
+
+// Story: a trip to any of the ten cities finds its city in OSM (#753).
+describe("French cities (#753)", () => {
+  const city = (id: string, name: string): PackagedCity => ({
+    id,
+    place: "city",
+    name,
+    lat: 0,
+    lng: 0,
+  });
+  const cities = [
+    city("n1", "Paris"),
+    city("n2", "Nice"),
+    city("n3", "Lyon"),
+    city("n4", "Marseille"),
+    city("n5", "Avignon"),
+    city("n6", "Strasbourg"),
+    city("n7", "Colmar"),
+    city("n8", "Bordeaux"),
+    city("n9", "Le Mont-Saint-Michel"),
+    city("n10", "Annecy"),
+  ];
+
+  it("finds every scored city", () => {
+    expect(SCORED_CITIES.fr.map((name) => findCity(cities, name)?.id)).toEqual(
+      cities.map((c) => c.id),
+    );
+  });
+
+  it.each([
+    ["亞維農", "n5"],
+    ["斯特拉斯堡", "n6"],
+    ["柯爾馬", "n7"],
   ])("finds %s", (name, id) => {
     expect(findCity(cities, name)?.id).toBe(id);
   });

@@ -72,6 +72,8 @@ describe("isLocalFood", () => {
     ["cz", "czech"],
     ["it", "pizza;italian"],
     ["it", "regional"],
+    ["fr", "french;regional"],
+    ["fr", "crepe"],
   ])("in %s, %s is", (country, cuisine) => {
     expect(isLocalFood(country, cuisine)).toBe(true);
   });
@@ -92,9 +94,12 @@ describe("isLocalFood", () => {
     ["cz", "czech;pizza"],
     ["it", "pizza;kebab"],
     ["it", "sushi"],
+    ["it", "french"],
+    ["fr", "french;italian"],
+    ["fr", "vietnamese"],
     ["jp", undefined],
     // A country with no list of its own has only what says it is regional.
-    ["fr", "vietnamese"],
+    ["pt", "portuguese"],
   ])("in %s, %s is not", (country, cuisine) => {
     expect(isLocalFood(country, cuisine)).toBe(false);
   });
