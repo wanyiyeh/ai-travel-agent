@@ -18,6 +18,7 @@ import {
   isBoundaryDistrict,
   isDistrict,
   isFood,
+  isKnownGallery,
   isLandmark,
   isSight,
   placeTypesOf,
@@ -267,7 +268,8 @@ const detailOf = (p: PackagedPlace) =>
  * apart from them (BOUNDARY_DISTRICT_SHORTLIST_SIZE, ADR-0042): only a score
  * makes one a sight. A district mapped as both a point and a boundary takes
  * one place on the list, not two: in Singapore nearly all are, and the
- * repeats pushed 克拉碼頭 out (#675). `always` are the names of ALWAYS_SCORED.
+ * repeats pushed 克拉碼頭 out (#675). A known gallery is listed with the sights
+ * before its score makes it one (#744). `always` are the names of ALWAYS_SCORED.
  * Returned in an order that gives nothing away.
  */
 export function sightShortlist(
@@ -281,7 +283,11 @@ export function sightShortlist(
   );
   // A district scored before is a sight now; it is still listed as a district.
   const near = inReach.filter(
-    (p) => isSight(p) && !isFood(p) && !isDistrict(p) && !isLandmark(p),
+    (p) =>
+      (isSight(p) || isKnownGallery(p)) &&
+      !isFood(p) &&
+      !isDistrict(p) &&
+      !isLandmark(p),
   );
   const by = (key: (p: PackagedPlace) => number) => (list: PackagedPlace[]) =>
     list

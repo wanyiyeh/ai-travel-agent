@@ -88,6 +88,7 @@
 - 0078 [香港海洋公園優先給一天](0078-hong-kong-ocean-park-day-first.md)｜Accepted｜2027-01-01
 - 0079 [勾了水上或陸上活動，整趟至少在城市附近排一個](0079-nearby-activity-stop.md)｜Accepted｜2027-01-01
 - 0080 [原本就是景點的海灘、瀑布、海岬，只在旅客勾了活動時才算活動](0080-sights-count-as-ticked-activities.md)｜Accepted｜2027-01-02
+- 0082 [OSM 標成美術館的知名地點，由 Claude 評分決定是不是景點](0082-known-galleries-as-sights-by-claude-score.md)｜Accepted｜2027-01-02
 
 ## 模板
 
