@@ -5,6 +5,7 @@ import type {
   PlaceSource,
 } from "@/lib/placeSource";
 import { haversineKm } from "@/lib/geo";
+import { claudeSightScore } from "@/lib/osm/ranking";
 import { NEUTRAL_PREFERENCE_INTENT } from "@/lib/schemas";
 
 // ADR-0049 (#593): on an OSM trip the city's best known sight takes over the
@@ -212,7 +213,7 @@ describe("the city's best known sight on an OSM trip", () => {
   });
 
   it("changes nothing when it's already on the trip", async () => {
-    const second = place("Falls", 8.2, 9);
+    const second = place("Falls", 8.2, claudeSightScore(8));
     useSource("osm", [landmark(), second, ...TOWN, ...NEAR_SHRINE]);
     const { names } = await plan(1, { locked: ["osm:Shrine"] });
     expect(names[0]).not.toContain("Falls");
@@ -245,11 +246,41 @@ describe("the city's best known sight on an OSM trip", () => {
   it("changes nothing when the one left out is less famous than the best", async () => {
     useSource("osm", [
       place("Cathedral", 0.1, 10),
-      landmark({ fame: 9 }),
+      landmark({ fame: claudeSightScore(8) }),
       ...TOWN,
       ...NEAR_SHRINE,
     ]);
     expect((await plan(2)).names.flat()).not.toContain("Shrine");
+  });
+
+  // 徐尼格觀景台 and 皮拉圖斯山, a 9 each, out of 因特拉肯 and 琉森 (#779).
+  it("takes the day for one Claude scored 9, far from the lodging only", async () => {
+    const withShrineAt = (km: number) => [
+      place("Cathedral", 0.1, 10),
+      place("Shrine", km, claudeSightScore(9)),
+      ...TOWN,
+      place("Pagoda", km + 0.3, 4),
+    ];
+    useSource("osm", withShrineAt(8));
+    const far = (await plan(2)).names;
+    expect(far.flat()).toContain("Cathedral");
+    expect(far.filter((day) => day.includes("Shrine"))).toHaveLength(1);
+    useSource("osm", withShrineAt(-4.5));
+    expect((await plan(2)).names.flat()).not.toContain("Shrine");
+  });
+
+  it("takes the more famous of two left out, whichever the pool has first", async () => {
+    useSource("osm", [
+      place("Cathedral", 0.1, 10),
+      place("Fort", -8, claudeSightScore(9)),
+      place("Moat", -8.3, 4),
+      landmark(),
+      ...TOWN,
+      ...NEAR_SHRINE,
+    ]);
+    const names = (await plan(2)).names.flat();
+    expect(names).toContain("Shrine");
+    expect(names).not.toContain("Fort");
   });
 
   it("leaves a day planned around something else alone", async () => {

@@ -66,6 +66,30 @@ describe("placeTypesOf: monuments (#615)", () => {
   });
 });
 
+// 徐尼格觀景台 is tagged as its rack railway's upper station.
+describe("placeTypesOf: stations that are sights (#779)", () => {
+  const station = (score?: number, kind: Record<string, string> = {}) => ({
+    name: "Schynige Platte",
+    kind: { railway: "station", ...kind },
+    ...(score !== undefined ? { score } : {}),
+  });
+
+  it("makes a highly scored attraction a sight, not a station", () => {
+    expect(placeTypesOf(station(8, { tourism: "attraction" }))).toEqual([
+      "tourist_attraction",
+    ]);
+  });
+
+  it("keeps every other station one", () => {
+    for (const place of [
+      station(7, { tourism: "attraction" }),
+      station(undefined, { tourism: "attraction" }),
+      station(10),
+    ])
+      expect(placeTypesOf(place)).toContain("train_station");
+  });
+});
+
 describe("placeTypesOf: archaeological sites (#738)", () => {
   const site = (score?: number, kind: Record<string, string> = {}) => ({
     name: "Scavi archeologici di Ercolano",

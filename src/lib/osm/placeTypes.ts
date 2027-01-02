@@ -26,6 +26,12 @@ export const DISTRICT_MIN_SCORE = 6;
 const MONUMENT_MIN_SCORE = DISTRICT_MIN_SCORE;
 /** An archaeological site tagged as nothing else, from the same score (#738). */
 const ARCHAEOLOGICAL_SITE_MIN_SCORE = DISTRICT_MIN_SCORE;
+/**
+ * A station also tagged as an attraction is a sight, not a station, from this
+ * score: a mountain railway's upper end stands for its summit (徐尼格觀景台,
+ * 皮拉圖斯山), which was dropped as a station (#779).
+ */
+const STATION_SIGHT_MIN_SCORE = 8;
 const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
 /** The place type a district carries, in our own vocabulary (not Google's). */
 export const DISTRICT_TYPE = "district";
@@ -286,7 +292,11 @@ export function placeTypesOf(
     if ((place.score ?? 0) >= MONUMENT_MIN_SCORE)
       out.push("tourist_attraction");
   } else if (kind.historic === "castle") out.push("historical_landmark");
-  if (kind.railway === "station") out.push("train_station", "subway_station");
+  const stationIsSight =
+    kind.tourism === "attraction" &&
+    (place.score ?? 0) >= STATION_SIGHT_MIN_SCORE;
+  if (kind.railway === "station" && !stationIsSight)
+    out.push("train_station", "subway_station");
   if (isDistrict(place)) {
     out.push(DISTRICT_TYPE);
     if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE) {
