@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { ownChineseName, withStationSuffix } from "./ownChineseNames";
+import {
+  localNameFirst,
+  ownChineseName,
+  withStationSuffix,
+} from "./ownChineseNames";
 
 // Story: a trip to Hong Kong shows 紅磡, not 「紅磡 Hung Hom」 (#723).
 describe("ownChineseName", () => {
@@ -46,10 +50,26 @@ describe("ownChineseName", () => {
     ).toBeUndefined();
   });
 
-  it("is for Hong Kong and Macau only", () => {
+  it("is for places that name themselves in Chinese only", () => {
     const names = { name: "浅草寺", "name:zh": "浅草寺" };
     expect(ownChineseName(names, "jp")).toBeUndefined();
   });
+});
+
+// Story: a trip to Taipei shows the sign's name, not a mapper's wrong tag (#773).
+describe("localNameFirst", () => {
+  it("takes a name all in Chinese over the tags, in Taiwan", () => {
+    const names = { name: "芳珍蔬食", "name:zh-TW": "八方雲集" };
+    expect(localNameFirst(names, "tw")).toBe("芳珍蔬食");
+    expect(localNameFirst(names, "hk")).toBeUndefined();
+  });
+
+  it.each(["73 Steps", "すき家", "木思 MOST"])(
+    "leaves %s to the tags",
+    (name) => {
+      expect(localNameFirst({ name }, "tw")).toBeUndefined();
+    },
+  );
 });
 
 describe("withStationSuffix", () => {
