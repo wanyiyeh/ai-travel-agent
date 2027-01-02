@@ -21,6 +21,10 @@ const CASINO_HOTEL_REASON =
 const MACAU_HERITAGE_REASON =
   "Part of the Historic Centre of Macau, scored below the casino hotels";
 
+/** #744, the user's call on 2027-01-02. */
+const LONDON_SIGHT_REASON =
+  "A well-known London sight, scored below lesser ones";
+
 /** By OSM id. */
 export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
   n3393595444: { name: "Hang Cả", score: 3, reason: TAM_COC_BOAT_REASON },
@@ -53,6 +57,25 @@ export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
     name: "龍環葡韻住宅式博物館",
     score: 7,
     reason: "One of Macau's best-known sights, scored below the casino hotels",
+  },
+  w83488820: { name: "華萊士收藏館", score: 7, reason: LONDON_SIGHT_REASON },
+  n2647639741: {
+    name: "考陶爾德美術館",
+    score: 7,
+    reason: LONDON_SIGHT_REASON,
+  },
+  w4680891: { name: "大英圖書館", score: 7, reason: LONDON_SIGHT_REASON },
+  w33721672: { name: "皇家歌劇院", score: 7, reason: LONDON_SIGHT_REASON },
+  n10979384545: {
+    name: "利物浦市中心",
+    score: 5,
+    reason: "The whole city centre, not one stop",
+  },
+  n5568763423: {
+    name: "貝克街221B號",
+    score: 3,
+    reason:
+      "The address of the Sherlock Holmes Museum (n3916613190), not a second visit",
   },
 };
 
