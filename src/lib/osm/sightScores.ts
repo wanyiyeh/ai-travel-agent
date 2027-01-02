@@ -246,6 +246,7 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "Kleinmarkthalle", // Frankfurt
     "Plönlein", // Rothenburg
     "Deutsches Weihnachtsmuseum", // Rothenburg
+    "Reeperbahn", // Hamburg, no Wikidata entry in OSM
   ],
   // #773: temples and museums with an entry fill every large city's list.
   // 中正路 is 淡水老街 and 文化路 嘉義's night market (PLACE_NAME_OVERRIDES).
