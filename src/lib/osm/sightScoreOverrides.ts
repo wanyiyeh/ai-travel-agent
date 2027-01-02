@@ -81,6 +81,18 @@ export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
     reason:
       "The address of the Sherlock Holmes Museum (n3916613190), not a second visit",
   },
+  // #745
+  n11093476105: {
+    name: "Matterhorn",
+    score: 1,
+    reason:
+      "An unmarked viewpoint north of Zermatt, scored as if it were the mountain",
+  },
+  n11152889710: {
+    name: "Walk of Stars, Openair",
+    score: 1,
+    reason: "Some 30 km from Zermatt, and by its name part of a music festival",
+  },
   n4849777521: { name: "酋長岩", score: 3, reason: TAROKO_CLOSED_REASON },
   n4851114803: {
     name: "燕子口步道出口",

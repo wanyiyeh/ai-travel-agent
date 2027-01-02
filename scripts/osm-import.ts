@@ -64,6 +64,7 @@ const EXTRACTS: Record<string, Extract> = {
   sg: { path: "asia/malaysia-singapore-brunei", border: "r536780" },
   my: { path: "asia/malaysia-singapore-brunei", border: "r2108121" },
   cz: { path: "europe/czech-republic" },
+  ch: { path: "europe/switzerland" },
   hk: { path: "asia/china/hong-kong" },
   mo: { path: "asia/china/macau" },
   tw: { path: "asia/taiwan" },
@@ -435,7 +436,7 @@ async function main() {
   const args = argv.filter((a) => a !== "--local");
   if (args.length === 0)
     throw new Error(
-      "Usage: osm-import <jp|kr|th|vn|sg|my|hk|mo|tw|cz|it|gb>... [--local] | stats",
+      "Usage: osm-import <jp|kr|th|vn|sg|my|hk|mo|tw|cz|it|gb|ch>... [--local] | stats",
     );
   mkdirSync(CACHE_DIR, { recursive: true });
   const db = await ensureDatabase();

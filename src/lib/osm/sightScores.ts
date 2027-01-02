@@ -180,6 +180,17 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
   ],
   // #744, chosen by the user 2027-01-01.
   gb: ["倫敦", "愛丁堡", "約克", "巴斯", "牛津", "劍橋", "曼徹斯特", "利物浦"],
+  // #745, chosen by the user 2027-01-01.
+  ch: [
+    "蘇黎世",
+    "琉森",
+    "因特拉肯",
+    "格林德瓦",
+    "策馬特",
+    "伯恩",
+    "日內瓦",
+    "蒙特勒",
+  ],
 };
 
 /**
@@ -188,7 +199,8 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
  * entry in OSM, 下龍灣 and all of 沙壩's among them. In Singapore it is for
  * ALWAYS_SCORED, as in Hong Kong; in Malaysia for the likes of Kuching
  * Waterfront (#676), in Macau for resorts such as 澳門威尼斯人 (#729),
- * in Taiwan for most sights of the east coast and the islands (#773).
+ * in Switzerland for sights below its bar for a name (#745), in Taiwan for
+ * most sights of the east coast and the islands (#773).
  */
 export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   vn: 7,
@@ -196,6 +208,7 @@ export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   my: 7,
   hk: 7,
   mo: 7,
+  ch: 7,
   tw: 7,
 };
 
@@ -225,6 +238,22 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "昂坪纜車 Ngong Ping Cable Car",
     "淺水灣泳灘 Repulse Bay Beach",
     "石澳泳灘 Shek O Beach",
+  ],
+  // #745: summits, viewpoints and parks without an entry.
+  ch: [
+    "Lindenhof",
+    "Alter Botanischer Garten",
+    "Stanserhorn",
+    "Schilthorn",
+    "Thrill Walk",
+    "Niesen",
+    "Höhematte",
+    "Heimwehfluh",
+    "Foto-Spot Giessbachfall",
+    "First Cliff Walk by Tissot",
+    "Eispalast",
+    "Palais des Nations",
+    "Parc de la Perle-du-Lac",
   ],
   // #773: temples and museums with an entry fill every large city's list.
   // 中正路 is 淡水老街 and 文化路 嘉義's night market (PLACE_NAME_OVERRIDES).

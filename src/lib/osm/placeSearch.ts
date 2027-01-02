@@ -184,6 +184,18 @@ const CITY_ALIASES: Record<
   劍橋: { city: "Cambridge" },
   曼徹斯特: { city: "Manchester" },
   利物浦: { city: "Liverpool" },
+  // Switzerland (#745): by local name, whichever Chinese name OSM has.
+  蘇黎世: { city: "Zürich" },
+  琉森: { city: "Luzern" },
+  盧塞恩: { city: "Luzern" },
+  因特拉肯: { city: "Interlaken" },
+  格林德瓦: { city: "Grindelwald" },
+  格林德瓦爾德: { city: "Grindelwald" },
+  策馬特: { city: "Zermatt" },
+  采爾馬特: { city: "Zermatt" },
+  伯恩: { city: "Bern" },
+  日內瓦: { city: "Genève" },
+  蒙特勒: { city: "Montreux" },
   // Taiwan (#773): the form's places (airports.ts) that are a township's, or
   // of none OSM has a point for. Centres are the form's own.
   淡水: { city: "新北市", center: { lat: 25.1676, lng: 121.4456 } },

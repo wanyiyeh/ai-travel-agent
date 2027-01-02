@@ -218,6 +218,8 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "carvery",
     ],
   },
+  // No type: a Swiss day varies between German, French and Italian cooking.
+  ch: { cuisines: ["swiss", "fondue", "raclette", "cheese_fondue", "rösti"] },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */

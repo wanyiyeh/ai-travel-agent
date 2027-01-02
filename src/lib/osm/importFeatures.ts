@@ -243,6 +243,35 @@ export const NAMED_SIGHTS: Readonly<
     n2265081206: { tourism: "attraction" }, // 陽光港
     n5342286304: { tourism: "attraction" }, // 超級羊香蕉
   },
+  // #745: the summits, lakes and landmarks visitors go to. Peaks only seen
+  // from afar and lakes too large for one point are left out.
+  ch: {
+    n11184000039: { tourism: "attraction" }, // 皮拉圖斯山, its summit station
+    n26864447: { tourism: "attraction" }, // 瑞吉山
+    n426925725: { tourism: "attraction" }, // 弗羅納爾普施托克山
+    n31517556: { tourism: "attraction" }, // 古爾騰山
+    n26862632: { tourism: "attraction" }, // 布里恩茲羅特洪峰
+    n283740485: { tourism: "attraction" }, // 門利興山
+    n2302330743: { tourism: "attraction" }, // 哈德庫爾姆
+    n6037884622: { tourism: "attraction" }, // 徐尼格觀景台, its station
+    n4313036325: { tourism: "attraction" }, // 少女峰車站
+    n241018688: { tourism: "attraction" }, // 小馬特洪峰
+    n26864467: { tourism: "attraction" }, // 羅什德內山
+    w4806832: { tourism: "attraction" }, // 厄希嫩湖
+    w131711222: { tourism: "attraction" }, // 藍湖
+    r2192945: { tourism: "attraction" }, // 巴哈爾普湖
+    w34291839: { tourism: "attraction" }, // 利菲爾湖
+    w35329280: { tourism: "attraction" }, // 史特利湖
+    r4076935: { tourism: "attraction" }, // 特呂布湖
+    w254958900: { tourism: "attraction" }, // 聯邦宮
+    r2989491: { tourism: "attraction" }, // 食童噴泉
+    n846279674: { tourism: "attraction" }, // 跛腳椅
+    n36174871: { tourism: "attraction" }, // 宗教改革紀念碑
+    n1226470695: { tourism: "attraction" }, // 佛萊迪·墨裘瑞雕像
+    n745919883: { tourism: "attraction" }, // 聖貝亞圖斯洞
+    w1598563154: { tourism: "attraction" }, // 勞特布龍嫩山谷
+    n2903487307: { tourism: "attraction" }, // 萊辛巴赫瀑布
+  },
   // #773: mapped as villages, streets, land, lakes, lighthouses or shops.
   // 白楊步道 and 九曲洞 are left out: closed since the 2024 earthquake.
   tw: {
@@ -308,6 +337,8 @@ export const OUTLINE_SIGHTS: Readonly<
  * 龐貝's has 2 Wikipedia editions, too few for a name, and the city's 122.
  * The United Kingdom's have no entry in OSM, or the building's instead of the
  * museum's or gallery's (#744, the user agreed, 2027-01-01).
+ * 皮拉圖斯山 and 徐尼格觀景台 are read from a station, which names the station
+ * or its railway (#745).
  */
 export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
@@ -336,6 +367,7 @@ export const WIKIDATA_CORRECTIONS: Readonly<
     r18331224: "Q691283", // 劍橋大學聖約翰學院
     n6970472925: "Q479469", // 艾比路: the crossing visitors go to, not the road
   },
+  ch: { n11184000039: "Q15265", n6037884622: "Q661856" },
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
@@ -347,6 +379,7 @@ export const LANDMARK_COUNTRIES: readonly string[] = [
   "tw",
   "cz",
   "gb",
+  "ch",
 ];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
