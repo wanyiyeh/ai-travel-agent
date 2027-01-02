@@ -106,6 +106,12 @@ export interface NearbyQuery {
    * a trip may use unasked (ADR-0065). Only an OpenStreetMap source gets it.
    */
   extraTypes?: true;
+  /**
+   * Also sights that are of these types by their category alone (白良濱, an
+   * attraction and a beach), with the types on the result (#769): for the
+   * activities the traveler ticked. Only an OpenStreetMap source gets it.
+   */
+  activities?: true;
 }
 
 /** What is known of getting to a place, which its position doesn't say. */
@@ -220,6 +226,12 @@ export interface PlaceSource {
    * doesn't have. Only an OpenStreetMap source has it (ADR-0065).
    */
   accessOf?(placeId: string): PlaceAccess | undefined;
+  /**
+   * The types one of its sights also is by its category, which `lookup` and
+   * the searches leave out (NearbyQuery.activities). Only an OpenStreetMap
+   * source has it.
+   */
+  categoryTypesOf?(placeId: string): readonly string[];
   /**
    * The top sights a short way out of a city, for a day trip, the best known
    * first (ADR-0055). Only a source with its own scores has it.
