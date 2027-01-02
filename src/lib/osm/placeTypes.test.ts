@@ -92,3 +92,25 @@ describe("placeTypesOf: archaeological sites (#738)", () => {
     ]);
   });
 });
+
+describe("placeTypesOf: galleries (#744)", () => {
+  const gallery = (score?: number, tags?: Record<string, string>) => ({
+    name: "National Gallery",
+    kind: { tourism: "gallery" },
+    tags: tags ?? { wikidata: "Q180788" },
+    ...(score !== undefined ? { score } : {}),
+  });
+
+  it("makes a highly scored one a sight", () => {
+    expect(placeTypesOf(gallery(6))).toEqual([
+      "art_gallery",
+      "tourist_attraction",
+    ]);
+  });
+
+  it("leaves the rest out of the sights", () => {
+    expect(placeTypesOf(gallery())).toEqual(["art_gallery"]);
+    expect(placeTypesOf(gallery(5))).toEqual(["art_gallery"]);
+    expect(placeTypesOf(gallery(9, {}))).toEqual(["art_gallery"]);
+  });
+});
