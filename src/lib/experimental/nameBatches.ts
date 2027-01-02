@@ -42,7 +42,9 @@ export const NAMES_PER_BATCH = 100;
  * chapels and ordinary buildings (#737, 2027-01-01), and around Italy's cities
  * small churches and palaces (#738, the user agreed, 2027-01-01). 拿坡里 and
  * 波西塔諾 reach the same places, so the lower of the two would decide for
- * both: keep them equal. One everywhere else.
+ * both: keep them equal. Around France's cities it is village churches,
+ * castles and suburban stations (#753, the user agreed, 2027-01-02). One
+ * everywhere else.
  */
 const MIN_SITELINKS: Readonly<Record<string, number>> = {
   曼谷: 3,
@@ -57,6 +59,16 @@ const MIN_SITELINKS: Readonly<Record<string, number>> = {
   西恩納: 5,
   維洛納: 5,
   五漁村: 3,
+  巴黎: 8,
+  尼斯: 4,
+  里昂: 4,
+  馬賽: 4,
+  亞維儂: 4,
+  史特拉斯堡: 4,
+  科瑪: 4,
+  波爾多: 4,
+  聖米歇爾山: 3,
+  安錫: 3,
 };
 
 /**

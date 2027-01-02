@@ -87,6 +87,16 @@ describe("inNameScope by city", () => {
     ["西恩納", 5],
     ["維洛納", 5],
     ["五漁村", 3],
+    ["巴黎", 8],
+    ["尼斯", 4],
+    ["里昂", 4],
+    ["馬賽", 4],
+    ["亞維儂", 4],
+    ["史特拉斯堡", 4],
+    ["科瑪", 4],
+    ["波爾多", 4],
+    ["聖米歇爾山", 3],
+    ["安錫", 3],
   ])("asks %s's places for %i Wikipedia editions", (name, min) => {
     const city = { name, city: BANGKOK.city };
     expect(inNameScope(task({ sitelinks: min - 1 }), [city])).toBe(false);
