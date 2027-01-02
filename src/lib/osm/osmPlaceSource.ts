@@ -36,6 +36,7 @@ import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
 import { withoutFalseLodging } from "./lodgingExclusions";
 import { createNearbyLandmarks } from "./nearbyLandmarks";
+import { isPlannedOnlyWhenAsked } from "./notPlannedUnasked";
 import { OPENING_HOURS_OVERRIDES } from "./openingHoursOverrides";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
@@ -48,7 +49,8 @@ import {
 } from "./placeSearch";
 import { safeWebsite } from "./placeDetails";
 import { categoryTypesOf, placeTypesOf } from "./placeTypes";
-import { createOsmRanking } from "./ranking";
+import { createOsmRanking, fameScore } from "./ranking";
+import { isDomesticSearch, withDomesticTypes } from "./taiwanPlaceTypes";
 import { isVegetarianOnly } from "./vegetarianOnly";
 
 /** Grid cell size for the spatial index; about 11 km north to south. */
@@ -131,10 +133,13 @@ export function createOsmPlaceSource(
     files.flatMap((f) => f.places.map((p) => [p.id, f.country] as const)),
   );
   const typesOf = new Map(
-    places.map((p) => [
-      p.id,
-      mealTypesOf(countryOf.get(p.id), p, placeTypesOf(p)),
-    ]),
+    places.map((p) => {
+      const country = countryOf.get(p.id);
+      return [
+        p.id,
+        withDomesticTypes(country, p, mealTypesOf(country, p, placeTypesOf(p))),
+      ];
+    }),
   );
   const placeById = new Map(places.map((p) => [p.id, p]));
   const cityById = new Map(cities.map((c) => [c.id, c]));
@@ -248,7 +253,9 @@ export function createOsmPlaceSource(
       // of a trip is the same with and without them in the file.
       // A sight is found by its category only for an activity the traveler
       // ticked, and like any beach only with a Wikidata entry (ADR-0073).
-      const inCircle = within(q.coords, q.radiusM);
+      const inCircle = within(q.coords, q.radiusM).filter(
+        (p) => !isPlannedOnlyWhenAsked(p),
+      );
       const byCategory = new Map<string, string[]>();
       if (q.activities)
         for (const p of inCircle) {
@@ -265,9 +272,15 @@ export function createOsmPlaceSource(
               : types(p).some((t) => q.types.includes(t)))),
       );
       const order = q.vegetarianLast ? rankVegetarianLast : rank;
-      const found = await toCandidates(
-        order(matched, q.coords).slice(0, q.maxCount),
-      );
+      const ordered = order(matched, q.coords);
+      // Most of these are equally unknown, and `rank` puts one with an English
+      // name first: 新竹's dinner went 11 km out, past a night market in town.
+      if (isDomesticSearch(q.types)) {
+        const km = (p: PackagedPlace) =>
+          haversineKm(q.coords.lat, q.coords.lng, p.lat, p.lng);
+        ordered.sort((a, b) => fameScore(b) - fameScore(a) || km(a) - km(b));
+      }
+      const found = await toCandidates(ordered.slice(0, q.maxCount));
       // With those types on it, so a beach still waits for warm weather.
       return found.map((c) => {
         const also = byCategory.get(c.placeId);
@@ -291,7 +304,8 @@ export function createOsmPlaceSource(
             // viewpoint on 藻岩山 rather than its peak (#686).
             within(q.coords, NAME_SEARCH_MAX_KM * 1000).filter(
               (p) =>
-                (q.asked === true || mayPlanUnasked(p)) &&
+                (q.asked === true ||
+                  (mayPlanUnasked(p) && !isPlannedOnlyWhenAsked(p))) &&
                 (!q.sightsOnly || mayBeSight(p)),
             ),
             cities,

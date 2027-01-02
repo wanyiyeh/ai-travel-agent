@@ -206,13 +206,14 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
    - `src/lib/osm/importFeatures.ts` 的 `NAMED_SIGHTS`：標籤不在匯入範圍的知名景點，用 OSM 編號指名（[ADR-0077](adr/0077-named-osm-sights.md)）。匯入時印出找不到的編號，要到 OSM 查新的編號更新。評分前先用免費的 `npm run osm-score -- <國家> --show=<城市>` 確認知名景點都在名單裡。
    - 當地文字台灣旅客看不懂的，比照泰文加進 `src/lib/osm/placeSearch.ts` 的 `displayNameOf`（改顯示英文名）與 `src/lib/experimental/osmNames.ts` 的 `FOREIGN_SCRIPT`（譯名不能殘留）。
 2. `npm run osm-import -- <國家>`，再 `npm run osm-import -- stats` 看各類別的筆數是否合理。
-3. `npm run osm-names -- wikidata`：抓知名度、現成的中文名與座標。
+3. `npm run osm-names -- wikidata <國家>`：抓知名度、現成的中文名與座標。不加國家會抓所有已匯入國家缺的編號。同時間只跑一個（Wikimedia 要求一次一個請求）。
 4. **名稱**：
    - `npm run osm-names -- batches <國家> --city=<城市>` 匯出一個城市，不加 `--city` 就是全部。找不到熱門城市時會停下來，回第 1 步補 `CITY_ALIASES`。
    - 請 session 照每個 `batch-*.md` 裡的規則，把回覆存成同名的 `.json`。先做一個城市給使用者看過，再做其他城市。
    - `npm run osm-names -- import <資料夾>` 檢查後併入 `.cache/osm/names/<國家>.csv`，印出退回的地點與原因。使用者改過的名稱在檔裡標 `source=human`，之後匯入不會覆蓋。OSM 自帶的繁體名稱有錯時，名稱檔蓋不過它，改加進 `src/lib/osm/placeNameOverrides.ts` 再打包。
 5. `npm run osm-package -- <國家> .cache/osm/names/<國家>.csv`：打包。
 6. 評分與介紹：照上面「更新 OSM 地點檔」的第 5、6 步，介紹用 session 寫。評分要付費，先問（R1）。
+   有季節性停駛或休業的國家（瑞士的登山鐵道、峽谷、城堡），評分後列出高分但 OSM 沒寫營業時間的景點，到官方網站查開放期間，記進 `src/lib/osm/openingHoursOverrides.ts`；沒記的會被當成整年都開。日期每年會差幾天，冬天新一季公布後再查一次。
 7. **試排**：本機 `.env` 的 `OSM_PLACE_COUNTRIES` 加上國家代碼，暫時不設 `R2_*`（否則讀的是 R2 的地點檔），用 `npm run dev:mock` 以管理者帳號產生兩個城市的行程。Claude 是真的，先問（R1）。使用者依 [ADR-0020](adr/0020-osm-by-country-after-quality-gate.md) 的三項標準（景點、餐廳、名稱）判斷。
 8. 通過後 `npm run osm-upload -- <國家> --yes`。程式合併、部署後，才在 Vercel 的 `OSM_PLACE_COUNTRIES` 加上國家給管理者試用，見「開放或關掉 OSM 行程」。
 9. 備份 `.cache/osm/names/<國家>.csv`：它不進 git，`osm-download` 也補不回來。

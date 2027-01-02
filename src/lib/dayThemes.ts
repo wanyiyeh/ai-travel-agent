@@ -1,3 +1,4 @@
+import { OLD_STREET_TYPE } from "@/lib/osm/taiwanPlaceTypes";
 import type { DurationCategory } from "@/lib/scheduler/assignTimeSlots";
 
 // One theme per sightseeing day, rotating through the traveler's interests
@@ -5,7 +6,8 @@ import type { DurationCategory } from "@/lib/scheduler/assignTimeSlots";
 // candidate pool (one extra Nearby Search per city, cached) and most of the
 // day's stops come from it; the rest stay popular sights.
 
-export type ThemeKey = "culture" | "nature" | "shopping" | "food" | "kids" | "old_street" | "pets";
+export type ThemeKey =
+  "culture" | "nature" | "shopping" | "food" | "kids" | "old_street" | "pets";
 
 type Theme = {
   /** Day title after the city name: 「東京 文化巡禮」. */
@@ -15,9 +17,13 @@ type Theme = {
   /**
    * What Google has no type for, searched by text naming the city (「宜蘭 老街」),
    * each kept within `km` of the center — Text Search only leans towards it.
-   * `domestic`: a trip in Taiwan, where a 商店街 is a 老街.
+   * `domestic`: a trip in Taiwan, where a 商店街 is a 老街. `osmType`: the
+   * type an OpenStreetMap trip searches for instead; Google has none for it.
    */
-  textSearches?: (city: string, domestic: boolean) => { query: string; km: number }[];
+  textSearches?: (
+    city: string,
+    domestic: boolean,
+  ) => { query: string; km: number; osmType?: string }[];
   /** A place is on theme when any of its Google types is here... */
   matchTypes: string[];
   /** ...or its name matches. */
@@ -35,20 +41,60 @@ type Theme = {
 // Temples, shrines and castles aren't searched for (a shrine search returns
 // dozens of tiny neighborhood shrines) but count as culture when the popular
 // pool has them — in Asian cities they're most of what cultural sightseeing is.
-const PLACES_OF_WORSHIP = ["buddhist_temple", "shinto_shrine", "hindu_temple", "church", "mosque", "synagogue", "place_of_worship"];
+const PLACES_OF_WORSHIP = [
+  "buddhist_temple",
+  "shinto_shrine",
+  "hindu_temple",
+  "church",
+  "mosque",
+  "synagogue",
+  "place_of_worship",
+];
 
 export const THEMES: Record<ThemeKey, Theme> = {
   culture: {
     label: "文化巡禮",
-    searchTypes: ["museum", "art_museum", "art_gallery", "historical_place", "historical_landmark", "monument"],
-    matchTypes: ["museum", "art_museum", "history_museum", "art_gallery", "historical_place", "historical_landmark", "monument", "castle", ...PLACES_OF_WORSHIP],
+    searchTypes: [
+      "museum",
+      "art_museum",
+      "art_gallery",
+      "historical_place",
+      "historical_landmark",
+      "monument",
+    ],
+    matchTypes: [
+      "museum",
+      "art_museum",
+      "history_museum",
+      "art_gallery",
+      "historical_place",
+      "historical_landmark",
+      "monument",
+      "castle",
+      ...PLACES_OF_WORSHIP,
+    ],
     boostCategories: ["museum", "temple", "landmark"],
   },
   nature: {
     label: "自然漫遊",
     searchTypes: ["park", "garden", "botanical_garden", "observation_deck"],
-    matchTypes: ["park", "garden", "botanical_garden", "national_park", "state_park", "observation_deck", "scenic_spot"],
-    coreTypes: ["park", "garden", "botanical_garden", "national_park", "state_park", "scenic_spot"],
+    matchTypes: [
+      "park",
+      "garden",
+      "botanical_garden",
+      "national_park",
+      "state_park",
+      "observation_deck",
+      "scenic_spot",
+    ],
+    coreTypes: [
+      "park",
+      "garden",
+      "botanical_garden",
+      "national_park",
+      "state_park",
+      "scenic_spot",
+    ],
     boostCategories: ["park", "viewpoint"],
   },
   // 購物 (2026-10-11): department stores and malls by type; shopping streets,
@@ -58,7 +104,9 @@ export const THEMES: Record<ThemeKey, Theme> = {
     label: "購物散策",
     searchTypes: ["shopping_mall", "department_store"],
     textSearches: (city, domestic) => [
-      { query: `${city} ${domestic ? "老街" : "商店街"}`, km: 10 },
+      domestic
+        ? { query: `${city} 老街`, km: 10, osmType: OLD_STREET_TYPE }
+        : { query: `${city} 商店街`, km: 10 },
       { query: `${city} 選物店`, km: 10 },
       { query: `${city} 購物商圈`, km: 10 },
       // Most are out of town; 御殿場 is 100km from 東京.
@@ -74,9 +122,10 @@ export const THEMES: Record<ThemeKey, Theme> = {
       "home_goods_store",
       "discount_store",
       "drugstore",
+      OLD_STREET_TYPE,
     ],
     matchName: /商店街|老街|outlet|アウトレット|選物|商圈|購物|文創|藥妝/i,
-    coreTypes: ["shopping_mall", "department_store"],
+    coreTypes: ["shopping_mall", "department_store", OLD_STREET_TYPE],
     boostCategories: ["shopping"],
   },
   // 親子 (plan/form-preference-wiring.md 1.5). Only types seen in real cached
@@ -84,8 +133,22 @@ export const THEMES: Record<ThemeKey, Theme> = {
   // planetarium / wildlife_park never came up.
   kids: {
     label: "親子同樂",
-    searchTypes: ["zoo", "aquarium", "amusement_park", "water_park", "playground", "indoor_playground"],
-    matchTypes: ["zoo", "aquarium", "amusement_park", "water_park", "playground", "indoor_playground"],
+    searchTypes: [
+      "zoo",
+      "aquarium",
+      "amusement_park",
+      "water_park",
+      "playground",
+      "indoor_playground",
+    ],
+    matchTypes: [
+      "zoo",
+      "aquarium",
+      "amusement_park",
+      "water_park",
+      "playground",
+      "indoor_playground",
+    ],
     boostCategories: ["park"],
   },
   // 寵物 (國內, plan 1.5): both types came up in cached results.
@@ -101,8 +164,11 @@ export const THEMES: Record<ThemeKey, Theme> = {
     searchTypes: [],
     // A bare 「老街」 near 宜蘭 came back with 深坑 and 湖口 only, neither in 宜蘭;
     // 頭城老街 is 16km from 宜蘭's centre.
-    textSearches: (city) => [{ query: `${city} 老街`, km: 20 }],
-    matchTypes: [],
+    textSearches: (city) => [
+      { query: `${city} 老街`, km: 20, osmType: OLD_STREET_TYPE },
+    ],
+    // 神農街 and 墾丁大街 are ones by type only.
+    matchTypes: [OLD_STREET_TYPE],
     matchName: /老街/,
     boostCategories: ["shopping"],
   },
@@ -143,7 +209,9 @@ const TAG_TO_THEME: Record<string, ThemeKey> = {
 
 /** The traveler's themes in the order they were given, each once. */
 export function themesOf(interestBoost: string[]): ThemeKey[] {
-  const keys = interestBoost.map((tag) => TAG_TO_THEME[tag]).filter((k): k is ThemeKey => k !== undefined);
+  const keys = interestBoost
+    .map((tag) => TAG_TO_THEME[tag])
+    .filter((k): k is ThemeKey => k !== undefined);
   return [...new Set(keys)];
 }
 
@@ -158,16 +226,22 @@ export function dayThemeKeys(
   themes: ThemeKey[],
   dayCount: number,
   firstIndex = 0,
-  ownTitleDays: ReadonlySet<number> = new Set()
+  ownTitleDays: ReadonlySet<number> = new Set(),
 ): (ThemeKey | undefined)[] {
   let next = firstIndex;
   return Array.from({ length: dayCount }, (_, i) =>
-    themes.length > 0 && !ownTitleDays.has(i) ? themes[next++ % themes.length] : undefined
+    themes.length > 0 && !ownTitleDays.has(i)
+      ? themes[next++ % themes.length]
+      : undefined,
   );
 }
 
 // Types every place has, which say nothing about what it is.
-const GENERIC_TYPES = new Set(["tourist_attraction", "point_of_interest", "establishment"]);
+const GENERIC_TYPES = new Set([
+  "tourist_attraction",
+  "point_of_interest",
+  "establishment",
+]);
 
 /**
  * Whether a place is what the theme is about, by its first type that says
@@ -176,15 +250,29 @@ const GENERIC_TYPES = new Set(["tourist_attraction", "point_of_interest", "estab
  * 東京鐵塔 came back first, an observation deck — so isOnTheme alone can't
  * tell the theme's most popular place.
  */
-export function isCoreOfTheme(types: string[] | undefined, theme: ThemeKey, name?: string): boolean {
+export function isCoreOfTheme(
+  types: string[] | undefined,
+  theme: ThemeKey,
+  name?: string,
+): boolean {
   const { matchTypes, coreTypes, matchName } = THEMES[theme];
   const first = (types ?? []).find((t) => !GENERIC_TYPES.has(t));
-  return (first !== undefined && (coreTypes ?? matchTypes).includes(first)) || Boolean(name && matchName?.test(name));
+  return (
+    (first !== undefined && (coreTypes ?? matchTypes).includes(first)) ||
+    Boolean(name && matchName?.test(name))
+  );
 }
 
-export function isOnTheme(types: string[] | undefined, theme: ThemeKey, name?: string): boolean {
+export function isOnTheme(
+  types: string[] | undefined,
+  theme: ThemeKey,
+  name?: string,
+): boolean {
   const { matchTypes, matchName } = THEMES[theme];
-  return (types ?? []).some((t) => matchTypes.includes(t)) || Boolean(name && matchName?.test(name));
+  return (
+    (types ?? []).some((t) => matchTypes.includes(t)) ||
+    Boolean(name && matchName?.test(name))
+  );
 }
 
 /**
@@ -202,10 +290,13 @@ const INTEREST_BOOST_WEIGHT = 1.5;
  * own (the transit day's arrival stops and the return day), so they still
  * lean toward the traveler's interests.
  */
-export function interestWeightsOf(interestBoost: string[]): Record<string, number> {
+export function interestWeightsOf(
+  interestBoost: string[],
+): Record<string, number> {
   const weights: Record<string, number> = {};
   for (const theme of themesOf(interestBoost)) {
-    for (const category of THEMES[theme].boostCategories) weights[category] = INTEREST_BOOST_WEIGHT;
+    for (const category of THEMES[theme].boostCategories)
+      weights[category] = INTEREST_BOOST_WEIGHT;
   }
   return weights;
 }

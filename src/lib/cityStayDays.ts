@@ -76,6 +76,7 @@ import {
   isHotSpringStay,
   nightMarketDays,
   nightMarketDinner,
+  nightMarketEvenings,
 } from "@/lib/domesticInterests";
 import {
   findNightDistrict,
@@ -800,17 +801,19 @@ export async function buildStayDays(
       : null;
   if (interestCenter && placeSourceForInterests) {
     if (wants("night_market")) {
-      const days = nightMarketDays(count);
       const markets = await findNightMarkets(
         interestCenter,
         placeSourceForInterests,
-        days.length,
+        nightMarketDays(count).length,
         usedPlaceIds,
       );
-      markets.forEach((market, k) => {
-        nightMarketByDay.set(days[k], nightMarketDinner(market));
+      const dates = Array.from({ length: count }, (_, i) =>
+        dateOfTripDay(ctx.departureDate, firstDayNumber + i),
+      );
+      for (const [day, market] of nightMarketEvenings(markets, dates)) {
+        nightMarketByDay.set(day, nightMarketDinner(market));
         usedPlaceIds.add(market.placeId);
-      });
+      }
     }
     if (wants("hot_spring") && !isHotSpringStay(accommodation?.name)) {
       const soak = await findHotSpringSoak(
@@ -861,9 +864,12 @@ export async function buildStayDays(
     if (!center) return undefined;
     const place =
       chosen ??
-      (await findNightDistrict(center, placeSource, usedPlaceIds).catch(
-        () => undefined,
-      ));
+      (await findNightDistrict(
+        center,
+        placeSource,
+        usedPlaceIds,
+        nightMarketByDay.size > 0,
+      ).catch(() => undefined));
     if (!place) return undefined;
     const dayIndex = nightDistrictDayIndex(
       sightseeingEvents.map((e) => e.fixed),

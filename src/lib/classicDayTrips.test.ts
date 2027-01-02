@@ -390,6 +390,42 @@ describe("findClassicDayTrip", () => {
     expect(await townFrom(placeSource)).toBe("甲米");
   });
 
+  // Story: a day out of 台東 never needs a boat or a flight (#787).
+  it("skips an island off Taiwan, on an OpenStreetMap trip only", async () => {
+    const taiwan: typeof towns = {
+      蘭嶼: { lat: 22.0446, lng: 121.5482 }, // ~94km, by boat or plane
+      三仙台: { lat: 23.1235, lng: 121.4125 }, // ~47km up the coast
+    };
+    findUniqueMock.mockResolvedValue({
+      list: JSON.stringify({
+        trips: Object.keys(taiwan).map((town) => ({
+          town,
+          sights: [`${town} 1`, `${town} 2`],
+          interests: [],
+        })),
+      }),
+    });
+    cityCenterMock.mockImplementation(async (town: string) => taiwan[town]);
+    textSearchMock.mockImplementation(
+      async (name: string, center: { lat: number; lng: number }) => [
+        sight(name, center),
+      ],
+    );
+    const townFrom = async (source: typeof placeSource) =>
+      (
+        await findClassicDayTrip(
+          "台東",
+          { lat: 22.7934, lng: 121.1233 },
+          source,
+          [],
+          "m",
+          new Set(),
+        )
+      )?.town;
+    expect(await townFrom({ ...placeSource, name: "osm" })).toBe("三仙台");
+    expect(await townFrom(placeSource)).toBe("蘭嶼");
+  });
+
   it("doesn't take a sight found far from the town", async () => {
     findUniqueMock.mockResolvedValue({
       list: JSON.stringify({ trips: [list.trips[2]] }),

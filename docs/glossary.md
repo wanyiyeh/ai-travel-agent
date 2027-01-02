@@ -57,6 +57,9 @@
 | 營業時間       | `openingHours` / `isClosedOn` / `isOpenAt`                       | OSM 地點的 `opening_hours` 原始字串；排程用 `src/lib/osm/openingHours.ts` 判斷某天公休、某時開不開，看不懂就是「不知道」（ADR-0033）                          |
 | 街區           | `districts` / `isDistrict` / `district`                          | OSM 有 wikidata 的地名（仁寺洞、三清洞）；地點檔的類別是 `districts`、地點種類是 `district`，Claude 評到門檻才算景點（ADR-0034）                              |
 | 夜間街區       | `night` / `NIGHT_DISTRICT_TYPE` / `night_district`               | Claude 標為晚上才值得去的街區或酒吧街（新宿黃金街）；地點檔的欄位是 `night`，地點種類多一個 `night_district`，排成晚餐後的固定行程（ADR-0035）                |
+| 夜市           | `NIGHT_MARKET_TYPE` / `night_market`                             | OSM 台灣行程的地點種類，依名稱加上（`src/lib/osm/taiwanPlaceTypes.ts`）；勾選夜市時排成晚餐                                                                   |
+| 老街           | `OLD_STREET_TYPE` / `old_street`                                 | 同上；名稱看不出來的（神農街、墾丁大街）依 OSM id 列出；也是偏好選項的代碼                                                                                    |
+| 溫泉住宿       | `HOT_SPRING_HOTEL_TYPE` / `hot_spring_hotel`                     | 同上；名稱有溫泉或湯的住宿，勾選溫泉時優先                                                                                                                    |
 | 地標           | `landmarks` / `isLandmark`                                       | OSM 只標成建築、帶 wikidata 的知名地點（東大門設計廣場、崇禮門）；地點檔的類別是 `landmarks`，Claude 評到門檻才算景點，目前收韓國與日本（ADR-0043、ADR-0066） |
 | 抵達位置       | `arrival` / `needsArrival`                                       | 旅客到得了湖泊、國家公園等範圍型地點的那一點（碼頭、纜車站、遊客中心、展望台）；地點檔的欄位是 `arrival`，存那個地點的 id，座標也改用它的（ADR-0065）         |
 | 風險分類       | `PlaceRisk` / `riskOf`                                           | 補收類型能不能自動排：`general` 可以、`high` 要有到得了的證據、`reference`（山頂、火山）不排、`arrival` 只當抵達位置（ADR-0065）                              |

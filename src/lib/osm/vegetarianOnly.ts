@@ -14,6 +14,14 @@ const LOCAL_WORDS: Record<string, readonly string[]> = {
   my: ["sayuran", "vege"],
   cz: ["veget", "vegetariánská"],
   it: ["vegetariano", "vegetariana", "vegano", "vegana", "veg", "veggy"],
+  // German and French.
+  ch: [
+    "vegetarisch",
+    "vegetarische",
+    "vegetarisches",
+    "végétarien",
+    "végétarienne",
+  ],
 };
 /**
  * The same where names are written without spaces (#729), found anywhere in
