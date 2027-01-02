@@ -601,3 +601,36 @@ describe("a named sight mapped as a settlement", () => {
     expect(featureToRow(feature(1), "tw")?.table).toBe("city");
   });
 });
+
+// Story: Prague's 舊城廣場 is a sight, and the hundreds of other squares are
+// not imported (#737).
+describe("Czech squares named as sights", () => {
+  const square = (id: number, tags: Record<string, string> = {}) => ({
+    type: "Feature" as const,
+    geometry: {
+      type: "Point" as const,
+      coordinates: [14.421, 50.087] as [number, number],
+    },
+    properties: {
+      "@type": "relation",
+      "@id": id,
+      name: "Staroměstské náměstí",
+      place: "square",
+      ...tags,
+    },
+  });
+
+  it("imports a named square as a sight, and no other one", () => {
+    expect(featureToRow(square(2362716), "cz")).toMatchObject({
+      table: "place",
+      row: { categories: ["sights"] },
+    });
+    expect(featureToRow(square(1), "cz")).toBeUndefined();
+  });
+
+  it("gives 協和廣場 the Wikidata entry OSM lacks", () => {
+    expect(featureToRow(square(4104361), "cz")).toMatchObject({
+      row: { tags: { wikidata: "Q43588968" } },
+    });
+  });
+});

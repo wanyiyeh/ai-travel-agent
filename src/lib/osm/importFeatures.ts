@@ -202,6 +202,18 @@ export const NAMED_SIGHTS: Readonly<
     // 貓空纜車: drawn from 動物園 to 貓空, the end visitors go for.
     w71266575: { tourism: "attraction", atLineEnd: true },
   },
+  // #737: squares chosen by the user; Prague alone has hundreds, so place=square
+  // is not imported. 十字軍廣場 and 摩拉維亞廣場 are imported by their own tags.
+  cz: {
+    r3366641: { tourism: "attraction" }, // 布拉格的瓦茨拉夫廣場
+    r2362716: { tourism: "attraction" }, // 布拉格的舊城廣場
+    r4270084: { tourism: "attraction" }, // 布拉格的城堡廣場
+    r6750981: { tourism: "attraction" }, // 布拉格的小城廣場
+    r4104361: { tourism: "attraction" }, // 庫倫洛夫的協和廣場
+    w1306223603: { tourism: "attraction" }, // 卡羅維瓦利的劇院廣場
+    w4934858: { tourism: "attraction" }, // 布爾諾的自由廣場
+    w8153695: { tourism: "attraction" }, // 布爾諾的捲心菜市場
+  },
 };
 
 /**
@@ -240,6 +252,7 @@ export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   it: { w26707240: "Q43332" },
+  cz: { r4104361: "Q43588968" }, // 協和廣場 has no entry in OSM (#737)
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
