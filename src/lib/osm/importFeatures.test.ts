@@ -609,3 +609,28 @@ describe("Dutch sights the tags alone miss (#756)", () => {
     });
   });
 });
+
+// Story: 西門町 is mapped as a village, and is a sight all the same (#773).
+describe("a named sight mapped as a settlement", () => {
+  const feature = (id: number) => ({
+    type: "Feature" as const,
+    geometry: {
+      type: "Point" as const,
+      coordinates: [121.507, 25.043] as [number, number],
+    },
+    properties: {
+      "@type": "node",
+      "@id": id,
+      name: "西門町",
+      place: "village",
+    },
+  });
+
+  it("is a place, where any other village is a city", () => {
+    expect(featureToRow(feature(2774537348), "tw")).toMatchObject({
+      table: "place",
+      row: { categories: ["sights"] },
+    });
+    expect(featureToRow(feature(1), "tw")?.table).toBe("city");
+  });
+});

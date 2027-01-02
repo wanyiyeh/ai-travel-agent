@@ -120,6 +120,33 @@ export const rounds: Round[] = [
       },
     ],
   },
+  {
+    topic: "destination-first",
+    round: "pick",
+    archived: true,
+    title: "新流程：目的地、挑選、確認",
+    question:
+      "推薦的地方怎麼分組，旅客最快挑到想去的？（#805，其餘三個版本相同）",
+    variants: [
+      {
+        id: "sections",
+        label: "分類分段",
+        hypothesis:
+          "經典、美食街區、當季、近郊各一段，先露三個；一眼看到有哪些玩法，但頁面最長。",
+      },
+      {
+        id: "tabs",
+        label: "分類切換",
+        hypothesis: "一份短清單加分類切換；最省高度，但要切換才看得到其他類。",
+      },
+      {
+        id: "areas",
+        label: "依區域",
+        hypothesis:
+          "同一區放一起，說明會盡量排同一天；幫不熟的人建立方位感，但要先知道區名才有感覺。",
+      },
+    ],
+  },
 ];
 
 export function findRound(topic: string, round: string) {

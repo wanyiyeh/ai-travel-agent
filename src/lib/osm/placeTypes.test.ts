@@ -66,6 +66,30 @@ describe("placeTypesOf: monuments (#615)", () => {
   });
 });
 
+// 徐尼格觀景台 is tagged as its rack railway's upper station.
+describe("placeTypesOf: stations that are sights (#779)", () => {
+  const station = (score?: number, kind: Record<string, string> = {}) => ({
+    name: "Schynige Platte",
+    kind: { railway: "station", ...kind },
+    ...(score !== undefined ? { score } : {}),
+  });
+
+  it("makes a highly scored attraction a sight, not a station", () => {
+    expect(placeTypesOf(station(8, { tourism: "attraction" }))).toEqual([
+      "tourist_attraction",
+    ]);
+  });
+
+  it("keeps every other station one", () => {
+    for (const place of [
+      station(7, { tourism: "attraction" }),
+      station(undefined, { tourism: "attraction" }),
+      station(10),
+    ])
+      expect(placeTypesOf(place)).toContain("train_station");
+  });
+});
+
 describe("placeTypesOf: archaeological sites (#738)", () => {
   const site = (score?: number, kind: Record<string, string> = {}) => ({
     name: "Scavi archeologici di Ercolano",
@@ -90,5 +114,27 @@ describe("placeTypesOf: archaeological sites (#738)", () => {
     expect(placeTypesOf(site(9, { tourism: "attraction" }))).toEqual([
       "tourist_attraction",
     ]);
+  });
+});
+
+describe("placeTypesOf: galleries (#744)", () => {
+  const gallery = (score?: number, tags?: Record<string, string>) => ({
+    name: "National Gallery",
+    kind: { tourism: "gallery" },
+    tags: tags ?? { wikidata: "Q180788" },
+    ...(score !== undefined ? { score } : {}),
+  });
+
+  it("makes a highly scored one a sight", () => {
+    expect(placeTypesOf(gallery(6))).toEqual([
+      "art_gallery",
+      "tourist_attraction",
+    ]);
+  });
+
+  it("leaves the rest out of the sights", () => {
+    expect(placeTypesOf(gallery())).toEqual(["art_gallery"]);
+    expect(placeTypesOf(gallery(5))).toEqual(["art_gallery"]);
+    expect(placeTypesOf(gallery(9, {}))).toEqual(["art_gallery"]);
   });
 });

@@ -172,6 +172,27 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "congee",
     ],
   },
+  // #773: as in Hong Kong, Chinese food is the country's own. Two in three
+  // restaurants have no cuisine tag, and get no preference.
+  tw: {
+    type: "chinese_restaurant",
+    cuisines: [
+      "taiwanese",
+      "taiwan",
+      "chinese",
+      "中式",
+      "台式",
+      "beef_noodle",
+      "beef_noodles",
+      "牛肉麵",
+      "dumpling",
+      "dumplings",
+      "hotpot",
+      "hot_pot",
+      "火鍋",
+      "小吃",
+    ],
+  },
   // Most Czech kitchens are tagged 「regional」, which counts anywhere (#737).
   cz: { cuisines: ["czech", "bohemian", "moravian"] },
   it: {

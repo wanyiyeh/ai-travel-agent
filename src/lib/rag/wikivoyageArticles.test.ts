@@ -4,10 +4,12 @@ import type { PackagedCity } from "@/lib/osm/placeFile";
 
 import {
   articleCoordinates,
+  articleTitle,
   buildKnowledgeFile,
   citiesToFetch,
   isDisambiguation,
   judgePage,
+  lookupName,
   type FetchedPage,
 } from "./wikivoyageArticles";
 
@@ -41,6 +43,33 @@ describe("citiesToFetch", () => {
     expect(
       citiesToFetch([kyoto, small, unnamed, osaka]).map((c) => c.en),
     ).toEqual(["Osaka", "Kyoto"]);
+  });
+
+  it("keeps a popular city whatever its size", () => {
+    const town = { ...kyoto, id: "n2", en: "Town", population: 5000 };
+    const unknown = { ...kyoto, id: "n3", en: "Krabi", population: undefined };
+    const other = { ...kyoto, id: "n4", en: "Village", population: 5000 };
+    expect(
+      citiesToFetch([unknown, other, town, kyoto], [town, unknown]).map(
+        (c) => c.en,
+      ),
+    ).toEqual(["Kyoto", "Town", "Krabi"]);
+  });
+
+  it("looks a city without an English name up by its own Latin one", () => {
+    const tanahRata = { ...kyoto, id: "n2", name: "Tanah Rata", en: undefined };
+    expect(citiesToFetch([tanahRata]).map((c) => c.en)).toEqual(["Tanah Rata"]);
+    expect(lookupName({ name: "Đà Lạt" })).toBe("Đà Lạt");
+    expect(lookupName({ name: "京都市" })).toBeUndefined();
+    expect(lookupName(kyoto)).toBe("Kyoto");
+  });
+
+  it("looks an article up by its own title when it has another", () => {
+    expect(articleTitle("th", "Krabi")).toBe("Krabi Town");
+    expect(articleTitle("th", "Phuket")).toBe("Phuket");
+    expect(articleTitle("jp", "Krabi")).toBe("Krabi");
+    expect(articleTitle("my", "Kuah")).toBe("Langkawi");
+    expect(articleTitle("vn", "Huế")).toBe("Hue");
   });
 });
 

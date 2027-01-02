@@ -22,14 +22,65 @@ import { WIKIVOYAGE_LICENSE } from "./wikivoyage";
 export const COUNTRY_ARTICLES: Readonly<Record<string, string>> = {
   jp: "Japan",
   kr: "South Korea",
+  th: "Thailand",
+  sg: "Singapore",
+  my: "Malaysia",
+  vn: "Vietnam",
+  hk: "Hong Kong",
+  mo: "Macau",
 };
-/** Smaller towns rarely have an article with more than a few lines. */
+/**
+ * A city's article when it isn't under the city's English name in the place
+ * file, by country and that name. Used to fetch the article and, in the chat,
+ * to find it again: "Krabi" is a disambiguation page, and the article
+ * "Phra Nakhon Si Ayutthaya" redirects to has another title.
+ */
+export const ARTICLE_TITLES: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  th: {
+    Krabi: "Krabi Town",
+    "Phra Nakhon Si Ayutthaya": "Ayutthaya",
+  },
+  // "George Town" is a disambiguation page; the others are a town in the
+  // place the article is about.
+  my: {
+    "George Town": "George Town (Malaysia)",
+    Kuah: "Langkawi",
+    "Malacca City": "Malacca",
+    "Tanah Rata": "Cameron Highlands",
+  },
+  // Most titles have no tone marks, and the place file has a few wards and a
+  // province for their city.
+  vn: {
+    "Cam Pha Ward": "Cam Pha",
+    "Cà Mau": "Ca Mau",
+    "Cần Thơ": "Can Tho",
+    "Châu Đốc": "Chau Doc",
+    "Hoa Lư": "Ninh Binh",
+    "Hoa Lư Ward": "Ninh Binh",
+    Huế: "Hue",
+    "Long Xuyên": "Long Xuyen",
+    "Móng Cái": "Mong Cai",
+    "Phan Thiết": "Phan Thiet",
+    "Phú Quốc": "Phu Quoc",
+    "Quang Ninh": "Ha Long Bay",
+    "Rạch Giá": "Rach Gia",
+    "Sa Pa Ward": "Sa Pa",
+    "Sóc Trăng": "Soc Trang",
+    "Vĩnh Long": "Vinh Long",
+  },
+};
+/**
+ * Smaller towns rarely have an article with more than a few lines. The
+ * popular ones are fetched whatever their size (#757).
+ */
 export const MIN_CITY_POPULATION = 100_000;
 /** A city article this far from the place file's city is about another place. */
 export const GEO_MATCH_KM = 30;
 
 export interface FetchedPage {
-  /** The title asked for: a city's English name, or the country article. */
+  /** The title asked for: a city's (articleTitle), or the country article. */
   requested: string;
   /** The title after redirects. */
   title: string;
@@ -38,16 +89,44 @@ export interface FetchedPage {
   content: string;
 }
 
-/** Cities worth an article, biggest first, with an English name to look up. */
+/** The title to look a city's article up by, from its English name. */
+export function articleTitle(country: string, en: string): string {
+  const titles = ARTICLE_TITLES[country];
+  return titles && Object.hasOwn(titles, en) ? titles[en] : en;
+}
+
+/**
+ * The name to look a city's article up by: its English name, or its own when
+ * that is in Latin letters. Tanah Rata has no English name in OSM.
+ */
+export function lookupName(
+  city: Pick<PackagedCity, "en" | "name">,
+): string | undefined {
+  return (
+    city.en ??
+    (/^[\p{Script=Latin}\p{M}\s'’.-]+$/u.test(city.name)
+      ? city.name
+      : undefined)
+  );
+}
+
+/**
+ * Cities worth an article, biggest first, with a name to look up as `en`:
+ * the big ones and the popular ones, which can be small towns or have no
+ * population in OSM (Phuket, Krabi).
+ */
 export function citiesToFetch(
   cities: readonly PackagedCity[],
+  popular: readonly PackagedCity[] = [],
   minPopulation = MIN_CITY_POPULATION,
 ): (PackagedCity & { en: string })[] {
+  const popularIds = new Set(popular.map((c) => c.id));
   return cities
-    .filter(
-      (c): c is PackagedCity & { en: string } =>
-        !!c.en && (c.population ?? 0) >= minPopulation,
-    )
+    .filter((c) => (c.population ?? 0) >= minPopulation || popularIds.has(c.id))
+    .flatMap((c) => {
+      const en = lookupName(c);
+      return en ? [{ ...c, en }] : [];
+    })
     .sort((a, b) => (b.population ?? 0) - (a.population ?? 0));
 }
 

@@ -134,14 +134,19 @@ export async function fetchNearbyPlaceCandidates(
   maxCount = 8,
   detail: PlaceDetail = "basic",
   match: TypeMatch = "any",
-  options: { vegetarianLast?: boolean; extraTypes?: boolean } = {},
+  options: {
+    vegetarianLast?: boolean;
+    extraTypes?: boolean;
+    activities?: boolean;
+  } = {},
 ): Promise<PlaceCandidate[]> {
   // Google ranks by itself, so there a pool is shared whoever asks.
   const isOsm = placeSource.name === "osm";
   const vegetarianLast = options.vegetarianLast === true && isOsm;
   const extraTypes = options.extraTypes === true && isOsm;
+  const activities = options.activities === true && isOsm;
   const keyOf = (d: PlaceDetail) =>
-    `nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, d, match)}${vegetarianLast ? ":veglast" : ""}${extraTypes ? ":extra" : ""}`;
+    `nearby:${buildCandidatesCacheKey(coords, types, radius, NEARBY_FETCH_COUNT, d, match)}${vegetarianLast ? ":veglast" : ""}${extraTypes ? ":extra" : ""}${activities ? ":activities" : ""}`;
   // Repeats within the request share one pool (requestMemo.ts); nothing is
   // kept past it (ADR-0004).
   const key = keyOf(detail);
@@ -167,6 +172,7 @@ export async function fetchNearbyPlaceCandidates(
         match,
         ...(vegetarianLast ? { vegetarianLast } : {}),
         ...(extraTypes ? { extraTypes } : {}),
+        ...(activities ? { activities } : {}),
       }),
     )) ??
     [];
@@ -193,17 +199,20 @@ export async function searchTextCandidates(
     priceLevels,
     minRating,
     asked,
+    sightsOnly,
   }: {
     detail?: PlaceDetail;
     priceLevels?: number[];
     minRating?: number;
     /** The traveler gave the name (TextQuery.asked). */
     asked?: true;
+    /** Not a station or hotel named after one (TextQuery.sightsOnly). */
+    sightsOnly?: true;
   } = {},
 ): Promise<PlaceCandidate[]> {
   const priceKey = priceLevels ? [...priceLevels].sort().join(",") : "";
   const ratingKey = minRating !== undefined ? `:r${minRating}` : "";
-  const memoKey = `text:${query}@${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${includedType ?? ""}:${priceKey}:${detail}${ratingKey}${asked ? ":asked" : ""}`;
+  const memoKey = `text:${query}@${roundCoord(coords.lat)},${roundCoord(coords.lng)}:${radius}:${includedType ?? ""}:${priceKey}:${detail}${ratingKey}${asked ? ":asked" : ""}${sightsOnly ? ":sights" : ""}`;
   const candidates =
     (await memoizeSuccessInRequest(memoKey, () =>
       placeSource.searchText({
@@ -215,6 +224,7 @@ export async function searchTextCandidates(
         priceLevels,
         minRating,
         ...(asked ? { asked } : {}),
+        ...(sightsOnly ? { sightsOnly } : {}),
       }),
     )) ?? [];
   return onSearchIsland(coords, candidates);

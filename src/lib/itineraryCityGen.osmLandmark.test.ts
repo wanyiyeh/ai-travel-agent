@@ -5,6 +5,7 @@ import type {
   PlaceSource,
 } from "@/lib/placeSource";
 import { haversineKm } from "@/lib/geo";
+import { claudeSightScore } from "@/lib/osm/ranking";
 import { NEUTRAL_PREFERENCE_INTENT } from "@/lib/schemas";
 
 // ADR-0049 (#593): on an OSM trip the city's best known sight takes over the
@@ -48,8 +49,22 @@ vi.mock("@/lib/scheduler/buildDaySkeleton", async (importOriginal) => {
   };
 });
 
-const { generateThemedDayStops, SIGHTSEEING_DAY_END_MINUTE, dayStartFor } =
-  await import("./itineraryCityGen");
+// The morning in the city being left is the LLM's (planTransitDay).
+vi.mock("@/lib/llm", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/llm")>()),
+  generateObject: async () => ({
+    transitStop: { name: "Train", duration_minutes: 120 },
+    arrivalTime: "12:00",
+  }),
+}));
+
+const {
+  generateDepartureDayStops,
+  generateThemedDayStops,
+  generateTransitDayStops,
+  SIGHTSEEING_DAY_END_MINUTE,
+  dayStartFor,
+} = await import("./itineraryCityGen");
 const { estimateTransit } = await import("./transitEstimate");
 
 function place(
@@ -111,6 +126,7 @@ async function plan(
     interests = [] as string[],
     firstDayStart = undefined as number | undefined,
     mustSee = [] as (PlaceCandidate[] | undefined)[],
+    seasonal = [] as (PlaceCandidate[] | undefined)[],
   } = {},
 ) {
   const result = await generateThemedDayStops(
@@ -127,7 +143,7 @@ async function plan(
     LODGING,
     0,
     [],
-    [],
+    seasonal,
     [],
     ownTitleDays,
     Array.from({ length: days }, (_, i) => `2027-01-${18 + i}`),
@@ -152,6 +168,22 @@ describe("the city's best known sight on an OSM trip", () => {
     expect(names[0].length).toBeGreaterThan(1);
     for (const name of names[0])
       expect(["Shrine", "Pagoda", "Cedars"]).toContain(name);
+  });
+
+  // #780: 愛丁堡's seasonal day lost the botanic garden, and kept the castle out.
+  it("takes a seasonal day only when its highlight isn't on it after all", async () => {
+    useSource("osm", [landmark(), ...TOWN, ...NEAR_SHRINE]);
+    const planWith = async (openingHours: string) => {
+      const { names } = await plan(1, {
+        ownTitleDays: new Set([0]),
+        seasonal: [[place("Blossoms", 0.3, 6, { openingHours })]],
+      });
+      return names[0];
+    };
+    const open = await planWith("Mo-Su 08:00-20:00");
+    expect(open).toContain("Blossoms");
+    expect(open).not.toContain("Shrine");
+    expect(await planWith("Mo-Su 06:00-07:00")).toContain("Shrine");
   });
 
   it("takes only the weakest day, leaving the other as it was", async () => {
@@ -195,7 +227,7 @@ describe("the city's best known sight on an OSM trip", () => {
   });
 
   it("changes nothing when it's already on the trip", async () => {
-    const second = place("Falls", 8.2, 9);
+    const second = place("Falls", 8.2, claudeSightScore(8));
     useSource("osm", [landmark(), second, ...TOWN, ...NEAR_SHRINE]);
     const { names } = await plan(1, { locked: ["osm:Shrine"] });
     expect(names[0]).not.toContain("Falls");
@@ -228,11 +260,41 @@ describe("the city's best known sight on an OSM trip", () => {
   it("changes nothing when the one left out is less famous than the best", async () => {
     useSource("osm", [
       place("Cathedral", 0.1, 10),
-      landmark({ fame: 9 }),
+      landmark({ fame: claudeSightScore(8) }),
       ...TOWN,
       ...NEAR_SHRINE,
     ]);
     expect((await plan(2)).names.flat()).not.toContain("Shrine");
+  });
+
+  // 徐尼格觀景台 and 皮拉圖斯山, a 9 each, out of 因特拉肯 and 琉森 (#779).
+  it("takes the day for one Claude scored 9, far from the lodging only", async () => {
+    const withShrineAt = (km: number) => [
+      place("Cathedral", 0.1, 10),
+      place("Shrine", km, claudeSightScore(9)),
+      ...TOWN,
+      place("Pagoda", km + 0.3, 4),
+    ];
+    useSource("osm", withShrineAt(8));
+    const far = (await plan(2)).names;
+    expect(far.flat()).toContain("Cathedral");
+    expect(far.filter((day) => day.includes("Shrine"))).toHaveLength(1);
+    useSource("osm", withShrineAt(-4.5));
+    expect((await plan(2)).names.flat()).not.toContain("Shrine");
+  });
+
+  it("takes the more famous of two left out, whichever the pool has first", async () => {
+    useSource("osm", [
+      place("Cathedral", 0.1, 10),
+      place("Fort", -8, claudeSightScore(9)),
+      place("Moat", -8.3, 4),
+      landmark(),
+      ...TOWN,
+      ...NEAR_SHRINE,
+    ]);
+    const names = (await plan(2)).names.flat();
+    expect(names).toContain("Shrine");
+    expect(names).not.toContain("Fort");
   });
 
   it("leaves a day planned around something else alone", async () => {
@@ -362,6 +424,216 @@ describe("a sight inside another", () => {
   });
 });
 
+// 愛丁堡 and 倫敦 (#798): a short stay's time in town is mostly the day it
+// arrives and the day it leaves, and neither looked for what was left out.
+describe("the day of a return flight or of changing cities (#798)", () => {
+  const MONDAY = "2027-01-18";
+  const returnDay = async (locked: string[] = []) =>
+    (
+      await generateDepartureDayStops(
+        "日光",
+        "JPY",
+        undefined,
+        undefined,
+        NEUTRAL_PREFERENCE_INTENT,
+        locked,
+        LODGING,
+        [],
+        undefined,
+        undefined,
+        0,
+        undefined,
+        MONDAY,
+      )
+    ).map((s) => s.name);
+  const arrivalDay = async (
+    locked: string[] = [],
+    fullDaysAfter: number | undefined = 0,
+  ) =>
+    (
+      await generateTransitDayStops(
+        "東京",
+        "日光",
+        "JPY",
+        undefined,
+        NEUTRAL_PREFERENCE_INTENT,
+        locked,
+        [],
+        [],
+        undefined,
+        MONDAY,
+        false,
+        fullDaysAfter,
+      )
+    )
+      .slice(1) // The way there.
+      .map((s) => s.name);
+  // Further from the lodging than the town's sights, which outscore it.
+  const castle = (extra: Partial<PlaceCandidate> = {}) =>
+    place("Castle", 4.5, 10, extra);
+
+  for (const [day, planDay] of [
+    ["return", returnDay],
+    ["arrival", arrivalDay],
+  ] as const) {
+    it(`has a best known sight the trip left out on the ${day} day`, async () => {
+      useSource("osm", TOWN);
+      const before = await planDay();
+      useSource("osm", [castle(), ...TOWN]);
+      const after = await planDay();
+      expect(after).toContain("Castle");
+      expect(after.length).toBeGreaterThanOrEqual(before.length);
+    });
+
+    it(`tries the next one when the first is closed on the ${day} day`, async () => {
+      useSource("osm", [
+        castle({ openingHours: "Tu-Su 09:00-20:00; Mo off" }),
+        place("Abbey", -4.6, 10),
+        ...TOWN,
+      ]);
+      const names = await planDay();
+      expect(names).toContain("Abbey");
+      expect(names).not.toContain("Castle");
+    });
+
+    it(`keeps the ${day} day as it was without one that fits`, async () => {
+      useSource("osm", TOWN);
+      const before = await planDay();
+      // Too far out, closed, and already on the trip.
+      useSource("osm", [
+        landmark(),
+        castle({ openingHours: "Tu-Su 09:00-20:00; Mo off" }),
+        place("Abbey", -2, 10),
+        ...TOWN,
+      ]);
+      expect(await planDay(["osm:Abbey"])).toEqual(before);
+    });
+
+    it(`leaves a Google trip's ${day} day alone`, async () => {
+      useSource("google", TOWN);
+      const before = await planDay();
+      useSource("google", [...TOWN, castle()]);
+      expect(await planDay()).toEqual(before);
+    });
+  }
+});
+
+// 愛丁堡城堡 and 聖吉爾斯大教堂 both open after 09:00, so the two alone lost one
+// of them, though 瑪麗金街 could go first (#798).
+describe("a return day whose best known sight opens late (#798)", () => {
+  it("keeps the usual stop that can come before it", async () => {
+    const late = { openingHours: "Mo-Su 10:30-18:00" };
+    useSource("osm", [
+      place("Castle", 0.5, 10, late),
+      place("Cathedral", 0.1, 9.9, late),
+      place("Close", 0.2, 9, { openingHours: "Mo-Su 08:00-18:00" }),
+    ]);
+    const names = (
+      await generateDepartureDayStops(
+        "日光",
+        "JPY",
+        undefined,
+        undefined,
+        NEUTRAL_PREFERENCE_INTENT,
+        [],
+        LODGING,
+        [],
+        undefined,
+        undefined,
+        0,
+        undefined,
+        "2027-01-18",
+      )
+    ).map((s) => s.name);
+    expect(names).toEqual(["Close", "Castle"]);
+  });
+});
+
+// 曼徹斯特's 老特拉福德球場 had a whole day with the museums around it.
+describe("the day of changing cities, with whole days to follow (#798)", () => {
+  const arrival = async (fullDaysAfter: number) =>
+    (
+      await generateTransitDayStops(
+        "東京",
+        "日光",
+        "JPY",
+        undefined,
+        NEUTRAL_PREFERENCE_INTENT,
+        [],
+        [],
+        [],
+        undefined,
+        "2027-01-18",
+        false,
+        fullDaysAfter,
+      )
+    ).map((s) => s.name);
+
+  it("leaves the best known sights to them unless there are more", async () => {
+    useSource("osm", [
+      place("Castle", 4.5, 10),
+      place("Abbey", -4.6, 10),
+      ...TOWN,
+    ]);
+    expect(await arrival(1)).toContain("Castle");
+    expect(await arrival(2)).not.toContain("Castle");
+  });
+});
+
+describe("a minor stop on a day with a best known sight (#798)", () => {
+  const MARKET = { types: ["market", "tourist_attraction"] };
+  const mile = place("Mile", 0.1, 10);
+
+  it("gives way to one left out, as many times as it takes", async () => {
+    // One day, so no whole day is weak enough to be taken over.
+    useSource("osm", [
+      mile,
+      ...TOWN,
+      place("Castle", 4, 10),
+      place("Abbey", 4.2, 10),
+    ]);
+    const { names } = await plan(1);
+    expect(names[0]).toEqual(
+      expect.arrayContaining(["Mile", "Castle", "Abbey"]),
+    );
+  });
+
+  it("stays when it isn't much less known", async () => {
+    const known = TOWN.map((p) => ({ ...p, fame: 8.5 }));
+    useSource("osm", [mile, ...known]);
+    const before = (await plan(1)).names;
+    useSource("osm", [mile, ...known, place("Castle", 4, 10)]);
+    expect((await plan(1)).names).toEqual(before);
+  });
+
+  it("stays when the one left out is too far from the day's others", async () => {
+    useSource("osm", [mile, ...TOWN]);
+    const before = (await plan(1)).names;
+    useSource("osm", [mile, ...TOWN, place("Castle", 6, 10)]);
+    expect((await plan(1)).names).toEqual(before);
+  });
+
+  it("stays when it is all the day has of its theme", async () => {
+    useSource("osm", [
+      mile,
+      place("Stalls", 0.2, 3, MARKET),
+      ...TOWN,
+      place("Castle", 4, 10),
+      place("Abbey", 4.2, 10),
+    ]);
+    const { names, themeByDay } = await plan(1, { interests: ["food"] });
+    expect(names[0]).toContain("Stalls");
+    expect(names[0]).toContain("Castle");
+    expect(themeByDay).toEqual(["food"]);
+  });
+
+  it("stays on a day planned around something else", async () => {
+    useSource("osm", [mile, ...TOWN, place("Castle", 4, 10)]);
+    const { names } = await plan(1, { ownTitleDays: new Set([0]) });
+    expect(names[0]).not.toContain("Castle");
+  });
+});
+
 describe("a Google trip", () => {
   it("is planned as before: no landmark day, no allowance, no extra search", async () => {
     useSource("google", [landmark(), ...TOWN, ...NEAR_SHRINE]);
@@ -409,4 +681,19 @@ describe("a well-known theme park on an OSM trip (#700)", () => {
     expect(names).not.toContain("Park");
     expect(names).toContain("Island");
   });
+});
+
+// PLAN-021 (#788): 神農街 is an old street its name doesn't tell.
+it("plans an old street by its type on an OSM trip's 老街 day", async () => {
+  const street = place("神農街", 1.5, 2, {
+    types: ["tourist_attraction", "old_street"],
+  });
+  useSource("osm", [...TOWN, street]);
+  const { names } = await plan(1, { interests: ["old_street"] });
+  expect(names[0]).toContain("神農街");
+
+  useSource("osm", TOWN);
+  expect((await plan(1, { interests: ["old_street"] })).names[0]).not.toEqual(
+    [],
+  );
 });

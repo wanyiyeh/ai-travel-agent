@@ -7,6 +7,7 @@ import {
   generateMealsAndAccommodation,
   mealPreferencesOf,
   parseTimeString,
+  breakfastMinuteFor,
 } from "@/lib/itineraryCityGen";
 import { parsePreferenceIntent } from "@/lib/preferenceIntent";
 import { tripSourcesInRequest } from "@/lib/requestSourceContext";
@@ -15,12 +16,20 @@ import { matchWantedPlaces, type WantedOutcome } from "@/lib/wantedPlaces";
 import { transitDayMeals } from "@/lib/transitDayMeals";
 import { mergePreferenceIntent } from "@/lib/mergePreferenceIntent";
 import { computeArrivalDayStartMinute } from "@/lib/scheduler/arrivalDayStart";
+import { computeDepartureDayBudget } from "@/lib/scheduler/departureDayBudget";
+import {
+  mealsAfterLeaving,
+  mealsBeforeArrival,
+  withoutMeals,
+} from "@/lib/flightDayMeals";
+import type { MealType } from "@/types/itinerary";
 import { planDayEvents, type PlannedDayEvents } from "@/lib/fixedEventVenues";
 import {
   carPickup,
   carReturnStop,
   findCarRental,
   PICKUP_MINUTES,
+  RETURN_CAR_MINUTES,
 } from "@/lib/carRental";
 import {
   DOMESTIC_ARRIVAL_BUFFER_MINUTES,
@@ -45,6 +54,7 @@ import {
 } from "@/lib/airportTransfer";
 
 const DEFAULT_ARRIVAL_MINUTE_FALLBACK = 14 * 60;
+const NO_MEALS: ReadonlySet<MealType> = new Set();
 
 export type AssembledItinerary = {
   title: string;
@@ -182,6 +192,34 @@ export async function assembleItineraryDays(
           inTransfer
         : undefined,
   );
+  const departureBufferMinutes = domestic
+    ? DOMESTIC_DEPARTURE_BUFFER_MINUTES
+    : outTransfer !== undefined
+      ? CHECK_IN_MINUTES + outTransfer
+      : undefined;
+  // Meals keep to the same hours as the sights (#697). Without a flight time
+  // the days' hours are only a guess, so every meal stays.
+  const breakfastMinute = breakfastMinuteFor(
+    preferenceIntent.startTimePreference,
+  );
+  const missedOnArrival =
+    arrivalMinute !== undefined
+      ? mealsBeforeArrival(arrivalDayStartMinute, breakfastMinute)
+      : NO_MEALS;
+  const missedOnReturn = flightInfo.returnDepartureTime
+    ? mealsAfterLeaving(
+        computeDepartureDayBudget(
+          parseTimeString(
+            flightInfo.returnDepartureTime,
+            DEFAULT_ARRIVAL_MINUTE_FALLBACK,
+          ),
+          undefined,
+          rentsCar ? RETURN_CAR_MINUTES : 0,
+          departureBufferMinutes,
+        ).cutoffMinute,
+        breakfastMinute,
+      )
+    : NO_MEALS;
   // The car is picked up once through immigration; the drive into the city follows.
   const pickupMinute =
     arrivalMinute !== undefined && inTransfer !== undefined
@@ -340,6 +378,7 @@ export async function assembleItineraryDays(
           transitConditions,
           dateOfTripDay(flightInfo.departureDate, nextDayNumber),
           leaveGaps,
+          sightseeingCount,
         ),
         mealsAndAccommodationPromise,
       ]);
@@ -377,7 +416,15 @@ export async function assembleItineraryDays(
     }
 
     const mealsAndAccommodation = await mealsAndAccommodationPromise;
-    addMeals(stay.tripMeals, mealsAndAccommodation.mealsByDay);
+    // The trip's first and last days have no meals outside the flights.
+    const returnDayIndex = transitMealDays + sightseeingCount;
+    const mealsByDay = mealsAndAccommodation.mealsByDay.map((meals, i) => {
+      if (isFirst && i === 0) return withoutMeals(meals, missedOnArrival);
+      if (isLast && i === returnDayIndex)
+        return withoutMeals(meals, missedOnReturn);
+      return meals;
+    });
+    addMeals(stay.tripMeals, mealsByDay);
     breakfastBeforeLeaving = mealsAndAccommodation.extraMealsByDay?.[0]
       ?.breakfast as Record<string, unknown> | undefined;
     const hasAccommodation =
@@ -411,13 +458,11 @@ export async function assembleItineraryDays(
         count: sightseeingCount,
         firstDayNumber: nextDayNumber,
         accommodation,
-        mealsByDay: mealsAndAccommodation.mealsByDay.slice(
-          transitMealDays,
-          transitMealDays + sightseeingCount,
-        ),
+        mealsByDay: mealsByDay.slice(transitMealDays, returnDayIndex),
         usedPlaceIds,
         firstThemeIndex: themedDaysSoFar,
         firstDayStartMinute: isFirst ? arrivalDayStartMinute : undefined,
+        ...(isFirst ? { firstDayMissedMeals: missedOnArrival } : {}),
         // A self-driver picks up the car first thing on day 1; 國內, the way there opens it.
         firstDayFixed: isFirst
           ? [
@@ -473,11 +518,7 @@ export async function assembleItineraryDays(
           ? [...departureEvents.fixed, journeyEvents.homebound]
           : departureEvents.fixed,
         rentsCar ? (minute) => carReturnStop(returnRental, minute) : undefined,
-        domestic
-          ? DOMESTIC_DEPARTURE_BUFFER_MINUTES
-          : outTransfer !== undefined
-            ? CHECK_IN_MINUTES + outTransfer
-            : undefined,
+        departureBufferMinutes,
         outTransfer ?? 0,
         departureConditions,
         dateOfTripDay(flightInfo.departureDate, nextDayNumber),
@@ -485,9 +526,7 @@ export async function assembleItineraryDays(
       );
       addMeals(stay.tripMeals, [departureEvents.meals]);
       const departureMeals = {
-        ...withoutNightcap(
-          mealsAndAccommodation.mealsByDay[transitMealDays + sightseeingCount],
-        ),
+        ...withoutNightcap(mealsByDay[returnDayIndex]),
         ...departureEvents.meals,
       };
       pushDay({
@@ -500,7 +539,9 @@ export async function assembleItineraryDays(
         accommodation: null,
         // Lunch by the day's sights too, unless it's booked (ADR-0051).
         meals:
-          leaveGaps || departureEvents.meals.lunch
+          leaveGaps ||
+          departureEvents.meals.lunch ||
+          missedOnReturn.has("lunch")
             ? departureMeals
             : await withLunchNearSights(
                 departureStops,

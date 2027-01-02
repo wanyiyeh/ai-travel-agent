@@ -41,6 +41,8 @@ const VARIANTS: Record<string, string> = {
   気: "氣",
   芸: "藝",
   会: "會",
+  // Taiwan's official names and the everyday ones: 臺北市 / 台北 (#773).
+  臺: "台",
 };
 
 /** Case, width, spacing, punctuation and character variants folded away. */
@@ -186,6 +188,25 @@ const CITY_ALIASES: Record<
   羊角村: { city: "Giethoorn" },
   馬斯垂克: { city: "Maastricht" },
   馬斯特里赫特: { city: "Maastricht" },
+  // Taiwan (#773): the form's places (airports.ts) that are a township's, or
+  // of none OSM has a point for. Centres are the form's own.
+  淡水: { city: "新北市", center: { lat: 25.1676, lng: 121.4456 } },
+  日月潭: { city: "魚池鄉", center: { lat: 23.8661, lng: 120.9126 } },
+  清境: { city: "仁愛鄉", center: { lat: 24.0577, lng: 121.1603 } },
+  阿里山: { city: "阿里山鄉", center: { lat: 23.5101, lng: 120.8018 } },
+  宜蘭: { city: "宜蘭市" },
+  台東: { city: "臺東市" },
+  澎湖: { city: "馬公市" },
+  金門: { city: "金城鎮" },
+  馬祖: { city: "南竿鄉" },
+  綠島: { city: "臺東市", center: { lat: 22.6608, lng: 121.4907 } },
+  蘭嶼: { city: "蘭嶼鄉" },
+  小琉球: { city: "琉球鄉" },
+  // Districts, which the place file has no cities for (#787): 烏來's and
+  // 瑞芳's old streets, and the hot springs by 新北投 station.
+  烏來: { city: "新北市", center: { lat: 24.8636, lng: 121.5514 } },
+  瑞芳: { city: "新北市", center: { lat: 25.1088, lng: 121.806 } },
+  北投: { city: "臺北市", center: { lat: 25.137, lng: 121.5032 } },
 };
 const ALIAS_BY_FOLDED = new Map(
   Object.entries(CITY_ALIASES).map(([name, alias]) => [foldName(name), alias]),
@@ -208,10 +229,11 @@ export function findCity(
     const city = findCity(cities, alias.city);
     if (city) return alias.center ? { ...city, ...alias.center } : city;
   }
-  // 「京都市」 is found by 「京都」, 「箱根町」 by 「箱根」, and the other way
-  // round. A name that already ends in one (「羽村」 for 羽村市) matches
+  // 「京都市」 is found by 「京都」, 「箱根町」 by 「箱根」, 「礁溪鄉」 by 「礁溪」,
+  // and the other way round. A name that already ends in one (「羽村」 for 羽村市) matches
   // before its own stem does.
-  const strip = (s: string) => s.replace(/(特別市|廣域市|市|町|村)$/u, "");
+  const strip = (s: string) =>
+    s.replace(/(特別市|廣域市|市|町|村|鄉|鎮)$/u, "");
   const q = foldName(query);
   const qStem = strip(q);
   if (!qStem) return undefined;
