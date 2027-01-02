@@ -362,4 +362,18 @@ describe("generate-stream with OpenStreetMap public for a country", () => {
     expect(await prisma.usageEvent.count()).toBe(usageBefore);
     expect(urls).toEqual([]);
   });
+
+  it("refuses a visitor's trip that arrives in Bangkok, without making a guest", async () => {
+    vi.stubEnv("OSM_PUBLIC_COUNTRIES", "JP");
+    signInAs(null);
+    const before = [await prisma.user.count(), await prisma.usageEvent.count()];
+    const res = await generate("198.51.100.164", { arrivalCity: "BKK" });
+    expect(res.status).toBe(403);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect([
+      await prisma.user.count(),
+      await prisma.usageEvent.count(),
+    ]).toEqual(before);
+    expect(urls).toEqual([]);
+  });
 });

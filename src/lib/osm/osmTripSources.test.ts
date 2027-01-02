@@ -53,9 +53,11 @@ describe("countryNotOpenMessage", () => {
     expect(countryNotOpenMessage(["CDG", "CDG"], true)).toBeUndefined();
   });
 
-  it("covers a domestic trip while Taiwan is off", () => {
+  it("never refuses a domestic trip, even while Taiwan is off", () => {
     settings("JP", "");
-    expect(countryNotOpenMessage(["TW-TNN", "TW-TNN"], false)).toContain(
+    expect(countryNotOpenMessage(["TW-TNN", "TW-KHH"], false)).toBeUndefined();
+    // Flying to Taiwan is a trip abroad like any other.
+    expect(countryNotOpenMessage(["TPE", "TPE"], false)).toContain(
       "台灣還沒開放",
     );
   });
