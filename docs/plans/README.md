@@ -31,6 +31,7 @@
 - [PLAN-018](PLAN-018-chat-place-options.md) 聊天的修改計畫讓旅客從三個地點裡選，或自己填條件｜in-progress｜#660
 - [PLAN-019](PLAN-019-seasonal-activities.md) 依季節與天氣排入當季活動｜draft
 - [PLAN-020](PLAN-020-osm-more-place-types.md) OSM 地點檔補齊行程需要的類型，先試日本｜done｜#678
+- [PLAN-021](PLAN-021-taiwan-domestic-osm.md) 台灣國內行程改用 OpenStreetMap｜draft
 
 ## 模板
 
