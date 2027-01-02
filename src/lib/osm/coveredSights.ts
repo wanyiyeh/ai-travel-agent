@@ -8,9 +8,13 @@ const SENTOSA_POINT = "n1873935437";
 const SENTOSA_BOUNDARY = "r19910279";
 const RESORTS_WORLD_SENTOSA = "r9574726";
 const UNIVERSAL_STUDIOS_SINGAPORE = "w95756945";
+// 山頂站, the Peak Tram's upper end, 20 m from the viewpoint on 凌霄閣 (#779).
+const PEAK_STATION = "n26412045";
+const PEAK_TOWER_VIEWPOINT = "n5866075410";
 
 /** The sights whose visit covers this one, read like a place's own partOf. */
 export const COVERED_BY: Readonly<Record<string, readonly string[]>> = {
+  [PEAK_STATION]: [PEAK_TOWER_VIEWPOINT],
   [SENTOSA_POINT]: [UNIVERSAL_STUDIOS_SINGAPORE],
   [SENTOSA_BOUNDARY]: [UNIVERSAL_STUDIOS_SINGAPORE],
   [RESORTS_WORLD_SENTOSA]: [UNIVERSAL_STUDIOS_SINGAPORE],

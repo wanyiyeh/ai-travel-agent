@@ -268,6 +268,22 @@ describe("buildDaySkeleton with opening hours", () => {
     ]);
   });
 
+  // #780: 大英博物館 and the National Gallery open at 10:00, 柯芬園 always. All
+  // three don't fit, and dropping the first museum moved the other to 09:00.
+  it("finds the rest an order again after dropping a closed one", () => {
+    const london = [near("museum", 0), near("gallery", 0.001)];
+    const market = { ...near("market", 0.002), type: "landmark" };
+    const closedAt = (c: StopCandidate, minute: number) =>
+      c.id !== "market" && (minute < 10 * 60 || minute >= 17 * 60);
+    const result = buildDaySkeleton([...london, market], {
+      ...options,
+      dayEndMinute: 18 * 60,
+      closedAt,
+    });
+    expect(result).toHaveLength(2);
+    expect(result[0].id).toBe("market");
+  });
+
   it("moves or drops a stop whose place closes before its slot ends", () => {
     const plain = buildDaySkeleton(day, options);
     const last = plain[plain.length - 1];

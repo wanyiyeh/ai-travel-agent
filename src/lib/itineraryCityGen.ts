@@ -128,6 +128,7 @@ import {
 import { osmFieldsOf } from "@/lib/placeStorage";
 import { isClosedOn, isOpenAt } from "@/lib/osm/openingHours";
 import { DISTRICT_TYPE } from "@/lib/osm/placeTypes";
+import { claudeSightScore } from "@/lib/osm/ranking";
 import { estimateLeg } from "@/lib/estimateTravelTimeSource";
 import {
   typicalStopMinutes,
@@ -1731,6 +1732,10 @@ const nearRulesFor = (placeSource: PlaceSource) =>
 // stay's weakest day the city's best known one must be to take that day over,
 // on ranking.ts's 2-10 scale. At 3, 鹿兒島 still went without 仙巖園.
 const LANDMARK_FAME_GAP = 2;
+// Further than DAY_APART_KM from the lodging, Claude's 9 of 10 counts as a
+// best known sight too: distance keeps it off the other days whatever its
+// fame (徐尼格觀景台, 皮拉圖斯山, #779).
+const FAR_LANDMARK_MIN_FAME = claudeSightScore(9);
 // Fewer stops than this and the day stays as it was without the landmark,
 // unless it had fewer already.
 const LANDMARK_DAY_MIN_STOPS = 2;
@@ -2779,7 +2784,7 @@ async function generateDayStopsViaScheduler(
     const fameOf = (id: string) => candidateById.get(id)?.fame ?? 0;
     const choosable = new Map(dayCandidates.map((c) => [c.id, c]));
     // Fame is capped, so a big city has several at the top: any of them left
-    // out is missing, in the pool's order.
+    // out is missing, the most famous first, then in the pool's order.
     const missingLandmarks = (): StopCandidate[] => {
       // One already on the trip still sets how famous the best are.
       const known = places.filter(
@@ -2787,24 +2792,40 @@ async function generateDayStopsViaScheduler(
       );
       const topFame = Math.max(0, ...known.map((p) => p.fame ?? 0));
       const planned = new Set(skeletonsByDay.flat().map((s) => s.id));
-      return known.flatMap((p) => {
+      const isLandmark = (p: PlaceCandidate) =>
+        (p.fame ?? 0) === topFame ||
+        ((p.fame ?? 0) >= FAR_LANDMARK_MIN_FAME && isFarOut(p));
+      const missing = known.flatMap((p) => {
         const landmark = choosable.get(p.placeId);
         return landmark &&
-          (p.fame ?? 0) === topFame &&
+          isLandmark(p) &&
           !lockedIds.has(p.placeId) &&
           !seasonalDayOf.has(p.placeId) &&
           !planned.has(p.placeId)
           ? [landmark]
           : [];
       });
+      return missing.sort((a, b) => fameOf(b.id) - fameOf(a.id));
     };
     // A day planned around something else (a day trip, a seasonal highlight, a
     // must-see place, one the traveler wants) keeps it. A wanted place that
     // was meant for the day and isn't on it after all doesn't count.
+    // Nor does a seasonal or film day that got none of its places (#780).
+    const lostItsPlaces = (dayIdx: number) => {
+      const own = seasonalByDay[dayIdx] ?? [];
+      return (
+        own.length > 0 &&
+        !own.some((p) => skeletonsByDay[dayIdx].some((s) => s.id === p.placeId))
+      );
+    };
     const isReplaceable = (dayIdx: number) =>
       capacities[dayIdx] > 0 &&
-      !ownTitleDays.has(dayIdx) &&
-      !reservedByDay[dayIdx]?.some((p) => !wantedIds.has(p.placeId)) &&
+      (!ownTitleDays.has(dayIdx) || lostItsPlaces(dayIdx)) &&
+      !reservedByDay[dayIdx]?.some(
+        (p) =>
+          !wantedIds.has(p.placeId) &&
+          !(lostItsPlaces(dayIdx) && seasonalByDay[dayIdx]?.includes(p)),
+      ) &&
       !skeletonsByDay[dayIdx].some((s) => wantedIds.has(s.id));
     // One day planned again from what the other days don't visit. A sight that
     // was only meant for another day, and didn't fit there, is free too.
@@ -2895,7 +2916,7 @@ async function generateDayStopsViaScheduler(
       const missing = missingLandmarks();
       for (const { dayIdx, fame } of weakestFirst)
         for (const landmark of missing) {
-          if (fameOf(landmark.id) - fame < LANDMARK_FAME_GAP) return;
+          if (fameOf(landmark.id) - fame < LANDMARK_FAME_GAP) break;
           // A short day (a late arrival) had only one stop to begin with.
           const minStops = Math.min(
             landmark.stayMinutes ? 1 : LANDMARK_DAY_MIN_STOPS,

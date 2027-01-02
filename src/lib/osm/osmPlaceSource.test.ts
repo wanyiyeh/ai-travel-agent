@@ -435,6 +435,46 @@ describe("createOsmPlaceSource", () => {
     expect(primary!.every((p) => p.types![0] === "coffee_shop")).toBe(true);
   });
 
+  it("finds the sight behind a station's name when only sights are wanted (#780)", async () => {
+    const kew = createOsmPlaceSource([
+      {
+        ...file,
+        places: [
+          place({
+            id: "n1",
+            name: "Kew Gardens",
+            categories: ["stations"],
+            kind: { railway: "station" },
+          }),
+          place({
+            id: "n2",
+            name: "Kew Gardens Hotel",
+            categories: ["bars"],
+            kind: { amenity: "pub" },
+          }),
+          place({
+            id: "r1",
+            name: "Royal Botanic Gardens, Kew",
+            categories: ["sights"],
+            kind: { tourism: "attraction" },
+            score: 10,
+          }),
+        ],
+      },
+    ]);
+    const found = async (sightsOnly?: true) =>
+      (await kew.searchText({
+        query: "Kew Gardens",
+        coords: TOKYO,
+        radiusM: 10_000,
+        detail: "basic",
+        ...(sightsOnly ? { sightsOnly } : {}),
+      }))!.map((p) => p.placeId);
+
+    expect(await found()).toEqual(["osm:n1"]);
+    expect(await found(true)).toEqual(["osm:r1"]);
+  });
+
   it("searches by name, ignoring a city name in the query", async () => {
     const [hit] = (await source.searchText({
       query: "テスト美術館3 東京",
@@ -689,5 +729,35 @@ describe("googleFetch in an OpenStreetMap trip", () => {
       ),
     ).rejects.toThrow(/OpenStreetMap/);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+// Story: every place the form offers in Taiwan is found in OSM's townships (#773).
+describe("findCity in Taiwan", () => {
+  const city = (id: string, name: string, place: "city" | "town") => ({
+    id,
+    name,
+    place,
+    lat: 23,
+    lng: 121,
+  });
+  const cities = [
+    city("n1", "臺北市", "city"),
+    city("n2", "臺東市", "town"),
+    city("n3", "魚池鄉", "town"),
+  ];
+
+  it("reads 台 and 臺 as one", () => {
+    expect(findCity(cities, "台北")?.id).toBe("n1");
+  });
+
+  it("finds a place by its township, centred where travelers go", () => {
+    expect(findCity(cities, "日月潭")).toMatchObject({
+      id: "n3",
+      lat: 23.8661,
+      lng: 120.9126,
+    });
+    expect(findCity(cities, "綠島")).toMatchObject({ id: "n2", lat: 22.6608 });
+    expect(findCity(cities, "台東")).toMatchObject({ id: "n2", lat: 23 });
   });
 });

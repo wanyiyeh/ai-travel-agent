@@ -21,6 +21,10 @@ const CASINO_HOTEL_REASON =
 const MACAU_HERITAGE_REASON =
   "Part of the Historic Centre of Macau, scored below the casino hotels";
 
+/** #773: still closed at the end of 2026. */
+const TAROKO_CLOSED_REASON =
+  "On a Taroko trail closed since the 2024 earthquake, for years to come";
+
 /** By OSM id. */
 export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
   n3393595444: { name: "Hang Cả", score: 3, reason: TAM_COC_BOAT_REASON },
@@ -65,6 +69,116 @@ export const SIGHT_SCORE_OVERRIDES: Readonly<Record<string, Override>> = {
     name: "Walk of Stars, Openair",
     score: 1,
     reason: "Some 30 km from Zermatt, and by its name part of a music festival",
+  },
+  n4849777521: { name: "酋長岩", score: 3, reason: TAROKO_CLOSED_REASON },
+  n4851114803: {
+    name: "燕子口步道出口",
+    score: 3,
+    reason: TAROKO_CLOSED_REASON,
+  },
+  n4849730730: {
+    name: "砂卡礑步道折返點",
+    score: 3,
+    reason: TAROKO_CLOSED_REASON,
+  },
+  n2372854852: { name: "水濂洞", score: 3, reason: TAROKO_CLOSED_REASON },
+  n11416226569: { name: "水簾洞", score: 3, reason: TAROKO_CLOSED_REASON },
+  n4440487497: {
+    name: "太魯閣國家公園",
+    score: 3,
+    reason: "A boundary stone on the mountain road, far from the gorge",
+  },
+  n4335584289: {
+    name: "慕谷慕魚",
+    score: 4,
+    reason: "Needs an entry permit with a daily quota",
+  },
+  n10226831817: {
+    name: "眠月神木",
+    score: 3,
+    reason: "Hours on foot along a disused railway, not a stop from Alishan",
+  },
+  n10580614341: {
+    name: "嘆息灣",
+    score: 2,
+    reason: "Deep in the Central Mountain Range, days on foot from any road",
+  },
+  n5436373821: {
+    name: "九九峰自然保留區",
+    score: 3,
+    reason: "A strict nature reserve, seen only from outside",
+  },
+  w34170948: {
+    name: "高雄八五大樓",
+    score: 3,
+    reason: "Its observation deck is closed",
+  },
+  n12270457101: {
+    name: "觀景台",
+    score: 4,
+    reason: "An unnamed lookout, scored like a famous one",
+  },
+  w109836484: {
+    name: "中正公園",
+    score: 4,
+    reason: "A neighborhood park that shares its name with better-known ones",
+  },
+  n2655415952: {
+    name: "象鼻隧道",
+    score: 1,
+    reason:
+      "On an abandoned cliff road reached by rope; visitors have died there",
+  },
+  w1504017901: {
+    name: "臺灣極南",
+    score: 7,
+    reason:
+      "A marker at the island's southern tip, scored like its best sights",
+  },
+  n3166998764: {
+    name: "水往上流",
+    score: 6,
+    reason: "A roadside optical illusion, a few minutes' stop",
+  },
+  n2978969923: {
+    name: "金城武樹",
+    score: 7,
+    reason: "One tree on 伯朗大道 (w577510651), not above the road itself",
+  },
+  w203964308: {
+    name: "台南大南門",
+    score: 6,
+    reason: "A city gate, a short stop, scored level with the major temples",
+  },
+  n3267109366: {
+    name: "雷堡雅魚樂空間",
+    score: 3,
+    reason: "No sign online that it is a sight or open",
+  },
+  n1918160399: {
+    name: "寶島時代村",
+    score: 3,
+    reason: "Closed by its own opening hours in OSM",
+  },
+  w446617072: {
+    name: "國立傳統藝術中心",
+    score: 8,
+    reason: "One of Yilan's best-known sights, scored as a minor theme park",
+  },
+  w196842735: {
+    name: "蘭陽博物館",
+    score: 7,
+    reason: "One of Yilan's best-known sights, scored below Taipei's",
+  },
+  w273394749: {
+    name: "奇美博物館",
+    score: 9,
+    reason: "Tainan's best-known museum, scored below its night markets",
+  },
+  w295176190: {
+    name: "黃金博物館",
+    score: 7,
+    reason: "The main sight of Jinguashi, scored below its viewpoints",
   },
 };
 

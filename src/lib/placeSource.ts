@@ -139,6 +139,13 @@ export interface TextQuery {
    * (ADR-0065). Only an OpenStreetMap source tells them apart.
    */
   asked?: true;
+  /**
+   * Only sights are matched, so the one a name means is found behind what is
+   * named after it: 「Kew Gardens」 is exactly a station's name, and part of a
+   * hotel's, before it is part of the gardens' own (#780).
+   * Only an OpenStreetMap source applies it.
+   */
+  sightsOnly?: true;
 }
 
 /** Where a found place is: enough to pin it, not to show its name. */

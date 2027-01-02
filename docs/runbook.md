@@ -192,7 +192,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
 ## 加一個新國家
 
-先只做熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫，其他地點顯示英文名或原文（[ADR-0052](adr/0052-session-names-and-describes-popular-osm-sights.md)）。泰國是照這個流程做的（#599）。港澳的名稱由規則直接採用當地中文，session 只寫規則取不到的（[ADR-0075](adr/0075-hong-kong-macau-own-chinese-names.md)）。除了評分與試排，全部免費；指令在 Git Bash 執行。
+先只做熱門城市，知名地點的中文名稱與介紹由 Claude Code session 寫，其他地點顯示英文名或原文（[ADR-0052](adr/0052-session-names-and-describes-popular-osm-sights.md)）。泰國是照這個流程做的（#599）。港澳與台灣的名稱由規則直接採用當地中文，session 只寫規則取不到的（[ADR-0075](adr/0075-hong-kong-macau-own-chinese-names.md)、[ADR-0081](adr/0081-taiwan-local-name-first.md)）。除了評分與試排，全部免費；指令在 Git Bash 執行。
 
 1. **改設定**：
    - `scripts/osm-import.ts` 的 `EXTRACTS`：Geofabrik 的檔案路徑。一個檔包含好幾國的（馬來西亞、新加坡）另外填 `border`，也就是該國國界的 OSM relation 編號，匯入時會先沿國界切開；國界有幾段在檔案範圍外時會略過並印出數量，略過後圍不起來就停止。

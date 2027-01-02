@@ -244,6 +244,25 @@ describe("findSeasonalDay", () => {
     ).toBeUndefined();
   });
 
+  it("leaves stations out of an OSM search, and a Google one as it was (#780)", async () => {
+    for (const name of ["osm", "google"] as const) {
+      textSearchMock.mockReset();
+      textSearchMock.mockImplementation(async (n: string) => [byName[n]]);
+      aiReturns(fall);
+      await findSeasonalDay(
+        "京都",
+        kyoto,
+        { ...placeSource, name },
+        "2026-11-20",
+        "m",
+        new Set(),
+      );
+      expect(textSearchMock.mock.calls[0][5]).toEqual(
+        name === "osm" ? { sightsOnly: true } : {},
+      );
+    }
+  });
+
   it("drops a place closed that month, when the source knows (#686)", async () => {
     aiReturns(fall);
     textSearchMock.mockImplementation(async (name: string) => [byName[name]]);
