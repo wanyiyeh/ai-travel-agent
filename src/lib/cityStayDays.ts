@@ -48,6 +48,7 @@ import {
 } from "@/lib/suburbTrips";
 import {
   findSeasonalDay,
+  hasHighlight,
   nightHighlightEvent,
   seasonalDayIndex,
 } from "@/lib/seasonalHighlights";
@@ -1040,7 +1041,11 @@ export async function buildStayDays(
     );
     const dayTheme = themeByDay[i];
     const trip = dayTrips.get(i);
-    const seasonal = seasonalDay?.dayIndex === i ? seasonalDay : undefined;
+    // Only with a highlight on it: the scheduler can have had no time for any (#780).
+    const seasonal =
+      seasonalDay?.dayIndex === i && hasHighlight(seasonalDay, stops)
+        ? seasonalDay
+        : undefined;
     const film = filmDay?.dayIndex === i ? filmDay : undefined;
     const note = weatherNote(conditionsByDay[i]);
     const plannedMeals: Record<string, unknown> = {

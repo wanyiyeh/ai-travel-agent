@@ -16,7 +16,11 @@ import {
   type ImportedPlace,
   type PlaceCategory,
 } from "./importFeatures";
-import { ownChineseName, withStationSuffix } from "./ownChineseNames";
+import {
+  localNameFirst,
+  ownChineseName,
+  withStationSuffix,
+} from "./ownChineseNames";
 import { PLACE_NAME_OVERRIDES } from "./placeNameOverrides";
 import { toTraditional } from "./traditionalChinese";
 
@@ -154,6 +158,11 @@ export const WORSHIP_RELIGIONS: ReadonlySet<string> = new Set([
   "ryukyuan",
   // Vietnam's village and hero temples, such as 玉山祠 in Hanoi (#612).
   "vietnamese_folk",
+  // Most of Taiwan's known temples, 艋舺龍山寺 among them (#773).
+  "chinese_folk",
+  "taiwanese_folk",
+  "folk",
+  "道教",
   "shrine",
   "protestant",
   "soto",
@@ -237,7 +246,8 @@ function traditionalName(names: Record<string, string>): string | undefined {
  * the translation by OSM id (`translated` holds confident ones whose
  * original still matches, see translatedNames in the names script), else in
  * Hong Kong and Macau the local Chinese name (ownChineseName). Stations
- * there get their 「站」 (withStationSuffix).
+ * there get their 「站」 (withStationSuffix). In Taiwan the local name comes
+ * before OSM's Traditional tags (localNameFirst).
  */
 export function toPackagedPlace(
   place: ImportedPlace & { sitelinks: number },
@@ -253,8 +263,11 @@ export function toPackagedPlace(
     kind: place.kind,
   };
   const override = PLACE_NAME_OVERRIDES[place.id]?.zh;
+  const local = localNameFirst(place.names, country);
   const zh =
-    traditionalName(place.names) ??
+    (local
+      ? (translated.get(place.id) ?? local)
+      : traditionalName(place.names)) ??
     translated.get(place.id) ??
     ownChineseName(place.names, country);
   if (override) out.zh = override;
@@ -310,8 +323,8 @@ export interface ChainNameFix {
  * 「大叛王將」 while the rest read 「大阪王將」. Where at least
  * MIN_AGREEING_NAMES places agree on a Chinese name and no other is as
  * common, the others with that local name take it. Places without a Chinese
- * name are left as they are; a tie changes nothing. A name set by hand stays
- * (PLACE_NAME_OVERRIDES): London's Chinatown isn't Manchester's (#744).
+ * name are left as they are; a tie changes nothing. A name corrected by hand
+ * (PLACE_NAME_OVERRIDES) is about that one place: it has no say and stays.
  */
 export function harmonizeChainNames(places: readonly PackagedPlace[]): {
   places: PackagedPlace[];
@@ -319,7 +332,7 @@ export function harmonizeChainNames(places: readonly PackagedPlace[]): {
 } {
   const counts = new Map<string, Map<string, number>>();
   for (const p of places) {
-    if (!p.zh) continue;
+    if (!p.zh || PLACE_NAME_OVERRIDES[p.id]) continue;
     const key = chainKey(p);
     const byZh = counts.get(key) ?? new Map<string, number>();
     byZh.set(p.zh, (byZh.get(p.zh) ?? 0) + 1);
@@ -337,8 +350,7 @@ export function harmonizeChainNames(places: readonly PackagedPlace[]): {
   const fixes = new Map<string, ChainNameFix>();
   const out = places.map((p) => {
     const to = winners.get(chainKey(p));
-    if (!p.zh || !to || p.zh === to) return p;
-    if (Object.hasOwn(PLACE_NAME_OVERRIDES, p.id)) return p;
+    if (!p.zh || !to || p.zh === to || PLACE_NAME_OVERRIDES[p.id]) return p;
     const key = `${p.name}\u0000${p.zh}`;
     const fix = fixes.get(key) ?? { name: p.name, from: p.zh, to, count: 0 };
     fix.count++;
@@ -366,7 +378,10 @@ export function toPackagedCity(
     lat: roundCoord(city.lat),
     lng: roundCoord(city.lng),
   };
-  const zh = traditionalName(city.names) ?? ownChineseName(city.names, country);
+  const zh =
+    localNameFirst(city.names, country) ??
+    traditionalName(city.names) ??
+    ownChineseName(city.names, country);
   if (zh) out.zh = zh;
   const en = nonEmpty(city.names["name:en"]);
   if (en) out.en = en;
