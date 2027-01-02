@@ -115,6 +115,12 @@ import {
 // generation (assembleItineraryDays.ts) and 重新規劃 (restructure/route.ts),
 // so a new preference only has to be added here (plan/restructure-wizard-ux.md).
 
+// A daytime seasonal place further than this from the city center leaves no
+// room for the sights downtown that day (no two stops are further apart), so an
+// OSM stay's only whole day isn't spent there (#797): 邱園 is over 10 km out of
+// 倫敦, 愛丁堡's 皇家植物園 under 2.
+const FAR_SEASONAL_KM = DAY_APART_KM;
+
 /** What a trip's cities share. Built once per trip with stayContextOf. */
 export type StayContext = {
   preferences: TripPreferences | undefined;
@@ -311,6 +317,8 @@ export type StayDaysInput = {
   usedPlaceIds: Set<string>;
   /** Where the theme rotation continues from: the trip's sightseeing days before these. */
   firstThemeIndex: number;
+  /** Whole days the stay already has besides these: 重新規劃 keeps some. */
+  otherWholeDays?: number;
   /** The trip's first day starts when the traveler arrives. */
   firstDayStartMinute?: number;
   /** The trip's first day: meals over before the traveler is in the city (#697). */
@@ -679,6 +687,18 @@ export async function buildStayDays(
     sightseeingEvents[suburbTrip.dayIndex].fixed.push(...suburbTrip.events);
   }
 
+  // A day left for the city's own sights if the seasonal day is `dayIndex`: not
+  // the trip's arrival day or a day trip. The days leaving for the next city or
+  // flying home are never among these.
+  const hasWholeDayBesides = (dayIndex: number): boolean =>
+    (input.otherWholeDays ?? 0) > 0 ||
+    sightseeingEvents.some(
+      (_, i) =>
+        i !== dayIndex &&
+        firstDayNumber + i > 1 &&
+        dayTrips.get(i)?.kind !== "day",
+    );
+
   // 季節限定: a day around what the city is known for this month
   // (seasonalHighlights.ts), unless the traveler turned it off.
   const planSeasonalDay = async (eventCounts: number[]) => {
@@ -701,7 +721,18 @@ export async function buildStayDays(
       model,
       usedPlaceIds,
     );
-    return day ? { dayIndex, ...day } : undefined;
+    if (!day) return undefined;
+    // Google's seasonal days stay as they were.
+    if (placeSource.name !== "osm" || hasWholeDayBesides(dayIndex))
+      return { dayIndex, ...day };
+    // An evening's illumination takes nothing from the day.
+    const highlights = day.highlights.filter(
+      ({ night, place }) =>
+        night ||
+        haversineKm(center.lat, center.lng, place.lat, place.lng) <=
+          FAR_SEASONAL_KM,
+    );
+    return highlights.length > 0 ? { dayIndex, ...day, highlights } : undefined;
   };
   const seasonalDay = await planSeasonalDay(eventCounts());
   // Illuminations get the evening; the rest go to the scheduler for that day only.

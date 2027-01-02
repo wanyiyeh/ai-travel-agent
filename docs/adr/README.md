@@ -90,6 +90,8 @@
 - 0080 [原本就是景點的海灘、瀑布、海岬，只在旅客勾了活動時才算活動](0080-sights-count-as-ticked-activities.md)｜Accepted｜2027-01-02
 - 0081 [台灣的 OSM 地點先用原名，不是純中文時才看中文標籤](0081-taiwan-local-name-first.md)｜Accepted｜2027-01-02
 - 0082 [OSM 標成美術館的知名地點，由 Claude 評分決定是不是景點](0082-known-galleries-as-sights-by-claude-score.md)｜Accepted｜2027-01-02
+- 0083 [離住宿 5～15 公里的代表景點也排得進 OSM 行程](0083-osm-mid-range-landmarks.md)｜Accepted｜2027-01-02
+- 0084 [只有一個整天的城市，不排離市中心太遠的季節景點](0084-far-seasonal-sights-leave-the-only-day.md)｜Accepted｜2027-01-02
 
 ## 模板
 
