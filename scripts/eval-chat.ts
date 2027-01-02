@@ -37,9 +37,9 @@
  *
  * The travel-knowledge cases (o-knowledge, w-*; PLAN-014) search the real
  * knowledge files (R2 or .cache/rag, npm run rag-build) with the embedding
- * model run on this machine, loaded before the first case. The w-th-* ones
- * (#757) fly the tokyo copy to Thailand: only its airports and city names are
- * read for them.
+ * model run on this machine, loaded before the first case. The w-th-*,
+ * w-sg-*, w-hk-*, w-mo-*, w-my-* and w-vn-* ones (#757, #764) fly the tokyo
+ * copy there: only its airports and city names are read for them.
  *
  * Knowledge comes from R2 when .env has the R2_* variables. Add
  * --local-knowledge to try the files rag-build wrote here before rag-upload.
@@ -407,6 +407,103 @@ const CASES: Case[] = [
     message: "泰國的廁所可以把衛生紙丟進馬桶嗎？",
     expect: "fixed",
     replyIncludes: ["知識庫裡沒有"],
+  },
+  {
+    id: "w-sg-vape",
+    trip: "tokyo",
+    flyTo: { airport: "SIN", city: "新加坡" },
+    message: "可以帶電子菸去新加坡嗎？",
+    expect: "cited",
+    cites: ["Singapore"],
+    replyIncludes: ["罰"],
+  },
+  {
+    id: "w-sg-mrt-pay",
+    trip: "tokyo",
+    flyTo: { airport: "SIN", city: "新加坡" },
+    message: "在新加坡搭地鐵可以直接刷信用卡嗎？",
+    expect: "cited",
+    cites: ["Singapore"],
+    replyIncludes: ["信用卡"],
+  },
+  {
+    id: "w-hk-octopus",
+    trip: "tokyo",
+    flyTo: { airport: "HKG", city: "香港" },
+    message: "香港的八達通要去哪裡買、多少錢？",
+    expect: "cited",
+    cites: ["Hong Kong"],
+    replyIncludes: ["150"],
+  },
+  {
+    id: "w-hk-typhoon",
+    trip: "tokyo",
+    flyTo: { airport: "HKG", city: "香港" },
+    message: "香港掛八號風球的時候還有計程車可以搭嗎？",
+    expect: "cited",
+    cites: ["Hong Kong"],
+  },
+  {
+    id: "w-mo-hkd",
+    trip: "tokyo",
+    flyTo: { airport: "MFM", city: "澳門" },
+    message: "在澳門可以用港幣付錢嗎？",
+    expect: "cited",
+    cites: ["Macau"],
+    replyIncludes: ["港幣"],
+  },
+  {
+    id: "w-mo-casino-age",
+    trip: "tokyo",
+    flyTo: { airport: "MFM", city: "澳門" },
+    message: "澳門的賭場幾歲才可以進去？",
+    expect: "cited",
+    cites: ["Macau"],
+    replyIncludes: ["21"],
+  },
+  {
+    id: "w-my-manners",
+    trip: "tokyo",
+    flyTo: { airport: "KUL", city: "吉隆坡" },
+    message: "在馬來西亞有哪些動作不禮貌？",
+    expect: "cited",
+    cites: ["Malaysia", "Kuala Lumpur"],
+    replyIncludes: ["左手"],
+  },
+  {
+    id: "w-my-free-bus",
+    trip: "tokyo",
+    flyTo: { airport: "PEN", city: "檳城" },
+    message: "檳城喬治市有免費公車嗎？",
+    expect: "cited",
+    cites: ["George Town (Malaysia)"],
+    replyIncludes: ["免費"],
+  },
+  {
+    id: "w-my-vape",
+    trip: "tokyo",
+    flyTo: { airport: "KUL", city: "吉隆坡" },
+    message: "可以帶電子菸去馬來西亞嗎？",
+    expect: "fixed",
+    // The article doesn't say.
+    replyIncludes: ["知識庫裡沒有"],
+  },
+  {
+    id: "w-vn-licence",
+    trip: "tokyo",
+    flyTo: { airport: "HAN", city: "河內" },
+    message: "在越南可以用台灣駕照租機車嗎？",
+    expect: "cited",
+    cites: ["Vietnam"],
+  },
+  {
+    id: "w-vn-phuquoc",
+    trip: "tokyo",
+    flyTo: { airport: "PQC", city: "富國島" },
+    message: "搭飛機去富國島要簽證嗎？",
+    expect: "cited",
+    cites: ["Phu Quoc"],
+    replyIncludes: ["30"],
   },
   {
     id: "t-day",

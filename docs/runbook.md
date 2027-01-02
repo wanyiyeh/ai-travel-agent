@@ -221,9 +221,9 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
 ## 更新旅遊知識檔
 
-聊天回答旅遊知識用的日本、韓國、泰國 Wikivoyage 知識檔與向量索引，也是在本機產生、上傳到 R2 後才會被正式環境使用（[ADR-0044](adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)、[ADR-0045](adr/0045-local-multilingual-embedding-and-vector-files.md)）。沒有排程，想更新內容時手動跑。以下全部免費，每個國家各跑一次；PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
+聊天回答旅遊知識用的日本、韓國、泰國、新加坡、馬來西亞、越南、香港、澳門 Wikivoyage 知識檔與向量索引，也是在本機產生、上傳到 R2 後才會被正式環境使用（[ADR-0044](adr/0044-wikivoyage-as-chat-travel-knowledge-source.md)、[ADR-0045](adr/0045-local-multilingual-embedding-and-vector-files.md)）。沒有排程，想更新內容時手動跑。以下全部免費，每個國家各跑一次；PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
-1. `npm run rag-fetch-wikivoyage -- <國家>`：抓條目、切成段落，存成 `.cache/rag/knowledge/` 的新版本。城市名單取自本機最新的 OSM 地點檔：人口達 `MIN_CITY_POPULATION` 的，加上熱門城市（`SCORED_CITIES`）。輸出提醒條目名稱不同時，加進 `ARTICLE_TITLES`，否則聊天對不到；沒有地點檔的話先 `npm run osm-download`。
+1. `npm run rag-fetch-wikivoyage -- <國家>`：抓條目、切成段落，存成 `.cache/rag/knowledge/` 的新版本。城市名單取自本機最新的 OSM 地點檔：人口達 `MIN_CITY_POPULATION` 的，加上熱門城市（`SCORED_CITIES`）。輸出提醒條目名稱不同時，加進 `ARTICLE_TITLES`，否則聊天對不到；沒有地點檔的話先 `npm run osm-download`。一次抓多國時每國隔約一分鐘，連續抓會被 Wikivoyage 回 429。
 2. `npm run rag-build -- <國家> --embedder=local`：算向量索引，要跟正式環境的 `RAG_EMBEDDER` 一致。上傳只檢查「至少有一個索引」，漏掉 `local` 時正式環境會讀不到知識。
 3. `npm run rag-eval -- knowledge --candidates=local`：用題組確認檢索沒有變差。數字比上次低很多時，先看是不是條目改了章節。
 4. `npm run rag-upload -- <國家>` 看版本變化與索引清單，`--yes` 上傳；最後才換 `rag/current.json`。新的函式實例讀新版，已經載入舊版的用到結束。

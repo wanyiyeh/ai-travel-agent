@@ -23,6 +23,11 @@ export const COUNTRY_ARTICLES: Readonly<Record<string, string>> = {
   jp: "Japan",
   kr: "South Korea",
   th: "Thailand",
+  sg: "Singapore",
+  my: "Malaysia",
+  vn: "Vietnam",
+  hk: "Hong Kong",
+  mo: "Macau",
 };
 /**
  * A city's article when it isn't under the city's English name in the place
@@ -36,6 +41,34 @@ export const ARTICLE_TITLES: Readonly<
   th: {
     Krabi: "Krabi Town",
     "Phra Nakhon Si Ayutthaya": "Ayutthaya",
+  },
+  // "George Town" is a disambiguation page; the others are a town in the
+  // place the article is about.
+  my: {
+    "George Town": "George Town (Malaysia)",
+    Kuah: "Langkawi",
+    "Malacca City": "Malacca",
+    "Tanah Rata": "Cameron Highlands",
+  },
+  // Most titles have no tone marks, and the place file has a few wards and a
+  // province for their city.
+  vn: {
+    "Cam Pha Ward": "Cam Pha",
+    "Cà Mau": "Ca Mau",
+    "Cần Thơ": "Can Tho",
+    "Châu Đốc": "Chau Doc",
+    "Hoa Lư": "Ninh Binh",
+    "Hoa Lư Ward": "Ninh Binh",
+    Huế: "Hue",
+    "Long Xuyên": "Long Xuyen",
+    "Móng Cái": "Mong Cai",
+    "Phan Thiết": "Phan Thiet",
+    "Phú Quốc": "Phu Quoc",
+    "Quang Ninh": "Ha Long Bay",
+    "Rạch Giá": "Rach Gia",
+    "Sa Pa Ward": "Sa Pa",
+    "Sóc Trăng": "Soc Trang",
+    "Vĩnh Long": "Vinh Long",
   },
 };
 /**
@@ -63,7 +96,22 @@ export function articleTitle(country: string, en: string): string {
 }
 
 /**
- * Cities worth an article, biggest first, with an English name to look up:
+ * The name to look a city's article up by: its English name, or its own when
+ * that is in Latin letters. Tanah Rata has no English name in OSM.
+ */
+export function lookupName(
+  city: Pick<PackagedCity, "en" | "name">,
+): string | undefined {
+  return (
+    city.en ??
+    (/^[\p{Script=Latin}\p{M}\s'’.-]+$/u.test(city.name)
+      ? city.name
+      : undefined)
+  );
+}
+
+/**
+ * Cities worth an article, biggest first, with a name to look up as `en`:
  * the big ones and the popular ones, which can be small towns or have no
  * population in OSM (Phuket, Krabi).
  */
@@ -74,11 +122,11 @@ export function citiesToFetch(
 ): (PackagedCity & { en: string })[] {
   const popularIds = new Set(popular.map((c) => c.id));
   return cities
-    .filter(
-      (c): c is PackagedCity & { en: string } =>
-        !!c.en &&
-        ((c.population ?? 0) >= minPopulation || popularIds.has(c.id)),
-    )
+    .filter((c) => (c.population ?? 0) >= minPopulation || popularIds.has(c.id))
+    .flatMap((c) => {
+      const en = lookupName(c);
+      return en ? [{ ...c, en }] : [];
+    })
     .sort((a, b) => (b.population ?? 0) - (a.population ?? 0));
 }
 

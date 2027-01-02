@@ -9,6 +9,7 @@ import {
   citiesToFetch,
   isDisambiguation,
   judgePage,
+  lookupName,
   type FetchedPage,
 } from "./wikivoyageArticles";
 
@@ -55,10 +56,20 @@ describe("citiesToFetch", () => {
     ).toEqual(["Kyoto", "Town", "Krabi"]);
   });
 
+  it("looks a city without an English name up by its own Latin one", () => {
+    const tanahRata = { ...kyoto, id: "n2", name: "Tanah Rata", en: undefined };
+    expect(citiesToFetch([tanahRata]).map((c) => c.en)).toEqual(["Tanah Rata"]);
+    expect(lookupName({ name: "Đà Lạt" })).toBe("Đà Lạt");
+    expect(lookupName({ name: "京都市" })).toBeUndefined();
+    expect(lookupName(kyoto)).toBe("Kyoto");
+  });
+
   it("looks an article up by its own title when it has another", () => {
     expect(articleTitle("th", "Krabi")).toBe("Krabi Town");
     expect(articleTitle("th", "Phuket")).toBe("Phuket");
     expect(articleTitle("jp", "Krabi")).toBe("Krabi");
+    expect(articleTitle("my", "Kuah")).toBe("Langkawi");
+    expect(articleTitle("vn", "Huế")).toBe("Hue");
   });
 });
 
