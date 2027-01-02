@@ -47,7 +47,7 @@
 - 0037 [OSM 行程從聊天加新城市時，必去景點在伺服器用地點檔比對，當成一般景點排進新城市的行程](0037-chat-must-see-sights-for-new-osm-cities.md)｜Accepted｜2026-12-25
 - 0038 [聊天改城市時，新城市被排在回程城市後面，伺服器把它移到回程城市前面；新城市排在最前面時不多出一天](0038-chat-moves-new-city-before-return-city.md)｜Accepted｜2026-12-25
 - 0039 [聊天推薦城市時，由模型在同一則回覆附上交通方式、約略時數與建議天數，標示僅供參考](0039-chat-recommends-cities-with-estimated-transit.md)｜Accepted｜2026-12-25
-- 0040 [開放 OSM 行程給所有使用者，範圍由環境變數 `OSM_PUBLIC_COUNTRIES` 的國家清單決定](0040-osm-for-everyone-by-env-country-list.md)｜Accepted｜2026-12-25
+- 0040 [開放 OSM 行程給所有使用者，範圍由環境變數 `OSM_PUBLIC_COUNTRIES` 的國家清單決定](0040-osm-for-everyone-by-env-country-list.md)｜Accepted（部分被 0088 取代）｜2026-12-25
 - 0041 [韓國帶 wikidata 的行政洞邊界（admin_level 8）也匯入成街區，日本不收](0041-korean-admin-dong-boundaries-as-districts.md)｜Accepted｜2026-12-25
 - 0042 [行政洞邊界的街區另外給評分名額，不跟地名街區搶](0042-boundary-districts-get-their-own-shortlist-quota.md)｜Accepted｜2026-12-25
 - 0043 [韓國只標成建築、帶 wikidata 的知名地點匯入成「地標」，由 Claude 評分決定是不是景點](0043-known-buildings-as-landmarks-by-claude-score.md)｜Accepted｜2026-12-25
@@ -95,6 +95,7 @@
 - 0085 [台灣本島與離島之間，任何一日遊都不自動排](0085-no-day-trips-to-taiwan-islands.md)｜Accepted｜2027-01-02
 - 0086 [行程從目的地開始，先挑想去的地方再產生；機票改成選填](0086-destination-first.md)｜Accepted｜2027-01-02
 - 0087 [OSM 行程的返程日、移動日也補漏掉的代表景點，觀光日的弱站可以單獨換掉](0087-osm-landmarks-on-short-stays.md)｜Accepted｜2027-01-02
+- 0088 [還沒有 OSM 的國家不能產生新行程，不再退回 Google](0088-no-trips-to-countries-without-osm.md)｜Accepted｜2027-01-02
 
 ## 模板
 

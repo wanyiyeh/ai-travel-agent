@@ -293,8 +293,8 @@ describe("trips that stay with Google", () => {
     expect(urls.some(isGoogle)).toBe(true);
   });
 
-  it("makes a domestic trip from Google while Taiwan is off", async () => {
-    vi.stubEnv("OSM_PUBLIC_COUNTRIES", "JP");
+  it("makes a domestic trip from Google while no country is public", async () => {
+    vi.stubEnv("OSM_PUBLIC_COUNTRIES", "");
     expect((await makeTrip(domesticFlight)).placeSource).toBe("google");
     expect(urls.some(isGoogle)).toBe(true);
   });

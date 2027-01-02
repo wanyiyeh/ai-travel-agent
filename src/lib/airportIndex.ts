@@ -125,6 +125,19 @@ export function countryNameOf(iata: string): string | undefined {
   return lookupAirport(iata)?.countryZh;
 }
 
+// The everyday names (韓國, 台灣) the hand-kept airports use, by country code;
+// the generated data has the formal ones (大韓民國).
+const EVERYDAY_COUNTRY_NAMES = new Map<string, string>();
+for (const [iata, name] of Object.entries(IATA_COUNTRY_ZH)) {
+  const country = placeFileCountryOf(iata);
+  if (country) EVERYDAY_COUNTRY_NAMES.set(country, name);
+}
+
+/** The country's Chinese name, from its code (ISO 3166-1 alpha-2). */
+export function countryNameOfCode(code: string): string | undefined {
+  return EVERYDAY_COUNTRY_NAMES.get(code) ?? COUNTRIES[code]?.name;
+}
+
 export function currencyOf(iata: string): string | undefined {
   return lookupAirport(iata)?.currency;
 }

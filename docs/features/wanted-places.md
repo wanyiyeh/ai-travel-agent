@@ -4,7 +4,7 @@ updated: 2027-01-02
 source:
   - src/components/WantedPlacesField.tsx
   - src/components/UnplacedWantedCard.tsx
-  - src/hooks/useWantedPlacesOffered.ts
+  - src/hooks/useTripOptions.ts
   - src/lib/wantedPlaceNames.ts
   - src/lib/wantedPlaces.ts
   - src/lib/unplacedWanted.ts
