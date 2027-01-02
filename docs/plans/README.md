@@ -32,7 +32,7 @@
 - [PLAN-019](PLAN-019-seasonal-activities.md) 依季節與天氣排入當季活動｜draft
 - [PLAN-020](PLAN-020-osm-more-place-types.md) OSM 地點檔補齊行程需要的類型，先試日本｜done｜#678
 - [PLAN-021](PLAN-021-taiwan-domestic-osm.md) 台灣國內行程改用 OpenStreetMap｜approved｜#785
-- [PLAN-022](PLAN-022-wanted-places-first.md) 把你想去的地方，變成走得通、好修改的行程｜draft
+- [PLAN-022](PLAN-022-wanted-places-first.md) 決定去哪裡之後，挑出想去的，排成走得通、好修改的行程｜draft
 
 ## 模板
 
