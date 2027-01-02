@@ -93,6 +93,7 @@
 - 0083 [離住宿 5～15 公里的代表景點也排得進 OSM 行程](0083-osm-mid-range-landmarks.md)｜Accepted｜2027-01-02
 - 0084 [只有一個整天的城市，不排離市中心太遠的季節景點](0084-far-seasonal-sights-leave-the-only-day.md)｜Accepted｜2027-01-02
 - 0085 [台灣本島與離島之間，任何一日遊都不自動排](0085-no-day-trips-to-taiwan-islands.md)｜Accepted｜2027-01-02
+- 0086 [OSM 行程的返程日、移動日也補漏掉的代表景點，觀光日的弱站可以單獨換掉](0086-osm-landmarks-on-short-stays.md)｜Accepted｜2027-01-02
 
 ## 模板
 
