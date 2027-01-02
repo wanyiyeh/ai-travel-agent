@@ -1,7 +1,7 @@
 # ADR-0040：開放 OSM 行程給所有使用者，範圍由環境變數 `OSM_PUBLIC_COUNTRIES` 的國家清單決定
 
 日期：2026-12-25
-狀態：Accepted
+狀態：Accepted（「否則整份用 Google」部分被 [ADR-0088](0088-no-trips-to-countries-without-osm.md) 取代）
 
 ## 背景
 

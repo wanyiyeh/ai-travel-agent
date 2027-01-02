@@ -240,7 +240,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
 
 - **開放給所有人**：Vercel → Settings → Environment Variables，Production 加 `OSM_PUBLIC_COUNTRIES`（例如 `JP,KR`），再到 Deployments 對最新的 Production 部署選 Redeploy。完成後用沒登入的瀏覽器產生一份東京行程，行程頁有「© OpenStreetMap contributors」、沒有「照片與詳情」就是 OSM。
 - **關掉**：把 `OSM_PUBLIC_COUNTRIES` 刪掉或清空，同樣 Redeploy。所有國家的新行程回到 Google（會計費），只想關一個國家就只拿掉那一個；已經產生的 OSM 行程依 `Itinerary.placeSource` 繼續讀地點檔編輯，不受影響。
-- **沒列在清單裡的國家**：只要 `OSM_PUBLIC_COUNTRIES` 有設，其他國家就不能產生新行程（[ADR 草稿](adr/draft-no-trips-to-countries-without-osm.md)）。
+- **沒列在清單裡的國家**：只要 `OSM_PUBLIC_COUNTRIES` 有設，其他國家就不能產生新行程（[ADR-0088](adr/0088-no-trips-to-countries-without-osm.md)）。
 - **先給管理者試新國家**：國家只加在 `OSM_PLACE_COUNTRIES`，試過、品質關卡通過（[ADR-0020](adr/0020-osm-by-country-after-quality-gate.md)）再移到 `OSM_PUBLIC_COUNTRIES`。
 
 ## OSM 行程的地圖讀不到

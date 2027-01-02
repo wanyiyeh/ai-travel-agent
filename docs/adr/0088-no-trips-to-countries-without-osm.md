@@ -1,7 +1,7 @@
-# ADR 草稿：還沒有 OSM 的國家不能產生新行程，不再退回 Google
+# ADR-0088：還沒有 OSM 的國家不能產生新行程，不再退回 Google
 
 日期：2027-01-02
-狀態：Proposed
+狀態：Accepted
 
 ## 背景
 
