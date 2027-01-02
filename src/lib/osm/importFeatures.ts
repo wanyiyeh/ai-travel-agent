@@ -257,6 +257,8 @@ export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   it: { w26707240: "Q43332" },
+  // Kubuswoningen in Rotterdam (#756): 3 editions, and the famous entry 16.
+  nl: { n34051054: "Q1790954" },
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */

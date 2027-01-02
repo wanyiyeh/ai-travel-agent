@@ -593,6 +593,19 @@ describe("Dutch sights the tags alone miss (#756)", () => {
     expect(featureToRow(bridge, "jp")).toBeUndefined();
   });
 
+  it("links the cube houses to the famous entry", () => {
+    const houses = feature({
+      "@type": "node",
+      "@id": 34051054,
+      name: "Kubuswoningen",
+      tourism: "attraction",
+      wikidata: "Q42153772",
+    });
+    expect(featureToRow(houses, "nl")).toMatchObject({
+      row: { id: "n34051054", tags: { wikidata: "Q1790954" } },
+    });
+  });
+
   it("reads Kinderdijk's visitor centre as the windmills", () => {
     const centre = feature({
       "@type": "way",
