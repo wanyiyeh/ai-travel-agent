@@ -213,6 +213,7 @@ PowerShell 會吃掉 `--` 後面的參數，在 Git Bash 執行。
    - `npm run osm-names -- import <資料夾>` 檢查後併入 `.cache/osm/names/<國家>.csv`，印出退回的地點與原因。使用者改過的名稱在檔裡標 `source=human`，之後匯入不會覆蓋。OSM 自帶的繁體名稱有錯時，名稱檔蓋不過它，改加進 `src/lib/osm/placeNameOverrides.ts` 再打包。
 5. `npm run osm-package -- <國家> .cache/osm/names/<國家>.csv`：打包。
 6. 評分與介紹：照上面「更新 OSM 地點檔」的第 5、6 步，介紹用 session 寫。評分要付費，先問（R1）。
+   有季節性停駛或休業的國家（瑞士的登山鐵道、峽谷、城堡），評分後列出高分但 OSM 沒寫營業時間的景點，到官方網站查開放期間，記進 `src/lib/osm/openingHoursOverrides.ts`；沒記的會被當成整年都開。日期每年會差幾天，冬天新一季公布後再查一次。
 7. **試排**：本機 `.env` 的 `OSM_PLACE_COUNTRIES` 加上國家代碼，暫時不設 `R2_*`（否則讀的是 R2 的地點檔），用 `npm run dev:mock` 以管理者帳號產生兩個城市的行程。Claude 是真的，先問（R1）。使用者依 [ADR-0020](adr/0020-osm-by-country-after-quality-gate.md) 的三項標準（景點、餐廳、名稱）判斷。
 8. 通過後 `npm run osm-upload -- <國家> --yes`。程式合併、部署後，才在 Vercel 的 `OSM_PLACE_COUNTRIES` 加上國家給管理者試用，見「開放或關掉 OSM 行程」。
 9. 備份 `.cache/osm/names/<國家>.csv`：它不進 git，`osm-download` 也補不回來。
