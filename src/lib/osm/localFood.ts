@@ -206,6 +206,9 @@ const NATIONAL_FOOD: Record<string, NationalFood> = {
       "sardinian",
     ],
   },
+  // No type: the app has none for Dutch food. Not fries and snack bars,
+  // which are in every town but no dinner (#756).
+  nl: { cuisines: ["dutch", "pancake", "pancakes"] },
 };
 
 /** Cuisines that are foreign unless the country lists them as its own. */

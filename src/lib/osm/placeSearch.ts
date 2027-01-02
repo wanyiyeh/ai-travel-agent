@@ -175,6 +175,19 @@ const CITY_ALIASES: Record<
   五漁村: { city: "Manarola" },
   維洛納: { city: "Verona" },
   維羅納: { city: "Verona" },
+  // The Netherlands (#756): by local name, whichever Chinese name OSM has, and the
+  // other names in use in Taiwan.
+  阿姆斯特丹: { city: "Amsterdam" },
+  鹿特丹: { city: "Rotterdam" },
+  海牙: { city: "Den Haag" },
+  台夫特: { city: "Delft" },
+  代爾夫特: { city: "Delft" },
+  烏特勒支: { city: "Utrecht" },
+  烏特列支: { city: "Utrecht" },
+  萊頓: { city: "Leiden" },
+  羊角村: { city: "Giethoorn" },
+  馬斯垂克: { city: "Maastricht" },
+  馬斯特里赫特: { city: "Maastricht" },
   // Taiwan (#773): the form's places (airports.ts) that are a township's, or
   // of none OSM has a point for. Centres are the form's own.
   淡水: { city: "新北市", center: { lat: 25.1676, lng: 121.4456 } },

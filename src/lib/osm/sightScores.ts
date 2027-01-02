@@ -178,6 +178,17 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
     "五漁村",
     "維洛納",
   ],
+  // #756, chosen by the user 2027-01-01.
+  nl: [
+    "阿姆斯特丹",
+    "鹿特丹",
+    "海牙",
+    "台夫特",
+    "烏特勒支",
+    "萊頓",
+    "羊角村",
+    "馬斯垂克",
+  ],
 };
 
 /**

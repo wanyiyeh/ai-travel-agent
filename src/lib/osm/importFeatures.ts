@@ -202,6 +202,12 @@ export const NAMED_SIGHTS: Readonly<
     // 貓空纜車: drawn from 動物園 to 貓空, the end visitors go for.
     w71266575: { tourism: "attraction", atLineEnd: true },
   },
+  // #756
+  nl: {
+    w222278733: { tourism: "attraction" }, // Grachtengordel, 阿姆斯特丹運河帶
+    w315069701: { tourism: "attraction" }, // Erasmusbrug
+    w42251055: { tourism: "attraction" }, // Sint Servaasbrug
+  },
 };
 
 /**
@@ -229,6 +235,17 @@ export const OUTLINE_SIGHTS: Readonly<
       wikidata: "Q52505",
     },
   },
+  // 小孩堤防's windmills as one sight (#756): their tags are on a relation
+  // of separate mills (type=site), so the visitor centre at the entrance
+  // carries them.
+  nl: {
+    w267410262: {
+      name: "Kinderdijkse Molens",
+      "name:en": "Kinderdijk Windmills",
+      tourism: "attraction",
+      wikidata: "Q12012965",
+    },
+  },
 };
 
 /**
@@ -240,6 +257,8 @@ export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   it: { w26707240: "Q43332" },
+  // Kubuswoningen in Rotterdam (#756): 3 editions, and the famous entry 16.
+  nl: { n34051054: "Q1790954" },
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
@@ -250,6 +269,7 @@ export const LANDMARK_COUNTRIES: readonly string[] = [
   "mo",
   "tw",
   "cz",
+  "nl",
 ];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([

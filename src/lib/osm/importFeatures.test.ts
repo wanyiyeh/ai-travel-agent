@@ -577,6 +577,52 @@ describe("corrected Wikidata entries (#738)", () => {
   });
 });
 
+// Story: a trip to Rotterdam can go to its bridge and to 小孩堤防 (#756).
+describe("Dutch sights the tags alone miss (#756)", () => {
+  it("imports the Erasmus bridge as a sight", () => {
+    const bridge = feature({
+      "@type": "way",
+      "@id": 315069701,
+      name: "Erasmusbrug",
+      man_made: "bridge",
+      wikidata: "Q1348188",
+    });
+    expect(featureToRow(bridge, "nl")).toMatchObject({
+      row: { id: "w315069701", categories: ["sights"] },
+    });
+    expect(featureToRow(bridge, "jp")).toBeUndefined();
+  });
+
+  it("links the cube houses to the famous entry", () => {
+    const houses = feature({
+      "@type": "node",
+      "@id": 34051054,
+      name: "Kubuswoningen",
+      tourism: "attraction",
+      wikidata: "Q42153772",
+    });
+    expect(featureToRow(houses, "nl")).toMatchObject({
+      row: { id: "n34051054", tags: { wikidata: "Q1790954" } },
+    });
+  });
+
+  it("reads Kinderdijk's visitor centre as the windmills", () => {
+    const centre = feature({
+      "@type": "way",
+      "@id": 267410262,
+      name: "Bezoekerscentrum Wisboomgemaal (Kinderdijk)",
+      tourism: "museum",
+    });
+    expect(featureToRow(centre, "nl")).toMatchObject({
+      row: {
+        names: { name: "Kinderdijkse Molens" },
+        tags: { wikidata: "Q12012965" },
+        categories: ["sights"],
+      },
+    });
+  });
+});
+
 // Story: 西門町 is mapped as a village, and is a sight all the same (#773).
 describe("a named sight mapped as a settlement", () => {
   const feature = (id: number) => ({
