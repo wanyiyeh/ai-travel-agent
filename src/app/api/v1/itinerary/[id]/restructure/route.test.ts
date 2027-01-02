@@ -293,6 +293,29 @@ describe("restructure plans new days like a fresh trip", () => {
     expect(ctx.departureDate).toBe("2026-11-11");
   });
 
+  // #797: a far seasonal place only loses its day when the stay has no other whole one.
+  it("says how many whole days the city keeps, without the arrival day and days out", async () => {
+    const wholeDaysKept = async () => {
+      stayDaysMock.mockClear();
+      const res = await restructure([
+        {
+          name: "東京",
+          isNew: false,
+          targetDays: 4,
+          keepDayIds: ["d1", "d2", "d3"],
+        },
+      ]);
+      expect(res.status).toBe(200);
+      return stayDaysMock.mock.calls[0][0].otherWholeDays ?? 0;
+    };
+    expect(await wholeDaysKept()).toBe(1);
+
+    const trip = await findFirst();
+    trip.days[1].isLocked = true;
+    findFirst.mockResolvedValue(trip);
+    expect(await wholeDaysKept()).toBe(0);
+  });
+
   // #316: the new days started over from the top of the pool, repeating the kept days' restaurants.
   it("tells the meal picks which restaurants the city's kept days already have, in every block", async () => {
     findFirst.mockResolvedValue({

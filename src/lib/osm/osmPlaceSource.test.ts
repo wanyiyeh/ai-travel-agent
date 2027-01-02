@@ -760,4 +760,36 @@ describe("findCity in Taiwan", () => {
     expect(findCity(cities, "綠島")).toMatchObject({ id: "n2", lat: 22.6608 });
     expect(findCity(cities, "台東")).toMatchObject({ id: "n2", lat: 23 });
   });
+
+  // As the 2026-12-31 place file has them (#787).
+  const townships = [
+    city("n1147314253", "臺北市", "city"),
+    city("n60655699", "新北市", "city"),
+    city("n60655722", "礁溪鄉", "town"),
+    city("n60655665", "鹿港鎮", "town"),
+    city("n60655696", "埔里鎮", "town"),
+    city("n60655715", "羅東鎮", "town"),
+    city("n60655695", "恆春鎮", "town"),
+    { ...city("n10750137211", "新埔里", "town"), place: "village" as const },
+    { ...city("n3504353126", "新北投", "town"), place: "village" as const },
+    { ...city("n2088124335", "北投埔", "town"), place: "village" as const },
+  ];
+
+  it.each([
+    ["礁溪", "n60655722"],
+    ["鹿港", "n60655665"],
+    ["埔里", "n60655696"],
+    ["羅東", "n60655715"],
+    ["恆春", "n60655695"],
+  ])("finds %s by its township", (name, id) => {
+    expect(findCity(townships, name)?.id).toBe(id);
+  });
+
+  it.each([
+    ["烏來", "n60655699", 24.8636, 121.5514],
+    ["瑞芳", "n60655699", 25.1088, 121.806],
+    ["北投", "n1147314253", 25.137, 121.5032],
+  ])("centres %s, a district, where travelers go", (name, id, lat, lng) => {
+    expect(findCity(townships, name)).toMatchObject({ id, lat, lng });
+  });
 });
