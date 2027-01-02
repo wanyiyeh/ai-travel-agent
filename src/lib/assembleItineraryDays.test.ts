@@ -135,6 +135,19 @@ function run(
   return assembleItineraryDays(flight, prompt, preferences, "test-model");
 }
 
+// Lands early enough for lunch on day 1; `flight` lands after it (#697).
+function runFromMorning(
+  prompt: string | undefined,
+  preferences: TripPreferences | undefined,
+) {
+  return assembleItineraryDays(
+    { ...flight, arrivalTime: "09:00" },
+    prompt,
+    preferences,
+    "test-model",
+  );
+}
+
 function intentsPassed(): PreferenceIntent[] {
   const intents = [
     ...dayStopsMock.mock.calls.map((c) => c[DAY_STOPS_INTENT]),
@@ -358,7 +371,7 @@ describe("assembleItineraryDays — form field wiring", () => {
       }),
     );
 
-    const result = await run(undefined, undefined);
+    const result = await runFromMorning(undefined, undefined);
     const days = result!.days as Array<{
       isTransitDay?: boolean;
       meals?: Record<string, unknown>;
@@ -1273,7 +1286,7 @@ describe("assembleItineraryDays — 市場美食 lunch", () => {
       })),
     }));
 
-    const result = await run(undefined, { interests: ["food"] });
+    const result = await runFromMorning(undefined, { interests: ["food"] });
 
     const meals = result!.days[0].meals as {
       lunch: { name: string; description: string };
@@ -1304,7 +1317,7 @@ describe("assembleItineraryDays — 市場美食 lunch", () => {
       Array.from({ length: count }, (_, i) => (i === 0 ? ["ameyoko"] : [])),
     );
 
-    const result = await run(undefined, { interests: ["food"] });
+    const result = await runFromMorning(undefined, { interests: ["food"] });
 
     expect(
       (result!.days[0].meals as { lunch: { name: string } }).lunch.name,
@@ -1340,7 +1353,7 @@ describe("assembleItineraryDays — lunch by the day's sights (ADR-0051)", () =>
     lunchNearMock.mockImplementation(async (...args) =>
       nearLunch(...(args as Parameters<typeof nearLunch>)),
     );
-    const { days } = (await run(undefined, undefined))!;
+    const { days } = (await runFromMorning(undefined, undefined))!;
     expect(days.map((d) => [d.isTransitDay === true, lunchOf(d)])).toEqual(
       days.map((d) =>
         d.isTransitDay === true ? [true, "In town"] : [false, "By the sights"],
@@ -1358,7 +1371,7 @@ describe("assembleItineraryDays — lunch by the day's sights (ADR-0051)", () =>
         seen.push({ date, tripMeals: [...tripMeals] });
       },
     );
-    await run(undefined, undefined);
+    await runFromMorning(undefined, undefined);
     expect(seen[0].date).toBe("2026-12-01");
     expect(seen[0].tripMeals).toEqual(
       expect.arrayContaining(["東京0", "東京1", "bar-東京0"]),
@@ -1375,8 +1388,118 @@ describe("assembleItineraryDays — lunch by the day's sights (ADR-0051)", () =>
       fixed: [],
       meals: { lunch: { name: "Booked" } },
     }));
-    const { days } = (await run(undefined, undefined))!;
+    const { days } = (await runFromMorning(undefined, undefined))!;
     expect(days.map(lunchOf)).toEqual(days.map(() => "Booked"));
     expect(lunchNearMock).not.toHaveBeenCalled();
+  });
+});
+
+// Meals fit round the flights, as the sights do (#697).
+describe("assembleItineraryDays — meals on the flight days", () => {
+  const slots = (day: Record<string, unknown>) =>
+    Object.keys(day.meals as object);
+  const generate = (
+    times: Pick<FlightInfo, "arrivalTime" | "returnDepartureTime">,
+    preferences?: TripPreferences,
+  ) =>
+    assembleItineraryDays(
+      {
+        ...flight,
+        arrivalCity: "SIN",
+        returnDepartureCity: "SIN",
+        arrivalTime: undefined,
+        returnDepartureTime: undefined,
+        ...times,
+      },
+      undefined,
+      preferences,
+      "test-model",
+    );
+
+  beforeEach(() => {
+    findRentalMock.mockResolvedValue(undefined);
+    mealsMock.mockImplementation(async (_city: string, days: number) => ({
+      accommodation: { name: "Hotel" },
+      mealsByDay: Array.from({ length: days }, (_, i) => ({
+        breakfast: { name: "B", placeId: `b${i}` },
+        lunch: { name: "L", placeId: `l${i}` },
+        dinner: { name: "D", placeId: `d${i}` },
+        snack: { name: "S", placeId: `s${i}` },
+      })),
+    }));
+    // Finds a lunch whenever it's asked, as by the day's sights.
+    lunchNearMock.mockImplementation(
+      async (_stops: unknown, meals: Record<string, unknown>) => ({
+        ...meals,
+        lunch: { name: "By the sights" },
+      }),
+    );
+  });
+  afterEach(() => {
+    lunchNearMock.mockReset();
+    planEventsMock.mockImplementation(async () => ({ fixed: [], meals: {} }));
+  });
+
+  it("has only the meals after a 12:30 landing and before an 18:00 flight", async () => {
+    const { days } = (await generate({
+      arrivalTime: "12:30",
+      returnDepartureTime: "18:00",
+    }))!;
+    expect(slots(days[0]).sort()).toEqual(["dinner", "snack"]);
+    expect(slots(days[1]).sort()).toEqual([
+      "breakfast",
+      "dinner",
+      "lunch",
+      "snack",
+    ]);
+    expect(slots(days.at(-1)!).sort()).toEqual(["breakfast", "lunch"]);
+  });
+
+  it("keeps lunch after a morning landing and dinner before a late-night flight", async () => {
+    const { days } = (await generate({
+      arrivalTime: "09:30",
+      returnDepartureTime: "23:30",
+    }))!;
+    expect(slots(days[0])).toContain("lunch");
+    expect(slots(days[0])).not.toContain("breakfast");
+    expect(slots(days.at(-1)!)).toContain("dinner");
+  });
+
+  it("looks for no lunch on a return day that leaves before it", async () => {
+    const { days } = (await generate({ returnDepartureTime: "10:00" }))!;
+    expect(slots(days.at(-1)!)).toEqual([]);
+  });
+
+  it("keeps every meal without flight times", async () => {
+    const { days } = (await generate({}))!;
+    for (const day of [days[0], days.at(-1)!])
+      expect(slots(day).sort()).toEqual([
+        "breakfast",
+        "dinner",
+        "lunch",
+        "snack",
+      ]);
+  });
+
+  it("keeps a meal the traveler booked", async () => {
+    planEventsMock.mockImplementation(async () => ({
+      fixed: [],
+      meals: { lunch: { name: "Booked" }, dinner: { name: "Booked" } },
+    }));
+    const { days } = (await generate({
+      arrivalTime: "12:30",
+      returnDepartureTime: "18:00",
+    }))!;
+    expect(days[0].meals).toMatchObject({ lunch: { name: "Booked" } });
+    expect(days.at(-1)!.meals).toMatchObject({ dinner: { name: "Booked" } });
+  });
+
+  it("allows for returning the rental car", async () => {
+    // Leaves the city at 18:45 by train; with a car to return, before dinner.
+    const times = { returnDepartureTime: "21:15" };
+    const byTrain = (await generate(times))!;
+    const byCar = (await generate(times, { transport: "drive" }))!;
+    expect(slots(byTrain.days.at(-1)!)).toContain("dinner");
+    expect(slots(byCar.days.at(-1)!)).not.toContain("dinner");
   });
 });
