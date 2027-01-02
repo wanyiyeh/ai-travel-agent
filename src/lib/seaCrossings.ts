@@ -42,7 +42,7 @@ const SEA_LINES: Lines = {
 };
 
 /**
- * #787 (PLAN-021): the water between Taiwan and its islands. Apart from
+ * #787 (ADR-0085): the water between Taiwan and its islands. Apart from
  * SEA_LINES because no day out of any kind crosses it: 綠島 has a top sight
  * 36 km from 台東, while a day on 西表島 from 石垣 is a usual one.
  */
