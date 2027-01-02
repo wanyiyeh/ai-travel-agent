@@ -30,6 +30,7 @@ import { mayPlanUnasked } from "./arrivalPoints";
 import { COVERED_BY } from "./coveredSights";
 import { type DescriptionLookup, noDescriptions } from "./descriptionStore";
 import { isExtraOnly, needsWikidataToPlan, riskOf } from "./extraPlaceTypes";
+import type { PlaceCategory } from "./importFeatures";
 import { kindLineOf } from "./kindLine";
 import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
@@ -57,6 +58,18 @@ const MAX_TEXT_RADIUS_M = 50_000;
 const KM_PER_DEGREE_LAT = 111;
 const CITY_TYPES = ["locality", "political"];
 const STATION_TYPE = "train_station";
+
+/** What is often named after a sight, and isn't one (TextQuery.sightsOnly). */
+const NAMED_AFTER_SIGHTS: ReadonlySet<PlaceCategory> = new Set<PlaceCategory>([
+  "stations",
+  "lodging",
+  "restaurants",
+  "fastFood",
+  "cafes",
+  "bars",
+]);
+const mayBeSight = (p: Pick<PackagedPlace, "categories">) =>
+  p.categories.some((c) => !NAMED_AFTER_SIGHTS.has(c));
 
 /** Keyword searches the engine sends that aren't a place's name. */
 const KEYWORD_SEARCHES: Record<string, (types: string[]) => boolean> = {
@@ -277,7 +290,9 @@ export function createOsmPlaceSource(
             // Before matching, so the next best match is found instead: the
             // viewpoint on 藻岩山 rather than its peak (#686).
             within(q.coords, NAME_SEARCH_MAX_KM * 1000).filter(
-              (p) => q.asked === true || mayPlanUnasked(p),
+              (p) =>
+                (q.asked === true || mayPlanUnasked(p)) &&
+                (!q.sightsOnly || mayBeSight(p)),
             ),
             cities,
             q.query,

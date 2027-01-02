@@ -2801,10 +2801,22 @@ async function generateDayStopsViaScheduler(
     // A day planned around something else (a day trip, a seasonal highlight, a
     // must-see place, one the traveler wants) keeps it. A wanted place that
     // was meant for the day and isn't on it after all doesn't count.
+    // Nor does a seasonal or film day that got none of its places (#780).
+    const lostItsPlaces = (dayIdx: number) => {
+      const own = seasonalByDay[dayIdx] ?? [];
+      return (
+        own.length > 0 &&
+        !own.some((p) => skeletonsByDay[dayIdx].some((s) => s.id === p.placeId))
+      );
+    };
     const isReplaceable = (dayIdx: number) =>
       capacities[dayIdx] > 0 &&
-      !ownTitleDays.has(dayIdx) &&
-      !reservedByDay[dayIdx]?.some((p) => !wantedIds.has(p.placeId)) &&
+      (!ownTitleDays.has(dayIdx) || lostItsPlaces(dayIdx)) &&
+      !reservedByDay[dayIdx]?.some(
+        (p) =>
+          !wantedIds.has(p.placeId) &&
+          !(lostItsPlaces(dayIdx) && seasonalByDay[dayIdx]?.includes(p)),
+      ) &&
       !skeletonsByDay[dayIdx].some((s) => wantedIds.has(s.id));
     // One day planned again from what the other days don't visit. A sight that
     // was only meant for another day, and didn't fit there, is free too.
