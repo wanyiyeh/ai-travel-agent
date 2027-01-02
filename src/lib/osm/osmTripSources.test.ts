@@ -12,7 +12,11 @@ import {
   loadPlaceFiles,
   localPlaceFileReader,
 } from "./placeFileStore";
-import { osmCountriesFor, osmTripSources } from "./osmTripSources";
+import {
+  countryNotOpenMessage,
+  osmCountriesFor,
+  osmTripSources,
+} from "./osmTripSources";
 
 beforeEach(() => {
   clearLoadedPlaceFiles();
@@ -22,6 +26,39 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe("countryNotOpenMessage", () => {
+  function settings(publicCountries: string, adminCountries: string) {
+    vi.stubEnv("OSM_PUBLIC_COUNTRIES", publicCountries);
+    vi.stubEnv("OSM_PLACE_COUNTRIES", adminCountries);
+  }
+
+  it("refuses nothing while no country is public", () => {
+    settings("", "JP");
+    expect(countryNotOpenMessage(["CDG", "CDG"], false)).toBeUndefined();
+  });
+
+  it("names the closed country and the open ones", () => {
+    settings("JP,TH", "");
+    expect(countryNotOpenMessage(["NRT", "BKK"], false)).toBeUndefined();
+    expect(countryNotOpenMessage(["NRT", "CDG"], false)).toBe(
+      "法國還沒開放產生行程。目前可以選：日本、泰國",
+    );
+  });
+
+  it("opens the admin-only countries to admins alone", () => {
+    settings("JP", "FR");
+    expect(countryNotOpenMessage(["CDG", "CDG"], false)).toContain("法國");
+    expect(countryNotOpenMessage(["CDG", "CDG"], true)).toBeUndefined();
+  });
+
+  it("covers a domestic trip while Taiwan is off", () => {
+    settings("JP", "");
+    expect(countryNotOpenMessage(["TW-TNN", "TW-TNN"], false)).toContain(
+      "台灣還沒開放",
+    );
+  });
 });
 
 describe("osmCountriesFor", () => {

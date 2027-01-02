@@ -27,7 +27,11 @@ import { generateStreamGate } from "@/lib/sharedState";
 import { newRequestId } from "@/lib/apiError";
 import { UNTRUSTED_INPUT_RULE } from "@/lib/untrustedInput";
 import { runMetered } from "@/lib/usageMeter";
-import { osmCountriesFor, osmTripSources } from "@/lib/osm/osmTripSources";
+import {
+  countryNotOpenMessage,
+  osmCountriesFor,
+  osmTripSources,
+} from "@/lib/osm/osmTripSources";
 import { runWithTripSources } from "@/lib/requestSourceContext";
 import { unplacedWanted } from "@/lib/wantedPlaces";
 import { getActor } from "@/lib/auth/actor";
@@ -209,6 +213,20 @@ export async function POST(request: Request) {
     try {
       const actor = await getActor();
       isAdmin = actor?.isAdmin === true;
+
+      // The form doesn't send these; a direct request mustn't reach Google
+      // either. Before the quota, so a refusal doesn't use one up.
+      const notOpen = countryNotOpenMessage(
+        [flightInfo.arrivalCity, flightInfo.returnDepartureCity],
+        isAdmin,
+      );
+      if (notOpen) {
+        await generateStreamGate.release(gateKey, lease);
+        return Response.json(
+          { error: notOpen, code: "country_not_open" },
+          { status: 403 },
+        );
+      }
 
       // Bot check before anything else that costs or writes; admins skip it.
       if (!actor?.isAdmin) {

@@ -347,13 +347,19 @@ describe("generate-stream with OpenStreetMap public for a country", () => {
     );
   });
 
-  it("keeps a trip that flies home from Bangkok on Google", async () => {
+  it("refuses a trip that flies home from Bangkok, without using a quota", async () => {
     vi.stubEnv("OSM_PUBLIC_COUNTRIES", "JP");
     signInAs(member);
-    expect(
-      await placeSourceOf(
-        await generate("198.51.100.163", { returnDepartureCity: "BKK" }),
-      ),
-    ).toBe("google");
+    const usageBefore = await prisma.usageEvent.count();
+    // Twice from one address: the first refusal let go of its place.
+    for (let i = 0; i < 2; i++) {
+      const res = await generate("198.51.100.163", {
+        returnDepartureCity: "BKK",
+      });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ code: "country_not_open" });
+    }
+    expect(await prisma.usageEvent.count()).toBe(usageBefore);
+    expect(urls).toEqual([]);
   });
 });

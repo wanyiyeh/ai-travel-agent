@@ -123,7 +123,7 @@ flowchart LR
 - **`MOCK_AI`**：`1` 立即回傳假資料、`slow` 模擬 3.5 秒延遲、`error` 模擬失敗。涵蓋整個行程生成流程，沒有 mock 的 Claude 呼叫會被擋下而不是計費（`src/lib/mockAi.ts`）。聊天的旅遊知識用內建的假知識檔；設了 `RAG_CACHE_DIR` 才讀那個資料夾裡的真檔。完全不花錢的開發直接用 `npm run dev:free`。
 - **`MOCK_PLACES` / `MOCK_DATABASE_URL`**：不要在正式環境設定。
 - **Turnstile**：開發環境沒設定時會略過驗證；正式環境沒設定則一律拒絕生成。
-- **`OSM_PUBLIC_COUNTRIES` / `OSM_PLACE_COUNTRIES`**：抵達與回程的機場都在開啟的國家時（所有人看 `OSM_PUBLIC_COUNTRIES`，管理者另外加上 `OSM_PLACE_COUNTRIES`），地點改從地點檔找、交通時間用估算，整份不呼叫 Google。讀不到地點檔就照舊用 Google。本機試用：先 `npm run osm-package` 產生檔案（翻譯沒完成時加 `--draft` 並設 `OSM_PLACE_FILE_DRAFTS=1`），再用 `npm run dev:free` 以 `ADMIN_EMAILS` 裡的帳號登入。
+- **`OSM_PUBLIC_COUNTRIES` / `OSM_PLACE_COUNTRIES`**：抵達與回程的機場都在開啟的國家時（所有人看 `OSM_PUBLIC_COUNTRIES`，管理者另外加上 `OSM_PLACE_COUNTRIES`），地點改從地點檔找、交通時間用估算，整份不呼叫 Google。`OSM_PUBLIC_COUNTRIES` 有設時，其他國家不能產生行程；沒設時用 Google。讀不到地點檔就照舊用 Google。本機試用：先 `npm run osm-package` 產生檔案（翻譯沒完成時加 `--draft` 並設 `OSM_PLACE_FILE_DRAFTS=1`），再用 `npm run dev:free` 以 `ADMIN_EMAILS` 裡的帳號登入。
 - **兩組 Google key 請分開**：前端的 `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` 會被打包進瀏覽器、人人看得到，只開 Maps JavaScript API 與 Places UI Kit，並限制網域；後端的 `GOOGLE_PLACES_API_KEY` 只開 Places API (New) 與 Routes API。
 - Google 與 Claude 都有實際費用，量測與排查方式見 [docs/runbook.md](docs/runbook.md)。
 

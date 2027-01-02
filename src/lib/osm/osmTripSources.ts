@@ -1,11 +1,16 @@
 // PLAN-010 (#477, ADR-0022): whether a new trip is made from OpenStreetMap,
 // and the sources it is made with. A trip is OSM's only when every city it
-// flies to and from is in a country turned on; otherwise it is Google's,
-// exactly as before. Countries in OSM_PUBLIC_COUNTRIES are on for everyone,
+// flies to and from is in a country turned on. Once any country is public, a
+// trip anywhere else is refused (countryNotOpenMessage), so it can't run up
+// Google's bill; with none public, it is Google's as before. Countries in OSM_PUBLIC_COUNTRIES are on for everyone,
 // guests included; OSM_PLACE_COUNTRIES adds countries only admins try out
 // first (ADR-0040). Both take a list such as "JP,KR".
 
-import { isDomesticPlace, placeFileCountryOf } from "@/lib/airportIndex";
+import {
+  countryNameOfCode,
+  isDomesticPlace,
+  placeFileCountryOf,
+} from "@/lib/airportIndex";
 import { estimateTravelTimeSource } from "@/lib/estimateTravelTimeSource";
 import type { TripSources } from "@/lib/requestSourceContext";
 
@@ -48,6 +53,29 @@ export function osmCountriesFor(
   if (!countries || countries.some((c) => !enabled.has(c.toUpperCase())))
     return undefined;
   return countries;
+}
+
+/**
+ * Why this user can't make a trip that arrives and leaves at these airports:
+ * a country on it isn't open yet. Undefined when the trip can be made. Nothing
+ * is refused while OSM_PUBLIC_COUNTRIES is empty (local and preview mock data).
+ */
+export function countryNotOpenMessage(
+  airports: readonly string[],
+  isAdmin: boolean,
+): string | undefined {
+  if (countryList(process.env.OSM_PUBLIC_COUNTRIES).length === 0)
+    return undefined;
+  const open = enabledCountries(isAdmin);
+  const closed = new Set(
+    airports
+      .map(placeFileCountryOf)
+      .filter((c): c is string => Boolean(c) && !open.has(c!)),
+  );
+  if (closed.size === 0) return undefined;
+  const names = (codes: Iterable<string>) =>
+    [...codes].map((c) => countryNameOfCode(c) ?? c).join("、");
+  return `${names(closed)}還沒開放產生行程。目前可以選：${names(open)}`;
 }
 
 /** The countries (lower case) of these airports, or undefined when one has none. */

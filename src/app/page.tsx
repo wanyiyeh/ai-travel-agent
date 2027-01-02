@@ -18,7 +18,7 @@ import { MAX_TRIP_DAYS, PROMPT_INPUT_MAX_LENGTH } from "@/lib/inputLimits";
 import { AIRPORTS, iataToCity } from "@/lib/airports";
 import { searchAirports, type AirportOption } from "@/lib/airportOptions";
 import { useAirportOptions } from "@/hooks/useAirportOptions";
-import { useWantedPlacesOffered } from "@/hooks/useWantedPlacesOffered";
+import { useTripOptions } from "@/hooks/useTripOptions";
 import { WantedPlacesField } from "@/components/WantedPlacesField";
 import { addPlaceNames } from "@/lib/wantedPlaceNames";
 
@@ -729,7 +729,7 @@ export default function Home() {
   );
   const domestic = tripType === "domestic";
   const leavesFrom = (returnCityDiffers && returnDepartureCity) || arrivalCity;
-  const wantedOffer = useWantedPlacesOffered(
+  const tripOptions = useTripOptions(
     arrivalCity,
     leavesFrom,
     companions.includes("pets"),
@@ -845,14 +845,14 @@ export default function Home() {
     };
 
     // What was typed but not added counts too.
-    const wanted = wantedOffer.offered
+    const wanted = tripOptions.wantedPlaces
       ? addPlaceNames(wantedPlaces, wantedDraft)
       : [];
     const preferences: TripPreferences = {
       wantedPlaces: wanted.length ? wanted : undefined,
       // Without a place there is no choice on the form, and nothing to leave.
       leaveGaps:
-        wantedPlaces.length && wantedOffer.offered && leaveGaps
+        wantedPlaces.length && tripOptions.wantedPlaces && leaveGaps
           ? true
           : undefined,
       pace,
@@ -899,8 +899,10 @@ export default function Home() {
     returnDate &&
     days > 0 &&
     days <= MAX_TRIP_DAYS &&
-    // Places already typed aren't dropped by submitting before the answer.
-    !(wantedOffer.checking && (wantedPlaces.length > 0 || wantedDraft)) &&
+    // Waits for the answer: whether the country is open, and whether places
+    // already typed can be sent.
+    !tripOptions.checking &&
+    !tripOptions.notOpen &&
     fixedEventDrafts.every((d) => !draftProblem(d, departureDate, returnDate));
 
   return (
@@ -976,6 +978,14 @@ export default function Home() {
                     domestic ? "例如：台南、花蓮、澎湖" : "搜尋城市，例如：東京"
                   }
                 />
+              </div>
+
+              <div role="status">
+                {tripOptions.notOpen && (
+                  <p className="text-sm text-amber-600 dark:text-amber-400">
+                    {tripOptions.notOpen}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1127,7 +1137,7 @@ export default function Home() {
             </div>
 
             {/* 想去的地方 — 只有 OSM 行程排得進去 */}
-            {wantedOffer.offered && (
+            {tripOptions.wantedPlaces && (
               <WantedPlacesField
                 places={wantedPlaces}
                 onPlacesChange={setWantedPlaces}

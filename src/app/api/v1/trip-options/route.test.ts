@@ -8,6 +8,9 @@ const wantedPlaces = async (query: string) =>
   (await (await GET(new Request(`http://test/api?${query}`))).json())
     .wantedPlaces;
 
+const notOpen = async (query: string) =>
+  (await (await GET(new Request(`http://test/api?${query}`))).json()).notOpen;
+
 beforeEach(() => {
   vi.stubEnv("OSM_PUBLIC_COUNTRIES", "JP");
   vi.stubEnv("OSM_PLACE_COUNTRIES", "KR");
@@ -38,6 +41,12 @@ describe("GET /trip-options", () => {
     expect(await wantedPlaces("arrival=NRT&returnDeparture=NRT&pets=1")).toBe(
       true,
     );
+  });
+
+  it("says when a country isn't open, and nothing when it is", async () => {
+    expect(await notOpen("arrival=CDG&returnDeparture=CDG")).toContain("法國");
+    expect(await notOpen("arrival=NRT&returnDeparture=KIX")).toBeNull();
+    expect(await notOpen("")).toBeNull();
   });
 
   it("offers an admin-only country to an admin", async () => {
