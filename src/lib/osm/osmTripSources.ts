@@ -1,16 +1,19 @@
 // PLAN-010 (#477, ADR-0022): whether a new trip is made from OpenStreetMap,
 // and the sources it is made with. A trip is OSM's only when every city it
 // flies to and from is in a country turned on. Once any country is public, a
-// trip anywhere else is refused (countryNotOpenMessage), so it can't run up
-// Google's bill; with none public, it is Google's as before. Countries in OSM_PUBLIC_COUNTRIES are on for everyone,
-// guests included; OSM_PLACE_COUNTRIES adds countries only admins try out
+// trip abroad anywhere else is refused (countryNotOpenMessage), so it can't
+// run up Google's bill; with none public, it is Google's as before. A domestic
+// trip is never refused: it is Google's until Taiwan is on. Countries in
+// OSM_PUBLIC_COUNTRIES are on for everyone, guests included; OSM_PLACE_COUNTRIES adds countries only admins try out
 // first (ADR-0040). Both take a list such as "JP,KR".
 
 import {
+  airportsInCountry,
   countryNameOfCode,
   isDomesticPlace,
   placeFileCountryOf,
 } from "@/lib/airportIndex";
+import type { Destination } from "@/lib/airportOptions";
 import { estimateTravelTimeSource } from "@/lib/estimateTravelTimeSource";
 import type { TripSources } from "@/lib/requestSourceContext";
 
@@ -32,6 +35,35 @@ function enabledCountries(isAdmin: boolean): Set<string> {
     ...countryList(process.env.OSM_PUBLIC_COUNTRIES),
     ...(isAdmin ? countryList(process.env.OSM_PLACE_COUNTRIES) : []),
   ]);
+}
+
+/**
+ * The countries a trip abroad can go to for this user, or undefined when
+ * nothing is restricted: OSM_PUBLIC_COUNTRIES is empty (local and preview
+ * mock data, or OSM turned off in a hurry).
+ */
+function openCountries(isAdmin: boolean): Set<string> | undefined {
+  return countryList(process.env.OSM_PUBLIC_COUNTRIES).length === 0
+    ? undefined
+    : enabledCountries(isAdmin);
+}
+
+/**
+ * The destination menu's airports, country by country in the setting's
+ * order, or undefined when nothing is restricted.
+ */
+export function openDestinations(isAdmin: boolean): Destination[] | undefined {
+  const open = openCountries(isAdmin);
+  if (!open) return undefined;
+  return [...open].flatMap((country) =>
+    airportsInCountry(country).map((airport) => ({
+      code: airport.iata,
+      name: airport.cityZh,
+      nameEn: airport.cityEn,
+      country: countryNameOfCode(country) ?? country,
+      ...(airport.curated ? { featured: true } : {}),
+    })),
+  );
 }
 
 /**
@@ -57,18 +89,18 @@ export function osmCountriesFor(
 
 /**
  * Why this user can't make a trip that arrives and leaves at these airports:
- * a country on it isn't open yet. Undefined when the trip can be made. Nothing
- * is refused while OSM_PUBLIC_COUNTRIES is empty (local and preview mock data).
+ * a country on it isn't open yet. Undefined when the trip can be made. Places
+ * of a domestic trip (TW-xxx) are never refused.
  */
 export function countryNotOpenMessage(
   airports: readonly string[],
   isAdmin: boolean,
 ): string | undefined {
-  if (countryList(process.env.OSM_PUBLIC_COUNTRIES).length === 0)
-    return undefined;
-  const open = enabledCountries(isAdmin);
+  const open = openCountries(isAdmin);
+  if (!open) return undefined;
   const closed = new Set(
     airports
+      .filter((code) => !isDomesticPlace(code))
       .map(placeFileCountryOf)
       .filter((c): c is string => Boolean(c) && !open.has(c!)),
   );

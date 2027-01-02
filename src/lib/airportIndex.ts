@@ -72,6 +72,17 @@ export function lookupAirport(iata: string): AirportInfo | undefined {
   };
 }
 
+/**
+ * The airports in a country (ISO 3166-1 alpha-2) a trip can still fly to,
+ * hand-kept ones first in their own order.
+ */
+export function airportsInCountry(country: string): AirportInfo[] {
+  return [...new Set([...Object.keys(AIRPORTS), ...Object.keys(GENERATED)])]
+    .filter((iata) => !AIRPORTS[iata]?.replacedBy)
+    .map((iata) => lookupAirport(iata)!)
+    .filter((airport) => airport.country === country);
+}
+
 /** A place in Taiwan a domestic trip goes to (TW-xxx), not an airport. */
 export function isDomesticPlace(iata: string): boolean {
   return AIRPORTS[iata]?.domestic === true;

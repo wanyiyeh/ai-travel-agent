@@ -16,8 +16,14 @@ import { PlaceSourceProvider } from "@/components/PlaceSourceContext";
 import type { TripPreferences, FlightInfo } from "@/lib/schemas";
 import { MAX_TRIP_DAYS, PROMPT_INPUT_MAX_LENGTH } from "@/lib/inputLimits";
 import { AIRPORTS, iataToCity } from "@/lib/airports";
-import { searchAirports, type AirportOption } from "@/lib/airportOptions";
+import {
+  destinationMatches,
+  searchAirports,
+  type AirportOption,
+  type Destination,
+} from "@/lib/airportOptions";
 import { useAirportOptions } from "@/hooks/useAirportOptions";
+import { useOpenDestinations } from "@/hooks/useOpenDestinations";
 import { useTripOptions } from "@/hooks/useTripOptions";
 import { WantedPlacesField } from "@/components/WantedPlacesField";
 import { addPlaceNames } from "@/lib/wantedPlaceNames";
@@ -382,6 +388,7 @@ function CityCombobox({
   onChange,
   placeholder,
   domestic = false,
+  destinations = null,
 }: {
   label: string;
   value: string;
@@ -389,6 +396,11 @@ function CityCombobox({
   placeholder: string;
   /** 國內: places in Taiwan, and no typing an airport code. */
   domestic?: boolean;
+  /**
+   * Where a trip abroad can go: only these can be picked. null: anywhere;
+   * undefined: not known yet.
+   */
+  destinations?: Destination[] | null;
 }) {
   // Abroad: the hand-kept airports at once, every other one once the list
   // is opened (PLAN-003).
@@ -440,20 +452,32 @@ function CityCombobox({
   }
 
   const selected = options.find((c) => c.code === value);
-  const matches = domestic
+  const limited = !domestic && destinations !== null;
+  const matches: (AirportOption & { closed?: boolean })[] = domestic
     ? query
       ? options.filter(
           (c) => c.name.includes(query) || c.country.includes(query),
         )
       : options
-    : searchAirports(options, query, query ? 20 : 8);
+    : limited
+      ? destinationMatches(destinations ?? [], options, query, 20)
+      : searchAirports(options, query, query ? 20 : 8);
 
   // 依國家分組顯示，讓打國家名稱時能一眼看到該國有哪些城市可選
-  const groups: { country: string; cities: typeof matches }[] = [];
+  const groups: {
+    country: string;
+    closed: boolean;
+    cities: typeof matches;
+  }[] = [];
   for (const c of matches) {
     const group = groups.find((g) => g.country === c.country);
     if (group) group.cities.push(c);
-    else groups.push({ country: c.country, cities: [c] });
+    else
+      groups.push({
+        country: c.country,
+        closed: c.closed === true,
+        cities: [c],
+      });
   }
 
   return (
@@ -500,7 +524,9 @@ function CityCombobox({
           <div className="max-h-56 overflow-y-auto">
             {matches.length === 0 && (
               <div className="px-3 py-2 text-sm text-zinc-400">
-                找不到符合的城市
+                {limited && destinations === undefined
+                  ? "載入中…"
+                  : "找不到符合的城市"}
               </div>
             )}
             {groups.map((g) => (
@@ -513,18 +539,24 @@ function CityCombobox({
                     <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
                       {g.country}
                     </span>
+                    {g.closed && (
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        尚未開放
+                      </span>
+                    )}
                   </div>
                 )}
                 {g.cities.map((c) => (
                   <button
                     key={c.code}
                     type="button"
+                    disabled={c.closed}
                     onClick={() => {
                       onChange(c.code);
                       setOpen(false);
                       setQuery("");
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                    className="w-full min-h-11 sm:min-h-0 flex items-center gap-2 px-3 py-2 text-sm text-left enabled:hover:bg-zinc-50 dark:enabled:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <span className="text-zinc-300 dark:text-zinc-600">└</span>
                     <span className="flex-1 text-zinc-900 dark:text-zinc-50">
@@ -543,8 +575,9 @@ function CityCombobox({
               </div>
             ))}
           </div>
-          {/* 國內 lists every place in Taiwan; there's no airport code to type. */}
-          {!domestic && matches.length === 0 && (
+          {/* 國內 lists every place in Taiwan; there's no airport code to
+              type. Neither is there when only some countries are open. */}
+          {!domestic && !limited && matches.length === 0 && (
             <button
               type="button"
               onClick={() => {
@@ -728,6 +761,7 @@ export default function Home() {
     "international",
   );
   const domestic = tripType === "domestic";
+  const openDestinations = useOpenDestinations();
   const leavesFrom = (returnCityDiffers && returnDepartureCity) || arrivalCity;
   const tripOptions = useTripOptions(
     arrivalCity,
@@ -968,6 +1002,7 @@ export default function Home() {
                 />
                 <CityCombobox
                   domestic={domestic}
+                  destinations={openDestinations}
                   label={domestic ? "目的地" : "抵達城市"}
                   value={arrivalCity}
                   onChange={(code) => {
@@ -1259,6 +1294,7 @@ export default function Home() {
                           label={domestic ? "最後離開的地方" : "回程出發城市"}
                           value={returnDepartureCity}
                           onChange={setReturnDepartureCity}
+                          destinations={openDestinations}
                           placeholder={placeName(arrivalCity) || "同抵達城市"}
                           domestic={domestic}
                         />

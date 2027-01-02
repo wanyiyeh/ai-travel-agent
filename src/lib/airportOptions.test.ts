@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CURATED_OPTIONS, mergeAirportOptions, searchAirports, type AirportOption } from "@/lib/airportOptions";
+import {
+  CURATED_OPTIONS,
+  destinationMatches,
+  mergeAirportOptions,
+  searchAirports,
+  type AirportOption,
+} from "@/lib/airportOptions";
 
 const options: AirportOption[] = [
   { code: "NRT", name: "東京", country: "日本" },
@@ -9,7 +15,8 @@ const options: AirportOption[] = [
   { code: "BHM", name: "伯明罕", nameEn: "Birmingham", country: "美國" },
   { code: "SLM", name: "Salamanca", nameEn: "Salamanca", country: "西班牙" },
 ];
-const codes = (query: string) => searchAirports(options, query, 10).map((o) => o.code);
+const codes = (query: string) =>
+  searchAirports(options, query, 10).map((o) => o.code);
 
 describe("searchAirports", () => {
   // PLAN-003: 「LIM」, 「Lima」 and 「利馬」 all find Lima.
@@ -31,7 +38,11 @@ describe("searchAirports", () => {
   });
 
   it("lists both of two cities with one name, each with its country", () => {
-    expect(searchAirports(options, "伯明罕", 10).map((o) => `${o.name} ${o.country}`)).toEqual(["伯明罕 英國", "伯明罕 美國"]);
+    expect(
+      searchAirports(options, "伯明罕", 10).map(
+        (o) => `${o.name} ${o.country}`,
+      ),
+    ).toEqual(["伯明罕 英國", "伯明罕 美國"]);
   });
 
   it("finds a country's airports by the country's name", () => {
@@ -39,7 +50,10 @@ describe("searchAirports", () => {
   });
 
   it("shows the first few when nothing is typed", () => {
-    expect(searchAirports(options, "  ", 2).map((o) => o.code)).toEqual(["NRT", "LIM"]);
+    expect(searchAirports(options, "  ", 2).map((o) => o.code)).toEqual([
+      "NRT",
+      "LIM",
+    ]);
   });
 });
 
@@ -61,7 +75,40 @@ describe("mergeAirportOptions", () => {
 describe("CURATED_OPTIONS", () => {
   // #306: an airport with no flights left isn't offered; trips saved with it still read.
   it("offers Cambodia's new airports, not the closed ones", () => {
-    const cambodia = CURATED_OPTIONS.filter((o) => o.country === "柬埔寨").map((o) => o.code);
+    const cambodia = CURATED_OPTIONS.filter((o) => o.country === "柬埔寨").map(
+      (o) => o.code,
+    );
     expect(cambodia.sort()).toEqual(["KTI", "SAI"]);
+  });
+});
+
+describe("destinationMatches", () => {
+  const open = [
+    { code: "NRT", name: "東京", country: "日本", featured: true },
+    { code: "KOJ", name: "鹿兒島", nameEn: "Kagoshima", country: "日本" },
+  ];
+  const found = (query: string, limit = 10) =>
+    destinationMatches(open, [...open, ...options], query, limit).map(
+      (o) => `${o.code}${o.closed ? " closed" : ""}`,
+    );
+
+  it("lists the open countries' main cities before anything is typed", () => {
+    expect(found("")).toEqual(["NRT"]);
+    expect(found(" ")).toEqual(["NRT"]);
+  });
+
+  it("finds an open country's other airports by typing", () => {
+    expect(found("kago")).toEqual(["KOJ"]);
+    expect(found("日本")).toEqual(["NRT", "KOJ"]);
+  });
+
+  it("marks the airports of countries that aren't open", () => {
+    expect(found("lima")).toEqual(["LIM closed"]);
+  });
+
+  it("puts open ones first and keeps to the limit", () => {
+    // "ma" is in both Kagoshima and Lima, Salamanca
+    expect(found("ma")).toEqual(["KOJ", "LIM closed", "SLM closed"]);
+    expect(found("ma", 2)).toEqual(["KOJ", "LIM closed"]);
   });
 });
