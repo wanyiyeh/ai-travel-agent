@@ -3,6 +3,7 @@ import { fetchNearbyPlaceCandidates } from "@/lib/fetchCityRestaurants";
 import type { MealPositions } from "@/lib/dayTimeline";
 import type { DayFixedEvents } from "@/lib/fixedEvents";
 import { NIGHT_DISTRICT_TYPE } from "@/lib/osm/placeTypes";
+import { NIGHT_MARKET_TYPE } from "@/lib/osm/taiwanPlaceTypes";
 import { osmFieldsOf } from "@/lib/placeStorage";
 import type { PlaceSource } from "@/lib/placeSource";
 
@@ -24,12 +25,15 @@ const NIGHT_DISTRICT_FETCH = 5;
 /**
  * The most popular night district around `center` not on the trip yet.
  * Only an OpenStreetMap source has them: Google has no such type, and is
- * not asked (it would bill a search for nothing).
+ * not asked (it would bill a search for nothing). `noNightMarket`: the stay
+ * has its night markets (domesticInterests.ts), and one can be mapped twice
+ * (嘉義's 文化路).
  */
 export async function findNightDistrict(
   center: { lat: number; lng: number },
   placeSource: PlaceSource,
   usedPlaceIds: ReadonlySet<string>,
+  noNightMarket = false,
 ): Promise<PlaceCandidate | undefined> {
   if (placeSource.name !== "osm") return undefined;
   const found = await fetchNearbyPlaceCandidates(
@@ -39,7 +43,11 @@ export async function findNightDistrict(
     NIGHT_DISTRICT_RADIUS_M,
     NIGHT_DISTRICT_FETCH,
   );
-  return found.find((p) => !usedPlaceIds.has(p.placeId));
+  return found.find(
+    (p) =>
+      !usedPlaceIds.has(p.placeId) &&
+      !(noNightMarket && p.types?.includes(NIGHT_MARKET_TYPE)),
+  );
 }
 
 /**
