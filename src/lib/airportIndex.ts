@@ -7,7 +7,10 @@
 
 import { AIRPORTS } from "@/lib/airports";
 import { IATA_COUNTRY_ZH } from "@/lib/iataCountry";
-import type { GeneratedAirport, GeneratedCountry } from "@/lib/airportData/build";
+import type {
+  GeneratedAirport,
+  GeneratedCountry,
+} from "@/lib/airportData/build";
 import generatedAirports from "@/data/airports.generated.json";
 import generatedCountries from "@/data/countries.generated.json";
 
@@ -42,28 +45,54 @@ export function lookupAirport(iata: string): AirportInfo | undefined {
   const curated = AIRPORTS[iata];
   const generated = GENERATED[iata];
   if (!curated && !generated) return undefined;
-  const country = curated?.domestic ? undefined : (generated?.country ?? CURATED_COUNTRY[iata]);
+  const country = curated?.domestic
+    ? undefined
+    : (generated?.country ?? CURATED_COUNTRY[iata]);
   const countryData = country ? COUNTRIES[country] : undefined;
   return {
     iata,
     cityZh: curated?.cityZh ?? generated!.city,
-    ...(curated?.cityEn || generated ? { cityEn: curated?.cityEn ?? generated!.cityEn } : {}),
+    ...(curated?.cityEn || generated
+      ? { cityEn: curated?.cityEn ?? generated!.cityEn }
+      : {}),
     lat: curated?.lat ?? generated!.lat,
     lng: curated?.lng ?? generated!.lng,
-    ...(generated ? { airport: { lat: generated.airportLat, lng: generated.airportLng } } : {}),
+    ...(generated
+      ? { airport: { lat: generated.airportLat, lng: generated.airportLng } }
+      : {}),
     ...(country ? { country } : {}),
-    ...(curated?.domestic ? {} : { countryZh: IATA_COUNTRY_ZH[iata] ?? countryData?.name }),
+    ...(curated?.domestic
+      ? {}
+      : { countryZh: IATA_COUNTRY_ZH[iata] ?? countryData?.name }),
     ...(countryData?.currency ? { currency: countryData.currency } : {}),
-    ...(countryData?.priceLevel !== undefined ? { priceLevel: countryData.priceLevel } : {}),
+    ...(countryData?.priceLevel !== undefined
+      ? { priceLevel: countryData.priceLevel }
+      : {}),
     curated: Boolean(curated),
   };
+}
+
+/** A place in Taiwan a domestic trip goes to (TW-xxx), not an airport. */
+export function isDomesticPlace(iata: string): boolean {
+  return AIRPORTS[iata]?.domestic === true;
+}
+
+/**
+ * The country (ISO 3166-1 alpha-2) whose OpenStreetMap place file covers
+ * this code. Only that: lookupAirport leaves a TW-xxx place without a
+ * country, since currency, price level and the country's name follow from it.
+ */
+export function placeFileCountryOf(iata: string): string | undefined {
+  return isDomesticPlace(iata) ? "TW" : lookupAirport(iata)?.country;
 }
 
 export function iataToCity(iata: string): string {
   return lookupAirport(iata)?.cityZh ?? iata;
 }
 
-export function getIataCoords(iata: string): { lat: number; lng: number } | null {
+export function getIataCoords(
+  iata: string,
+): { lat: number; lng: number } | null {
   const airport = lookupAirport(iata);
   return airport ? { lat: airport.lat, lng: airport.lng } : null;
 }
