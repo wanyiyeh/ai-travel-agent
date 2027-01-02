@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { crossesSea, goesRoundBay } from "@/lib/seaCrossings";
+import {
+  crossesSea,
+  crossesToTaiwanIsland,
+  goesRoundBay,
+} from "@/lib/seaCrossings";
 
 const at = (lat: number, lng: number) => ({ lat, lng });
 const hakodate = at(41.7688, 140.7288);
@@ -42,6 +46,53 @@ describe("crossesSea (#713)", () => {
       at(35.682, 140.005),
     ],
     ["鎌倉 to 江の島, over a bridge", kamakura, at(35.2997, 139.4803)],
+  ])("%s does not", (_, from, to) => {
+    expect(crossesSea(from, to)).toBe(false);
+  });
+});
+
+// Story: a day out of 台東 or 高雄 never needs a boat or a flight (#787).
+describe("crossesToTaiwanIsland (#787)", () => {
+  const taitung = at(22.7934, 121.1233);
+  const kaohsiung = at(22.6394, 120.302);
+  const kenting = at(21.9469, 120.7979);
+  const hualien = at(23.9932, 121.601);
+  const greenIsland = at(22.6608, 121.4907);
+  const orchidIsland = at(22.0446, 121.5482);
+  const liuqiu = at(22.3424, 120.37);
+  const magong = at(23.5665, 119.5793);
+
+  it.each([
+    ["台東 to 綠島", taitung, greenIsland],
+    ["台東 to 蘭嶼", taitung, orchidIsland],
+    ["花蓮 to 綠島", hualien, greenIsland],
+    ["墾丁 to 綠島", kenting, greenIsland],
+    ["墾丁 to 蘭嶼", kenting, orchidIsland],
+    ["綠島 to 蘭嶼", greenIsland, orchidIsland],
+    ["高雄 to 小琉球", kaohsiung, liuqiu],
+    ["台南 to 小琉球", at(22.9971, 120.2127), liuqiu],
+    ["東港 to 小琉球", at(22.4629, 120.449), liuqiu],
+    ["墾丁 to 小琉球", kenting, liuqiu],
+    ["高雄 to 澎湖", kaohsiung, magong],
+    ["嘉義 to 澎湖", at(23.4792, 120.4411), magong],
+    ["台中 to 澎湖", at(24.1369, 120.6852), magong],
+  ])("%s goes over the water, either way", (_, from, to) => {
+    expect(crossesToTaiwanIsland(from, to)).toBe(true);
+    expect(crossesToTaiwanIsland(to, from)).toBe(true);
+    expect(crossesSea(from, to)).toBe(true);
+  });
+
+  it.each([
+    ["台東 to 三仙台", taitung, at(23.1235, 121.4125)],
+    ["台東 to 花蓮", taitung, hualien],
+    ["台東 to 墾丁", taitung, kenting],
+    ["高雄 to 旗津", kaohsiung, at(22.6133, 120.2686)],
+    ["高雄 to 東港", kaohsiung, at(22.4629, 120.449)],
+    ["高雄 to 墾丁", kaohsiung, kenting],
+    ["台南 to 七股", at(22.9971, 120.2127), at(23.11, 120.08)],
+    ["綠島 to 朝日溫泉", greenIsland, at(22.6369, 121.5045)],
+    ["小琉球's port to its far end", at(22.354, 120.383), at(22.325, 120.355)],
+    ["馬公 to 漁翁島燈塔", magong, at(23.5636, 119.4692)],
   ])("%s does not", (_, from, to) => {
     expect(crossesSea(from, to)).toBe(false);
   });
