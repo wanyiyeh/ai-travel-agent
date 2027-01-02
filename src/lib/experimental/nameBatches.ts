@@ -40,9 +40,11 @@ export const NAMES_PER_BATCH = 100;
  * around Bangkok most places with one or two are neighbourhood temples no
  * trip goes to (the user agreed, 2026-12-26), around Prague village
  * chapels and ordinary buildings (#737, 2027-01-01), and around Italy's cities
- * small churches and palaces (#738, the user agreed, 2027-01-01). 拿坡里 and
- * 波西塔諾 reach the same places, so the lower of the two would decide for
- * both: keep them equal. One everywhere else.
+ * small churches and palaces (#738, the user agreed, 2027-01-01), and around
+ * Germany's village churches and stations (#751, the user agreed, 2027-01-02;
+ * sights with fewer editions are named by score, WELL_KNOWN_MIN_SCORE).
+ * 拿坡里 and 波西塔諾 reach the same places, so the lower of the two would
+ * decide for both: keep them equal. One everywhere else.
  */
 const MIN_SITELINKS: Readonly<Record<string, number>> = {
   曼谷: 3,
@@ -57,6 +59,15 @@ const MIN_SITELINKS: Readonly<Record<string, number>> = {
   西恩納: 5,
   維洛納: 5,
   五漁村: 3,
+  柏林: 5,
+  慕尼黑: 5,
+  漢堡: 5,
+  科隆: 5,
+  法蘭克福: 5,
+  海德堡: 5,
+  紐倫堡: 5,
+  羅騰堡: 3,
+  德勒斯登: 5,
   福森: 3,
 };
 
