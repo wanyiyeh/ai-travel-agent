@@ -458,3 +458,18 @@ describe("a well-known theme park on an OSM trip (#700)", () => {
     expect(names).toContain("Island");
   });
 });
+
+// PLAN-021 (#788): 神農街 is an old street its name doesn't tell.
+it("plans an old street by its type on an OSM trip's 老街 day", async () => {
+  const street = place("神農街", 1.5, 2, {
+    types: ["tourist_attraction", "old_street"],
+  });
+  useSource("osm", [...TOWN, street]);
+  const { names } = await plan(1, { interests: ["old_street"] });
+  expect(names[0]).toContain("神農街");
+
+  useSource("osm", TOWN);
+  expect((await plan(1, { interests: ["old_street"] })).names[0]).not.toEqual(
+    [],
+  );
+});
