@@ -18,6 +18,7 @@ import {
   isBoundaryDistrict,
   isDistrict,
   isFood,
+  isKnownGallery,
   isLandmark,
   isSight,
   placeTypesOf,
@@ -135,6 +136,33 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
   // #723, chosen by the user 2027-01-01: each is one city.
   hk: ["香港"],
   mo: ["澳門"],
+  // #773, chosen by the user 2027-01-02: every place the form offers for a
+  // trip within Taiwan (airports.ts).
+  tw: [
+    "台北",
+    "九份",
+    "淡水",
+    "基隆",
+    "桃園",
+    "新竹",
+    "台中",
+    "日月潭",
+    "清境",
+    "嘉義",
+    "阿里山",
+    "台南",
+    "高雄",
+    "墾丁",
+    "宜蘭",
+    "花蓮",
+    "台東",
+    "澎湖",
+    "金門",
+    "馬祖",
+    "綠島",
+    "蘭嶼",
+    "小琉球",
+  ],
   // #737, chosen by the user 2027-01-01.
   cz: ["布拉格", "庫倫洛夫", "卡羅維瓦利", "布爾諾"],
   // #738, chosen by the user 2027-01-01.
@@ -156,12 +184,17 @@ export const SCORED_CITIES: Readonly<Record<string, readonly string[]>> = {
  * Claude's score from which a sight is named and described whatever Wikipedia
  * says, by country (#612): most of Vietnam's best sights have no Wikidata
  * entry in OSM, 下龍灣 and all of 沙壩's among them. In Singapore it is for
- * ALWAYS_SCORED; in Malaysia for the likes of Kuching Waterfront (#676).
+ * ALWAYS_SCORED, as in Hong Kong; in Malaysia for the likes of Kuching
+ * Waterfront (#676), in Macau for resorts such as 澳門威尼斯人 (#729),
+ * in Taiwan for most sights of the east coast and the islands (#773).
  */
 export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
   vn: 7,
   sg: 7,
   my: 7,
+  hk: 7,
+  mo: 7,
+  tw: 7,
 };
 
 /**
@@ -177,6 +210,61 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "Haji Lane",
     "SkyPark Observation Deck",
     "Chinatown Heritage Centre",
+  ],
+  // #729: parks with an entry fill Hong Kong's list. 昂坪纜車 loses its entry,
+  // whose coordinates are too far from the 東涌 end NAMED_SIGHTS puts it at.
+  hk: [
+    "香港故宮文化博物館 Hong Kong Palace Museum",
+    "香港藝術館 Hong Kong Museum of Art",
+    "凌霄閣觀景點",
+    "太平山獅子亭 The Peak Lions Viewpoint",
+    "赤柱市集 Stanley Market",
+    "旺角花墟 Mong Kok Flower Market",
+    "昂坪纜車 Ngong Ping Cable Car",
+    "淺水灣泳灘 Repulse Bay Beach",
+    "石澳泳灘 Shek O Beach",
+  ],
+  // #773: temples and museums with an entry fill every large city's list.
+  // 中正路 is 淡水老街 and 文化路 嘉義's night market (PLACE_NAME_OVERRIDES).
+  tw: [
+    "饒河街觀光夜市",
+    "華山1914",
+    "迪化街商圈",
+    "擎天崗大草原",
+    "美麗華摩天輪",
+    "黃金瀑布",
+    "陰陽海",
+    "十分老街",
+    "報時山觀景台",
+    "平溪老街",
+    "中正路",
+    "正濱漁港彩虹屋",
+    "和平島公園",
+    "角板山公園",
+    "大溪和平老街",
+    "慈湖",
+    "大溪老茶廠",
+    "小烏來天空步道",
+    "審計新村",
+    "薰衣草森林",
+    "一中街",
+    "向山眺望平台",
+    "車埕木業展示館",
+    "武嶺瞭望臺",
+    "文化路",
+    "神農街",
+    "七股鹽山",
+    "國華街三段",
+    "蓮池潭風景區",
+    "佛光山佛陀紀念館",
+    "愛河之心",
+    "光之穹頂",
+    "旗津老街",
+    "墾丁森林遊樂區",
+    "幾米公園",
+    "太平山森林遊樂區",
+    "鯉魚潭觀景台",
+    "瑞穗溫泉",
   ],
 };
 
@@ -251,7 +339,8 @@ const detailOf = (p: PackagedPlace) =>
  * apart from them (BOUNDARY_DISTRICT_SHORTLIST_SIZE, ADR-0042): only a score
  * makes one a sight. A district mapped as both a point and a boundary takes
  * one place on the list, not two: in Singapore nearly all are, and the
- * repeats pushed 克拉碼頭 out (#675). `always` are the names of ALWAYS_SCORED.
+ * repeats pushed 克拉碼頭 out (#675). A known gallery is listed with the sights
+ * before its score makes it one (#744). `always` are the names of ALWAYS_SCORED.
  * Returned in an order that gives nothing away.
  */
 export function sightShortlist(
@@ -265,7 +354,11 @@ export function sightShortlist(
   );
   // A district scored before is a sight now; it is still listed as a district.
   const near = inReach.filter(
-    (p) => isSight(p) && !isFood(p) && !isDistrict(p) && !isLandmark(p),
+    (p) =>
+      (isSight(p) || isKnownGallery(p)) &&
+      !isFood(p) &&
+      !isDistrict(p) &&
+      !isLandmark(p),
   );
   const by = (key: (p: PackagedPlace) => number) => (list: PackagedPlace[]) =>
     list

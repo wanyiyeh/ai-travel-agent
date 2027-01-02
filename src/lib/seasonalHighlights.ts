@@ -186,6 +186,9 @@ export async function findSeasonalDay(
         center,
         placeSource,
         MAX_HIGHLIGHT_KM * 1000,
+        undefined,
+        // Google's seasonal days stay as they were.
+        placeSource.name === "osm" ? { sightsOnly: true } : {},
       ).catch(() => [] as PlaceCandidate[]),
     ),
   );
@@ -292,6 +295,13 @@ export function nightHighlightEvent(
     },
   };
 }
+
+/** Whether any of the day's highlights, by day or by night, made it into its stops. */
+export const hasHighlight = (
+  day: SeasonalDay,
+  stops: readonly { placeId?: unknown }[],
+): boolean =>
+  day.highlights.some((h) => stops.some((s) => s.placeId === h.place.placeId));
 
 /**
  * Which of a city's sightseeing days a themed day (seasonal, film) takes:

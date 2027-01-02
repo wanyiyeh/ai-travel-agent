@@ -84,6 +84,13 @@
 - 0074 [經典一日遊的景點名稱對不上時，OSM 行程改排目的地附近的頂級景點](0074-osm-classic-trip-top-sights.md)｜Accepted｜2027-01-01
 - 0075 [香港、澳門的 OSM 地點直接採用當地的中文名稱，session 只補規則處理不了的](0075-hong-kong-macau-own-chinese-names.md)｜Accepted｜2027-01-01
 - 0076 [要繞海灣的一日遊不自動排，旅客指定時車程用上限](0076-no-day-trips-round-a-bay.md)｜Accepted｜2027-01-01
+- 0077 [標籤不在匯入範圍的知名景點，用 OSM 編號逐一指名匯入](0077-named-osm-sights.md)｜Accepted｜2027-01-01
+- 0078 [香港海洋公園優先給一天](0078-hong-kong-ocean-park-day-first.md)｜Accepted｜2027-01-01
+- 0079 [勾了水上或陸上活動，整趟至少在城市附近排一個](0079-nearby-activity-stop.md)｜Accepted｜2027-01-01
+- 0080 [原本就是景點的海灘、瀑布、海岬，只在旅客勾了活動時才算活動](0080-sights-count-as-ticked-activities.md)｜Accepted｜2027-01-02
+- 0081 [台灣的 OSM 地點先用原名，不是純中文時才看中文標籤](0081-taiwan-local-name-first.md)｜Accepted｜2027-01-02
+- 0082 [OSM 標成美術館的知名地點，由 Claude 評分決定是不是景點](0082-known-galleries-as-sights-by-claude-score.md)｜Accepted｜2027-01-02
+- 0083 [離住宿 5～15 公里的代表景點也排得進 OSM 行程](0083-osm-mid-range-landmarks.md)｜Accepted｜2027-01-02
 
 ## 模板
 

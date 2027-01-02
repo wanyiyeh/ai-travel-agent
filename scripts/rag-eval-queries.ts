@@ -24,13 +24,34 @@ const FILE = join("scripts", "rag-eval", "knowledge-questions.json");
 /** Requests at once: quick, and well under the API's rate limit. */
 const PARALLEL = 8;
 /** A trip's city when the question names none, in the app's own wording. */
-const DEFAULT_CITY: Record<string, string> = { jp: "東京", kr: "首爾" };
+const DEFAULT_CITY: Record<string, string> = {
+  jp: "東京",
+  kr: "首爾",
+  th: "曼谷",
+  sg: "新加坡",
+  hk: "香港",
+  mo: "澳門",
+  my: "吉隆坡",
+  vn: "河內",
+};
 const CITY_NAMES: Record<string, string> = {
   Kyoto: "京都",
   Osaka: "大阪",
   Tokyo: "東京",
   Seoul: "首爾",
   Busan: "釜山",
+  Bangkok: "曼谷",
+  "Chiang Mai": "清邁",
+  Phuket: "普吉",
+  "Kuala Lumpur": "吉隆坡",
+  "George Town (Malaysia)": "檳城",
+  Langkawi: "蘭卡威",
+  Ipoh: "怡保",
+  "Cameron Highlands": "金馬崙高原",
+  Hanoi: "河內",
+  "Da Nang": "峴港",
+  "Hoi An": "會安",
+  "Phu Quoc": "富國島",
 };
 
 async function main() {

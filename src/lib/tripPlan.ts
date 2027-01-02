@@ -17,6 +17,7 @@ import {
 import { AIRPORTS } from "@/lib/airports";
 import { currencyOf, getIataCoords } from "@/lib/airportIndex";
 import { islandGroupOf } from "@/lib/islandGroups";
+import { tripCityName } from "@/lib/regionCities";
 import { getCityCenter } from "@/lib/placesTextSearch";
 import { haversineKm } from "@/lib/geo";
 import { FIXED_EVENT_TYPES, tripDayOfDate } from "@/lib/fixedEvents";
@@ -485,6 +486,27 @@ function buildTripFacts(
 }
 
 /**
+ * The route with its cities called what the trip calls them (regionCities.ts):
+ * an OKA route came back 那霸 → 恩納村 → 那霸 on both attempts and was rejected
+ * for not starting in 沖繩 (#760). 沖繩 and 那霸 written one after the other are
+ * then a single stay. Returns the input unchanged when no name differs.
+ */
+function withTripCityNames(
+  cities: TripPlan["cities"],
+  tripCities: string[],
+): TripPlan["cities"] {
+  const names = cities.map((c) => tripCityName(c.name, tripCities));
+  if (names.every((name, i) => name === cities[i].name)) return cities;
+  const result: TripPlan["cities"] = [];
+  cities.forEach((c, i) => {
+    const last = result[result.length - 1];
+    if (last?.name === names[i]) last.days += c.days;
+    else result.push({ ...c, name: names[i] });
+  });
+  return result;
+}
+
+/**
  * Makes a loop end back in the arrival city, where the flight home leaves
  * from. The LLM reliably plans the loop itself but often forgets the way back
  * (a Hokkaido run came back ["札幌", "小樽", "登別"] on both attempts, so the
@@ -712,11 +734,16 @@ export async function planTrip(
   // single-day trip is entirely covered by generateDepartureDayStops alone.
   if (totalDays <= 1) return null;
 
-  const requirements = cityRequirements(flightInfo, preferences);
-  let lastUnmet: CityRequirement[] = [];
   const arrivalCityName = iataToCity(flightInfo.arrivalCity);
-  const isRoundTrip =
-    arrivalCityName === iataToCity(flightInfo.returnDepartureCity);
+  const returnCityName = iataToCity(flightInfo.returnDepartureCity);
+  const tripCities = [arrivalCityName, returnCityName];
+  const isRoundTrip = arrivalCityName === returnCityName;
+  // Named like the route's cities, so a fixed event in 那霸 is found in 沖繩.
+  const requirements = cityRequirements(flightInfo, preferences).map((r) => ({
+    ...r,
+    city: tripCityName(r.city, tripCities),
+  }));
+  let lastUnmet: CityRequirement[] = [];
   // Same rule as the prompt's: a single island expects no loop, so staying put isn't retried.
   const loopExpected = loopAllowedFor(flightInfo, totalDays);
   const mayStayPut = mayStayPutFor(preferences, totalDays - 1);
@@ -751,13 +778,14 @@ export async function planTrip(
         mock: () =>
           mockTripPlanReply({
             arrivalCity: arrivalCityName,
-            returnCity: iataToCity(flightInfo.returnDepartureCity),
+            returnCity: returnCityName,
             requiredCities: requirements.map((r) => r.city),
             daysToAllocate: totalDays - 1,
             currency: currencyOf(flightInfo.arrivalCity) ?? "USD",
           }),
       });
 
+      reply.cities = withTripCityNames(reply.cities, tripCities);
       const comingBack = returnLeg(
         reply.cities,
         arrivalCityName,

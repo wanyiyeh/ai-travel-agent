@@ -63,6 +63,7 @@ import { chunkDocument, type KnowledgeChunk } from "@/lib/rag/knowledgeFile";
 import { placeDocument } from "@/lib/rag/placeDocuments";
 import { minSimilarityFor, searchIndex } from "@/lib/rag/retrieve";
 import { buildVectorIndex } from "@/lib/rag/vectorIndex";
+import { COUNTRY_ARTICLES } from "@/lib/rag/wikivoyageArticles";
 
 import {
   arg,
@@ -88,6 +89,8 @@ const PLACE_EVAL_MAX_PER_CITY = 3000;
 /** Texts per progress line while the local model embeds a set. */
 const PROGRESS_EVERY = 512;
 const ALL_FREE = ["bm25", "hash"];
+/** Countries without --country: every one the chat has articles for. */
+const KNOWLEDGE_COUNTRIES = Object.keys(COUNTRY_ARTICLES);
 
 /** A ranked list of row numbers for a query, among the allowed rows. */
 interface Retriever {
@@ -500,7 +503,7 @@ async function main() {
       "Usage: rag-eval <knowledge|places> [--candidates=bm25,hash,voyage,local] [--country=jp] [--yes]",
     );
   const candidates = (arg("candidates") ?? ALL_FREE.join(",")).split(",");
-  const countries = arg("country") ? [arg("country")!] : ["jp", "kr"];
+  const countries = arg("country") ? [arg("country")!] : KNOWLEDGE_COUNTRIES;
   const paid = process.argv.includes("--yes");
 
   const rows =

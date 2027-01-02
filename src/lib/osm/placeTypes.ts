@@ -2,7 +2,11 @@
 // in the app's own vocabulary (placeSource.ts). Moved from the quality gate's
 // osmGoogleFetch.ts (src/lib/experimental), which the gate passed with (#454).
 
-import { isExtraOnly, type ExtraPlaceCategory } from "./extraPlaceTypes";
+import {
+  isExtraCategory,
+  isExtraOnly,
+  type ExtraPlaceCategory,
+} from "./extraPlaceTypes";
 import { HAWKER_CENTRE_KIND, isHawkerCentreKind } from "./hawkerCentres";
 import { BOUNDARY_DISTRICT_KIND } from "./importFeatures";
 import type { PackagedPlace } from "./placeFile";
@@ -22,6 +26,14 @@ export const DISTRICT_MIN_SCORE = 6;
 const MONUMENT_MIN_SCORE = DISTRICT_MIN_SCORE;
 /** An archaeological site tagged as nothing else, from the same score (#738). */
 const ARCHAEOLOGICAL_SITE_MIN_SCORE = DISTRICT_MIN_SCORE;
+/** A gallery with a Wikidata entry, from the same score (#744). */
+const GALLERY_MIN_SCORE = DISTRICT_MIN_SCORE;
+/**
+ * A station also tagged as an attraction is a sight, not a station, from this
+ * score: a mountain railway's upper end stands for its summit (徐尼格觀景台,
+ * 皮拉圖斯山), which was dropped as a station (#779).
+ */
+const STATION_SIGHT_MIN_SCORE = 8;
 const DISTRICT_PLACES = new Set(["neighbourhood", "quarter"]);
 /** The place type a district carries, in our own vocabulary (not Google's). */
 export const DISTRICT_TYPE = "district";
@@ -45,6 +57,14 @@ export const isDistrict = (p: Pick<PackagedPlace, "kind">) =>
  * only landmarks carry a building in their kind.
  */
 export const isLandmark = (p: Pick<PackagedPlace, "kind">) => !!p.kind.building;
+
+/**
+ * A gallery worth scoring (#744): OSM tags the National Gallery and Tate
+ * Modern tourism=gallery, as it does every small art dealer, so only those
+ * with a Wikidata entry are listed and only a score makes one a sight.
+ */
+export const isKnownGallery = (p: Pick<PackagedPlace, "kind" | "tags">) =>
+  p.kind.tourism === "gallery" && !!p.tags?.wikidata;
 
 /** A district imported from an administrative boundary (ADR-0041). */
 export const isBoundaryDistrict = (p: Pick<PackagedPlace, "kind">) =>
@@ -235,8 +255,8 @@ function foodTypesOf(
  * as the primary type. Temples, parks, markets and malls have no
  * "attraction" tag in OSM, so they count as a tourist_attraction only with a
  * Wikidata entry; every neighbourhood shrine would otherwise be a sight.
- * A district or a monument is one only with Claude's score
- * (DISTRICT_MIN_SCORE, MONUMENT_MIN_SCORE). A district's type
+ * A district, a monument or a gallery is one only with Claude's score
+ * (DISTRICT_MIN_SCORE, MONUMENT_MIN_SCORE, GALLERY_MIN_SCORE). A district's type
  * is our own "district", not Google's "neighborhood", so the stay a district
  * gets never changes what a Google place's types map to.
  * A place here only for an extra category (PLAN-020) has that type alone and
@@ -266,6 +286,8 @@ export function placeTypesOf(
     if (notable) out.push("tourist_attraction");
   }
   out.push(...(TOURISM_TYPES[kind.tourism ?? ""] ?? []));
+  if (isKnownGallery(place) && (place.score ?? 0) >= GALLERY_MIN_SCORE)
+    out.push("tourist_attraction");
   if (kind.leisure === "park" || kind.leisure === "garden") {
     out.push(kind.leisure);
     if (notable) out.push("tourist_attraction");
@@ -282,7 +304,11 @@ export function placeTypesOf(
     if ((place.score ?? 0) >= MONUMENT_MIN_SCORE)
       out.push("tourist_attraction");
   } else if (kind.historic === "castle") out.push("historical_landmark");
-  if (kind.railway === "station") out.push("train_station", "subway_station");
+  const stationIsSight =
+    kind.tourism === "attraction" &&
+    (place.score ?? 0) >= STATION_SIGHT_MIN_SCORE;
+  if (kind.railway === "station" && !stationIsSight)
+    out.push("train_station", "subway_station");
   if (isDistrict(place)) {
     out.push(DISTRICT_TYPE);
     if (notable && (place.score ?? 0) >= DISTRICT_MIN_SCORE) {
@@ -302,6 +328,17 @@ export function placeTypesOf(
   if (place.night && isNightCandidate(place)) out.push(NIGHT_DISTRICT_TYPE);
   return [...new Set(out)];
 }
+
+/**
+ * The types a place that was a sight before PLAN-020 also is by its extra
+ * categories, which placeTypesOf leaves out (ADR-0066); none for any other.
+ */
+export const categoryTypesOf = (
+  p: Pick<PackagedPlace, "kind" | "categories">,
+): string[] =>
+  isExtraOnly(p)
+    ? []
+    : p.categories.filter(isExtraCategory).map((c) => extraTypeOf(c, p.kind));
 
 const FOOD_AMENITIES = new Set<string>([
   "restaurant",

@@ -15,6 +15,15 @@ const LOCAL_WORDS: Record<string, readonly string[]> = {
   cz: ["veget", "vegetariánská"],
   it: ["vegetariano", "vegetariana", "vegano", "vegana", "veg", "veggy"],
 };
+/**
+ * The same where names are written without spaces (#729), found anywhere in
+ * one: 「大自然素食」. Not 「素」 or 「齋」 alone, which are in other names.
+ */
+const LOCAL_PARTS: Record<string, readonly string[]> = {
+  hk: ["素食", "素齋", "齋廚"],
+  mo: ["素食", "素齋", "齋廚"],
+  tw: ["素食", "素齋", "蔬食"],
+};
 /** 「with vegetarian options」, 「Non Vegetarian」: a kitchen for everyone. */
 const NOT_ONLY = /\bnon[- ]?veg|\boptions?\b/i;
 
@@ -38,8 +47,11 @@ export function isVegetarianOnly(
   if (tags["diet:vegetarian"] === "only" || tags["diet:vegan"] === "only")
     return true;
   const says = [...VEGETARIAN_WORDS, ...(LOCAL_WORDS[country ?? ""] ?? [])];
+  const parts = LOCAL_PARTS[country ?? ""] ?? [];
   return namesOf(place).some(
     (name) =>
-      !NOT_ONLY.test(name) && wordsOf(name).some((w) => says.includes(w)),
+      !NOT_ONLY.test(name) &&
+      (wordsOf(name).some((w) => says.includes(w)) ||
+        parts.some((part) => name.includes(part))),
   );
 }

@@ -138,6 +138,72 @@ export const SIGHT_MALLS: Readonly<Record<string, readonly string[]>> = {
   sg: ["Jewel Changi Airport"],
 };
 
+export interface NamedSight {
+  /** What kind of sight it is, whatever its own tags say. */
+  tourism: "attraction" | "theme_park";
+  /** For a line visited from its last point, not its middle. */
+  atLineEnd?: boolean;
+}
+
+/**
+ * Well-known sights whose tags are not imported, by country and OSM id
+ * (#729, ADR-0077): 海洋公園 is a resort, 大館 an arts centre, 議事亭前地 a pedestrian
+ * street. Ids change when a mapper redraws the object; osm-import lists the
+ * ones it no longer finds.
+ */
+export const NAMED_SIGHTS: Readonly<
+  Record<string, Readonly<Record<string, NamedSight>>>
+> = {
+  hk: {
+    r3676813: { tourism: "theme_park" }, // 香港海洋公園
+    w591035975: { tourism: "attraction" }, // 大館
+    w242554453: { tourism: "attraction" }, // PMQ 元創方
+    // 昂坪纜車: drawn from 昂坪 to 東涌, where visitors board.
+    w26351045: { tourism: "attraction", atLineEnd: true },
+    w148228877: { tourism: "attraction" }, // 摩羅上街
+    w155997180: { tourism: "attraction" }, // 淺水灣泳灘
+    w97700177: { tourism: "attraction" }, // 石澳泳灘
+    w1300658311: { tourism: "attraction" }, // 荷李活道的文武廟
+  },
+  mo: {
+    w192573684: { tourism: "attraction" }, // 議事亭前地
+    w183607324: { tourism: "attraction" }, // 官也街
+    w404669396: { tourism: "attraction" }, // 東望洋炮台
+    w306982652: { tourism: "attraction" }, // 戀愛巷
+    w229205167: { tourism: "attraction" }, // 黑沙海灘
+  },
+  // #773: mapped as villages, streets, land, lakes, lighthouses or shops.
+  // 白楊步道 and 九曲洞 are left out: closed since the 2024 earthquake.
+  tw: {
+    n2774537348: { tourism: "attraction" }, // 西門町
+    n3605015505: { tourism: "attraction" }, // 伊達邵
+    n2347623249: { tourism: "attraction" }, // 華山1914
+    w367812148: { tourism: "attraction" }, // 基隆的廟口夜市
+    w65630200: { tourism: "attraction" }, // 日月潭纜車
+    w115373530: { tourism: "attraction" }, // 高美濕地
+    w203987696: { tourism: "attraction" }, // 台南的林百貨
+    n3124088457: { tourism: "attraction" }, // 宮原眼科
+    w262805714: { tourism: "attraction" }, // 一中街
+    r3020111: { tourism: "attraction" }, // 佛光山佛陀紀念館
+    w397783067: { tourism: "attraction" }, // 旗山老街
+    r7210301: { tourism: "attraction" }, // 和平島公園
+    r16794569: { tourism: "attraction" }, // 擎天崗大草原
+    w563384988: { tourism: "attraction" }, // 嘉義文化路夜市
+    w1484064323: { tourism: "attraction" }, // 台南的國華街三段
+    w228244746: { tourism: "attraction" }, // 阿里山的姊妹潭
+    n1067352387: { tourism: "attraction" }, // 內灣老街
+    n6162597493: { tourism: "attraction" }, // 太平山森林遊樂區，在太平山莊旁
+    n6959225885: { tourism: "attraction" }, // 金門太武山的毋忘在莒
+    n2451220980: { tourism: "attraction" }, // 芹壁村
+    w236254216: { tourism: "attraction" }, // 馬祖的媽祖巨神像
+    n761954108: { tourism: "attraction" }, // 漁翁島燈塔
+    w531151254: { tourism: "attraction" }, // 綠島燈塔
+    n1838152717: { tourism: "attraction" }, // 蘭嶼的野銀部落
+    // 貓空纜車: drawn from 動物園 to 貓空, the end visitors go for.
+    w71266575: { tourism: "attraction", atLineEnd: true },
+  },
+};
+
 /**
  * Countries where an archaeological site with a Wikidata entry and no other
  * tag we read is a sight (#738): 赫庫蘭尼姆 is mapped this way. Most are
@@ -177,7 +243,14 @@ export const WIKIDATA_CORRECTIONS: Readonly<
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
-export const LANDMARK_COUNTRIES: readonly string[] = ["kr", "jp", "cz"];
+export const LANDMARK_COUNTRIES: readonly string[] = [
+  "kr",
+  "jp",
+  "hk",
+  "mo",
+  "tw",
+  "cz",
+];
 /** Building values never worth a visit, left out of landmarks. */
 export const NOT_LANDMARK_BUILDINGS: ReadonlySet<string> = new Set([
   "school",
@@ -464,13 +537,17 @@ export function featureToRow(
   const type = TYPE_PREFIX[String(feature.properties["@type"])];
   const osmId = feature.properties["@id"];
   if (!type || osmId === undefined || !feature.geometry) return undefined;
-  const point = representativePoint(feature.geometry);
-  if (!point || !point.every(Number.isFinite)) return undefined;
   const id = `${type}${osmId}`;
+  const named = NAMED_SIGHTS[country]?.[id];
+  const point =
+    named?.atLineEnd && feature.geometry.type === "LineString"
+      ? feature.geometry.coordinates.at(-1)
+      : representativePoint(feature.geometry);
+  if (!point || !point.every(Number.isFinite)) return undefined;
   const correctedItem = WIKIDATA_CORRECTIONS[country]?.[id];
   const {
     names,
-    kind: raw,
+    kind: own,
     tags,
   } = split({
     ...feature.properties,
@@ -478,6 +555,7 @@ export function featureToRow(
     ...(correctedItem ? { wikidata: correctedItem } : {}),
   });
   if (!names.name) return undefined;
+  const raw = named ? { ...own, tourism: named.tourism } : own;
   const single = withMallSight(
     TOURISM_LIST_COUNTRIES.includes(country) ? withOneTourism(raw) : raw,
     country,
@@ -492,7 +570,7 @@ export function featureToRow(
   const tagged = hawker ? { ...single, ...HAWKER_CENTRE_KIND } : single;
   const [lng, lat] = point;
   const place = String(feature.properties.place ?? "");
-  if ((CITY_PLACE_VALUES as readonly string[]).includes(place)) {
+  if (!named && (CITY_PLACE_VALUES as readonly string[]).includes(place)) {
     const population = feature.properties.population;
     return {
       table: "city",

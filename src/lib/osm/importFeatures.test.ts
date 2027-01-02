@@ -436,6 +436,56 @@ describe("malls that are a sight (#675)", () => {
   });
 });
 
+describe("sights named by OSM id (#729)", () => {
+  const taiKwun = feature({
+    "@type": "way",
+    "@id": 591035975,
+    name: "大館 Tai Kwun",
+    amenity: "arts_centre",
+    wikidata: "Q1",
+  });
+  const cableCar = (id: number) =>
+    feature(
+      { "@type": "way", "@id": id, name: "昂坪纜車", tourism: "attraction" },
+      {
+        type: "LineString",
+        coordinates: [
+          [113.901, 22.256],
+          [113.921, 22.281],
+          [113.939, 22.29],
+        ],
+      },
+    );
+
+  it("imports one whose own tags are not imported", () => {
+    expect(featureToRow(taiKwun, "hk")).toMatchObject({
+      table: "place",
+      row: {
+        id: "w591035975",
+        kind: { amenity: "arts_centre", tourism: "attraction" },
+        categories: ["sights"],
+      },
+    });
+  });
+
+  it("leaves other countries and other ids as they were", () => {
+    expect(featureToRow(taiKwun, "jp")).toBeUndefined();
+    const other = { ...taiKwun.properties, "@id": 2 };
+    expect(featureToRow(feature(other), "hk")).toBeUndefined();
+  });
+
+  it("puts 昂坪纜車 at its 東涌 end, other lines at their middle", () => {
+    expect(featureToRow(cableCar(26351045), "hk")?.row).toMatchObject({
+      lat: 22.29,
+      lng: 113.939,
+    });
+    expect(featureToRow(cableCar(3), "hk")?.row).toMatchObject({
+      lat: 22.281,
+      lng: 113.921,
+    });
+  });
+});
+
 // Story: 赫庫蘭尼姆 is tagged only historic=archaeological_site (#738).
 describe("archaeological sites (#738)", () => {
   const site = (more: ExportedFeature["properties"] = {}) =>
@@ -524,5 +574,30 @@ describe("corrected Wikidata entries (#738)", () => {
       properties: { ...pompeii.properties, "@id": 1 },
     };
     expect(featureToRow(other, "it")).toMatchObject(wikidata);
+  });
+});
+
+// Story: 西門町 is mapped as a village, and is a sight all the same (#773).
+describe("a named sight mapped as a settlement", () => {
+  const feature = (id: number) => ({
+    type: "Feature" as const,
+    geometry: {
+      type: "Point" as const,
+      coordinates: [121.507, 25.043] as [number, number],
+    },
+    properties: {
+      "@type": "node",
+      "@id": id,
+      name: "西門町",
+      place: "village",
+    },
+  });
+
+  it("is a place, where any other village is a city", () => {
+    expect(featureToRow(feature(2774537348), "tw")).toMatchObject({
+      table: "place",
+      row: { categories: ["sights"] },
+    });
+    expect(featureToRow(feature(1), "tw")?.table).toBe("city");
   });
 });
