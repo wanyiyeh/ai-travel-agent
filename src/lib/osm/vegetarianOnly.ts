@@ -22,6 +22,7 @@ const LOCAL_WORDS: Record<string, readonly string[]> = {
 const LOCAL_PARTS: Record<string, readonly string[]> = {
   hk: ["素食", "素齋", "齋廚"],
   mo: ["素食", "素齋", "齋廚"],
+  tw: ["素食", "素齋", "蔬食"],
 };
 /** 「with vegetarian options」, 「Non Vegetarian」: a kitchen for everyone. */
 const NOT_ONLY = /\bnon[- ]?veg|\boptions?\b/i;
