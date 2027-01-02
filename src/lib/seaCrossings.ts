@@ -42,6 +42,40 @@ const SEA_LINES: Lines = {
 };
 
 /**
+ * #787 (PLAN-021): the water between Taiwan and its islands. Apart from
+ * SEA_LINES because no day out of any kind crosses it: 綠島 has a top sight
+ * 36 km from 台東, while a day on 西表島 from 石垣 is a usual one.
+ */
+const TAIWAN_ISLAND_LINES: Lines = {
+  // 綠島 and 蘭嶼, from the whole east coast; 三仙台 is on the near side.
+  台東外海: [
+    [23.3, 121.75],
+    [22.9, 121.45],
+    [22.7, 121.35],
+    [22.3, 121.3],
+    [21.5, 121.2],
+  ],
+  綠島與蘭嶼之間: [
+    [22.35, 121.3],
+    [22.35, 121.9],
+  ],
+  // Close round the island: 墾丁 to 高雄 passes 10 km off it.
+  小琉球周圍: [
+    [22.2, 120.15],
+    [22.395, 120.3],
+    [22.395, 120.4],
+    [22.34, 120.42],
+    [22.1, 120.45],
+  ],
+  澎湖水道: [
+    [24.4, 120.15],
+    [23.6, 119.85],
+    [23.0, 119.75],
+    [22.4, 119.7],
+  ],
+};
+
+/**
  * #726 (ADR-0076): bays the road goes so far around that the straight line
  * says little about the drive. Not SEA_LINES: 名古屋 to 伊勢 crosses 伊勢湾's
  * line, and the way along the shore is about as long as it looks.
@@ -74,9 +108,13 @@ const crossesAny = (lines: Lines, from: LatLng, to: LatLng) =>
       ),
   );
 
-/** Whether the straight line between two places goes over one of these. */
+/** Whether one of two places is on an island of Taiwan's the other isn't on. */
+export const crossesToTaiwanIsland = (from: LatLng, to: LatLng): boolean =>
+  crossesAny(TAIWAN_ISLAND_LINES, from, to);
+
+/** Whether the straight line between two places goes over any of this water. */
 export const crossesSea = (from: LatLng, to: LatLng): boolean =>
-  crossesAny(SEA_LINES, from, to);
+  crossesAny(SEA_LINES, from, to) || crossesToTaiwanIsland(from, to);
 
 /** Whether the road between two places goes a long way around a bay. */
 export const goesRoundBay = (from: LatLng, to: LatLng): boolean =>
