@@ -184,10 +184,10 @@ export const WELL_KNOWN_MIN_SCORE: Readonly<Record<string, number>> = {
 
 /**
  * Sights scored whatever is known about them, by country and OSM name, on
- * top of SHORTLIST_SIZE (#675): none has a Wikidata entry, and in a city with
- * enough covered sights to fill the list no such place gets on it. Singapore
- * has over a thousand, mostly corners of its zoos and gardens, so these are
- * named one by one.
+ * top of SHORTLIST_SIZE (#675): they have no Wikidata entry, or a little
+ * covered one, and a city with enough better covered sights to fill the list
+ * leaves them out. Singapore has over a thousand without one, mostly corners
+ * of its zoos and gardens, so these are named one by one.
  */
 export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
   sg: [
@@ -208,6 +208,14 @@ export const ALWAYS_SCORED: Readonly<Record<string, readonly string[]>> = {
     "昂坪纜車 Ngong Ping Cable Car",
     "淺水灣泳灘 Repulse Bay Beach",
     "石澳泳灘 Shek O Beach",
+  ],
+  // #751: too few Wikipedia pages for lists that parks and castles fill.
+  de: [
+    "Heumarkt", // Cologne
+    "Jagdschloss Falkenlust", // Brühl, one World Heritage Site with Augustusburg
+    "Kleinmarkthalle", // Frankfurt
+    "Plönlein", // Rothenburg
+    "Deutsches Weihnachtsmuseum", // Rothenburg
   ],
 };
 
