@@ -152,6 +152,24 @@ describe("toPackagedPlace", () => {
 });
 
 describe("harmonizeChainNames", () => {
+  // Story: 淡水老街 is mapped as 中正路, a name many streets share (#773).
+  it("leaves a name corrected by hand alone", () => {
+    const street = (id: string, zh: string) => ({
+      ...place(),
+      id,
+      name: "中正路",
+      zh,
+      kind: { tourism: "attraction" },
+      tags: {},
+    });
+    const places = [
+      street("w532856497", "淡水老街"),
+      street("w1", "中正路"),
+      street("w2", "中正路"),
+    ];
+    expect(harmonizeChainNames(places).places).toEqual(places);
+  });
+
   const branch = (
     id: string,
     zh?: string,
@@ -370,6 +388,8 @@ describe("isAllowedReligion", () => {
     expect(isAllowedReligion("曹洞宗")).toBe(true);
     expect(isAllowedReligion("천주교")).toBe(true);
     expect(isAllowedReligion("vietnamese_folk")).toBe(true);
+    // 艋舺龍山寺 (#773)
+    expect(isAllowedReligion("chinese_folk;buddhist")).toBe(true);
     expect(isAllowedReligion(undefined)).toBe(true);
   });
 
