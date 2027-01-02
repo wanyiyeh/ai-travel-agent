@@ -36,6 +36,7 @@ import { isHawkerCentreKind } from "./hawkerCentres";
 import { isLocalFood, isNationalCuisine, mealTypesOf } from "./localFood";
 import { withoutFalseLodging } from "./lodgingExclusions";
 import { createNearbyLandmarks } from "./nearbyLandmarks";
+import { isPlannedOnlyWhenAsked } from "./notPlannedUnasked";
 import { OPENING_HOURS_OVERRIDES } from "./openingHoursOverrides";
 import type { PackagedCity, PackagedPlace, PlaceFile } from "./placeFile";
 import {
@@ -248,7 +249,9 @@ export function createOsmPlaceSource(
       // of a trip is the same with and without them in the file.
       // A sight is found by its category only for an activity the traveler
       // ticked, and like any beach only with a Wikidata entry (ADR-0073).
-      const inCircle = within(q.coords, q.radiusM);
+      const inCircle = within(q.coords, q.radiusM).filter(
+        (p) => !isPlannedOnlyWhenAsked(p),
+      );
       const byCategory = new Map<string, string[]>();
       if (q.activities)
         for (const p of inCircle) {
@@ -291,7 +294,8 @@ export function createOsmPlaceSource(
             // viewpoint on 藻岩山 rather than its peak (#686).
             within(q.coords, NAME_SEARCH_MAX_KM * 1000).filter(
               (p) =>
-                (q.asked === true || mayPlanUnasked(p)) &&
+                (q.asked === true ||
+                  (mayPlanUnasked(p) && !isPlannedOnlyWhenAsked(p))) &&
                 (!q.sightsOnly || mayBeSight(p)),
             ),
             cities,
