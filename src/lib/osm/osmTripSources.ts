@@ -5,7 +5,7 @@
 // guests included; OSM_PLACE_COUNTRIES adds countries only admins try out
 // first (ADR-0040). Both take a list such as "JP,KR".
 
-import { lookupAirport } from "@/lib/airportIndex";
+import { isDomesticPlace, placeFileCountryOf } from "@/lib/airportIndex";
 import { estimateTravelTimeSource } from "@/lib/estimateTravelTimeSource";
 import type { TripSources } from "@/lib/requestSourceContext";
 
@@ -33,11 +33,15 @@ function enabledCountries(isAdmin: boolean): Set<string> {
  * The countries (lower case, as place files are named) of a trip that is
  * made from OSM, or undefined for a Google trip. `airports` are where it
  * arrives and where it flies home from; the home airport doesn't count.
+ * A domestic trip with a pet stays Google's: OSM hardly says which stays
+ * and restaurants take dogs (PLAN-021). One abroad isn't affected.
  */
 export function osmCountriesFor(
   airports: readonly string[],
   isAdmin: boolean,
+  { pets }: { pets: boolean },
 ): string[] | undefined {
+  if (pets && airports.some(isDomesticPlace)) return undefined;
   const enabled = enabledCountries(isAdmin);
   if (enabled.size === 0) return undefined;
   const countries = countriesOf(airports);
@@ -52,7 +56,7 @@ export function countriesOf(
 ): string[] | undefined {
   const countries = airports.map((code) =>
     typeof code === "string" && code
-      ? lookupAirport(code)?.country?.toLowerCase()
+      ? placeFileCountryOf(code)?.toLowerCase()
       : undefined,
   );
   if (countries.length === 0 || countries.some((c) => !c)) return undefined;

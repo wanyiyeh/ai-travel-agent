@@ -729,7 +729,11 @@ export default function Home() {
   );
   const domestic = tripType === "domestic";
   const leavesFrom = (returnCityDiffers && returnDepartureCity) || arrivalCity;
-  const wantedOffer = useWantedPlacesOffered(arrivalCity, leavesFrom);
+  const wantedOffer = useWantedPlacesOffered(
+    arrivalCity,
+    leavesFrom,
+    companions.includes("pets"),
+  );
   function switchTripType(next: "international" | "domestic") {
     if (next === tripType) return;
     setTripType(next);
