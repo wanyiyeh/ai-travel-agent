@@ -190,6 +190,15 @@ describe("findTripKnowledge", () => {
     ).toEqual({ status: "unsupported" });
   });
 
+  // PLAN-021: a domestic trip's country is known, but has no articles yet.
+  it("is unsupported for a domestic trip", async () => {
+    const domestic = flights("TW-TNN");
+    await warmTripKnowledge(domestic);
+    expect(await findTripKnowledge("tipping", trip("台南", domestic))).toEqual({
+      status: "unsupported",
+    });
+  });
+
   it("is unavailable after a failed load, and loads again the next time", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubEnv("RAG_EMBEDDER", "nonsense");

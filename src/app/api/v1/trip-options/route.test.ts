@@ -30,6 +30,16 @@ describe("GET /trip-options", () => {
     expect(await wantedPlaces(query)).toBe(false);
   });
 
+  it("doesn't for a domestic trip with a pet, which stays Google's", async () => {
+    vi.stubEnv("OSM_PUBLIC_COUNTRIES", "JP,TW");
+    const tainan = "arrival=TW-TNN&returnDeparture=TW-TNN";
+    expect(await wantedPlaces(tainan)).toBe(true);
+    expect(await wantedPlaces(`${tainan}&pets=1`)).toBe(false);
+    expect(await wantedPlaces("arrival=NRT&returnDeparture=NRT&pets=1")).toBe(
+      true,
+    );
+  });
+
   it("offers an admin-only country to an admin", async () => {
     signInAs({ id: "a1", email: "admin@example.com" });
     expect(await wantedPlaces("arrival=ICN&returnDeparture=ICN")).toBe(true);

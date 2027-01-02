@@ -4,16 +4,21 @@ import { useEffect, useState } from "react";
 
 /**
  * Whether the form can ask for the traveler's own places on this trip
- * (GET /api/v1/trip-options). `checking` until the answer for these airports
- * is in; an answer for earlier ones is never used.
+ * (GET /api/v1/trip-options). `checking` until the answer for this trip is
+ * in; an answer for an earlier one is never used.
  */
 export function useWantedPlacesOffered(
   arrival: string,
   returnDeparture: string,
+  pets: boolean,
 ): { offered: boolean; checking: boolean } {
   const query =
     arrival && returnDeparture
-      ? new URLSearchParams({ arrival, returnDeparture }).toString()
+      ? new URLSearchParams({
+          arrival,
+          returnDeparture,
+          ...(pets ? { pets: "1" } : {}),
+        }).toString()
       : "";
   const [answer, setAnswer] = useState({ query: "", offered: false });
 

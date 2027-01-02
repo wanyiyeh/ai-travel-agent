@@ -14,6 +14,9 @@ export const TOKYO = { lat: 35.6812, lng: 139.7671 };
 export const SHINJUKU = { lat: 35.6896, lng: 139.7006 };
 /** A second city, for a trip that adds one (ADR-0037). */
 export const KYOTO = { lat: 35.0116, lng: 135.7681 };
+/** TW-TNN and TW-KHH (airports.ts), for domestic trips (PLAN-021). */
+export const TAINAN = { lat: 22.9971, lng: 120.2127 };
+export const KAOHSIUNG = { lat: 22.6394, lng: 120.302 };
 
 type Kind = {
   kind: Record<string, string>;
@@ -128,6 +131,57 @@ export function syntheticJapanFile(): PlaceFile {
         lat: KYOTO.lat,
         lng: KYOTO.lng,
         population: 1460000,
+      },
+    ],
+  };
+}
+
+/** One Taiwanese city's places: enough for a few days there. */
+function taiwanCity(
+  name: string,
+  idStart: number,
+  center: LatLng,
+): PackagedPlace[] {
+  return [
+    ...ring(`${name}測試景點`, "sight", 30, idStart, center),
+    ...ring(`${name}測試博物館`, "museum", 10, idStart + 100, center),
+    ...ring(`${name}測試餐廳`, "restaurant", 60, idStart + 200, center),
+    ...ring(`${name}測試咖啡`, "cafe", 20, idStart + 300, center),
+    ...ring(`${name}測試旅館`, "hotel", 15, idStart + 400, center),
+    ...ring(`${name}測試車站`, "station", 12, idStart + 500, center),
+  ];
+}
+
+/** A small, made-up Taiwan place file: Tainan, and Kaohsiung to add. */
+export function syntheticTaiwanFile(): PlaceFile {
+  return {
+    format: PLACE_FILE_FORMAT,
+    country: "tw",
+    version: "2026-12-31",
+    extractTimestamp: "2026-12-31T21:00:00Z",
+    attribution: OSM_ATTRIBUTION,
+    places: [
+      ...taiwanCity("台南", 10000, TAINAN),
+      ...taiwanCity("高雄", 20000, KAOHSIUNG),
+    ],
+    cities: [
+      {
+        id: "r11",
+        place: "city",
+        name: "臺南市",
+        zh: "台南市",
+        en: "Tainan",
+        ...TAINAN,
+        population: 1850000,
+      },
+      {
+        id: "r12",
+        place: "city",
+        name: "高雄市",
+        zh: "高雄市",
+        en: "Kaohsiung",
+        ...KAOHSIUNG,
+        population: 2720000,
       },
     ],
   };
