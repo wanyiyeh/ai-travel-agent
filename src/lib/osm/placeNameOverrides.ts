@@ -62,4 +62,9 @@ export const PLACE_NAME_OVERRIDES: Readonly<Record<string, Override>> = {
     zh: "倫敦維多利亞車站",
     reason: "The name confirmed for the station (#744)",
   },
+  w189773715: {
+    name: "Chinatown",
+    zh: "唐人街",
+    reason: "London's; it took the name of Manchester's two (#744)",
+  },
 };

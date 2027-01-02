@@ -310,7 +310,8 @@ export interface ChainNameFix {
  * 「大叛王將」 while the rest read 「大阪王將」. Where at least
  * MIN_AGREEING_NAMES places agree on a Chinese name and no other is as
  * common, the others with that local name take it. Places without a Chinese
- * name are left as they are; a tie changes nothing.
+ * name are left as they are; a tie changes nothing. A name set by hand stays
+ * (PLACE_NAME_OVERRIDES): London's Chinatown isn't Manchester's (#744).
  */
 export function harmonizeChainNames(places: readonly PackagedPlace[]): {
   places: PackagedPlace[];
@@ -337,6 +338,7 @@ export function harmonizeChainNames(places: readonly PackagedPlace[]): {
   const out = places.map((p) => {
     const to = winners.get(chainKey(p));
     if (!p.zh || !to || p.zh === to) return p;
+    if (Object.hasOwn(PLACE_NAME_OVERRIDES, p.id)) return p;
     const key = `${p.name}\u0000${p.zh}`;
     const fix = fixes.get(key) ?? { name: p.name, from: p.zh, to, count: 0 };
     fix.count++;
