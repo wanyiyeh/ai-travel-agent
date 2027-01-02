@@ -604,7 +604,7 @@ describe("a named sight mapped as a settlement", () => {
 
 // Story: Prague's 舊城廣場 is a sight, and the hundreds of other squares are
 // not imported (#737).
-describe("Czech squares named as sights", () => {
+describe("Czech sights OSM tags or links differently", () => {
   const square = (id: number, tags: Record<string, string> = {}) => ({
     type: "Feature" as const,
     geometry: {
@@ -631,6 +631,27 @@ describe("Czech squares named as sights", () => {
   it("gives 協和廣場 the Wikidata entry OSM lacks", () => {
     expect(featureToRow(square(4104361), "cz")).toMatchObject({
       row: { tags: { wikidata: "Q43588968" } },
+    });
+  });
+
+  it("links 布拉格國家劇院 to the theatre, not to its building", () => {
+    const theatre = {
+      type: "Feature" as const,
+      geometry: {
+        type: "Point" as const,
+        coordinates: [14.4137, 50.0812] as [number, number],
+      },
+      properties: {
+        "@type": "way",
+        "@id": 7649971,
+        name: "Národní divadlo",
+        amenity: "theatre",
+        building: "civic",
+        wikidata: "Q23042822",
+      },
+    };
+    expect(featureToRow(theatre, "cz")).toMatchObject({
+      row: { categories: ["landmarks"], tags: { wikidata: "Q732697" } },
     });
   });
 });

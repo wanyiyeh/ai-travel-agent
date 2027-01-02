@@ -252,7 +252,11 @@ export const WIKIDATA_CORRECTIONS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   it: { w26707240: "Q43332" },
-  cz: { r4104361: "Q43588968" }, // 協和廣場 has no entry in OSM (#737)
+  cz: {
+    r4104361: "Q43588968", // 協和廣場 has no entry in OSM (#737)
+    w7649971: "Q732697", // 布拉格國家劇院: OSM names the building's own entry
+    w25456828: "Q96482839", // 國立技術博物館: OSM names a barely covered double
+  },
 };
 
 /** Countries whose known buildings are imported as landmarks (ADR-0043). */
